@@ -55,10 +55,11 @@ def test_fcs_ballistic_slew_and_lead():
     assert fcs.prev_applied_lead_tilt > 0.0
     assert tilt_cmd > 0.0
 
-    # Hareketli hedef için Kalman lead kestirimi
+    # Hareketli hedef (sabit dunya acisal hizli kapali cevrim projeksiyonu) ve Kalman lead kestirimi
     fcs = FCSManager(control_mode="P")
     for i in range(30):
-        bx = 640.0 + 100.0 * 0.033 * i
+        world_pan_deg = 6.0 * 0.033 * i
+        bx = 640.0 + float(np.tan(np.radians(world_pan_deg - fcs.ego_model.reported[0]))) * 1411.0
         target_box = [bx - 20, 340, bx + 20, 380]
         fcs.update(target_box, 640, 360, 1411.0, 1411.0, 0.033, dist_cm=200)
 
@@ -71,13 +72,26 @@ def test_fcs_ballistic_slew_and_lead():
         abs=1e-6,
     )
 
-    # Kisa sureli (3 kare) hedef kaybinda coasting (predict_only) sayesinde yeniden yakalamada hiz sicramaz
+    # Kisa sureli (3 kare) hedef kaybinda gercek coasting komutu uretilmeli ve yeniden yakalamada hiz sicramamali
     vel_before_dropout = float(fcs.target_velocity[0])
-    for j in range(1, 4):
-        fcs.update(None, 640, 360, 1411.0, 1411.0, 0.033, dist_cm=200)
-    bx_reacquired = 640.0 + 100.0 * 0.033 * 33
+    coast_cmds = []
+    for _ in range(1, 4):
+        dp_c, _ = fcs.update(None, 640, 360, 1411.0, 1411.0, 0.033, dist_cm=200)
+        coast_cmds.append(dp_c)
+        assert fcs.is_coasting is True
+        assert fcs.patrol_status == "COASTING"
+    assert any(abs(c) > 0.0 for c in coast_cmds)
+    world_pan_reacq = 6.0 * 0.033 * 33
+    bx_reacquired = 640.0 + float(np.tan(np.radians(world_pan_reacq - fcs.ego_model.reported[0]))) * 1411.0
     fcs.update([bx_reacquired - 20, 340, bx_reacquired + 20, 380], 640, 360, 1411.0, 1411.0, 0.033, dist_cm=200)
+    assert fcs.is_coasting is False
     assert fcs.target_velocity[0] == pytest.approx(vel_before_dropout, rel=0.08)
+
+    # Mekanik sinirda _integrate_command kirpilmis adimi dondurmeli
+    fcs.sync_turret_pose(fcs.PAN_LIMIT_MAX - 0.25, 0.0, force=True)
+    p_app, _ = fcs._integrate_command(1.20, 0.0)
+    assert p_app == pytest.approx(0.25, abs=1e-6)
+    assert fcs.last_cmd_pan == pytest.approx(0.25, abs=1e-6)
 
 
 def test_dual_state_pose_architecture():
@@ -139,8 +153,14 @@ def test_patrol_continuous_return_dt_slew_and_transient_immunity():
     fcs.patrol.scan_time = 2.0
     dp_short, dt_short, _ = fcs.patrol.update(0.008, current_pan=0.0, current_tilt=0.0)
     expected_limit = 1.5 * (0.008 / CONFIG.rl.nominal_dt_s)
+    expected_tilt_limit = CONFIG.actuator.max_step_tilt_deg * (0.008 / CONFIG.rl.nominal_dt_s)
     assert abs(dp_short) == pytest.approx(expected_limit, rel=1e-3)
-    assert abs(dt_short) <= expected_limit + 1e-6
+    assert abs(dt_short) <= expected_tilt_limit + 1e-6
+
+    # Nominal 30 FPS'te patrol tilt adimi donanim siniri olan max_step_tilt_deg (0.75 deg) ile sinirlanmali
+    fcs.patrol.scan_time = 2.0
+    _, dt_nom, _ = fcs.patrol.update(CONFIG.rl.nominal_dt_s, current_pan=0.0, current_tilt=-10.0)
+    assert abs(dt_nom) == pytest.approx(CONFIG.actuator.max_step_tilt_deg, abs=1e-6)
 
     # 3. SCANNING sirasinda 1-2 karelik gecici (sahte) tespit taramayi WAITING (1.5s donma) durumuna dusurmemeli
     saved_scan_time = fcs.patrol.scan_time

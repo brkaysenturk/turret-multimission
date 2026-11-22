@@ -29,6 +29,18 @@ def test_lock_hysteresis_and_firmware_states():
     assert counter >= lm.lock_threshold_frames
     assert hit_prob > 50.0
 
+    # 1.5. Histerezis bandinda kilit sayaci dusmemeli
+    lm_hyst = LockManager()
+    for _ in range(lm_hyst.lock_threshold_frames):
+        lm_hyst.update(angular_error_deg=0.5, target_velocity=[0.0, 0.0])
+    gate = lm_hyst.compute_dynamic_threshold([0.0, 0.0])
+    for _ in range(12):
+        locked_hyst, cnt_hyst, _ = lm_hyst.update(
+            angular_error_deg=gate + 0.25, target_velocity=[0.0, 0.0]
+        )
+        assert locked_hyst is True
+        assert cnt_hyst == lm_hyst.lock_threshold_frames
+
     # 2. Atis esnasinda ve hemen sonrasinda grace period: kilit dusmemeli
     lm.update(angular_error_deg=5.0, target_velocity=[0.0, 0.0], is_firing=True)
     assert lm.is_locked
@@ -47,7 +59,7 @@ def test_lock_hysteresis_and_firmware_states():
     assert (FCSState.TRACKING, FCSState.LOCKED, FCSState.FIRING, FCSState.ESTOP) == (0, 1, 2, 3)
 
 
-def test_telemetry_writes_columns(tmp_path):
+def test_telemetry_writes_columns(tmp_path, monkeypatch):
     """Telemetri CSV kaydinda durum ve geometri sutunlarinin dogru yazildigini dogrular."""
     fcs = FCSManager(control_mode="P")
     logger = TelemetryLogger(output_dir=str(tmp_path), filename_prefix="test")
@@ -59,7 +71,38 @@ def test_telemetry_writes_columns(tmp_path):
             pan_cmd=0.1, tilt_cmd=0.05, dist_cm=200, strength=1000,
             fcs_state=0,
         )
+    # 2.5. Telemetri event logunda son frame_id yazilmali
+    logger.log_frame(0.033, 30, target_detected=False, frame_id=42)
+    logger.log_event("SYS", "TEST_EVT")
     logger.close()
+
+    with open(logger.events_path, newline="", encoding="utf-8") as efh:
+        evt_rows = list(csv.DictReader(efh))
+    assert evt_rows and evt_rows[-1]["frame_id"] == "42"
+
+    # 2.6. CameraThread wait_for_new=True zaman asiminda duplike kare donmemeli ve explicit port baska porta dusmemeli
+    import threading
+    from types import SimpleNamespace
+    from turret_fcs import fcs_comm as fcs_comm_mod
+
+    cam = object.__new__(CameraThread)
+    cam.grabbed = True
+    cam.frame = np.zeros((4, 4, 3), dtype=np.uint8)
+    cam.frame_id = 5
+    cam._last_delivered_id = 5
+    cam.last_frame_time = 1e12
+    cam.new_frame_event = threading.Event()
+    cam.lock = threading.Lock()
+    ok_t, fr_t, fid_t = cam.read(timeout=0.01, wait_for_new=True, return_id=True)
+    assert (ok_t, fr_t, fid_t) == (False, None, 0)
+
+    fake_ports = [SimpleNamespace(device="COM3", description="STMicroelectronics STLink", hwid="VID:PID=0483:374B")]
+    if fcs_comm_mod.serial is not None:
+        monkeypatch.setattr(fcs_comm_mod.serial.tools.list_ports, "comports", lambda: fake_ports)
+        comm_exp = object.__new__(fcs_comm_mod.FCSCommunicator)
+        comm_exp._explicit_port = "COM99"
+        comm_exp.port = "COM99"
+        assert comm_exp._find_target_port() is None
 
     with open(logger.csv_path, newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
@@ -77,8 +120,9 @@ def test_telemetry_writes_columns(tmp_path):
     assert "kp_eff_pan" not in reader.fieldnames
     assert "schema_version" not in reader.fieldnames
     assert rows
-    assert int(rows[-1]["box_w"]) == 20
-    assert int(rows[-1]["box_h"]) == 20
+    assert int(rows[-2]["box_w"]) == 20
+    assert int(rows[-2]["box_h"]) == 20
+    assert int(rows[-1]["frame_id"]) == 42
 
 
 def test_camera_thread_device_detection(monkeypatch):

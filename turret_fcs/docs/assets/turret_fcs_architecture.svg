@@ -10,7 +10,7 @@
 </defs>
 <rect width="1600" height="1120" fill="#121212"/>
 <text x="40" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="21" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Turret FCS - Sistem Mimarisi</text>
-<text x="40" y="57" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Kamera + LiDAR -&gt; algilama -&gt; kestirim/balistik -&gt; P veya PPO kontrol -&gt; STM32 -&gt; servo/firlatma</text>
+<text x="40" y="57" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Kamera + LiDAR -&gt; algilama -&gt; kestirim/balistik -&gt; P(+DOB) veya 15-D PPO -&gt; STM32 -&gt; servo/firlatma</text>
 <rect x="28" y="78" width="1544" height="198" rx="16" ry="16" fill="#141022" stroke="#8b5cf6" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
 <text x="46" y="105" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">1. ALGILAMA VE SENSOR FUSYONU</text>
 <rect x="48" y="112" width="462" height="146" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
@@ -18,24 +18,24 @@
 <text x="66" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Logitech C270 Kamera</text>
 <text x="66" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">1280x720 @ 30 FPS | FOV 48.8 x 28.6 derece</text>
 <text x="66" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- camera_thread.py: ayri thread, en guncel kare</text>
-<text x="66" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Bayat kare korumasi ve kare kimligi</text>
-<text x="66" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Piksel -&gt; aci donusumu (fx, fy)</text>
+<text x="66" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Bayat kare korumasi (350 ms) ve kare kimligi</text>
+<text x="66" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Piksel -&gt; aci (fx 1410.9, fy 1412.3)</text>
 <text x="496" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">camera_thread.py</text>
 <rect x="532" y="112" width="486" height="146" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
 <rect x="532" y="112" width="6" height="146" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="550" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">YOLOv8n + ByteTrack</text>
-<text x="550" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">Hava hedefi tespiti ve kimlik surekliligi</text>
+<text x="550" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">Yalnizca ozel best.pt (COCO fallback kapali)</text>
 <text x="550" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Arama esigi conf &gt;= 0.30</text>
-<text x="550" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilitli takipte conf &gt;= 0.16</text>
-<text x="550" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Sinir kutusu + track ID + uzamsal kapi</text>
+<text x="550" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilitli takipte conf &gt;= 0.16 (5 kare histerezis)</text>
+<text x="550" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Sinir kutusu + track ID + 173 px uzamsal kapi</text>
 <text x="1004" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">target_selector.py</text>
 <rect x="1040" y="112" width="514" height="146" rx="12" ry="12" fill="#0c182c" stroke="#3b82f6" stroke-width="1.6" opacity="1.0"/>
 <rect x="1040" y="112" width="6" height="146" rx="3" ry="3" fill="#60a5fa" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="1058" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">TF-Luna ToF LiDAR</text>
 <text x="1058" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#60a5fa" font-weight="bold" text-anchor="start" opacity="1.0">850 nm | 0.2 - 8.0 m | 100 Hz UART</text>
-<text x="1058" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- STM32 USART1 uzerinden dogrudan okuma</text>
-<text x="1058" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Menzil kapilama: sicrama, geometri, kararlilik</text>
-<text x="1058" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Ucus suresi ve balistik dusum girdisi</text>
+<text x="1058" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- STM32 USART1 atomik double-buffer (250 ms timeout)</text>
+<text x="1058" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 3.3 cm dikey paralaks + %60 cekirdek + duvar reddi</text>
+<text x="1058" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Sicrama (0.50 m) ve 3 kare kararlilik kapisi</text>
 <text x="1540" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">fcs_manager.py</text>
 <rect x="28" y="296" width="1544" height="254" rx="16" ry="16" fill="#071b18" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
 <text x="46" y="323" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">2. FCS CEKIRDEGI - KARAR, KESTIRIM VE BALISTIK</text>
@@ -49,28 +49,28 @@
 <rect x="48" y="448" width="310" height="84" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
 <rect x="48" y="448" width="6" height="84" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="66" y="475" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Devriye Ureteci</text>
-<text x="66" y="495" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">PatrolGenerator</text>
-<text x="66" y="516" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1.5 s bekleme, merkeze donus</text>
-<text x="66" y="533" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 12 s Lissajous figure-8 tarama</text>
+<text x="66" y="495" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">PatrolGenerator + 100 Hz STM32</text>
+<text x="66" y="516" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1.5 s bekleme, vektorel donus</text>
+<text x="66" y="533" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 12 s C1 smoothstep figure-8</text>
 <text x="344" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">patrol_generator.py</text>
 <rect x="382" y="330" width="388" height="202" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
 <rect x="382" y="330" width="6" height="202" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="400" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">CV Kalman + Ego Telafisi</text>
 <text x="400" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">[x, y, vx, vy] | Joseph formu</text>
-<text x="400" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Tek Q/R: sigma_a 478 px/s^2, r_var 63 px^2</text>
-<text x="400" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1. derece aktüator gozlemcisi (tau 30 ms)</text>
-<text x="400" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 100 px tekil-sicrama kapisi</text>
+<text x="400" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Q/R: sigma_a 478.2 px/s^2, r_var 63.2 px^2</text>
+<text x="400" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1. derece aktuator gozlemcisi (tau 30 ms)</text>
+<text x="400" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 100 px / %99.9 Ki-kare + aday geri oynatma</text>
 <text x="400" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 30-60 px/s cikis hiz olu bolgesi</text>
 <text x="756" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">kalman_filter.py</text>
 <rect x="794" y="330" width="354" height="202" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
 <rect x="794" y="330" width="6" height="202" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="812" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Balistik ve Lead</text>
-<text x="812" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">Ucus suresi + yercekimi telafisi</text>
-<text x="812" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- t_flight = mesafe / 10.0 m/s + 0.090 s</text>
-<text x="812" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Lead tavani 0.40 s</text>
-<text x="812" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- theta = arctan(g D / (2 v^2))</text>
+<text x="812" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">Karesel RK4 + yercekimi telafisi</text>
+<text x="812" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- t_flight: RK4 + 0.090 s (max 0.40 s)</text>
+<text x="812" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1.2 g karesel surukleme (k=0.0346 1/m)</text>
+<text x="812" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- CAD v10 5.7 cm namlu paralaksi</text>
 <text x="812" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Slew ileri beslemesi (delta_slew)</text>
-<text x="1134" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">fcs_manager.py</text>
+<text x="1134" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">ballistics.py / fcs_manager.py</text>
 <rect x="1172" y="330" width="382" height="202" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
 <rect x="1172" y="330" width="6" height="202" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="1190" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Kilit Yoneticisi</text>
@@ -78,34 +78,33 @@
 <text x="1190" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 10 kare / 0.33 s kararlilik</text>
 <text x="1190" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Dinamik esik 1.70 - 2.95 derece</text>
 <text x="1190" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- +0.60 derece cikis histerezisi</text>
-<text x="1190" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2B Gauss vurus olasiligi (ncx2)</text>
+<text x="1190" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2B Gauss vurus olasiligi (ncx2, min %25)</text>
 <text x="1540" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">lock_manager.py</text>
 <rect x="28" y="568" width="1544" height="230" rx="16" ry="16" fill="#1a1408" stroke="#d97706" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
 <text x="46" y="595" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">3. KONTROL KATMANI - IKI BAGIMSIZ MOD</text>
 <rect x="48" y="604" width="470" height="166" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
 <rect x="48" y="604" width="6" height="166" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">P Kontrolcu - Hassas Kilit</text>
-<text x="66" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">Tip-1 P (+DOB), tek EMA, yumusak olu bolge</text>
-<text x="66" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kp 0.19/0.17 | Olu bolge 0.77/0.53 deg</text>
-<text x="66" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- DOB: gain 0.35, tau 201 ms (3k)</text>
-<text x="66" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Ivme siniri 557 / 212 derece/s^2</text>
-<text x="66" y="723" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Adim siniri 1.50 / 0.75 derece</text>
-<text x="504" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">p_controller.py</text>
+<text x="66" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">P Kontrolcu + Ayristirilmis DOB</text>
+<text x="66" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">Tip-1 P, tek EMA, asimetrik frenleme + in-flight sonum</text>
+<text x="66" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kp 0.1921/0.1669 | DB 0.77/0.53 deg</text>
+<text x="66" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- DOB (Trial #108): gain 0.84, tau 82.5 ms (3k)</text>
+<text x="66" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Ivme 557/212 deg/s^2 | Adim 1.50/0.75 deg</text>
+<text x="504" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">p_controller.py / dob.py</text>
 <rect x="542" y="604" width="322" height="166" rx="12" ry="12" fill="#141c28" stroke="#475569" stroke-width="1.6" opacity="1.0"/>
 <rect x="542" y="604" width="6" height="166" rx="3" ry="3" fill="#94a3b8" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="560" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Operator Mod Secimi</text>
-<text x="560" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="bold" text-anchor="start" opacity="1.0">[M] tusu ile ayrik gecis</text>
-<text x="560" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P: hassas, dusuk titresim (+DOB opsiyonel)</text>
-<text x="560" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- RL: cevik manevra takibi</text>
-<text x="560" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Geciste kontrolcu durumu sifirlanir</text>
+<text x="560" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="bold" text-anchor="start" opacity="1.0">[M] P/RL | [O] Webots P-DOB ac/kapat</text>
+<text x="560" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P (+DOB): hassas, dusuk titresim</text>
+<text x="560" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- RL: cevik manevra takibi (15-D PPO)</text>
+<text x="560" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [O]: Webots P&#x27;de darbesiz DOB gecisi</text>
 <text x="850" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">keymap.py</text>
 <rect x="890" y="604" width="664" height="166" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
 <rect x="890" y="604" width="6" height="166" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="908" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">RL Kontrolcu - Cevik Takip</text>
 <text x="908" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">Saf PPO | 15-64-64-2 NumPy MLP (Simetrik)</text>
 <text x="908" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 15 boyut: hata(2), d_err(2), mesafe(1), eylem(t-1..4), disli yonu(2)</text>
-<text x="908" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P harmani yok; politika dogrudan motor adimi uretir</text>
-<text x="908" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Acisal taper, yon degistirme sonumu, ayni ivme siniri</text>
+<text x="908" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Sarmalayici (#99): DB 0.34/0.33, taper 0.46/0.28 deg</text>
+<text x="908" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yon degistirme 0.41 (3k), in-flight 0.13, P harmani yok</text>
 <text x="1540" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">rl_controller.py</text>
 <rect x="28" y="818" width="1544" height="260" rx="16" ry="16" fill="#061b24" stroke="#0891b2" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
 <text x="46" y="845" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#22d3ee" font-weight="bold" text-anchor="start" opacity="1.0">4. GOMULU DENETLEYICI, EYLEME VE OPERATOR ARAYUZU</text>
@@ -114,17 +113,17 @@
 <text x="66" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">STM32F401RE</text>
 <text x="66" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#22d3ee" font-weight="bold" text-anchor="start" opacity="1.0">ARM Cortex-M4 @ 84 MHz | 115200 Baud</text>
 <text x="66" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 8 bayt TX / 10 bayt RX ikili protokol</text>
-<text x="66" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 100 Hz servo ve LiDAR telemetrisi</text>
-<text x="66" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 300 ms heartbeat + 800 ms IWDG</text>
-<text x="66" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Zaman tabanli 45 derece/s servo siniri</text>
+<text x="66" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 100 Hz telemetri + devriye mikro-interpolatoru</text>
+<text x="66" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 300 ms heartbeat + 800 ms IWDG + HardFault acil kesme</text>
+<text x="66" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Zaman tabanli Pan 45 / Tilt 22.5 deg/s servo siniri</text>
 <text x="482" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">turret_fcs/stm32</text>
 <rect x="516" y="854" width="476" height="198" rx="12" ry="12" fill="#260c12" stroke="#ef4444" stroke-width="1.6" opacity="1.0"/>
 <rect x="516" y="854" width="6" height="198" rx="3" ry="3" fill="#f87171" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="534" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Eyleyiciler ve Firlatma</text>
-<text x="534" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#f87171" font-weight="bold" text-anchor="start" opacity="1.0">2 eksen gimbal + cift volan + solenoid</text>
-<text x="534" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Pan -75 / +75 derece | Tilt -25 / +25 derece</text>
-<text x="534" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- MG996R / DS3218, 50 Hz PWM</text>
-<text x="534" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Cift FF-180 volan, 23.500 RPM</text>
+<text x="534" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#f87171" font-weight="bold" text-anchor="start" opacity="1.0">2 eksen gimbal + TB6612FNG cift volan + solenoid</text>
+<text x="534" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Pan -75/+75 deg | Tilt -25/+25 deg</text>
+<text x="534" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- MG996R / DS3218 servolar (50 Hz PWM, merkezli 1.61 deg bosluk)</text>
+<text x="534" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Cift FF-180 volan: PB0 TIM1_CH2N 20 kHz PWM + 150 ms soft-start</text>
 <text x="534" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 80 ms solenoid darbe + 150 ms reload</text>
 <text x="978" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">servo_driver.c / flywheel_solenoid.c</text>
 <rect x="1012" y="854" width="542" height="198" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
@@ -132,9 +131,9 @@
 <text x="1030" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">HUD, Telemetri ve Kayit</text>
 <text x="1030" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">MIL-STD taktik arayuz</text>
 <text x="1030" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Nisangah, kilit bari, LEAD ibresi, vurus olasiligi</text>
-<text x="1030" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P / RL mod banneri ve olay gunlugu</text>
-<text x="1030" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 35 kolon CSV + meta.json + events.csv</text>
-<text x="1030" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Oturum ozeti ve KPI analizi</text>
+<text x="1030" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P (+DOB) / RL mod banneri, [O] Webots DOB ve olay gunlugu</text>
+<text x="1030" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 35 kolon CSV (sema 2.1) + meta.json + _events.csv</text>
+<text x="1030" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Webots dijital ikiz: 96 ms gecikme, 30 ms ZOH lag, merkezli backlash</text>
 <text x="1540" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">fcs_hud.py / telemetry.py</text>
 <path d="M 510 185 L 532 185" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
 <rect x="499.0" y="160" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>

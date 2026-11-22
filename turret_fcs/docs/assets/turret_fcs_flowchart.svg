@@ -16,17 +16,17 @@
 <rect x="310" y="166" width="560" height="86" rx="12" ry="12" fill="#071e2c" stroke="#0284c7" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="166" width="6" height="86" rx="3" ry="3" fill="#38bdf8" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="328" y="193" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">1. Donanim ve model baslatma</text>
-<text x="328" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kamera, STM32, LiDAR ve YOLO agirliklari hazirlanir</text>
-<text x="328" y="235" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Telemetri oturumu ve HUD olay gunlugu acilir</text>
+<text x="328" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kamera, STM32, LiDAR ve ozel weights/best.pt yuklenir</text>
+<text x="328" y="235" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Telemetri oturumu (sema 2.1) ve HUD olay gunlugu acilir</text>
 <rect x="310" y="282" width="560" height="74" rx="12" ry="12" fill="#071e2c" stroke="#0284c7" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="282" width="6" height="74" rx="3" ry="3" fill="#38bdf8" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="328" y="309" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">2. Kare yakalama</text>
-<text x="328" y="334" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- camera_thread en guncel kareyi verir; FPS ve dt olculur</text>
+<text x="328" y="334" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- camera_thread en guncel kareyi verir; bayat kare (350 ms) reddedilir</text>
 <rect x="310" y="386" width="560" height="84" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="386" width="6" height="84" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="413" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">3. YOLOv8n + ByteTrack</text>
-<text x="328" y="438" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Hedef kutulari ve track ID&#x27;leri uretilir</text>
-<text x="328" y="455" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Arama / kilitli takip esikleri uygulanir</text>
+<text x="328" y="413" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">3. YOLOv8n (best.pt) + ByteTrack</text>
+<text x="328" y="438" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yalnizca ozel best.pt ile hedef kutulari ve ID uretilir (COCO yok)</text>
+<text x="328" y="455" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Arama (0.30) / kilitli takip (0.16) esikleri uygulanir</text>
 <polygon points="590,488.0 740.0,540 590,592.0 440.0,540" fill="#1c142c" stroke="#a78bfa" stroke-width="1.5"/>
 <text x="590" y="531" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#f8fafc" font-weight="bold" text-anchor="middle"><tspan x="590" dy="0">4. Guvenilir</tspan><tspan x="590" dy="18">hedef var mi?</tspan></text>
 <path d="M 590 252 L 590 282" fill="none" stroke="#38bdf8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-38bdf8)"/>
@@ -35,9 +35,9 @@
 <rect x="54" y="492" width="310" height="150" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
 <rect x="54" y="492" width="6" height="150" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="72" y="519" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">HAYIR: Devriye</text>
-<text x="72" y="544" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1.5 s son konumu koru</text>
-<text x="72" y="561" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Merkeze yumusak donus</text>
-<text x="72" y="578" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 12 s figure-8 tarama</text>
+<text x="72" y="544" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1.5 s bekleme + vektorel donus</text>
+<text x="72" y="561" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 12 s C1 smoothstep figure-8</text>
+<text x="72" y="578" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- STM32 100 Hz mikro-interpolator</text>
 <text x="72" y="595" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yeni karede tekrar ara</text>
 <text x="350" y="632" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">patrol_generator.py</text>
 <path d="M 440 540 L 364 540" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
@@ -45,26 +45,26 @@
 <text x="402" y="529.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">HAYIR</text>
 <path d="M 250 492 L 250 310 L 310 310" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-fbbf24)"/>
 <rect x="227.25" y="400" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="250" y="413.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">döngü</text>
+<text x="250" y="413.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">dongu</text>
 <rect x="310" y="620" width="560" height="78" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="620" width="6" height="78" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="328" y="647" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">5. Hedef secimi ve kimlik kapisi</text>
-<text x="328" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Merkeze en yakin guvenilir aday; ID atlamasi reddedilir</text>
+<text x="328" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Merkeze en yakin guvenilir aday; 173 px kapi ve IoU handoff</text>
 <rect x="310" y="724" width="560" height="92" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="724" width="6" height="92" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="328" y="751" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">6. Kalman + menzil kapilama</text>
-<text x="328" y="776" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- CV Kalman: konum ve dunya hizi; ego hareketi cikarilir</text>
-<text x="328" y="793" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- LiDAR: 50 cm sicrama reddi, 3 kare kararlilik</text>
+<text x="328" y="776" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- CV Kalman: ego-telafisi + 100 px/Ki-kare + aday geri oynatma</text>
+<text x="328" y="793" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- LiDAR: 3.3 cm iz + duvar reddi + 50 cm sicrama + 3 kare kararlilik</text>
 <rect x="310" y="842" width="560" height="86" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="842" width="6" height="86" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="328" y="869" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">7. Lead ve balistik</text>
-<text x="328" y="894" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Ucus suresi, hedef hizi ve yercekimi super-elevasyonu</text>
-<text x="328" y="911" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Nişan noktasi = olculen nokta + hiz * lead_time</text>
+<text x="328" y="894" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Karesel RK4 (1.2 g) + 5.7 cm CAD v10 dikey paralaks telafisi</text>
+<text x="328" y="911" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Nisan noktasi = olculen nokta + hiz * lead_time</text>
 <rect x="310" y="954" width="560" height="86" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="954" width="6" height="86" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="981" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">8. Kontrolcu</text>
-<text x="328" y="1006" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [P] hassas kilit veya [RL] cevik takip; tek aktif mod</text>
-<text x="328" y="1023" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yumusak olu bolge + ivme siniri + adim siniri</text>
+<text x="328" y="981" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">8. Kontrolcu + kayit</text>
+<text x="328" y="1006" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [P+DOB] ([O] Webots ac/kapat) veya [RL] 15-D Simetrik PPO</text>
+<text x="328" y="1023" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Asimetrik frenleme + ivme siniri + DOB.record_applied()</text>
 <path d="M 590 566 L 590 620" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
 <rect x="598.0" y="586" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
 <text x="620" y="599.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">EVET</text>
@@ -84,11 +84,11 @@
 <text x="62" y="1121" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yeni karede tekrar dene</text>
 <path d="M 194 1052 L 194 325 L 310 325" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-94a3b8)"/>
 <rect x="171.25" y="770" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#94a3b8" stroke-width="1.1" opacity="1.0"/>
-<text x="194" y="783.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#94a3b8" font-weight="bold" text-anchor="middle" opacity="1.0">döngü</text>
+<text x="194" y="783.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#94a3b8" font-weight="bold" text-anchor="middle" opacity="1.0">dongu</text>
 <rect x="310" y="1214" width="560" height="80" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="1214" width="6" height="80" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="328" y="1241" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">10. Kilitli hedef - atis izni</text>
-<text x="328" y="1266" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- HUD: LEAD ibresi, kilit bari, vurus olasiligi</text>
+<text x="328" y="1266" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- HUD: LEAD ibresi, kilit bari, 2B Gauss vurus olasiligi</text>
 <text x="328" y="1283" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Operator [Y] ile atisi onaylar; [N] birakir</text>
 <polygon points="590,1338.0 740.0,1390 590,1442.0 440.0,1390" fill="#251708" stroke="#fbbf24" stroke-width="1.5"/>
 <text x="590" y="1381" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#f8fafc" font-weight="bold" text-anchor="middle"><tspan x="590" dy="0">11. [Y] ile</tspan><tspan x="590" dy="18">atis onayi?</tspan></text>
@@ -107,7 +107,7 @@
 <rect x="310" y="1476" width="560" height="116" rx="12" ry="12" fill="#260c12" stroke="#ef4444" stroke-width="1.6" opacity="1.0"/>
 <rect x="310" y="1476" width="6" height="116" rx="3" ry="3" fill="#f87171" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="328" y="1503" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">12. Kademeli atis sekansi</text>
-<text x="328" y="1528" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- SPINUP + SLEW: volan devri ve balistik aciya yonelme</text>
+<text x="328" y="1528" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- SPINUP 0.25 s + SLEW (hedef kaybinda iptal)</text>
 <text x="328" y="1545" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- SETTLE 0.15 s -&gt; FIRING 80 ms -&gt; RECOVER 0.25 s</text>
 <text x="328" y="1562" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- EVAL 1.50 s; ilk 22 kare kilit muafiyeti</text>
 <path d="M 590 1442 L 590 1476" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
@@ -116,9 +116,9 @@
 <path d="M 590 1592 L 590 1632" fill="none" stroke="#f87171" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-f87171)"/>
 <rect x="330" y="1632" width="520" height="64" rx="16" ry="16" fill="#151e2e" stroke="#475569" stroke-width="1.4" opacity="1.0"/>
 <text x="590" y="1660" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#f8fafc" font-weight="bold" text-anchor="middle" opacity="1.0">Yeni kare / yeni hedef: 2. adima don</text>
-<text x="590" y="1680" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#f87171" font-weight="bold" text-anchor="middle" opacity="1.0">E-STOP her asamada onceliklidir</text>
+<text x="590" y="1680" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#f87171" font-weight="bold" text-anchor="middle" opacity="1.0">E-STOP ve atis oncesi hedef kaybi iptali onceliklidir</text>
 <path d="M 330 1664 L 280 1664 L 280 340 L 310 340" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-94a3b8)"/>
 <rect x="257.25" y="1540" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#94a3b8" stroke-width="1.1" opacity="1.0"/>
-<text x="280" y="1553.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#94a3b8" font-weight="bold" text-anchor="middle" opacity="1.0">döngü</text>
+<text x="280" y="1553.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#94a3b8" font-weight="bold" text-anchor="middle" opacity="1.0">dongu</text>
 <text x="40" y="1818" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Kilit olcutu: 10 kare kararlilik + dinamik esik (1.70-2.95 deg) + histerezis. Atis yalnizca kilitli ve menzili dogrulanmisken tetiklenir.</text>
 </svg>

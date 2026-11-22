@@ -84,3 +84,31 @@ jobs:
         CUDA_VISIBLE_DEVICES: ""
         MPLBACKEND: Agg
       run: venv\Scripts\python.exe -m pytest tests/ -q
+
+  firmware-build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install ARM GCC Toolchain
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-arm-none-eabi
+
+    - name: Compile STM32F401RE Firmware Sources (turret_fcs & turret_basket)
+      run: |
+        for proj in turret_fcs/stm32 turret_basket/stm32; do
+          echo "=== Building $proj ==="
+          for src in "$proj"/Core/Src/*.c; do
+            arm-none-eabi-gcc -mcpu=cortex-m4 -std=gnu11 -g3 -DDEBUG -DUSE_HAL_DRIVER -DSTM32F401xE -c \
+              -I"$proj/Core/Inc" \
+              -I"$proj/Drivers/STM32F4xx_HAL_Driver/Inc" \
+              -I"$proj/Drivers/STM32F4xx_HAL_Driver/Inc/Legacy" \
+              -I"$proj/Drivers/CMSIS/Device/ST/STM32F4xx/Include" \
+              -I"$proj/Drivers/CMSIS/Include" \
+              -O0 -ffunction-sections -fdata-sections -Wall -Werror \
+              -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb \
+              "$src" -o /tmp/$(basename "$src" .c).o
+          done
+        done

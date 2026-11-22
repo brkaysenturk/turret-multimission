@@ -67,7 +67,7 @@ def test_basket_rl_tracker_inference():
 
 
 def test_cup_mouth_lockon_and_distance_standardization():
-    """Kupa agiz elipsine dinamik kilitlenme ve menzil atlamasinda kurtarma mekanizmasini dogrular."""
+    """Gercek CupDetector perspektif agiz elipsini ve BasketManager relocation menzil guncellemesini dogrular."""
     det = CupDetector(model_path=None)
 
     # 1. Standart agiz orani
@@ -75,20 +75,45 @@ def test_cup_mouth_lockon_and_distance_standardization():
     assert det.aim_mouth_ratio == CONFIG.cup.aim_mouth_ratio
     assert det.aim_mouth_ratio == 0.10
 
-    # 2. Perspektif agiz standardizasyonu:
-    # Yatay bakis (tilt=0) -> agiz ust cizgiye yakin (ratio ~ 0.05)
-    # Asagi dik bakis (tilt=-18 deg) -> agiz elipsi acik (ratio ~ 0.14)
-    det.smooth_box = np.array([200, 100, 300, 200], dtype=np.float32)
-    det.lost_frames = 0
-    ratio_horiz = float(np.clip(0.04 + 0.35 * math.sin(math.radians(max(0.0, 0.0))), 0.05, 0.14))
-    ratio_steep = float(np.clip(0.04 + 0.35 * math.sin(math.radians(max(0.0, 18.0))), 0.05, 0.14))
-    assert math.isclose(ratio_horiz, 0.05, abs_tol=1e-3)
-    assert math.isclose(ratio_steep, 0.14, abs_tol=1e-2)
+    # 2. Gercek CupDetector.detect uzerinden perspektif agiz standardizasyonu (mock YOLO boxes ile)
+    class _Scalar:
+        def __init__(self, v):
+            self._v = v
+
+        def cpu(self):
+            return self
+
+        def item(self):
+            return self._v
+
+        def numpy(self):
+            return np.array(self._v, dtype=np.float32)
+
+    class _Boxes:
+        conf = [_Scalar(0.91)]
+        xyxy = [_Scalar([200.0, 100.0, 300.0, 300.0])]
+
+        def __len__(self):
+            return 1
+
+    class _Res:
+        boxes = _Boxes()
+
+    class _FakeYOLO:
+        def predict(self, **kwargs):
+            return [_Res()]
+
+    det.model = _FakeYOLO()
+    dummy_frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    det_horiz = det.detect(dummy_frame, tilt_deg=0.0)
+    det.reset()
+    det_steep = det.detect(dummy_frame, tilt_deg=-18.0)
+    assert det_horiz.detected and det_steep.detected
+    assert det_steep.center_px[1] > det_horiz.center_px[1]
 
     # 3. Presenter'in center_px'i dogrudan takip etmesi (retikul ile nisan noktasinin tam eslesmesi)
     hud = BasketHUD()
     presenter = BasketPresenter(hud)
-    dummy_frame = np.zeros((480, 640, 3), dtype=np.uint8)
     status = BasketStatus(
         cup_detected=True,
         bbox=(200, 100, 300, 200),
@@ -107,17 +132,34 @@ def test_cup_mouth_lockon_and_distance_standardization():
     rendered = presenter.render(dummy_frame.copy(), status)
     assert rendered.shape == dummy_frame.shape
 
-    # 4. 1.61m'den 2.15m'ye relocation sonrasinda menzil kapilamasinin kilitlenmemesi testi
-    gt_dist = 2.15
-    lidar_center_dist = 2.15
-    beam_on_cup = (0.5 <= lidar_center_dist <= 3.5) and (abs(lidar_center_dist - gt_dist) <= 0.25)
-    assert beam_on_cup is True
+    # 4. 1.61m'den 2.15m'ye relocation sonrasinda gercek BasketManager menzil penceresinin guncellenmesi
+    from turret_basket.basket_manager import BasketManager
+    from turret_basket.yolo.cup_detector import CupDetection
 
-    last_valid_dist_m = 1.61
-    if abs(last_valid_dist_m - gt_dist) <= 0.20:
-        dist_m = last_valid_dist_m
-    else:
-        last_valid_dist_m = gt_dist
-        dist_m = gt_dist
-    assert dist_m == 2.15
+    class _RelocComm:
+        tilt_angle = 0.0
+        distance = 151.0  # + 0.10m cup_center_offset_m = 1.61m
+
+        def send_command(self, *args, **kwargs):
+            pass
+
+    class _RelocDet(CupDetector):
+        def __init__(self):
+            super().__init__(model_path=None)
+
+        def detect(self, frame, tilt_deg=None):
+            return CupDetection(
+                detected=True, bbox=(280, 200, 360, 280), center_px=(320, 240), confidence=0.9, err_pan_deg=0.1, err_tilt_deg=0.0
+            )
+
+    rel_comm = _RelocComm()
+    rel_mgr = BasketManager(comm=rel_comm, detector=_RelocDet())
+    for _ in range(3):
+        rel_mgr.step(dummy_frame, dt=0.033, now=1.0)
+    assert math.isclose(rel_mgr.dist_m, 1.61, abs_tol=1e-4)
+
+    rel_comm.distance = 205.0  # + 0.10m = 2.15m
+    for _ in range(3):
+        rel_mgr.step(dummy_frame, dt=0.033, now=1.2)
+    assert math.isclose(rel_mgr.dist_m, 2.15, abs_tol=1e-4)
 

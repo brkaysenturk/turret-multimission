@@ -13,7 +13,6 @@ Kapsam (5 Kategori):
 
 import math
 import struct
-from pathlib import Path
 import cv2
 import numpy as np
 
@@ -28,7 +27,6 @@ from turret_dart.protocol import (
     ANGLE_SCALE,
     ANGLE_OFFSET_DEG,
     CMD_FORMAT,
-    TLM_FORMAT,
     STATE_TRACKING,
     STATE_LOCKED,
     STATE_FIRING,
@@ -101,16 +99,36 @@ def test_dart_config_ssot_and_protocol():
 
 
 def test_dart_comm_serialization_and_residue_reset():
+    from unittest.mock import patch
+
+    class FakeSerial:
+        def __init__(self, rx_chunks=None):
+            self.is_open = True
+            self.written = bytearray()
+            self.rx_chunks = list(rx_chunks or [])
+
+        @property
+        def in_waiting(self):
+            return len(self.rx_chunks[0]) if self.rx_chunks else 0
+
+        def read(self, n):
+            return self.rx_chunks.pop(0) if self.rx_chunks else b""
+
+        def write(self, data):
+            self.written.extend(data)
+            return len(data)
+
+        def close(self):
+            self.is_open = False
+
     comm = FCSCommunicator(port=None)
-    payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, 25, -15, 200, STATE_LOCKED)
-    pkt = payload + bytes([sum(payload) & 0xFF])
+    fake_ser = FakeSerial()
+    comm.ser = fake_ser
+    assert comm.send_command(2.5, -1.5, speed_pwm=200, state=STATE_LOCKED) is True
+    pkt = bytes(fake_ser.written)
     assert len(pkt) == CMD_FRAME_LEN
     assert (sum(pkt[:-1]) & 0xFF) == pkt[-1]
-
-    tlm_payload = bytes([STM_TO_PC_HEADER]) + struct.pack(TLM_FORMAT, 165, 90, 0, 0)
-    tlm_pkt = tlm_payload + bytes([sum(tlm_payload) & 0xFF])
-    assert len(tlm_pkt) == TLM_FRAME_LEN
-    assert (sum(tlm_pkt[:-1]) & 0xFF) == tlm_pkt[-1]
+    assert struct.unpack(CMD_FORMAT, pkt[:-1]) == (PC_TO_STM_HEADER, 25, -15, 200, STATE_LOCKED)
 
     comm._accum_pan = 0.07
     comm._accum_tilt = -0.06
@@ -119,14 +137,14 @@ def test_dart_comm_serialization_and_residue_reset():
     assert comm._accum_tilt == 0.0
     comm.close()
 
-    # Cift backend kamera tespiti ve 4 katmanli COM tarama sozlesmesi
+    # Cift backend kamera tespiti ve 4 katmanli COM tarama sozlesmesi (mocklu donanim)
     from turret_dart.camera_thread import CameraThread
-    assert hasattr(CameraThread, "_list_msmf_devices")
-    assert hasattr(CameraThread, "_list_dshow_devices")
-    msmf_idx, msmf_name = CameraThread.detect_camera(backend="msmf")
-    dshow_idx, dshow_name = CameraThread.detect_camera(backend="dshow")
-    assert isinstance(msmf_idx, int) and isinstance(msmf_name, str)
-    assert isinstance(dshow_idx, int) and isinstance(dshow_name, str)
+    with patch.object(CameraThread, "_list_msmf_devices", return_value=["USB Camera", "IR Camera", "Logitech C270"]), \
+         patch.object(CameraThread, "_list_dshow_devices", return_value=["HD Pro C270", "USB Camera"]):
+        msmf_idx, msmf_name = CameraThread.detect_camera(backend="msmf")
+        dshow_idx, dshow_name = CameraThread.detect_camera(backend="dshow")
+    assert (msmf_idx, msmf_name) == (2, "Logitech C270")
+    assert (dshow_idx, dshow_name) == (0, "HD Pro C270")
 
 
 # -----------------------------------------------------------------------------
@@ -170,6 +188,22 @@ def test_dartboard_scoring_and_cv_detector():
     assert abs(impact_aligned.impact_px[0] - (340 + 35)) <= 3
     assert abs(impact_aligned.impact_px[1] - (220 - 15)) <= 3
     assert impact_aligned.dx_m > 0.03 and impact_aligned.dy_m > 0.01
+
+    # Yukaridaki tahta (cy < h/2) icin pozitif err_tilt_deg konvansiyonu ve dinamik fx
+    assert res.err_tilt_deg > 0.0
+    assert CONFIG.camera.compute_fx(640) < CONFIG.camera.compute_fx(1280)
+
+    # Izole kirmizi kapak/daire esmerkezli tahta halkalari olmadan reddedilmeli
+    red_decoy = np.full((480, 640, 3), 210, dtype=np.uint8)
+    cv2.circle(red_decoy, (320, 240), 12, (20, 20, 235), -1)
+    assert det._detect_concentric_board_cv(red_decoy) is None
+
+    # 2B gri karelerle detect_impact cokmemeli
+    pre_g = cv2.cvtColor(pre, cv2.COLOR_BGR2GRAY)
+    post_g = pre_g.copy()
+    cv2.circle(post_g, (342, 218), 6, 245, -1)
+    impact_g = det.detect_impact(pre_g, post_g, res.bbox, bullseye_px=(340, 220), post_bullseye_px=(340, 220))
+    assert impact_g.hit_detected is True
 
 
 def test_dart_rl_tracker_inference():
@@ -230,24 +264,15 @@ def test_dart_rl_ballistics_and_gym_env():
 
 
 def test_webots_dart_3d_muzzle_ballistics_and_ccd():
-    webots_npz = Path(__file__).resolve().parents[1] / "turret_dart" / "rl" / "models" / "webots_dart_ballistic_policy.npz"
-    assert webots_npz.exists()
-    data = np.load(str(webots_npz))
-    w1, b1, w2, b2, w3, b3 = data["w1"], data["b1"], data["w2"], data["b2"], data["w3"], data["b3"]
+    webots_ai = RLBallistics(model_name="webots_dart_ballistic_policy.npz")
 
     b, g = 0.05, 9.81
     for dist_m in [1.30, 1.65, 2.30]:
         for delta_z_m in [-0.20, 0.0, 0.25]:
             target_z = 1.0451 + delta_z_m
-            obs = np.array([
-                np.clip((dist_m - 2.05) / 1.05, -1.0, 1.0),
-                np.clip(delta_z_m / 0.45, -1.0, 1.0),
-            ], dtype=np.float32)
-            h1 = np.tanh(np.dot(w1, obs) + b1)
-            h2 = np.tanh(np.dot(w2, h1) + b2)
-            act = np.clip(np.dot(w3, h2) + b3, -1.0, 1.0)
-            th_deg = float(11.5 + act[0] * 16.5)
-            v0 = float(8.0 + act[1] * 4.0)
+            lp = webots_ai.compute_launch_parameters(dist_m=dist_m, delta_z_m=delta_z_m)
+            th_deg = float(lp.tilt_offset_deg)
+            v0 = float(lp.speed_mps)
             th = math.radians(th_deg)
             r_spawn = 0.075 * math.cos(th) - 0.0256 * math.sin(th)
             sz = 1.0131 + 0.075 * math.sin(th) + 0.0256 * math.cos(th)
@@ -291,6 +316,15 @@ def test_dart_engagement_and_manager_lifecycle():
     assert s_fire.phase == "FIRING" and s_fire.just_fired is True
     assert eng.update(now=11.00, current_tilt=2.0).phase == "RECOVER"
     assert eng.update(now=11.40, current_tilt=1.0).is_finished is True
+
+    # Kapali-cevrim erisim bekleme testi
+    eng_cl = DartEngagement(spinup_time_s=0.50, settle_time_s=0.25, firing_pulse_s=0.08, recovery_time_s=0.50)
+    eng_cl.trigger(now=10.0, tilt_at_lock=1.0, fire_speed=10.0, fire_tilt=3.0, super_elevation=8.0)
+    assert eng_cl.update(now=10.60, current_tilt=2.0).phase == "SPINUP_ELEVATE"
+    assert eng_cl.update(now=10.80, current_tilt=8.0).phase == "SETTLE"
+    assert eng_cl.update(now=11.06, current_tilt=8.0).phase == "FIRING"
+    assert eng_cl.update(now=11.70, current_tilt=4.0).phase == "RECOVER"
+    assert eng_cl.update(now=11.75, current_tilt=1.0).is_finished is True
 
     det = DartDetector(model_path=None)
     mgr = DartManager(comm=None, detector=det)
@@ -377,6 +411,61 @@ def test_dart_hud_presenter_and_keymap():
     process_key_event(ord("z"), mgr, hud)
     assert mgr.wind_mps == 0.0
 
+    # Bloklamayan T tus giris akisi (Enter, Backspace, Esc, Space)
+    process_key_event(ord("t"), mgr, hud)
+    assert hud.target_input_active is True
+    for ch in ("t", "2", "9"):
+        assert process_key_event(ord(ch), mgr, hud) is False
+    assert process_key_event(8, mgr, hud) is False
+    assert process_key_event(ord("0"), mgr, hud) is False
+    assert process_key_event(13, mgr, hud) is False
+    assert hud.target_input_active is False
+    assert mgr.target_spec.label == "T20"
+
+    process_key_event(ord("t"), mgr, hud)
+    assert process_key_event(27, mgr, hud) is False
+    assert hud.target_input_active is False
+
+    process_key_event(ord("t"), mgr, hud)
+    assert process_key_event(32, mgr, hud) is False
+    assert hud.target_input_active is False
+    assert mgr.is_estop is True
+    process_key_event(32, mgr, hud)
+    assert mgr.is_estop is False
+
+
+def test_dart_estop_double_send_and_no_prespin_before_trigger():
+    """DartManager icin E-Stop 2-paket ve [Y] oncesi volan kilitleme dogrulamasi."""
+    class RecordingComm:
+        def __init__(self):
+            self.tilt_angle = 0.0
+            self.distance = 165.0
+            self.is_port_open = False
+            self.cmds = []
+
+        def send_command(self, d_pan, d_tilt, speed_pwm=0.0, state=STATE_TRACKING):
+            self.cmds.append((float(d_pan), float(d_tilt), float(speed_pwm), int(state)))
+
+    comm = RecordingComm()
+    det = DartDetector(model_path=None)
+    mgr = DartManager(comm=comm, detector=det)
+    pre_frame = _make_synthetic_dartboard(cx=320, cy=240, board_r=150)
+
+    for i in range(CONFIG.board.lock_threshold_frames):
+        mgr.step(pre_frame, dt=0.033, now=1.0 + i * 0.033)
+    assert mgr.is_locked is True
+    assert comm.cmds[-1][2] == 0.0
+    assert comm.cmds[-1][3] == STATE_TRACKING
+
+    assert mgr.trigger_throw(now=5.0) is True
+    mgr.step(pre_frame, dt=0.033, now=5.10)
+    assert comm.cmds[-1][2] > 0.0
+    assert comm.cmds[-1][3] == STATE_LOCKED
+
+    comm.cmds.clear()
+    assert mgr.toggle_estop() is True
+    assert [c[3] for c in comm.cmds] == [STATE_ESTOP, STATE_ESTOP]
+
 
 def test_dartboard_targets_and_2d_windage():
     # 1. Hedef puan/dilim ayristirma ve 20-dilim 2B puanlama
@@ -399,8 +488,14 @@ def test_dartboard_targets_and_2d_windage():
     aim_px = target_offset_to_pixel((100, 100, 300, 300), (200, 200), t20.dx_m, t20.dz_m)
     assert aim_px[0] == 200 and aim_px[1] < 170
 
-    # 2. 2B ruzgar + yukseklik geri beslemesi (saga saptiysa pan trim negatif olmali)
+    # 2. 2B etkin yan ruzgar ILC + telemetri ruzgar ileri beslemesi (mesafeye gore olcekli)
     b = RLBallistics()
-    b.record_shot_feedback(vertical_err_m=0.04, dist_m=1.65, horizontal_err_m=0.06)
+    b.record_shot_feedback(vertical_err_m=0.04, dist_m=1.65, horizontal_err_m=0.06, speed_mps=10.0)
     assert b.feedback_tilt_trim_deg < 0.0
+    assert b.effective_wind_mps > 0.0
     assert b.feedback_pan_trim_deg < 0.0
+    trim_near = b.compute_pan_trim_deg(1.50, speed_mps=10.0)
+    trim_far = b.compute_pan_trim_deg(3.00, speed_mps=10.0)
+    assert abs(trim_far) > abs(trim_near)
+    trim_with_ext_wind = b.compute_pan_trim_deg(2.00, speed_mps=10.0, external_wind_mps=1.5)
+    assert trim_with_ext_wind < b.compute_pan_trim_deg(2.00, speed_mps=10.0, external_wind_mps=0.0)

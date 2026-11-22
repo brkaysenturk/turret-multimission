@@ -103,7 +103,10 @@ def main():
 
     hud.log_event("[SYS] WEBOTS TURRET FCS DIGITAL TWIN ONLINE", color=(0, 255, 128))
     hud.log_event("[CAM] C270 VIRTUAL OPTICS (1280x720, FOV: 48.8 deg)", color=(0, 255, 128))
-    hud.log_event("[CTRL] P + RL READY (Ki=0, Kd=0)", color=(0, 215, 255))
+    hud.log_event(
+        f"[CTRL] P + RL READY (DOB: {'ON' if fcs.dob.enabled else 'OFF'}, [O] Toggle)",
+        color=(0, 215, 255),
+    )
 
     quit_requested = False
     try:
@@ -255,6 +258,7 @@ def main():
                     strength=strength,
                     is_estop=is_estop,
                     hit_feedback=ballistic_hud_data,
+                    show_dob_toggle=True,
                 )
 
                 cv2.imshow(WINDOW_NAME, frame)
@@ -273,6 +277,7 @@ def main():
                     now=sim_t,
                     is_range_valid=(fcs.range_valid and fcs.range_stable),
                     log_event_cb=hud.log_event,
+                    allow_dob_toggle=True,
                 )
                 if should_exit:
                     hud.log_event("[SYS] WEBOTS SESSION TERMINATED", color=(180, 180, 180))

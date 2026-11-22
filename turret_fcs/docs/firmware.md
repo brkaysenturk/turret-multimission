@@ -20,10 +20,9 @@ Bu doküman; Turret FCS projesinin gömülü denetleyici katmanı olan **STM32F4
 | :--- | :--- | :--- | :--- |
 | **Pan Servo Sinyali** | `PB4` (TIM3_CH1) | MG996R / DS3218 | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 15.0° - 165.0° (±75° hareket alanı) |
 | **Tilt Servo Sinyali** | `PB5` (TIM3_CH2) | MG996R / DS3218 | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 65.0° - 115.0° (±25° hareket alanı) |
-| **Volan Sürücü (MOSFET)** | `PB0` (GPIO Output) | IRLZ44N N-MOSFET | Çift FF-180 motor açma/kapama kontrolü (LOCKED/FIRING durumunda pre-spin aktif) |
+| **Volan Sürücü (TB6612FNG)** | `PA9` (TIM1_CH2), `PB0` / `PA8` | TB6612FNG + Çift FF-180 | 20 kHz PWM hız kontrolü (`speed_pwm` 0..255) ve yön/fren kontrolü (LOCKED/FIRING durumunda aktif) |
 | **Solenoid Tetikleme** | `PB1` (GPIO Output) | JF-0530B İtici | Optokuplör yalıtımlı solenoid darbe çıkışı (yazılımsal 80 ms itme + 150 ms geri çekilme) |
 | **TF-Luna LiDAR RX** | `PA10` (USART1_RX) | Benewake TF-Luna | 100 Hz ToF mesafe telemetrisi alımı (115200 Baud UART) |
-| **TF-Luna LiDAR TX** | `PA9` (USART1_TX) | Benewake TF-Luna | LiDAR konfigürasyon ve sorgulama hattı |
 | **PC İletişim TX** | `PA2` (USART2_TX) | ST-Link VCP | PC'ye 10-baytlık durum ve LiDAR telemetrisi iletimi (`0x55` header) |
 | **PC İletişim RX** | `PA3` (USART2_RX) | ST-Link VCP | PC'den 8-baytlık ikili komut paketi alımı (`0xAA` header + Pan + Tilt + Speed + State + CS) |
 | **Kullanıcı Butonu (B1)** | `PC13` (GPIO Input) | Mavi Buton (B1) | Mandallı yazılım E-stop: ilk basışta volan/solenoid kesilir ve servolar merkeze iner; ikinci basışta mandal çözülür. Dahili pull-up + 250 ms debounce |
@@ -35,7 +34,7 @@ Bu doküman; Turret FCS projesinin gömülü denetleyici katmanı olan **STM32F4
 
 1. **Projeyi İçe Aktarma (Import):**
    - STM32CubeIDE'yi açın: `File -> Import... -> General -> Existing Projects into Workspace`.
-   - `Root Directory` olarak `turret_fcs/stm32/turret_fcs/` dizinini seçin ve `Finish` butonuna tıklayın.
+   - `Root Directory` olarak `turret_fcs/stm32/` dizinini seçin ve `Finish` butonuna tıklayın.
 
 2. **CubeMX Yapılandırması (.ioc):**
    - `turret_fcs.ioc` dosyası mikrodenetleyicinin saat frekansını (84 MHz PLL), zamanlayıcıları ve UART çevre birimlerini barındırır.
@@ -77,13 +76,13 @@ Bu doküman; Turret FCS projesinin gömülü denetleyici katmanı olan **STM32F4
    - İkinci basış: mandal çözülür, PC kontrolü yeniden devreye girer.
    - NVIC etkinleştirmesi ve `EXTI15_10_IRQHandler` USER CODE bloklarında tutulur; CubeMX yeniden üretiminde silinmez.
 
-5. **Fiziksel Ateşleme İzolasyonu (Etik Güvenlik):**
-   - Test ve simülasyon ortamında istenmeyen atışları engellemek için `turret_fcs/stm32/turret_fcs/Core/Src/main.c` içinde:
+5. **Fiziksel Ateşleme Yetkilendirme Makrosu (`ENABLE_PHYSICAL_FIRE`):**
+   - Üretim ve saha atışları için `turret_fcs/stm32/Core/Src/main.c` içinde `#define ENABLE_PHYSICAL_FIRE 1` olarak tanımlıdır:
 
      ```c
      #ifndef ENABLE_PHYSICAL_FIRE
-     #define ENABLE_PHYSICAL_FIRE 0
+     #define ENABLE_PHYSICAL_FIRE 1
      #endif
      ```
 
-   - Bu makro `0` olduğu sürece solenoid fiziksel olarak asla enerjilenmez; yalnızca simülasyon ve yazılımsal durum güncellenir.
+   - Masaüstü kuru testlerde (dry-run) solenoidin fiziksel olarak enerjilenmesini yazılımsal olarak izole etmek için bu makro `0` yapılarak derlenebilir.

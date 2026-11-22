@@ -158,6 +158,14 @@ def test_kalman_outlier_gating_and_reacquire():
     assert px == pytest.approx(moving_start + new_speed * dt * 2, abs=2.0)
     assert vx < -100.0
 
+    # 7. Dusuk FPS (8 FPS -> dt=0.125 s) altinda 3 kare tutarli aday pencere asimina takilmadan kabul edilmeli
+    kf_low = KalmanFilter()
+    _constant(kf_low, 0.0, 15, dt=0.125)
+    for _ in range(1, 4):
+        kf_low.update((980.0, 360.0), dt=0.125)
+    assert kf_low.measurement_status == "reacquired"
+    assert float(kf_low.x[0, 0]) == pytest.approx(980.0, abs=1.0)
+
 
 
 def test_kalman_cwna_substep_and_ego_variance_nis_gate():

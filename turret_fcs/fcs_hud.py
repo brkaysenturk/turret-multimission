@@ -394,7 +394,7 @@ class TurretHUD:
 
         cv2.putText(frame, banner_text, (banner_x, 26), self.font, 0.56, banner_color, 2, cv2.LINE_AA)
 
-    def draw_footer(self, frame, is_locked=False, firing=False):
+    def draw_footer(self, frame, is_locked=False, firing=False, show_dob_toggle=False):
         """
         Alt operator kontrol lejandi.
         Atis protokolunde gizlenir; atis izni aninda kilit onay tuslarini gosterir.
@@ -407,6 +407,8 @@ class TurretHUD:
 
         if is_locked:
             footer_text = "[Y] Authorize Fire  |  [N] Abort Lock  |  [SPACE] E-Stop"
+        elif show_dob_toggle:
+            footer_text = "[M] Mode (P/RL)  |  [O] DOB (P)  |  [P] Patrol  |  [SPACE] E-Stop  |  [Y] Fire  |  [Q] Quit"
         else:
             footer_text = "[M] Mode (P/RL)  |  [P] Patrol  |  [SPACE] E-Stop  |  [Y] Fire  |  [Q] Quit"
 

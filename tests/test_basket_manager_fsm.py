@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from turret_basket.config import CONFIG
-from turret_basket.protocol import STATE_TRACKING, STATE_LOCKED, STATE_FIRING
+from turret_basket.protocol import STATE_TRACKING, STATE_LOCKED, STATE_FIRING, STATE_ESTOP
 from turret_basket.engagement import BasketEngagement
 from turret_basket.basket_manager import BasketManager, BasketStatus
 from turret_basket.yolo.cup_detector import CupDetector, CupDetection
@@ -42,20 +42,20 @@ def test_basket_engagement_fsm():
     assert step.step_tilt > 0.0
 
     # 4. Settle / Mekanik Oturma Asamasi (t = 10.60s)
-    step = eng.update(now=10.60, current_tilt=21.0)
+    step = eng.update(now=10.60, current_tilt=21.8)
     assert step.is_active is True
     assert step.phase == "SETTLE"
     assert step.cmd_state == STATE_LOCKED
 
     # 5. Solenoid Darbe Asamasi (t = 10.78s)
-    step = eng.update(now=10.78, current_tilt=21.0)
+    step = eng.update(now=10.78, current_tilt=21.8)
     assert step.is_active is True
     assert step.phase == "FIRING"
     assert step.cmd_state == STATE_FIRING
     assert step.just_fired is True
 
     # Ayni asama icinde ikinci cagri (just_fired artik False olmali)
-    step2 = eng.update(now=10.80, current_tilt=21.0)
+    step2 = eng.update(now=10.80, current_tilt=21.8)
     assert step2.just_fired is False
 
     # 6. Toparlama Asamasi (t = 11.00s)
@@ -76,6 +76,15 @@ def test_basket_engagement_fsm():
     eng.abort()
     assert eng.is_active is False
 
+    # 9. Kapali-cevrim erisim bekleme testi: taret hedef aciya varmadan ateslenmemeli
+    eng_cl = BasketEngagement(spinup_time_s=0.50, settle_time_s=0.25, firing_pulse_s=0.08, recovery_time_s=0.50)
+    eng_cl.trigger(now=10.0, tilt_at_lock=5.0, fire_speed=4.5, fire_tilt=21.0, super_elevation=22.0)
+    assert eng_cl.update(now=10.60, current_tilt=15.0).phase == "SPINUP_ELEVATE"
+    assert eng_cl.update(now=10.90, current_tilt=22.0).phase == "SETTLE"
+    assert eng_cl.update(now=11.16, current_tilt=22.0).phase == "FIRING"
+    assert eng_cl.update(now=11.80, current_tilt=12.0).phase == "RECOVER"
+    assert eng_cl.update(now=11.85, current_tilt=5.0).is_finished is True
+
 
 def test_basket_manager_lifecycle():
     """BasketManager orkestratorunun cevrim adimini, E-Stop ve delta_z geometrisini dogrular."""
@@ -93,13 +102,39 @@ def test_basket_manager_lifecycle():
     assert manager.toggle_estop() is False
     assert manager.is_estop is False
 
-    # delta_z ve egik mesafe (slant range -> sin/cos) geometrik dogrulamasi (CAD v10: 0.0570 m)
-    manager.dist_m = 2.0
+    # delta_z ve egik mesafe (slant range -> sin/cos) geometrisinin gercek BasketManager.step cagrisiyla dogrulanmasi
+    from unittest.mock import patch
+
+    class MockCommTilt:
+        tilt_angle = -15.0
+        distance = 200.0
+
+        def send_command(self, *args, **kwargs):
+            pass
+
+    tilt_mgr = BasketManager(comm=MockCommTilt())
+    tilt_mgr.detector.detect = lambda f, *args, **kwargs: CupDetection(
+        detected=True, bbox=(300, 220, 340, 260), center_px=(320, 240), confidence=0.9, err_pan_deg=0.0, err_tilt_deg=0.0
+    )
+    tilt_mgr.last_valid_dist_m = 2.0
+    tilt_mgr.dist_m = 2.0
+    captured = {}
+
+    orig_launch = tilt_mgr.ballistics.compute_launch_parameters
+
+    def _spy_launch(dist_m, delta_z_m=0.0, **kwargs):
+        captured["horiz_dist_m"] = dist_m
+        captured["delta_z_m"] = delta_z_m
+        return orig_launch(dist_m, delta_z_m=delta_z_m)
+
+    with patch.object(tilt_mgr.ballistics, "compute_launch_parameters", side_effect=_spy_launch):
+        tilt_mgr.step(dummy_frame, dt=0.033, now=1.2)
+
     tilt_rad = math.radians(-15.0)
-    horiz_dist = manager.dist_m * math.cos(tilt_rad)
-    delta_z_m = manager.dist_m * math.sin(tilt_rad) - CONFIG.ballistics.camera_to_muzzle_z_m
-    assert math.isclose(horiz_dist, 2.0 * math.cos(tilt_rad), abs_tol=1e-5)
-    assert math.isclose(delta_z_m, 2.0 * math.sin(tilt_rad) - 0.0570, abs_tol=1e-5)
+    expected_horiz = 2.1 * math.cos(tilt_rad)  # lidar 200cm + cup_center_offset_m (0.10m) = 2.10m
+    expected_dz = 2.1 * math.sin(tilt_rad) - CONFIG.ballistics.camera_to_muzzle_z_m * math.cos(tilt_rad)
+    assert math.isclose(captured["horiz_dist_m"], expected_horiz, abs_tol=1e-4)
+    assert math.isclose(captured["delta_z_m"], expected_dz, abs_tol=1e-4)
 
 
 def test_basket_manager_range_latch_on_lock():
@@ -210,4 +245,96 @@ def test_basket_manager_real_system_improvements():
     mgr.reset()
     assert det.smooth_box is None
     assert mgr.target_lost_counter == 0
+
+
+def test_basket_estop_double_send_and_no_prespin_before_trigger():
+    """E-Stop'un 2 paket gonderdigini ve [Y] oncesi kilitliyken volanin calismadigini dogrular."""
+    class RecordingComm:
+        def __init__(self):
+            self.tilt_angle = 0.0
+            self.distance = 160.0
+            self.is_port_open = False
+            self.cmds = []
+
+        def send_command(self, d_pan, d_tilt, speed_pwm=0.0, state=STATE_TRACKING):
+            self.cmds.append((float(d_pan), float(d_tilt), float(speed_pwm), int(state)))
+
+    class LockedDetector(CupDetector):
+        def __init__(self):
+            super().__init__(model_path=None)
+
+        def detect(self, frame, tilt_deg=0.0):
+            return CupDetection(
+                detected=True,
+                bbox=(300, 220, 340, 260),
+                center_px=(320, 240),
+                confidence=0.95,
+                err_pan_deg=0.1,
+                err_tilt_deg=0.1,
+            )
+
+    comm = RecordingComm()
+    mgr = BasketManager(comm=comm, detector=LockedDetector())
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+
+    # Kilitlenme [Y] oncesinde volani baslatmamali (STATE_TRACKING, speed_pwm=0)
+    for i in range(mgr.MAX_LOCK_FRAMES):
+        mgr.step(frame, dt=0.033, now=1.0 + i * 0.033)
+    assert mgr.is_locked is True
+    assert comm.cmds[-1][2] == 0.0
+    assert comm.cmds[-1][3] == STATE_TRACKING
+
+    # [Y] sonrasinda SPINUP_ELEVATE fazinda STATE_LOCKED ve pozitif speed_pwm gonderilmeli
+    assert mgr.trigger_throw(now=5.0) is True
+    mgr.step(frame, dt=0.033, now=5.10)
+    assert comm.cmds[-1][2] > 0.0
+    assert comm.cmds[-1][3] == STATE_LOCKED
+
+    # E-Stop aninda ust uste 2 paket STATE_ESTOP gonderilmeli
+    comm.cmds.clear()
+    assert mgr.toggle_estop() is True
+    assert [c[3] for c in comm.cmds] == [STATE_ESTOP, STATE_ESTOP]
+
+
+def test_basket_lidar_pan_gate_and_median():
+    """Pan >= 3.0 deg iken arka plan LiDAR sicramasini reddedip merkezde 3-kare medyan aldigini dogrular."""
+    class MockComm:
+        def __init__(self):
+            self.tilt_angle = 0.0
+            self.distance = 140.0
+
+        def send_command(self, d_pan, d_tilt, speed_pwm=0.0, state=STATE_TRACKING):
+            pass
+
+    class MutableDetector(CupDetector):
+        def __init__(self):
+            super().__init__(model_path=None)
+            self.err_pan = 0.2
+
+        def detect(self, frame, tilt_deg=0.0):
+            return CupDetection(
+                detected=True,
+                bbox=(300, 220, 340, 260),
+                center_px=(320, 240),
+                confidence=0.90,
+                err_pan_deg=self.err_pan,
+                err_tilt_deg=0.0,
+            )
+
+    comm = MockComm()
+    det = MutableDetector()
+    mgr = BasketManager(comm=comm, detector=det)
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+
+    # Merkezde 3 okuma: [1.50, 2.90, 1.52] -> medyan 1.52 (arka plan piki reddedilmeli)
+    for raw_cm in (140.0, 280.0, 142.0):
+        comm.distance = raw_cm
+        mgr.step(frame, dt=0.033, now=1.0)
+    assert math.isclose(mgr.dist_m, 1.52, abs_tol=1e-4)
+
+    # Hedef namludan 5.0 deg uzaktayken arka plan duvar (3.20 m) kapidan gecmemeli
+    det.err_pan = 5.0
+    comm.distance = 310.0
+    mgr.step(frame, dt=0.033, now=1.1)
+    assert math.isclose(mgr.dist_m, 1.52, abs_tol=1e-4)
 

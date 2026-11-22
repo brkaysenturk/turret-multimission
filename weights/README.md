@@ -14,4 +14,4 @@ Git reposunun çalışma ağacı boyutunu küçük tutmak için büyük ikili `.
    ```bash
    python -m turret_fcs.weights
    ```
-3. **Manuel İndirme:** [GitHub Releases](https://github.com/brkaysenturk/turret-fcs/releases) sayfasındaki en son sürümden `best.pt` ve `yolov8n.pt` dosyalarını indirip bu `weights/` dizinine yerleştirebilirsiniz.
+3. **Manuel İndirme:** [GitHub Releases](https://github.com/brkaysenturk/turret-multimission/releases) sayfasındaki en son sürümden `best.pt` ve `yolov8n.pt` dosyalarını indirip bu `weights/` dizinine yerleştirebilirsiniz.

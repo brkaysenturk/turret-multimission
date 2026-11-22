@@ -97,40 +97,79 @@ def test_basket_protocol_constants():
 
 
 def test_basket_comm_packet_serialization_and_checksum():
-    """STM32 ile 100 Hz ikili haberlesme paket formatini, checksum ve artik sifirlamayi dogrular."""
+    """STM32 ile gercek FCSCommunicator uzerinden TX paketleme, artik birikimi ve split RX cozumlemeyi dogrular."""
+    import threading
+    import time
+
+    class FakeSerial:
+        def __init__(self, rx_chunks=None):
+            self.is_open = True
+            self.written = bytearray()
+            self.rx_chunks = list(rx_chunks or [])
+
+        @property
+        def in_waiting(self):
+            return len(self.rx_chunks[0]) if self.rx_chunks else 0
+
+        def read(self, n):
+            if not self.rx_chunks:
+                return b""
+            chunk = self.rx_chunks.pop(0)
+            return chunk
+
+        def write(self, data):
+            self.written.extend(data)
+            return len(data)
+
+        def close(self):
+            self.is_open = False
+
     comm = FCSCommunicator(port=None)
+    fake_ser = FakeSerial()
+    comm.ser = fake_ser
 
-    # 1. 8 Baytlik Komut paketi olusturma (0xAA + 2B pan + 2B tilt + 1B speed + 1B state + 1B csum)
-    pan_ticks = 25   # 2.5 derece
-    tilt_ticks = -15  # -1.5 derece
-    speed_pwm = 190   # TB6612FNG PWM devri
-    payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, pan_ticks, tilt_ticks, speed_pwm, STATE_LOCKED)
-    csum = sum(payload) & 0xFF
-    pkt = payload + bytes([csum])
+    # 1. Gercek send_command uzerinden 8 bayt TX paketleme ve checksum dogrulamasi
+    assert comm.send_command(2.5, -1.5, speed_pwm=190, state=STATE_LOCKED) is True
+    assert len(fake_ser.written) == CMD_FRAME_LEN
+    pkt = bytes(fake_ser.written)
+    hdr, p_ticks, t_ticks, spd_b, st_b = struct.unpack(CMD_FORMAT, pkt[:-1])
+    assert hdr == PC_TO_STM_HEADER
+    assert p_ticks == 25 and t_ticks == -15
+    assert spd_b == 190 and st_b == STATE_LOCKED
+    assert (sum(pkt[:-1]) & 0xFF) == pkt[-1]
 
-    assert len(pkt) == CMD_FRAME_LEN
-    assert pkt[0] == PC_TO_STM_HEADER
-    assert pkt[5] == speed_pwm
-    assert pkt[6] == STATE_LOCKED
-    assert (sum(pkt[:7]) & 0xFF) == pkt[7]
+    # 2. Kuantalama artik biriktirici: 0.04 + 0.04 = 0.08 -> 1 tick (0.1 deg), sifirda temizlenir
+    fake_ser.written.clear()
+    comm.send_command(0.04, 0.0, state=STATE_TRACKING)
+    _, p1, _, _, _ = struct.unpack(CMD_FORMAT, bytes(fake_ser.written[:-1]))
+    assert p1 == 0
+    fake_ser.written.clear()
+    comm.send_command(0.04, 0.0, state=STATE_TRACKING)
+    _, p2, _, _, _ = struct.unpack(CMD_FORMAT, bytes(fake_ser.written[:-1]))
+    assert p2 == 1
 
-    # 2. 10 Baytlik Telemetri cozme (0x55 + dist + strength + pan + tilt + csum)
-    tlm_payload = struct.pack(TLM_FORMAT, 180, 80, 0, 0)
-    tlm_payload = bytes([STM_TO_PC_HEADER]) + tlm_payload
-    tlm_csum = sum(tlm_payload) & 0xFF
-    tlm_packet = tlm_payload + bytes([tlm_csum])
-
-    assert len(tlm_packet) == TLM_FRAME_LEN
-    comm._rx_buffer = bytearray(tlm_packet)
-    frame = comm._rx_buffer[:TLM_FRAME_LEN]
-    actual_cs = frame[-1]
-    expected_cs = sum(frame[:-1]) & 0xFF
-    assert actual_cs == expected_cs
-
-    # 3. Sifir komutta kuantalama artik biriktiricisinin (residue accumulator) temizlenmesi
-    comm._accum_pan = 0.08
-    comm._accum_tilt = 0.08
     comm.send_command(0.0, 0.0)
     assert comm._accum_pan == 0.0
     assert comm._accum_tilt == 0.0
+
+    # 3. Parcali (split) + basinda gurultulu 10 baytlik telemetri cercevesini _rx_worker ile ayiklama
+    tlm_payload = bytes([STM_TO_PC_HEADER]) + struct.pack(TLM_FORMAT, 180, 80, 950, 850)
+    tlm_packet = tlm_payload + bytes([sum(tlm_payload) & 0xFF])
+    bad_cs_packet = tlm_payload + bytes([(tlm_packet[-1] + 1) & 0xFF])
+    fake_ser.rx_chunks = [b"\xFF\x00" + bad_cs_packet[:4], bad_cs_packet[4:] + tlm_packet[:5], tlm_packet[5:]]
+
+    comm.running = True
+    t = threading.Thread(target=comm._rx_worker, daemon=True)
+    t.start()
+    deadline = time.monotonic() + 1.0
+    while fake_ser.rx_chunks and time.monotonic() < deadline:
+        time.sleep(0.01)
+    time.sleep(0.05)
+    comm.close()
+    t.join(timeout=1.0)
+
+    assert comm.distance == 180
+    assert comm.strength == 80
+    assert abs(comm.pan_angle - 5.0) < 1e-3
+    assert abs(comm.tilt_angle - (-5.0)) < 1e-3
 

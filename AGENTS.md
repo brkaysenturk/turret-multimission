@@ -13,7 +13,7 @@
 - **DOKÜMANTASYONA VE COMMITLERE ANLIK KONUŞMA SAYILARI YAZILMAYACAK:**
 - **GIT COMMIT DİLİ VE FORMATI (STRICT ENGLISH):**
   Tüm Git commit mesajları istisnasız İNGİLİZCE ve Conventional Commits formatında (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`, vb.) yazılacaktır. Asla Türkçe commit mesajı atılmayacaktır.
-- **DOSYA BAĞLANTILARI:** Kod içindeki dosya ve sınıflara her zaman GitHub markdown link formatında (`[dosya_adi](file:///...)`) referans verilecektir.
+- **DOSYA BAĞLANTILARI:** Kod içindeki dosya ve sınıflara her zaman GitHub markdown link formatında (`[README.md](file:///c:/YTU/turret-multimission/README.md)`) referans verilecektir.
 
 ---
 
@@ -25,7 +25,7 @@
 - **Geliştirilenler:**
   - C++ tabanlı yüksek FPS HSV renk uzayı filtreleme ve morfolojik hedef yakalama hattı (`hsv/`).
   - Daha sonra askeri sınıfta genel nesne tespiti için **YOLOv8n derin öğrenme modeli** ve çoklu hedef takibi için **ByteTrack (kalıcı kilit kimliği / lock persistence)** mimarisine geçildi.
-  - Video akışında donma ve USB tampon yığılmasını engellemek için `threading` tabanlı sıfır gecikmeli kamera sürücüsü ([camera_thread.py](file:///c:/YTU/turret-fcs/turret_fcs/camera_thread.py)) yazıldı.
+  - Video akışında donma ve USB tampon yığılmasını engellemek için `threading` tabanlı sıfır gecikmeli kamera sürücüsü ([camera_thread.py](file:///c:/YTU/turret-multimission/turret_fcs/camera_thread.py)) yazıldı.
 
 ### FAZ 2: Sensör Füzyonu ve TF-Luna ToF LiDAR Entegrasyonu
 
@@ -38,7 +38,7 @@
 
 - **Problem:** PC tarafı kilitlendiğinde ya da seri iletişim koptuğunda servoların ve fırlatıcıların kontrolden çıkma riski vardı.
 - **Geliştirilenler:**
-  - STM32F401RE Nucleo üzerinde 100 Hz ikili (binary) haberleşme paketi ve ters kayan pencereli (sliding window) ayrıştırıcı geliştirildi ([fcs_comm.py](file:///c:/YTU/turret-fcs/turret_fcs/fcs_comm.py)).
+  - STM32F401RE Nucleo üzerinde 100 Hz ikili (binary) haberleşme paketi ve ters kayan pencereli (sliding window) ayrıştırıcı geliştirildi ([fcs_comm.py](file:///c:/YTU/turret-multimission/turret_fcs/fcs_comm.py)).
   - **300 ms Heartbeat Watchdog:** PC 300 ms boyunca yeni komut göndermezse STM32 acil duruma geçer ve `Launcher_EmergencyStop()` ile volan motorlarını ve solenoidi anında keser.
   - **Mandallı E-Stop (Space Tuşu):** Operatör acil frene bastığında taret donanımsal mekanik merkezine (90°, 90°) kilitlenir.
   - **80 ms Kenar Tetiklemeli Solenoid Darbe Protokolü:** Çift dart atılmasını ve solenoid bobininin aşırı ısınıp yanmasını önleyen donanımsal darbe sınırlaması protokolü tasarlandı (firmware ve config ile uyumlu; masaüstü ve güvenlik testlerinde fiziksel ateşleme yolu yazılımsal/donanımsal olarak izole edilmektedir).
@@ -120,7 +120,7 @@
   | Zigzag (5) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
   | Step/hold (4) | ⚠️ | – | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
-  - **Metodolojik Not (Tez ve Karşılaştırma):** Bu tarama tablosu, önceki kazanç planlaması (`far_gain = 1.6`) ve eski ivme sınırı (120/80 derece/s^2) koşullarında ölçülmüştür. FAZ 14 ile birlikte kazanç planlaması tamamen kaldırılmış ve ivme sınırları fiziksel servo kabiliyetine (pan 400.0, tilt 267.0 derece/s^2) güncellenmiştir. Tez çalışmasında güncel doğrusal Tip-1 P mimarisi sınırları kullanılacaksa [p_profile_sweep.py](file:///c:/YTU/turret-fcs/turret_fcs/analysis/controllers/p/p_profile_sweep.py) yeni parametrelerle yeniden koşulabilir.
+  - **Metodolojik Not (Tez ve Karşılaştırma):** Bu tarama tablosu, önceki kazanç planlaması (`far_gain = 1.6`) ve eski ivme sınırı (120/80 derece/s^2) koşullarında ölçülmüştür. FAZ 14 ile birlikte kazanç planlaması tamamen kaldırılmış ve ivme sınırları fiziksel servo kabiliyetine (pan 400.0, tilt 267.0 derece/s^2) güncellenmiştir. Tez çalışmasında güncel doğrusal Tip-1 P mimarisi sınırları kullanılacaksa [p_profile_sweep.py](file:///c:/YTU/turret-multimission/turret_fcs/analysis/controllers/p/p_profile_sweep.py) yeni parametrelerle yeniden koşulabilir.
   - Kararlılık ölçütü: komut yön değiştirme oranı ve doyum (komut adımının 1.35 dereceyi aşma yüzdesi). Limit cycle'da yön değiştirme %8'e, doyum %50'ye çıkıyor; kararlı koşularda %0.8-1.9.
   - Standart sinüste sınır 0.35-0.39 arasında. Zigzag'de 0.27 hâlâ %89.6 kilit, 0.30 sınır, 0.34 çöküş. Step/hold'da 0.20 bile %25 doyumda, 0.30'da kilit %0.
   - **Tek bir evrensel Kp yok.** Taban 0.22/0.11; `webots_tuning.py` profil bazlı tavan uygular (standart/figure-8 0.32, zigzag 0.27, hızlı sinüs 0.25, step/hold 0.15).
@@ -274,32 +274,32 @@
 
 ## 4. Temel Kod Dosyaları ve İşlev Haritası
 
-- [config.py](file:///c:/YTU/turret-fcs/turret_fcs/config.py): SSOT (Single Source of Truth) merkezi konfigürasyon; optik, aktüatör, kontrolcü ve yol parametreleri.
-- [main.py](file:///c:/YTU/turret-fcs/turret_fcs/main.py): Ana atış kontrol döngüsü, OpenCV video işleme, klavye kontrolleri.
-- [telemetry.py](file:///c:/YTU/turret-fcs/turret_fcs/telemetry.py): v2 Telemetri kaydedicisi (35 kolon, hedef kutu boyutu, angajman evresi ve LiDAR ToF menzil kapılama dahil, gerçek kamera hatası ve kalıcı dosya tanıtıcılı I/O), oturum özeti (`.meta.json`) ve taktiksel olay günlüğü (`_events.csv`).
-- [fcs_manager.py](file:///c:/YTU/turret-fcs/turret_fcs/fcs_manager.py): Durum makinesi (Arama, Tespit, Takip, Kilit, Ateşleme), balistik motoru, A/B mod yönetimi (`P` vs `RL`), menzil kapılama, 1. derece aktüatör gözlemcili ego-hareket telafisi (`tau = 0.0300 s`, geri Euler ayrıklaştırması, ego için komut modeli), hedef kaybında kontrolcü komut belleği temizleme (`on_target_lost`).
-- [p_controller.py](file:///c:/YTU/turret-fcs/turret_fcs/p_controller.py): Üretim P; tek EMA (`alpha_filter = 0.9306`), saf oransal (`Kp_pan=0.1953, Kp_tilt=0.1544`, `Kv_pan=5.859 s^-1`), pan 353.1 / tilt 213.6 derece/s^2 komut ivme sınırı (`a * dt^2`), hedef kaybında komut sıfırlaması (`on_target_lost`), FF/Ki/Kd yok.
-- [kalman_filter.py](file:///c:/YTU/turret-fcs/turret_fcs/kalman_filter.py): Hedef durum kestirimi ve ego-hareket modeli; CV Kalman filtresi, `ServoMotionEstimator` (aktüatör gecikmesi/backlash) ve `rotated_pixel_shift` (3B pinhole kamera dönme geometrisi) birleşik yapısı.
-- [rl_controller.py](file:///c:/YTU/turret-fcs/turret_fcs/rl_controller.py): Üretim RL; saf PPO, 11-64-64-2 NumPy MLP çıkarımı (SB3/torch bağımsız), ölçülen bbox gözlemi, çalışma zamanında kapalı çevrim osilasyonunu önlemek için sıfırlanmış hız gözlemi (hata türevi ve eylem geçmişi ile stabil takip), pan 0.85° / tilt 0.95° açısal yumuşak ölü bölge (`soft_deadband_enabled` anahtarlı), 353.1/213.6 derece/s^2 komut ivme sınırı ve yön değişim sönümlemesi; P harmanı yok. Tüm eşikler `CONFIG.rl` / `CONFIG.control` içinden gelir.
-- [export_rl_policy.py](file:///c:/YTU/turret-fcs/turret_fcs/analysis/controllers/rl/export_rl_policy.py): PPO zip modelini SB3'ten bağımsız `turret_ppo_v14_policy.npz` artifact'ine aktarır ve ileri geçişi doğrular.
-- [rl_diagnose.py](file:///c:/YTU/turret-fcs/turret_fcs/analysis/controllers/rl/rl_diagnose.py): Aynı tohumlarda üretim RL yolu (sıfır hız gözlemi) ile ham politikayı karşılaştıran teşhis aracı.
-- [p_profile_sweep.py](file:///c:/YTU/turret-fcs/turret_fcs/analysis/controllers/p/p_profile_sweep.py): 6 profil x 8 kazanç Webots taraması ve limit-cycle sınıflandırması.
-- [fcs_hud.py](file:///c:/YTU/turret-fcs/turret_fcs/fcs_hud.py): Askeri standartta dinamik taktiksel HUD arayüzü ve renk disiplini (Yeşil, Mavi, Kırmızı).
-- [lock_manager.py](file:///c:/YTU/turret-fcs/turret_fcs/lock_manager.py): Dinamik kilit toleransı ve kademeli Gauss vuruş olasılığı (`hit_probability`).
-- [fcs_comm.py](file:///c:/YTU/turret-fcs/turret_fcs/fcs_comm.py): STM32 ile 115200 Baud ikili (binary) UART paketi alışverişi, 0.1° altı kuantalama biriktiricisi.
-- [camera_thread.py](file:///c:/YTU/turret-fcs/turret_fcs/camera_thread.py): Watchdog korumalı, sıfır gecikmeli kamera iş parçacığı.
-- [patrol_generator.py](file:///c:/YTU/turret-fcs/turret_fcs/patrol_generator.py): Lissajous eğrisi parametrik hava sahası tarama devriyesi.
-- [turret_env.py](file:///c:/YTU/turret-fcs/turret_fcs/rl/turret_env.py): 11 boyutlu simülasyon ortamı; 1.20 derece backlash, 1.50 derece/kare adım, progress ödülü, gecikmeli sensör kuyruğu (7D) + taze eylem geçmişi (4D).
-- [train_rl.py](file:///c:/YTU/turret-fcs/turret_fcs/rl/train_rl.py): 250k adımlık saf PPO eğitim motoru; `turret_ppo_v14.zip` üretir.
-- [webots_turret_fcs.py](file:///c:/YTU/turret-fcs/webots/controllers/webots_turret_fcs/webots_turret_fcs.py): Webots dijital ikiz ana döngüsü; üretim FCS/HUD modüllerini kullanır, kademeli SPINUP/SETTLE/FIRING sekansı içerir .
-- [webots_tuning.py](file:///c:/YTU/turret-fcs/webots/controllers/webots_turret_fcs/webots_tuning.py): Webots-only Kp/max_output override, profil tavanı ve telemetri metadata'sı; varsayılan P kazançları `CONFIG.control.kp_pan/kp_tilt` ile aynıdır.
-- [system_identification.py](file:///c:/YTU/turret-fcs/turret_fcs/analysis/system/python/system_identification.py): Sentetik nominal SOPDT/FOPDT analizi; gerçek telemetriye fit yapmaz, ölçülmüş tau/backlash üretmez.
-- [weights.py](file:///c:/YTU/turret-fcs/turret_fcs/weights.py): GitHub Releases varlıklarından (Release Assets) model ağırlıklarını (`best.pt`, `yolov8n.pt`) otomatik indiren yardımcı modül.
-- [engagement.py](file:///c:/YTU/turret-fcs/turret_fcs/engagement.py): Ayrıştırılmış 5 aşamalı atış ve hedef angajman durum makinesi (`SPINUP`, `SETTLE`, `FIRING`, `RECOVER`, `EVAL`).
-- [presenter.py](file:///c:/YTU/turret-fcs/turret_fcs/presenter.py): Ayrıştırılmış taktiksel HUD çizim ve sunum katmanı.
-- [keymap.py](file:///c:/YTU/turret-fcs/turret_fcs/keymap.py): Operatör klavye kontrolleri ve mod geçişleri işleyicisi.
-- [firmware.md](file:///c:/YTU/turret-fcs/turret_fcs/docs/firmware.md): CubeIDE derleme, ST-Link flaşlama, pinout ve bekçi köpeği kılavuzu.
-- [reproducibility.md](file:///c:/YTU/turret-fcs/turret_fcs/docs/reproducibility.md): Test, RL eğitim ve tekrar üretilebilirlik kılavuzu.
+- [config.py](file:///c:/YTU/turret-multimission/turret_fcs/config.py): SSOT (Single Source of Truth) merkezi konfigürasyon; optik, aktüatör, kontrolcü ve yol parametreleri.
+- [main.py](file:///c:/YTU/turret-multimission/turret_fcs/main.py): Ana atış kontrol döngüsü, OpenCV video işleme, klavye kontrolleri.
+- [telemetry.py](file:///c:/YTU/turret-multimission/turret_fcs/telemetry.py): v2 Telemetri kaydedicisi (35 kolon, hedef kutu boyutu, angajman evresi ve LiDAR ToF menzil kapılama dahil, gerçek kamera hatası ve kalıcı dosya tanıtıcılı I/O), oturum özeti (`.meta.json`) ve taktiksel olay günlüğü (`_events.csv`).
+- [fcs_manager.py](file:///c:/YTU/turret-multimission/turret_fcs/fcs_manager.py): Durum makinesi (Arama, Tespit, Takip, Kilit, Ateşleme), balistik motoru, A/B mod yönetimi (`P` vs `RL`), menzil kapılama, 1. derece aktüatör gözlemcili ego-hareket telafisi (`tau = 0.0300 s`, geri Euler ayrıklaştırması, ego için komut modeli), hedef kaybında kontrolcü komut belleği temizleme (`on_target_lost`).
+- [p_controller.py](file:///c:/YTU/turret-multimission/turret_fcs/p_controller.py): Üretim P; tek EMA (`alpha_filter = 0.9035`), saf oransal (`Kp_pan=0.1921, Kp_tilt=0.1669`, `Kv_pan=5.763 s^-1`), pan 556.58 / tilt 325.27 derece/s^2 komut ivme sınırı (`a * dt^2`), dış bozucu sonrası gerçek uygulanan komut senkronizasyonu (`record_applied`), hedef kaybında komut sıfırlaması (`on_target_lost`), FF/Ki/Kd yok.
+- [kalman_filter.py](file:///c:/YTU/turret-multimission/turret_fcs/kalman_filter.py): Hedef durum kestirimi ve ego-hareket modeli; CV Kalman filtresi, `ServoMotionEstimator` (aktüatör gecikmesi/backlash) ve `rotated_pixel_shift` (3B pinhole kamera dönme geometrisi) birleşik yapısı.
+- [rl_controller.py](file:///c:/YTU/turret-multimission/turret_fcs/rl_controller.py): Üretim RL; saf PPO, 15-64-64-2 Simetrik NumPy MLP çıkarımı (SB3/torch bağımsız), ölçülen bbox gözlemi, çalışma zamanında kapalı çevrim osilasyonunu önlemek için sıfırlanmış hız gözlemi (3 adımlı hata ve 3 adımlı eylem geçmişi ile stabil takip), pan 0.766° / tilt 0.530° açısal yumuşak ölü bölge (`soft_deadband_enabled` anahtarlı), 445.28/302.18 derece/s^2 komut ivme sınırı ve yön değişim sönümlemesi; P harmanı yok. Tüm eşikler `CONFIG.rl` / `CONFIG.control` içinden gelir.
+- [export_rl_policy.py](file:///c:/YTU/turret-multimission/turret_fcs/analysis/controllers/rl/export_rl_policy.py): PPO zip modelini SB3'ten bağımsız `rl_v2-1_policy.npz` artifact'ine aktarır ve ileri geçişi doğrular.
+- [rl_diagnose.py](file:///c:/YTU/turret-multimission/turret_fcs/analysis/controllers/rl/rl_diagnose.py): Aynı tohumlarda üretim RL yolu (sıfır hız gözlemi) ile ham politikayı karşılaştıran teşhis aracı.
+- [p_profile_sweep.py](file:///c:/YTU/turret-multimission/turret_fcs/analysis/controllers/p/p_profile_sweep.py): 6 profil x 8 kazanç Webots taraması ve limit-cycle sınıflandırması.
+- [fcs_hud.py](file:///c:/YTU/turret-multimission/turret_fcs/fcs_hud.py): Askeri standartta dinamik taktiksel HUD arayüzü ve renk disiplini (Yeşil, Mavi, Kırmızı).
+- [lock_manager.py](file:///c:/YTU/turret-multimission/turret_fcs/lock_manager.py): Dinamik kilit toleransı ve kademeli Gauss vuruş olasılığı (`hit_probability`).
+- [fcs_comm.py](file:///c:/YTU/turret-multimission/turret_fcs/fcs_comm.py): STM32 ile 115200 Baud ikili (binary) UART paketi alışverişi, 0.1° altı kuantalama biriktiricisi.
+- [camera_thread.py](file:///c:/YTU/turret-multimission/turret_fcs/camera_thread.py): Watchdog korumalı, sıfır gecikmeli kamera iş parçacığı.
+- [patrol_generator.py](file:///c:/YTU/turret-multimission/turret_fcs/patrol_generator.py): Lissajous eğrisi parametrik hava sahası tarama devriyesi.
+- [turret_env.py](file:///c:/YTU/turret-multimission/turret_fcs/rl/turret_env.py): 15 boyutlu simetrik simülasyon ortamı; merkezlenmiş `+/-0.5*backlash` (`1.61 derece`) ölü bantlı histerezis, 1.50 derece/kare adım, gecikmeli sensör kuyruğu + taze eylem geçmişi.
+- [train_rl.py](file:///c:/YTU/turret-multimission/turret_fcs/rl/train_rl.py): 400k adımlık saf 15-D Simetrik PPO eğitim motoru; `rl_v2-1.zip` üretir.
+- [webots_turret_fcs.py](file:///c:/YTU/turret-multimission/webots/controllers/webots_turret_fcs/webots_turret_fcs.py): Webots dijital ikiz ana döngüsü; üretim FCS/HUD modüllerini kullanır, kademeli SPINUP/SETTLE/FIRING sekansı içerir.
+- [webots_tuning.py](file:///c:/YTU/turret-multimission/webots/controllers/webots_turret_fcs/webots_tuning.py): Webots-only Kp/max_output override, profil tavanı ve telemetri metadata'sı; varsayılan P kazançları `CONFIG.control.kp_pan/kp_tilt` ile aynıdır.
+- [system_identification.py](file:///c:/YTU/turret-multimission/turret_fcs/analysis/system/python/system_identification.py): Sentetik nominal SOPDT/FOPDT analizi; gerçek telemetriye fit yapmaz, ölçülmüş tau/backlash üretmez.
+- [weights.py](file:///c:/YTU/turret-multimission/turret_fcs/weights.py): GitHub Releases varlıklarından (Release Assets) model ağırlıklarını (`best.pt`, `yolov8n.pt`) otomatik indiren yardımcı modül.
+- [engagement.py](file:///c:/YTU/turret-multimission/turret_fcs/engagement.py): Ayrıştırılmış 5 aşamalı atış ve hedef angajman durum makinesi (`SPINUP`, `SETTLE`, `FIRING`, `RECOVER`, `EVAL`).
+- [presenter.py](file:///c:/YTU/turret-multimission/turret_fcs/presenter.py): Ayrıştırılmış taktiksel HUD çizim ve sunum katmanı.
+- [keymap.py](file:///c:/YTU/turret-multimission/turret_fcs/keymap.py): Operatör klavye kontrolleri ve mod geçişleri işleyicisi.
+- [firmware.md](file:///c:/YTU/turret-multimission/turret_fcs/docs/firmware.md): CubeIDE derleme, ST-Link flaşlama, pinout ve bekçi köpeği kılavuzu.
+- [reproducibility.md](file:///c:/YTU/turret-multimission/turret_fcs/docs/reproducibility.md): Test, RL eğitim ve tekrar üretilebilirlik kılavuzu.
 
 ---
 
@@ -307,7 +307,7 @@
 
 Yeni bir sohbet açıldığında asistan bu dosyayı okur okumaz:
 
-1. Sistemin **v3.1 Production Release** etiketli olduğunu; Hava Savunma (`turret_fcs`), Kupa Basketi (`turret_basket`) ve Dart Tahtası (`turret_dart`) üç alt-sistemini standart monorepo altında birleştirdiğini; 15-D Simetrik PPO (`rl_v2-1_policy.npz`), gecikme-hizalı DOB, STM32 100 Hz devriye mikro-interpolasyonu, karesel RK4 + Gerçek Rezidüel PPO basket balistiği, 20-dilim dart hedefleme + 2B rüzgar telafisi ve FFT alt-piksel hizalamalı `post_frame` darbe tespiti ile 62/62 testin geçtiğini; ağırlık varlıklarının `v3.1` release'inden indirildiğini (`DEFAULT_RELEASE_TAG = "v3.1"`),
+1. Sistemin **v3.2 Production Release** etiketli olduğunu; Hava Savunma (`turret_fcs`), Kupa Basketi (`turret_basket`) ve Dart Tahtası (`turret_dart`) üç alt-sistemini standart monorepo altında birleştirdiğini; 15-D Simetrik PPO (`rl_v2-1_policy.npz`), gecikme-hizalı ayrıştırılmış DOB (`estimate` + `record_applied`, Webots `[O]` tuşuyla darbesiz aç/kapat), STM32 100 Hz devriye mikro-interpolasyonu, karesel RK4 + Gerçek Rezidüel PPO basket balistiği, 20-dilim dart hedefleme + 2B rüzgar telafisi (%100 bullseye balistik MLP) ve FFT alt-piksel hizalamalı `post_frame` darbe tespiti ile 72/72 testin geçtiğini; ağırlık varlıklarının `v3.1` release'inden indirildiğini (`DEFAULT_RELEASE_TAG = "v3.1"`),
 2. RL politikasının `rl_v2-1.zip` / `rl_v2-1_policy.npz` olduğunu; eski modellerin ve ara denemelerin silindiğini, üretim çıkarımının SB3/torch bağımsız yapıldığını,
 3. Varsayılan ve tek kontrolcünün **P** (tek EMA alpha=0.9306, saf oransal, Kp_pan=0.1953 / Kp_tilt=0.1544, Kv_pan=5.859 s^-1, kazanç planlaması kaldırılmış) olduğunu; eski kontrolcü ve seçicilerin silindiğini, v1.3 davranışı için `v1.3` etiketinin kullanıldığını,
 4. Asla LaTeX / dolar işareti (`$`) kullanmaması gerektiğini,
@@ -348,13 +348,26 @@ Yeni bir sohbet açıldığında asistan bu dosyayı okur okumaz:
 ### FAZ 16: v3.1 Kontrolcü Yükseltmesi (15-D Simetrik PPO & Gecikme-Hizalı DOB), Devriye Pürüzsüzleştirme ve Dart Tahtası Challenge Paketi
 
 - **Turret FCS Kontrol & Devriye İyileştirmeleri:**
-  - **Gecikme-Hizalı Tip-1 DOB (`turret_fcs/dob.py`):** 90 ms (3 kare) kamera-servo taşıma gecikmesiyle hizalanmış komut kuyruğu ve basamak sıçrama koruması eklendi; Webots 9-senaryo Optuna Trial #4 (`dob_gain = 0.3480`, `dob_tau_s = 0.2008`) ile statik eksen yön değişimi `%5.77 -> %0.00` seviyesine indirildi.
-  - **Yol A Saf 15-D Simetrik PPO (`turret_fcs/rl_controller.py`, `turret_env.py`, `rl_v2-1_policy.npz`):** `obs_dim = 15, symmetric = True` (3 adımlı hata + eylem geçmişi), gürültüsüz ödül fonksiyonu, 14x120k Optuna + 400k eğitim + 120-denemelik sarmalayıcı Optuna (Trial #114) ile hareketli kilit `%26.4 -> %29.0`, statik RMS `0.38 -> 0.30 derece` seviyesine yükseltildi.
+  - **Gecikme-Hizalı Tip-1 DOB (`turret_fcs/dob.py`):** 90 ms (3 kare) kamera-servo taşıma gecikmesiyle hizalanmış komut kuyruğu ve basamak sıçrama koruması eklendi; Webots 9-senaryo Optuna Trial #108 (`dob_gain = 0.8403`, `dob_tau_s = 0.0825`, `max_dob_speed_deg_s = 26.2978`, `dob_deadband_low/high = 3.0993 / 4.9763`) ile statik eksen yön değişimi `%0.00` seviyesinde tutulurken hareketli hedef kilit oranı 3x–9.5x yükseltildi (`Cost: 11.100 -> 3.811`).
+  - **Yol A Saf 15-D Simetrik PPO (`turret_fcs/rl_controller.py`, `turret_env.py`, `rl_v2-1_policy.npz`):** `obs_dim = 15, symmetric = True` (3 adımlı hata + eylem geçmişi), gürültüsüz ödül fonksiyonu, 14x120k Optuna + 400k eğitim + 120-denemelik sarmalayıcı Optuna (Trial #99: `deadband_pan/tilt = 0.3378 / 0.3297`, `taper_pan/tilt = 0.4620 / 0.2789`, `reversal_damping = 0.4117`, `in_flight_damping = 0.1287`) ile statik RMS `0.21 -> 0.15 derece` seviyesine indirildi (`Cost: 1.222 -> 1.216`).
   - **Devriye Titreme Önleme (Option B) & HUD Taşma Düzeltmesi:** `turret_fcs/stm32/Core/Src/servo_driver.c` & `main.c` içine yalnızca devriye modunda (`state == TRACKING && speed_pwm == 0`) çalışan 100 Hz mikro-interpolatör eklendi (aktif takipte 0 ms ek gecikme); `patrol_generator.py` 12.0 s C1-sürekli smoothstep ve vektörel merkeze dönüşle pürüzsüzleştirildi; `fcs_hud.py` içinde `PATROL: RTB BORESIGHT` kutu genişliği taşması giderildi.
   - `webots/worlds/turret_fcs.wbt` (`basicTimeStep 4`), `webots/tuning_params.json`, `webots_tuning.py`, `webots_flywheel_launcher.py` ve `webots_telemetry_logger.py` SSOT ile eşitlendi.
 - **Turret Basket & Dart 15-D Takipçi ve Dart Challenge Özellikleri:**
-  - `turret_basket` ve `turret_dart` 1. aşama takipçileri (`rl_tracker.py`) 15-D Simetrik PPO + Webots 6-mesafe Optuna Trial #7 (`RMS 0.369 deg, Lock %100, Flip %0.0`) ile eşitlendi.
+  - `turret_basket` ve `turret_dart` 1. aşama takipçileri (`rl_tracker.py`) 15-D Simetrik PPO + sönümlenen yoldaki komut gözlemcisi (`tau = 0.145 s`) + Webots 6-mesafe Optuna Trial #1 (`RMS 0.266 deg, Overshoot 0.060 deg, Lock %100.0, Flip %0.00`) ile eşitlendi.
   - **Dart Tahtası 20-Dilim Hedefleme & 1:1 Çizim:** `turret_dart/dartboard_targets.py` ile `1–6` hızlı dilim ve `T` özel puan/dilim girişi eklendi; 1:1 basılabilir 38.0 cm tahta (`turret_dart/assets/dartboard_38cm_print.pdf`, `dartboard_38cm_300dpi.png`) ve birebir Webots dokusu (`webots/worlds/textures/dartboard_38cm.png`, `turret_dart.wbt`) üretildi.
   - **Yan Rüzgar Bozucusu & 2B Online Rüzgar Telafisi (ILC):** Webots'ta gerçek dart yan yüzey alanı (`k_side = 0.53`) üzerinden ayarlanabilir yan rüzgar (`W/X/Z`, `-3.0..+3.0 m/s`), `rl_ballistics.py` ve `dart_manager.py` içinde 2B atış-arası `pan_trim` + `tilt_trim` öğrenmesi ve Webots 3B yerel-tahta CCD yapışma düzeltmesi tamamlandı.
   - **FFT Alt-Piksel Hizalamalı `post_frame` Darbe Tespiti:** `turret_dart/yolo/dart_detector.py` içine `cv2.phaseCorrelate` tabanlı alt-piksel geri dönüş kayması (MG996R backlash) hizalaması, dairesel maske, medyan pozlama normalizasyonu ve parlak dart renk desteği eklendi (`<= 3 px` doğruluk).
-  - **Tam Grafik Seti & Doğrulama:** `turret_dart/analysis/generate_dart_plots.py` (3 adet 300 DPI grafik) eklendi; tüm 29 Python figürü (19 FCS + 7 Basket + 3 Dart) güncel değerlerle yeniden çizildi; **62/62 pytest geçti, 0 ruff uyarısı**.
+  - **Tam Grafik Seti & Doğrulama:** `turret_dart/analysis/generate_dart_plots.py` (3 adet 300 DPI grafik) eklendi; tüm 30 Python figürü (20 FCS + 7 Basket + 3 Dart) güncel değerlerle yeniden çizildi; **71/71 pytest geçti, 0 ruff uyarısı**.
+
+### FAZ 17: v3.2 STM32 Donanım Güvenliği, Sim-to-Real Kinematik Eşitliği ve Optuna Yeniden Kalibrasyonu
+
+- **STM32 Gömülü Güvenlik & Donanım Doğrulaması (`turret_fcs/stm32` & `turret_basket/stm32`):**
+  - TIM1 volan PWM polaritesi (`TIM_OCPOLARITY_HIGH`), donanım kesme hata işleyicilerinde (`HardFault`, `BusFault`, `UsageFault`, `MemManage`) anında `Launcher_EmergencyStop()` çağrısı, TF-Luna LiDAR atomik double-buffering + 250 ms bayat veri zaman aşımı (`0xFFFF`), `UART_RxRingBuffer_Clear()` kritik bölge koruması ve `SERVO_TILT_MAX_DEG = 135.0f` senkronizasyonu tamamlandı; STM32CubeIDE `arm-none-eabi-gcc` ile tüm `.elf` hedefleri 0 uyarı / 0 hata ile derlendi.
+- **Sim-to-Real Aktüatör & 3B Kinematik Eşitliği (Sıfır Ground-Truth Hilesi):**
+  - `TurretEnv._apply_backlash` ve `WebotsActuatorPlant.apply_backlash` simetrik merkezli `+/- 0.805 derece` (`1.61 derece` toplam boşluk) modelinde birleştirildi; `dob.py` ve `p_controller.py` içinde `estimate` ile `record_applied` ayrıştırılarak kırpılmış gerçek motor adımı kaydedildi.
+  - `webots_turret_basket.py` içindeki çift hız sınırlaması kaldırıldı; 2-eksenli LiDAR kapılama (`abs(err_pan) < 1.15` ve `abs(err_tilt) < 1.35`, dart için `2.5 derece`) hem Webots hem de gerçek donanım yöneticilerine (`basket_manager.py`, `dart_manager.py`) eklendi.
+  - Webots basket balistiğinde sıfır ground-truth kullanarak yalnızca sensör açısı (`tilt_sensor_deg`), optik hata ve LiDAR mesafesi üzerinden CAD v10 3B pivot-kamera `(0.055, -0.0314) m` ve pivot-namlu `(0.075, +0.0256) m` rijit gövde trigonometrisi + `0.5 * backlash_deg` yukarı ön-telafisi uygulandı (3/3 Webots basket doğrulaması).
+- **4 Optuna Paketi Yeniden Kalibrasyonu & Test Sözleşmeleri:**
+  - Güncellenen 96 ms gecikmeli + 30 ms ZOH + merkezli 1.61 derece boşluklu tesis üzerinde DOB (Trial #108), RL Wrapper (Trial #99) ve Webots Cup/Dart Tracker (Trial #1: aşım `1.694 -> 0.060 derece`, maliyet `182.35 -> 5.42`) yeniden optimize edilerek tüm konfigürasyonlara ve 30 akademik grafiğe işlendi.
+  - Webots `P` modu için `[O]` tuşuyla darbesiz (`set_enabled`) DOB aç/kapat desteği eklendi; `turret_fcs`, `turret_basket` ve `turret_dart` için tüm 7 mimari/akış/donanım SVG diyagramı tek üreteçten (`generate_readme_diagrams.py`) canlı `CONFIG` verileriyle güncellendi.
+  - Test paketindeki totolojik kontroller gerçek davranış ve fizik sözleşmeleriyle değiştirildi (**72/72 pytest**, **0 ruff hatası**).

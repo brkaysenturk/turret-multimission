@@ -36,12 +36,12 @@ pytest tests/test_basket_*.py -v
 
 Bu test paketi şu kritik işlevleri doğrular:
 
-1. **`test_basket_config_ssot`:** Kamera parametreleri (640x480, 30 FPS, odak uzaklığı), donanım mekanik açı sınırları, hedef kupa boyutları (9.0 cm ağız çapı, 10.6 cm yükseklik) ve atış zamanlamalarının (600 ms devirlenme, 80 ms darbe, 900 ms geri çekilme) tüm modüllerde tutarlı okunduğunu denetler.
-2. **`test_basket_protocol_constants`:** [protocol.py](file:///c:/YTU/turret-multimission/turret_basket/protocol.py) ile [protocol.h](file:///c:/YTU/turret-multimission/turret_basket/stm32/protocol.h) arasındaki bayt uzunlukları, başlıklar (`0xAA`, `0x55`, `0x59`) ve açı ölçekleme (0.1 derece) sabitlerinin birebir eşleştiğini doğrular.
-3. **`test_basket_comm_packet_serialization_and_checksum`:** 8 baytlık komut paketi serileştirmesini, 10 baytlık telemetri ayrıştırmasını ve 8-bit checksum algoritmasını doğrular.
-4. **`test_basket_rl_tracker_inference`:** 1. Modelin (CupTracker) 9-64-64-2 NumPy MLP mimarisinde doğru eylem ürettiğini ve yumuşak ölü bölge (soft deadband) sönümlemesini doğrular.
-5. **`test_basket_rl_ballistics_inference`:** 2. Modelin (RLBallistics) ToF LiDAR mesafesine göre dinamik süper-elevasyon (+21.8° ile +22.6°) ve volan fırlatma hızı (4.4 m/s) ürettiğini doğrular.
-6. **`test_basket_engagement_fsm`:** 2-Aşamalı atış durum makinesinin (SPINUP_ELEVATE -> FIRING -> RECOVER) zaman aşımı sürelerini ve bayraklarını doğrular.
+1. **`test_basket_config_ssot`:** Kamera parametreleri (1280x720, 30 FPS, odak uzaklığı), donanım mekanik açı sınırları, hedef kupa boyutları (8.0 cm iç ağız çapı, 8.2 cm dış çap, 9.6 cm yükseklik) ve atış zamanlamalarının (500 ms devirlenme, 250 ms settle, 80 ms darbe, 500 ms geri çekilme) tüm modüllerde tutarlı okunduğunu denetler.
+2. **`test_basket_protocol_constants`:** [protocol.py](file:///c:/YTU/turret-multimission/turret_basket/protocol.py) ile [protocol.h](file:///c:/YTU/turret-multimission/turret_basket/stm32/Core/Inc/protocol.h) arasındaki bayt uzunlukları, başlıklar (`0xAA`, `0x55`, `0x59`) ve açı ölçekleme (0.1 derece) sabitlerinin birebir eşleştiğini doğrular.
+3. **`test_basket_comm_packet_serialization_and_checksum`:** 8 baytlık komut paketi serileştirmesini, 10 baytlık parçalara bölünmüş telemetri ayrıştırmasını ve 8-bit checksum algoritmasını doğrular.
+4. **`test_basket_rl_tracker_inference`:** 1. Modelin (CupTracker) 15-64-64-2 Simetrik NumPy MLP mimarisinde doğru eylem ürettiğini ve yumuşak ölü bölge (soft deadband) sönümlemesini doğrular.
+5. **`test_basket_rl_ballistics_inference`:** 2. Modelin (RLBallistics) ToF LiDAR mesafesine ve kot farkına göre karesel RK4 + Rezidüel PPO ile dinamik süper-elevasyon ve volan fırlatma hızı ürettiğini doğrular.
+6. **`test_basket_engagement_fsm`:** 4-Aşamalı atış durum makinesinin (SPINUP_ELEVATE -> SETTLE -> FIRING -> RECOVER) zaman aşımı sürelerini ve bayraklarını doğrular.
 7. **`test_basket_manager_lifecycle`, `test_basket_manager_range_latch_on_lock`, `test_basket_manager_real_system_improvements`:** Hedef tespiti, menzil kapılama (range gating), kilit anı mesafe mandallama ve atış yetkilendirme yaşam döngüsünü doğrular.
 8. **`test_basket_ballistics_rk4_trajectory` & `test_webots_3d_muzzle_ballistics_and_ccd`:** 4. Derece Runge-Kutta (RK4) aerodinamik sürtünmeli parabolik yörünge çözücüsünü ve Webots 3B namlu CCD çarpışma modelini test eder.
 9. **`test_basket_ballistics_gym_environment`:** `BallisticBasketEnv` Gymnasium ortamının adımlama, gözlem normalizasyonu ve sepet ödül fonksiyonunu doğrular.
@@ -49,13 +49,13 @@ Bu test paketi şu kritik işlevleri doğrular:
 11. **`test_basket_keymap_events`:** Klavye komut eşlemelerinin (SPACE, Y, N, R, E, Q, ESC) durum makinesiyle uyumlu çalıştığını denetler.
 12. **`test_cup_mouth_lockon_and_distance_standardization`:** Kupa ağzı elips oranı ve mesafe standardizasyonunu doğrular.
 
-### Tüm Proje Test Paketi (52 Test)
+### Tüm Proje Test Paketi (71 Test)
 
 ```bash
 pytest -v
 ```
 
-Turret FCS ve Basket Challenge'ın tüm 52 testini koşturarak sistem genelinde hiçbir regresyon olmadığını doğrular.
+Turret FCS, Basket Challenge ve Dart Challenge'ın tüm 71 testini koşturarak sistem genelinde hiçbir regresyon olmadığını doğrular.
 
 ---
 
@@ -65,10 +65,11 @@ Basket Challenge görevi iki aşamalı hiyerarşik model mimarisi kullanır:
 
 ```
 turret_basket/rl/models/
-├── cup_tracker_policy.npz         # 1. Model: Dışa aktarılmış 9-64-64-2 saf NumPy MLP ağırlıkları
+├── cup_tracker_policy.npz         # 1. Model: Dışa aktarılmış 15-64-64-2 saf NumPy MLP ağırlıkları
 ├── cup_tracker_params.json        # 1. Model: Optuna TPE ile optimize edilmiş takip parametreleri
-├── cup_tracker_params_webots.json # 1. Model: Webots dijital ikizinde optimize edilmiş parametreler
-├── cup_ballistic_policy.npz       # 2. Model: Dışa aktarılmış saf NumPy MLP balistik karar ağırlıkları
+├── cup_tracker_params_webots.json # 1. Model: Webots dijital ikizinde optimize edilmiş parametreler (Trial 1)
+├── cup_ballistic_policy.npz       # 2. Model: Dışa aktarılmış saf NumPy MLP rezidüel balistik karar ağırlıkları
+├── webots_ballistic_policy.npz    # 2. Model: Webots 3B namlu ucu balistik MLP ağırlıkları
 └── cup_ballistic_policy.zip       # 2. Model: Stable-Baselines3 PPO politika arşivi
 ```
 
@@ -139,7 +140,9 @@ Webots R2025a ortamında taret ve kulplu kupa dijital ikizini koşturmak için:
 2. Dünyada seramik kupa (`DEF CUP`) ve tabanında temas algılayıcı (`cup_basket_sensor TouchSensor`) yer almaktadır.
 3. Kontrolcü: [webots_turret_basket.py](file:///c:/YTU/turret-multimission/webots/controllers/webots_turret_basket/webots_turret_basket.py).
 4. Simülasyonu başlatın:
-   - **SPACE:** Dartı fırlatır (2-aşamalı durum makinesi devrededir).
+   - **F veya Y:** Dartı fırlatır (4-aşamalı durum makinesi devrededir).
+   - **SPACE veya E:** Mandallı E-Stop acil durum freni (aktif atışı anında keser).
+   - **N:** Başlatılan atışı iptal eder.
    - **R:** Kupayı masada rastgele yeni bir mesafeye taşır (1.3m - 2.7m).
    - Ekranda canlı [basket_hud.py](file:///c:/YTU/turret-multimission/turret_basket/basket_hud.py) baş-üstü göstergesi görüntülenir; dart kupa tabanına değdiğinde temas sensörü algılar ve `BASKET!` skoru kaydedilir.
 
@@ -161,8 +164,8 @@ turret_basket\main.bat
 
 ### Operatör Klavye Kontrolleri:
 
-- **SPACE veya Y:** Atış emrini onaylar ve 2 aşamalı fırlatmayı başlatır (Süper-elevasyona yükseliş -> 600 ms Spin-up -> 80 ms Solenoid itme darbesi -> Optik kilide geri sönümleme).
+- **Y:** Atış emrini onaylar ve 4 aşamalı fırlatmayı başlatır (500 ms Süper-elevasyon & Spin-up -> 250 ms Settle -> 80 ms Solenoid itme darbesi -> 500 ms Optik kilide geri sönümleme).
 - **N:** Başlatılan atış emrini derhal iptal eder (Abort).
 - **R:** Hedef takipçisini ve kilit geçmişini sıfırlar.
-- **E:** E-Stop acil durum freni; motorları keser ve servoları kilitler.
+- **SPACE veya E:** Mandallı E-Stop acil durum freni; motorları keser ve servoları kilitler.
 - **Q veya ESC:** Sistemi, kamerayı ve seri portu güvenli şekilde kapatır.

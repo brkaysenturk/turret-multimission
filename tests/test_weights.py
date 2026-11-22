@@ -19,7 +19,7 @@ def test_weights_metadata_and_release_contracts():
     # 1. Bilinen agirliklar ve SHA256 ozetleri
     assert "best.pt" in KNOWN_WEIGHTS
     assert "yolov8n.pt" in KNOWN_WEIGHTS
-    for name, info in KNOWN_WEIGHTS.items():
+    for info in KNOWN_WEIGHTS.values():
         assert "sha256" in info
         assert len(info["sha256"]) == 64
         int(info["sha256"], 16)  # gecerli hex olmali
@@ -54,3 +54,34 @@ def test_weights_resolution_and_hashing(tmp_path: Path):
     non_existent = tmp_path / "unknown_model_12345.pt"
     with pytest.raises(FileNotFoundError):
         ensure_weight_file(non_existent, required=True)
+
+
+def test_weights_sha256_tampering_rejected(tmp_path: Path):
+    """Indirilen/bozuk agirlik dosyasinin SHA256 uyusmazliginda reddedilip silindigini dogrular."""
+    import io
+    from unittest.mock import patch
+    import turret_fcs.weights as weights
+
+    dest = tmp_path / "best.pt"
+    tampered = b"corrupted payload not matching best.pt sha256"
+
+    class _FakeResp(io.BytesIO):
+        headers = {"content-length": str(len(tampered))}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    with patch("urllib.request.urlopen", return_value=_FakeResp(tampered)):
+        ok = weights.download_weight_file("best.pt", dest, verify_checksum=True)
+    assert ok is False
+    assert not dest.exists()
+    assert not dest.with_suffix(".tmp").exists()
+
+    # Yerel dosya bozuksa ensure_all_weights yeniden indirip dogrular (tampered -> False)
+    dest.write_bytes(b"corrupt" * 300)
+    (tmp_path / "yolov8n.pt").write_bytes(b"corrupt" * 300)
+    with patch("urllib.request.urlopen", side_effect=lambda *a, **kw: _FakeResp(tampered)):
+        assert weights.ensure_all_weights(weights_dir=tmp_path) is False

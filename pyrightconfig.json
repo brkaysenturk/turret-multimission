@@ -5,8 +5,10 @@
     ".",
     "turret_fcs",
     "turret_basket",
+    "turret_dart",
     "webots/controllers/webots_turret_fcs",
-    "webots/controllers/webots_turret_basket"
+    "webots/controllers/webots_turret_basket",
+    "webots/controllers/webots_turret_dart"
   ],
   "reportMissingImports": "none",
   "typeCheckingMode": "off"

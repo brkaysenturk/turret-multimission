@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "turret_multimission"
-version = "3.1.0"
+version = "3.2.0"
 description = "Modular Autonomous Turret Platform with Three Missions: Air Defense FCS, Cup Basket Challenge & Dartboard Bullseye Challenge - YTU Senior Capstone Project"
 readme = "README.md"
 requires-python = ">=3.10, <3.13"

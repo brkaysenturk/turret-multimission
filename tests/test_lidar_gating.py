@@ -54,6 +54,13 @@ def test_lidar_range_gating_and_freeze():
     assert fcs_init.range_valid is True
     assert fcs_init.last_valid_target_dist_m == 1.15
 
+    # 7. Yaklasan/kucuk yeni balon 3 kare ust uste tutarliysa (duvar degil) yeniden kilitlenebilmeli
+    fcs_small = _stable()
+    for _ in range(3):
+        fcs_small._update_lidar_range(115, False, (120, 120), 1410.0, 1412.0)
+    assert fcs_small.range_valid is True
+    assert fcs_small.last_valid_target_dist_m == 1.15
+
 
 
 def test_lidar_off_target_and_geometric_fallback():

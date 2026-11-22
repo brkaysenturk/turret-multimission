@@ -35,10 +35,26 @@ def test_config_ssot_and_component_defaults():
     assert kf.reacquire_frames == CONFIG.kalman.reacquire_frames
     assert math.isclose(CONFIG.kalman.outlier_jump_px, 100.0, abs_tol=1e-5)
     assert CONFIG.kalman.reacquire_frames == 3
-    assert math.isclose(CONFIG.control.cmd_accel_pan_deg_s2, CONFIG.control.cmd_accel_pan_deg_s2, abs_tol=1e-2)
-    assert math.isclose(CONFIG.control.cmd_accel_tilt_deg_s2, CONFIG.control.cmd_accel_tilt_deg_s2, abs_tol=1e-2)
+    assert CONFIG.control.cmd_accel_pan_deg_s2 > CONFIG.control.cmd_accel_tilt_deg_s2 > 0.0
     assert math.isclose(CONFIG.control.ego_tau_s, CONFIG.mount.servo_tau, abs_tol=1e-5)
     assert math.isclose(CONFIG.control.lead_time_max_s, 0.40, abs_tol=1e-5)
+
+    # Capraz gorev (cross-mission) fiziksel SSOT tutarliligi
+    from turret_basket.config import CONFIG as BASKET_CONFIG
+    from turret_dart.config import CONFIG as DART_CONFIG
+
+    assert math.isclose(
+        CONFIG.ballistics.projectile_cross_area_m2,
+        BASKET_CONFIG.ballistics.cross_area_m2,
+        abs_tol=1e-9,
+    )
+    assert math.isclose(
+        BASKET_CONFIG.ballistics.cross_area_m2,
+        DART_CONFIG.ballistics.cross_area_m2,
+        abs_tol=1e-9,
+    )
+    assert BASKET_CONFIG.ballistics.min_speed_mps == BASKET_CONFIG.rl.speed_min_mps
+    assert DART_CONFIG.ballistics.min_speed_mps == DART_CONFIG.rl.speed_min_mps
 
     # 3. RL Kontrolcu & Egitim Ortami SSOT
     assert rl.soft_deadband_enabled == CONFIG.rl.soft_deadband_enabled
@@ -99,7 +115,7 @@ def test_every_config_field_is_read():
 
     root = Path(__file__).resolve().parents[1]
     sources = []
-    for pattern in ("turret_fcs/**/*.py", "webots/controllers/**/*.py", "analysis/**/*.py"):
+    for pattern in ("turret_fcs/**/*.py", "webots/controllers/**/*.py", "turret_fcs/analysis/**/*.py"):
         for path in root.glob(pattern):
             if path.name == "config.py":
                 continue
@@ -120,3 +136,45 @@ def test_every_config_field_is_read():
             if not re.search(r"\." + re.escape(name) + r"\b", blob):
                 unused.append(f"{section}.{name}")
     assert unused == [], f"unused CONFIG fields: {unused}"
+
+
+def test_python_and_c_protocol_headers_match():
+    """Python protocol.py modulleri ile STM32 Core/Inc/protocol.h makrolarinin birebir uyumu."""
+    import re
+    from pathlib import Path
+    import turret_fcs.protocol as p_fcs
+    import turret_basket.protocol as p_basket
+    import turret_dart.protocol as p_dart
+
+    root = Path(__file__).resolve().parents[1]
+    macro_re = re.compile(r"#define\s+(PROTO_\w+)\s+(0x[0-9A-Fa-f]+|\d+(?:\.\d+)?)[uUfF]*")
+
+    for hdr_path, py_mod in (
+        (root / "turret_fcs" / "stm32" / "Core" / "Inc" / "protocol.h", p_fcs),
+        (root / "turret_basket" / "stm32" / "Core" / "Inc" / "protocol.h", p_basket),
+    ):
+        text = hdr_path.read_text(encoding="utf-8")
+        macros = {}
+        for name, raw_val in macro_re.findall(text):
+            macros[name] = float(raw_val) if "." in raw_val else int(raw_val, 0)
+        assert macros["PROTO_PC_TO_STM_HEADER"] == py_mod.PC_TO_STM_HEADER
+        assert macros["PROTO_STM_TO_PC_HEADER"] == py_mod.STM_TO_PC_HEADER
+        assert macros["PROTO_LUNA_HEADER"] == py_mod.LUNA_HEADER
+        assert macros["PROTO_CMD_FRAME_LEN"] == py_mod.CMD_FRAME_LEN
+        assert macros["PROTO_TLM_FRAME_LEN"] == py_mod.TLM_FRAME_LEN
+        assert macros["PROTO_LUNA_FRAME_LEN"] == py_mod.LUNA_FRAME_LEN
+        assert math.isclose(macros["PROTO_ANGLE_SCALE"], py_mod.ANGLE_SCALE, abs_tol=1e-6)
+        assert math.isclose(macros["PROTO_ANGLE_OFFSET_DEG"], py_mod.ANGLE_OFFSET_DEG, abs_tol=1e-6)
+        assert macros["PROTO_STATE_TRACKING"] == py_mod.STATE_TRACKING
+        assert macros["PROTO_STATE_LOCKED"] == py_mod.STATE_LOCKED
+        assert macros["PROTO_STATE_FIRING"] == py_mod.STATE_FIRING
+        assert macros["PROTO_STATE_ESTOP"] == py_mod.STATE_ESTOP
+
+    for attr in (
+        "PC_TO_STM_HEADER", "STM_TO_PC_HEADER", "LUNA_HEADER",
+        "CMD_FRAME_LEN", "TLM_FRAME_LEN", "LUNA_FRAME_LEN",
+        "ANGLE_SCALE", "ANGLE_OFFSET_DEG",
+        "STATE_TRACKING", "STATE_LOCKED", "STATE_FIRING", "STATE_ESTOP",
+        "CMD_FORMAT", "TLM_FORMAT",
+    ):
+        assert getattr(p_fcs, attr) == getattr(p_basket, attr) == getattr(p_dart, attr)

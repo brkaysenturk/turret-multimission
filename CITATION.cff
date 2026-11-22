@@ -5,8 +5,8 @@ authors:
   - family-names: "Senturk"
     given-names: "Berkay"
     affiliation: "Yildiz Technical University"
-version: 3.1.0
-date-released: 2026-11-21
+version: 3.2.0
+date-released: 2026-11-23
 license: MIT
 repository-code: "https://github.com/brkaysenturk/turret-multimission"
 keywords:

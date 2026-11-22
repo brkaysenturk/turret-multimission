@@ -18,6 +18,7 @@ def process_key_event(
     now: float,
     is_range_valid: bool,
     log_event_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None,
+    allow_dob_toggle: bool = False,
 ) -> Tuple[bool, bool]:
     """
     Operator tus kodunu isler.
@@ -118,5 +119,23 @@ def process_key_event(
         fcs.reset()
         engagement.abort()
         log("[TRACKER] SYSTEM FILTERS FLUSHED", color=(0, 215, 255))
+
+    # 8. Disturbance Observer Ac/Kapat (O - Yalnizca Webots & P Modu)
+    elif allow_dob_toggle and key_code in (ord("o"), ord("O")):
+        if fcs.control_mode != "P":
+            log("[DOB] ONLY AVAILABLE IN P MODE (PRESS M)", color=(180, 180, 180))
+        else:
+            dob = getattr(fcs, "dob", None)
+            if dob is not None:
+                next_state = not bool(dob.enabled)
+                if hasattr(dob, "set_enabled"):
+                    dob.set_enabled(next_state)
+                else:
+                    dob.enabled = next_state
+                    dob.reset()
+                if dob.enabled:
+                    log("[DOB] OBSERVER ENABLED (P+DOB)", color=(0, 255, 128))
+                else:
+                    log("[DOB] OBSERVER DISABLED (PURE P)", color=(0, 215, 255))
 
     return False, is_estop

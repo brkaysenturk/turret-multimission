@@ -51,6 +51,24 @@ def test_rl_policy_loading_and_manager_wiring():
     assert np.all(np.isfinite(a_pos))
     assert np.all(np.abs(a_pos) <= 1.0)
 
+    # 4. SB3 .zip sarmalayicisinin .npz ile ayni tek-fonksiyon simetrisini uyguladigini dogrula
+    from turret_fcs.rl_controller import _SymmetricSB3Policy
+
+    class _AsymSB3:
+        def predict(self, obs, deterministic=True):
+            bias = np.array([0.4, -0.3], dtype=np.float32)
+            return bias + 0.5 * obs[:2], None
+
+    sym = _SymmetricSB3Policy(_AsymSB3(), 15)
+    z = np.zeros(15, dtype=np.float32)
+    z[4] = 0.25
+    a_z, _ = sym.predict(z)
+    assert np.allclose(a_z, 0.0, atol=1e-6)
+    s_vec = np.linspace(-0.2, 0.3, 15, dtype=np.float32)
+    a1, _ = sym.predict(s_vec)
+    a2, _ = sym.predict(s_vec * mask)
+    assert np.allclose(a1, -a2, atol=1e-6)
+
     # 3. Yuklenmemis denetleyici guvenligi ve P-blend yoklugu
     unloaded = RLController(auto_load=False)
     assert unloaded.is_loaded is False
@@ -97,10 +115,14 @@ def test_rl_deadband_taper_and_reversal_damping():
     rl.model = fake
     rl.is_loaded = True
 
-    # 1. Olu bolge icinde (0.50 deg): sifir komut (tam kilit)
+    # 1. Olu bolge icinde (0.50 deg ve tam 0.00 deg): sifir komut (piksele geri dusme olmamali)
     d_pan, d_tilt = rl.predict_angles(642.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 0.50, 0.50, 0.033)
     assert d_pan == 0.0
     assert d_tilt == 0.0
+    assert rl._in_deadband is True
+
+    d_zero, d_zero_t = rl.predict_angles(800.0, 200.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 0.0, 0.0, 0.033)
+    assert d_zero == 0.0 and d_zero_t == 0.0
     assert rl._in_deadband is True
 
     # 2. Taper bolgesinde (1.35 deg = db + 0.50): komut yumusatilir

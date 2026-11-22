@@ -10,12 +10,16 @@ Kapsam:
 """
 
 import math
-from pathlib import Path
 import numpy as np
 
 from turret_basket.config import CONFIG
 from turret_basket.rl_ballistics import RLBallistics, LaunchParameters
-from turret_basket.rl.cup_env import BallisticBasketEnv, solve_rk4_trajectory
+from turret_basket.rl.cup_env import (
+    BallisticBasketEnv,
+    simulate_cup_shot,
+    solve_basket_baseline,
+    solve_rk4_trajectory,
+)
 
 
 def test_basket_rl_ballistics_inference():
@@ -38,12 +42,26 @@ def test_basket_rl_ballistics_inference():
     assert ballistics.policy_type == "residual_ppo"
     params_145 = ballistics.compute_launch_parameters(dist_m=1.45, delta_z_m=-0.2322)
     final_y, _, _, vy, _, hit_table, hit_lip = solve_rk4_trajectory(
-        1.45, params_145.speed_mps, math.radians(params_145.tilt_offset_deg), rim_rel_y=-0.2322, bottom_rel_y=-0.3237
+        1.45, params_145.speed_mps, math.radians(params_145.tilt_offset_deg), rim_rel_y=-0.2322
     )
     assert not hit_table
     assert not hit_lip
     assert vy < -0.30
     assert -0.3237 <= final_y <= -0.2222
+
+    # SSOT hiz alt siniri ve 12 mm dart kesit alani + yuksek raf (namlu ustu) kupa simulasyonu
+    assert CONFIG.ballistics.min_speed_mps == CONFIG.rl.speed_min_mps == 3.0
+    assert abs(CONFIG.ballistics.cross_area_m2 - 1.131e-4) < 1e-9
+    high_tilt, high_speed = solve_basket_baseline(dist_m=1.80, delta_z_m=0.20)
+    ok_high, _, _, _, hit_table_high, _ = simulate_cup_shot(
+        dist_m=1.80,
+        v0=high_speed,
+        theta_launch_rad=math.radians(high_tilt),
+        table_rel_y=0.0935,
+        rim_rel_y=0.20,
+    )
+    assert hit_table_high is False
+    assert ok_high is True
 
     # 4. 50 rastgele test atisinda (domain randomization acik) >= %85 basket basari orani
     eval_env = BallisticBasketEnv(domain_randomization=True)
@@ -100,11 +118,8 @@ def test_basket_ballistics_gym_environment():
 
 def test_webots_3d_muzzle_ballistics_and_ccd():
     """Webots'a ozel 3B namlu ucu balistigi (webots_ballistic_policy.npz) ve 20 alt adimli CCD dogrulamasi."""
-    # 1. Webots'a ozel balistik model dosyasinin varligi ve 3B namlu ucu isabeti
-    webots_npz = Path(__file__).resolve().parents[1] / "turret_basket" / "rl" / "models" / "webots_ballistic_policy.npz"
-    assert webots_npz.exists()
-    data = np.load(str(webots_npz))
-    w1, b1, w2, b2, w3, b3 = data["w1"], data["b1"], data["w2"], data["b2"], data["w3"], data["b3"]
+    # 1. Webots'a ozel balistik model dosyasinin RLBallistics uzerinden 3B namlu ucu isabeti
+    webots_ai = RLBallistics(model_name="webots_ballistic_policy.npz")
 
     b = 0.05
     g = 9.81
@@ -113,14 +128,9 @@ def test_webots_3d_muzzle_ballistics_and_ccd():
             cup_z = 0.71 + table_dz
             cup_rim_z = cup_z + 0.1065
             delta_z_m = cup_rim_z - 1.0558
-            norm_dist = np.clip((dist_m - 2.05) / 1.05, -1.0, 1.0)
-            norm_h = np.clip((delta_z_m - (-0.25)) / 0.60, -1.0, 1.0)
-            obs = np.array([norm_dist, norm_h], dtype=np.float32)
-            h1 = np.tanh(np.dot(w1, obs) + b1)
-            h2 = np.tanh(np.dot(w2, h1) + b2)
-            act = np.clip(np.dot(w3, h2) + b3, -1.0, 1.0)
-            th_deg = float(17.5 + act[0] * 12.5)
-            v0 = float(7.0 + act[1] * 5.0)
+            lp = webots_ai.compute_launch_parameters(dist_m=dist_m, delta_z_m=delta_z_m)
+            th_deg = float(lp.tilt_offset_deg)
+            v0 = float(lp.speed_mps)
             th = math.radians(th_deg)
             r_spawn = 0.075 * math.cos(th) - 0.0256 * math.sin(th)
             sz = 1.0131 + 0.075 * math.sin(th) + 0.0256 * math.cos(th)

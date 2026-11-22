@@ -31,6 +31,7 @@ class HUDPresenter:
         strength: int,
         is_estop: bool,
         hit_feedback: Optional[Union[str, Tuple[str, Tuple[int, int, int]]]] = None,
+        show_dob_toggle: bool = False,
     ):
         """HUD katmanlarini askeri hiyerarsiye gore kare uzerine cizer."""
         target_detected = target_box is not None
@@ -145,5 +146,10 @@ class HUDPresenter:
             firing=hud_firing,
             dob_active=dob_active,
         )
-        self.hud.draw_footer(frame, is_locked=fcs.is_locked, firing=hud_firing)
+        self.hud.draw_footer(
+            frame,
+            is_locked=fcs.is_locked,
+            firing=hud_firing,
+            show_dob_toggle=show_dob_toggle,
+        )
         self.hud.draw_event_log(frame, is_locked=fcs.is_locked, firing=hud_firing)

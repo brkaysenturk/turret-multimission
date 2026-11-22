@@ -26,13 +26,13 @@ pip install -e .[test]
 
 ## 2. Otomatik Test Paketinin Koşulması
 
-Donanıma (kamera veya STM32) ihtiyaç duymadan çalışan 52 birim, entegrasyon, ağırlık ve SSOT tutarlılık testi:
+Donanıma (kamera veya STM32) ihtiyaç duymadan çalışan 71 birim, entegrasyon, ağırlık ve SSOT tutarlılık testi:
 
 ```bash
 pytest -v
 ```
 
-Bu komut; Tip-1 P kontrolcünün adım sınırlarını, CV Kalman filtresinin kovaryans kararlılığını, 2B Gauss kilit olasılığını, menzil kapılama histerezisini, kesintisiz devriye ve sahte tespit bağışıklığını, model ağırlık yöneticisini, `turret_basket` görev modüllerini ve `CONFIG` parametrelerinin tüm kod tabanında tutarlı şekilde okunduğunu doğrular.
+Bu komut; Tip-1 P kontrolcünün adım sınırlarını, gecikme-hizalı ayrıştırılmış DOB (`estimate` + `record_applied`) fiziğini, CV Kalman filtresinin kovaryans kararlılığını, 2B Gauss kilit olasılığını, menzil kapılama histerezisini, kesintisiz devriye ve sahte tespit bağışıklığını, model ağırlık yöneticisini, `turret_basket` ve `turret_dart` görev modüllerini ve `CONFIG` parametrelerinin tüm kod tabanında tutarlı şekilde okunduğunu doğrular.
 
 ---
 
@@ -51,21 +51,21 @@ Dosyalar `weights/` dizini altına kaydedilir.
 
 ## 4. PPO RL Modelinin Yeniden Eğitilmesi
 
-9-boyutlu Gymnasium taret simülasyon ortamında (`TurretEnv`) sıfırdan model eğitmek için:
+15-boyutlu Simetrik Gymnasium taret simülasyon ortamında (`TurretEnv`) sıfırdan model eğitmek için:
 
 ```bash
-# 250.000 adımlık PPO eğitimini başlatın
+# 400.000 adımlık 15-D Simetrik PPO eğitimini başlatın
 python turret_fcs/rl/train_rl.py
 ```
 
 Eğitim parametreleri:
 
-- **Algoritma:** PPO (MlpPolicy: [64, 64])
+- **Algoritma:** PPO (MlpPolicy: [64, 64], 15-D Simetrik Gözlem)
 - **Öğrenme Oranı (Learning Rate):** 3e-4
 - **Gamma:** 0.99
 - **GAE Lambda:** 0.95
 - **Clip Range:** 0.2
-- **Adım Sayısı:** 250.000 adım
+- **Adım Sayısı:** 400.000 adım
 
 Eğitim tamamlandığında üretilen model `turret_fcs/rl/models/rl_v2-1.zip` olarak kaydedilir. Bu modeli saf NumPy MLP (`.npz`) olarak dışa aktarmak için:
 

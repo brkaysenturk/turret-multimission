@@ -65,6 +65,16 @@ class DisturbanceObserver:
         self._v_pan_queue = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
         self._v_tilt_queue = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
 
+    def set_enabled(self, enabled: bool) -> bool:
+        """DOB'u acip kapatir; gecis aninda turev sicramasi olmadan ic kestirimi sifirlar."""
+        new_state = bool(enabled)
+        if new_state != self.enabled:
+            self.enabled = new_state
+            self.d_hat_pan = 0.0
+            self.d_hat_tilt = 0.0
+            self._initialized = False
+        return self.enabled
+
     def _apply_soft_deadband(self, speed_deg_s: float) -> float:
         """Sabit hedef / YOLO titresiminde sifir cikti veren yumusak hiz olu bolgesi."""
         mag = abs(speed_deg_s)

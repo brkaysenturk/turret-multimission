@@ -1,8 +1,8 @@
-# Olu ithalat, kullanilmayan degisken ve bos f-string birikmesini durdurur.
-# Yalniz pyflakes (F) kurallari acik: davranis degistirmeyen, dusuk gurultulu kapi.
+# Olu ithalat, kullanilmayan degisken, bos f-string ve bugbear hatalarini yakalar.
 target-version = "py310"
 extend-exclude = ["venv", "weights", "build", "*.egg-info"]
 cache-dir = "~/.cache/ruff"
 
 [lint]
-select = ["F"]
+select = ["F", "E", "W", "B"]
+ignore = ["E501", "E402"]
