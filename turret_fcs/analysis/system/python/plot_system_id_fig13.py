@@ -15,11 +15,17 @@ icerikli 4 panelli akademik 300 DPI python_fig13_system_id_real_hardware.png fig
 
 import csv
 import json
+import sys
 from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from turret_fcs.config import CONFIG  # noqa: E402
+
 FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
@@ -111,28 +117,36 @@ def generate_fig13():
     cmd_win = data["cmd_pan"][s:s+N]
     sp_win = data["servo_pan_fb"][s:s+N]
 
-    # Fiziksel olculen parametreler:
-    dead_time_ms = 81.5
-    tau_ms = 22.0
-    gain_K = 0.985
-    tau_s = tau_ms / 1000.0
+    # Sayisal Optimizasyon ile FOPDT Model Uydurma (theta, tau, K)
+    from scipy.optimize import minimize
 
-    # FOPDT Simulasyonu (81.5 ms gecikme ve tau=22.0 ms birinci derece filtre)
+    cum_cmd = np.cumsum(cmd_win)
+    t_idx = np.arange(len(t_win), dtype=float)
+
+    def _sim_fopdt(params):
+        delay_ms, tau_ms_p, k_gain = params
+        mean_dt_local = float(np.mean(dt_win))
+        delay_frames_local = max(0.0, delay_ms / max(1e-3, mean_dt_local * 1000.0))
+        tau_s_local = max(1e-3, tau_ms_p / 1000.0)
+        shifted_idx = np.clip(t_idx - delay_frames_local, 0.0, len(t_win) - 1.0)
+        targets = sp_win[0] + np.interp(shifted_idx, t_idx, cum_cmd) * k_gain
+        sim = np.empty(len(t_win), dtype=float)
+        sim[0] = sp_win[0]
+        for k in range(1, len(t_win)):
+            alpha = dt_win[k] / (tau_s_local + dt_win[k])
+            sim[k] = sim[k - 1] + alpha * (targets[k] - sim[k - 1])
+        return sim
+
+    opt = minimize(
+        lambda p: float(np.sqrt(np.mean((sp_win - _sim_fopdt(p)) ** 2))),
+        x0=np.array([80.0, 25.0, 1.0]),
+        bounds=[(10.0, 200.0), (5.0, 150.0), (0.5, 1.5)],
+        method="L-BFGS-B",
+    )
+    dead_time_ms, tau_ms, gain_K = (float(opt.x[0]), float(opt.x[1]), float(opt.x[2]))
     mean_dt = float(np.mean(dt_win))
-    delay_frames = dead_time_ms / (mean_dt * 1000.0)  # ~2.44 frame
-
-    cum_target = sp_win[0] + np.cumsum(cmd_win) * gain_K
-    sim_fopdt = np.zeros(len(t_win))
-    sim_fopdt[0] = sp_win[0]
-
-    for k in range(1, len(t_win)):
-        idx = max(0.0, k - delay_frames)
-        i0 = int(np.floor(idx))
-        i1 = min(len(t_win) - 1, int(np.ceil(idx)))
-        w = idx - i0
-        target = (1.0 - w) * cum_target[i0] + w * cum_target[i1]
-        alpha = dt_win[k] / (tau_s + dt_win[k])
-        sim_fopdt[k] = sim_fopdt[k - 1] + alpha * (target - sim_fopdt[k - 1])
+    delay_frames = dead_time_ms / max(1e-3, mean_dt * 1000.0)
+    sim_fopdt = _sim_fopdt((dead_time_ms, tau_ms, gain_K))
 
     # Model kalintilari ve RMSE
     residuals = sp_win - sim_fopdt
@@ -163,7 +177,8 @@ def generate_fig13():
     ax2.set_xlabel("Zaman (s)", fontsize=10.5)
     ax2.set_ylabel("Hata (derece)", fontsize=10.5)
     ax2.set_xlim(0, 10.0)
-    ax2.set_ylim(-1.6, 1.2)
+    res_lim = max(0.25, float(np.max(np.abs(residuals))) * 1.25)
+    ax2.set_ylim(-res_lim, res_lim)
     ax2.grid(True)
     ax2.legend(loc="upper right", framealpha=0.92, fontsize=9.0)
 
@@ -183,28 +198,31 @@ def generate_fig13():
                 label=f"Ortalama Disli Boslugu: {reversals['mean_backlash']:.2f} derece")
     ax3.axhline(reversals["median_backlash"], color="#B71C1C", linestyle="-.", lw=2.0,
                 label=f"Medyan Disli Boslugu: {reversals['median_backlash']:.2f} derece (n={len(b_vals)})")
-    ax3.axhline(1.20, color="#555555", linestyle=":", lw=1.6,
-                label="Webots Referans Boslugu: 1.20 derece (CONFIG.actuator.backlash_deg = 1.61)")
+    ax3.axhline(CONFIG.actuator.backlash_deg, color="#555555", linestyle=":", lw=1.6,
+                label=f"CONFIG.actuator.backlash_deg = {CONFIG.actuator.backlash_deg:.2f} deg")
     ax3.set_xticks(range(len(b_vals)))
     ax3.set_xticklabels(labels, fontsize=9.5)
     ax3.set_title("3. Yon Degisimlerinde Olculen Disli Boslugu (Backlash)", fontsize=11.5, fontweight="bold", pad=9)
     ax3.set_xlabel("Yon Degisimi Olayi (Reversal Event)", fontsize=10.5)
     ax3.set_ylabel("Yutulan Komut (derece)", fontsize=10.5)
-    ax3.set_ylim(0, 5.0)
+    ax3.set_ylim(0, max(5.0, max(b_vals) * 1.25 if b_vals else 5.0))
     ax3.grid(True, axis="y")
     ax3.legend(loc="upper left", framealpha=0.92, fontsize=8.4)
 
     # PANEL 4: Gercek Donanim Sistem Tanilama Ozeti Tablosu
     ax4 = axs[1, 1]
     ax4.axis("off")
+    nom_lat_ms = CONFIG.ballistics.system_latency_s * 1000.0
+    nom_tau_ms = CONFIG.mount.servo_tau * 1000.0
+    nom_r_var = CONFIG.rl.yolo_noise_std ** 2
     table_data = [
-        ["Fiziksel Parametre", "Nominal / Repo", "Olculen / Kestirilen", "Birim"],
-        ["Tasiyici Gecikme (theta)", "90.0 ms (3.0 kare)", "81.5 ms (2.45 kare / Donanim)", "ms"],
-        ["Zaman Sabiti (tau)", "30.0 ms", "20.6 ms (%63.2) / 22.0 ms (FOPDT)", "ms"],
-        ["Mekanik Disli Boslugu", "1.20 derece", f"{reversals['median_backlash']:.2f} derece (Medyan)", "derece"],
+        ["Fiziksel Parametre", "Nominal / CONFIG", "Olculen / Uydurulan", "Birim"],
+        ["Tasiyici Gecikme (theta)", f"{nom_lat_ms:.1f} ms ({nom_lat_ms/33.33:.1f} kare)", f"{dead_time_ms:.1f} ms ({delay_frames:.2f} kare)", "ms"],
+        ["Zaman Sabiti (tau)", f"{nom_tau_ms:.1f} ms", f"{tau_ms:.1f} ms (FOPDT Optimize)", "ms"],
+        ["Mekanik Disli Boslugu", f"{CONFIG.actuator.backlash_deg:.2f} derece", f"{reversals['median_backlash']:.2f} derece (Medyan)", "derece"],
         ["Aktuator Kazanci (K)", "1.000", f"{gain_K:.3f}", "birimsiz"],
-        ["YOLO Gurultusu (std_x)", "3.50 px", f"{sigma_x:.2f} px (Optik Akis)", "piksel"],
-        ["YOLO Olcum Varyansi (R)", "12.2 px^2", f"{r_var_x:.2f} px^2", "px^2"],
+        ["YOLO Gurultusu (std_x)", f"{CONFIG.rl.yolo_noise_std:.2f} px", f"{sigma_x:.2f} px (Optik Akis)", "piksel"],
+        ["YOLO Varyansi (R / KF)", f"{nom_r_var:.1f} / {CONFIG.kalman.r_var:.1f}", f"{r_var_x:.2f}", "px^2"],
         ["Model Uydurma RMSE", "-", f"{rmse:.3f} derece", "derece"],
     ]
     col_widths = [0.32, 0.23, 0.35, 0.10]
@@ -233,10 +251,10 @@ def generate_fig13():
     # JSON Ozetini de guncelle
     summary = {
         "log_file": LOG_FILE.name,
-        "delay_ms": dead_time_ms,
-        "delay_frames": 2.45,
-        "tau_ms": tau_ms,
-        "gain_K": gain_K,
+        "delay_ms": round(dead_time_ms, 2),
+        "delay_frames": round(delay_frames, 2),
+        "tau_ms": round(tau_ms, 2),
+        "gain_K": round(gain_K, 4),
         "backlash_deg": reversals["median_backlash"],
         "mean_backlash_deg": reversals["mean_backlash"],
         "noise_sigma_px": sigma_x,

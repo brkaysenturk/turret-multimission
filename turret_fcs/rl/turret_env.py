@@ -117,9 +117,13 @@ class TurretEnv(gym.Env):
         self.action_history_len = max(2, int(action_history_len))
         self.include_gear_dir = bool(include_gear_dir)
         obs_dim = 5 + 2 * self.action_history_len + (2 if self.include_gear_dir else 0)
+        low = -np.ones(obs_dim, dtype=np.float32)
+        high = np.ones(obs_dim, dtype=np.float32)
+        low[0:2] = -1.5
+        high[0:2] = 1.5
         self.observation_space = spaces.Box(
-            low=-np.ones(obs_dim, dtype=np.float32),
-            high=np.ones(obs_dim, dtype=np.float32),
+            low=low,
+            high=high,
             dtype=np.float32,
         )
 
@@ -158,10 +162,12 @@ class TurretEnv(gym.Env):
         """Kamera ve sensor olcumlerinden olusan 7-boyutlu fiziksel gozlemi hesaplar."""
         # 3B hedef koordinatlarindan taret acilarina projeksiyon
         target_azimuth = math.degrees(math.atan2(self.target_pos_3d[0], max(0.1, self.target_pos_3d[2])))
-        target_elevation = math.degrees(math.atan2(self.target_pos_3d[1], max(0.1, self.target_pos_3d[2])))
+        target_elevation = math.degrees(
+            math.atan2(self.target_pos_3d[1], max(0.1, math.hypot(self.target_pos_3d[0], self.target_pos_3d[2])))
+        )
 
-        rel_pan = target_azimuth - self.turret_pan
-        rel_tilt = target_elevation - self.turret_tilt
+        rel_pan = float(np.clip(target_azimuth - self.turret_pan, -80.0, 80.0))
+        rel_tilt = float(np.clip(target_elevation - self.turret_tilt, -80.0, 80.0))
 
         px = self.center_x + math.tan(math.radians(rel_pan)) * self.fx
         py = self.center_y - math.tan(math.radians(rel_tilt)) * self.fy
@@ -187,12 +193,17 @@ class TurretEnv(gym.Env):
         err_y_norm = np.clip((py_noisy - self.center_y) / (self.screen_h / 2.0), -1.5, 1.5)
 
         # 2. Hata Turevi (Dusuk geciren filtreli / EMA smoothed - gurultuden arindirilmis)
-        raw_d_err_x = (err_x_norm - self.last_err[0]) / max(self.dt, 1e-4) * self.d_err_scale
-        raw_d_err_y = (err_y_norm - self.last_err[1]) / max(self.dt, 1e-4) * self.d_err_scale
-        self.d_err_filt[0] = self.d_err_ema_alpha * raw_d_err_x + (1.0 - self.d_err_ema_alpha) * self.d_err_filt[0]
-        self.d_err_filt[1] = self.d_err_ema_alpha * raw_d_err_y + (1.0 - self.d_err_ema_alpha) * self.d_err_filt[1]
-        d_err_x = np.clip(self.d_err_filt[0], -1.0, 1.0)
-        d_err_y = np.clip(self.d_err_filt[1], -1.0, 1.0)
+        if self.last_err is None:
+            self.d_err_filt = np.zeros(2, dtype=np.float32)
+            d_err_x = 0.0
+            d_err_y = 0.0
+        else:
+            raw_d_err_x = (err_x_norm - self.last_err[0]) / max(self.dt, 1e-4) * self.d_err_scale
+            raw_d_err_y = (err_y_norm - self.last_err[1]) / max(self.dt, 1e-4) * self.d_err_scale
+            self.d_err_filt[0] = self.d_err_ema_alpha * raw_d_err_x + (1.0 - self.d_err_ema_alpha) * self.d_err_filt[0]
+            self.d_err_filt[1] = self.d_err_ema_alpha * raw_d_err_y + (1.0 - self.d_err_ema_alpha) * self.d_err_filt[1]
+            d_err_x = float(np.clip(self.d_err_filt[0], -1.0, 1.0))
+            d_err_y = float(np.clip(self.d_err_filt[1], -1.0, 1.0))
         self.last_err = np.array([err_x_norm, err_y_norm], dtype=np.float32)
 
         # 3. Mesafe Normalizasyonu
@@ -239,7 +250,7 @@ class TurretEnv(gym.Env):
         self.gear_dir_pan = 0.0
         self.gear_dir_tilt = 0.0
         self.prev_e_sq = None
-        self.last_err = np.zeros(2, dtype=np.float32)
+        self.last_err = None
         self.d_err_filt = np.zeros(2, dtype=np.float32)
         self.last_action = np.zeros(2, dtype=np.float32)
         self.act_history = deque(
@@ -291,7 +302,7 @@ class TurretEnv(gym.Env):
             start_y = float(self.np_random.uniform(-0.05, 0.05))
             # Disliyi ters tarafa yasli baslat ki ajan boslugu gercekten hissetsin
             pre_dir = float(self.np_random.choice([-1.0, 1.0]))
-            self.cmd_pan_deg = pre_dir * self.backlash_deg
+            self.cmd_pan_deg = pre_dir * (0.5 * self.backlash_deg)
             self.servo_lag_pan_deg = self.cmd_pan_deg
             self.gear_dir_pan = pre_dir
             self.target_vel_3d = np.zeros(3, dtype=np.float32)
@@ -314,8 +325,6 @@ class TurretEnv(gym.Env):
         self.phase = float(self.np_random.uniform(0, 2 * math.pi))
 
         sensor_obs = self._get_sensor_obs()
-        self.last_err = np.array(sensor_obs[:2], dtype=np.float32)
-        self.d_err_filt = np.zeros(2, dtype=np.float32)
         self.prev_e_sq = float(self.true_err_norm[0] ** 2 + self.true_err_norm[1] ** 2)
         self.obs_queue.clear()
         for _ in range(self.latency_steps + 1):
@@ -324,18 +333,20 @@ class TurretEnv(gym.Env):
         return self._get_obs(), {}
 
     def _apply_backlash(self, target_deg, last_output_deg):
-        """Webots'taki 1.2 derece mekanik disli boslugu modeli."""
+        """Merkezlenmis tam genislikli (backlash_deg) mekanik disli boslugu modeli."""
         if self.backlash_deg <= 0.0:
             return float(target_deg)
+        half_bl = 0.5 * self.backlash_deg
         delta = float(target_deg) - float(last_output_deg)
-        if delta > self.backlash_deg:
-            return float(target_deg) - self.backlash_deg
-        if delta < -self.backlash_deg:
-            return float(target_deg) + self.backlash_deg
+        if delta > half_bl:
+            return float(target_deg) - half_bl
+        if delta < -half_bl:
+            return float(target_deg) + half_bl
         return float(last_output_deg)
 
     def step(self, action):
         self.step_count += 1
+        action = np.clip(np.asarray(action, dtype=np.float32).reshape(2), -1.0, 1.0)
         # =====================================================================
         # 1. TEMIZ EYLEM ESLEME (Sarmalayicisiz dogrudan motor adimi)
         # =====================================================================
@@ -460,9 +471,8 @@ class TurretEnv(gym.Env):
         terminated = False
         truncated = self.step_count >= self.max_steps
 
-        # Hedef kadrajdan tamamen kacarsa bolum sonlanir
+        # Hedef kadrajdan cikarsa yumusak ceza uygulanir (bolum truncation'a kadar devam eder)
         if current_dist > 1.4:
-            terminated = False
             reward -= 0.50
 
         return obs, reward, terminated, truncated, {"pixel_dist": current_dist, "lock_streak": self.lock_streak}

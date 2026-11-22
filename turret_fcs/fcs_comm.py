@@ -73,6 +73,8 @@ class FCSCommunicator:
 
         self.last_reconnect_attempt = 0.0
         self.ser = None
+        self._explicit_port = port
+        self._connect_lock = threading.Lock()
         self._lock = threading.Lock()
         self._rx_buffer = bytearray()
 
@@ -104,11 +106,13 @@ class FCSCommunicator:
         if not available:
             return None
 
-        # 1. Kullanici acikca port verdiyse onu kullan.
-        if self.port:
+        # 1. Kullanici acikca port verdiyse yalnizca onu kullan (baska porta dusme).
+        explicit_port = getattr(self, "_explicit_port", None)
+        if explicit_port:
             for p in available:
-                if p.device.upper() == self.port.upper():
+                if p.device.upper() == explicit_port.upper():
                     return p.device
+            return None
 
         # 2. ST-Link / STM32 USB VID.
         for p in available:
@@ -129,33 +133,38 @@ class FCSCommunicator:
         return None
 
     def connect(self):
-        """Seri port baglantisini baslatir."""
-        self.last_reconnect_attempt = time.monotonic()
-        if serial is None:
-            self.ser = None
-            return False
-        target_port = self._find_target_port()
-        if not target_port:
-            self.ser = None
-            return False
+        """Seri port baglantisini thread-guvenli baslatir."""
+        with self._connect_lock:
+            if self.is_connected:
+                return True
+            self.last_reconnect_attempt = time.monotonic()
+            if serial is None:
+                with self._lock:
+                    self.ser = None
+                return False
+            target_port = self._find_target_port()
+            if not target_port:
+                with self._lock:
+                    self.ser = None
+                return False
 
-        try:
-            with self._lock:
-                if self.ser and self.ser.is_open:
-                    self.ser.close()
-                self.ser = serial.Serial(
-                    target_port,
-                    self.baudrate,
-                    timeout=0.04,
-                    write_timeout=0.04,
-                )
-                self._rx_buffer.clear()
-            self.port = target_port
-            return True
-        except (serial.SerialException, OSError):
-            with self._lock:
-                self.ser = None
-            return False
+            try:
+                with self._lock:
+                    if self.ser and self.ser.is_open:
+                        self.ser.close()
+                    self.ser = serial.Serial(
+                        target_port,
+                        self.baudrate,
+                        timeout=0.04,
+                        write_timeout=0.04,
+                    )
+                    self._rx_buffer.clear()
+                self.port = target_port
+                return True
+            except (serial.SerialException, OSError):
+                with self._lock:
+                    self.ser = None
+                return False
 
     @property
     def is_connected(self):
@@ -185,7 +194,7 @@ class FCSCommunicator:
 
     def send(self, pan_angle: float, tilt_angle: float, fcs_state: int, speed_pwm: int = 0):
         """Taret hedef acilarini, motor hizini ve durumunu binary paket olarak gonderir.
-        
+
         Args:
             pan_angle: Pan acisal duzeltme (derece).
             tilt_angle: Tilt acisal duzeltme (derece).
@@ -237,32 +246,32 @@ class FCSCommunicator:
             self._disconnect_port()
 
     def _consume_rx_buffer(self):
-        """Biriken baytlardan gecerli 10 baytlik telemetri paketlerini ayiklar."""
-        while len(self._rx_buffer) >= TLM_FRAME_LEN:
-            header_index = self._rx_buffer.find(bytes([STM_TO_PC_HEADER]))
-            if header_index < 0:
-                self._rx_buffer.clear()
-                return
-            if header_index > 0:
-                del self._rx_buffer[:header_index]
-            if len(self._rx_buffer) < TLM_FRAME_LEN:
-                return
+        """Biriken baytlardan gecerli 10 baytlik telemetri paketlerini thread-guvenli ayiklar."""
+        with self._lock:
+            while len(self._rx_buffer) >= TLM_FRAME_LEN:
+                header_index = self._rx_buffer.find(bytes([STM_TO_PC_HEADER]))
+                if header_index < 0:
+                    self._rx_buffer.clear()
+                    return
+                if header_index > 0:
+                    del self._rx_buffer[:header_index]
+                if len(self._rx_buffer) < TLM_FRAME_LEN:
+                    return
 
-            packet = self._rx_buffer[:TLM_FRAME_LEN]
-            calc_csum = (STM_TO_PC_HEADER + sum(packet[1:9])) & 0xFF
-            if calc_csum != packet[9]:
-                del self._rx_buffer[0]
-                continue
+                packet = self._rx_buffer[:TLM_FRAME_LEN]
+                calc_csum = (STM_TO_PC_HEADER + sum(packet[1:9])) & 0xFF
+                if calc_csum != packet[9]:
+                    del self._rx_buffer[0]
+                    continue
 
-            dist, strength, p_raw, t_raw = struct.unpack(TLM_FORMAT, bytes(packet[1:9]))
-            with self._lock:
+                dist, strength, p_raw, t_raw = struct.unpack(TLM_FORMAT, bytes(packet[1:9]))
                 self.distance = dist
                 self.strength = strength
                 self.servo_pan_deg = (p_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
                 self.servo_tilt_deg = (t_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
                 self.has_servo_telemetry = True
                 self.last_valid_time = time.monotonic()
-            del self._rx_buffer[:10]
+                del self._rx_buffer[:10]
 
     def _binary_reader_worker(self):
         """STM32'den gelen 10 baytlik ikili telemetri paketlerini okur."""
@@ -275,16 +284,19 @@ class FCSCommunicator:
                 continue
 
             try:
+                raw_bytes = b""
                 with self._lock:
                     if not self.ser or not self.ser.is_open:
                         continue
                     waiting = self.ser.in_waiting
-                    raw_bytes = self.ser.read(waiting) if waiting > 0 else b""
+                    if waiting > 0:
+                        raw_bytes = self.ser.read(waiting)
+                        if raw_bytes:
+                            self._rx_buffer.extend(raw_bytes)
+                            if len(self._rx_buffer) > _RX_BUFFER_MAX:
+                                del self._rx_buffer[:-TLM_FRAME_LEN]
 
                 if raw_bytes:
-                    self._rx_buffer.extend(raw_bytes)
-                    if len(self._rx_buffer) > _RX_BUFFER_MAX:
-                        del self._rx_buffer[:-TLM_FRAME_LEN]
                     self._consume_rx_buffer()
                 else:
                     time.sleep(0.002)

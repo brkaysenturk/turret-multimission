@@ -37,10 +37,11 @@ from turret_fcs.rl_controller import RLController
 def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
     if bl <= 0.0:
         return cmd_deg
-    if cmd_deg - prev_out > bl:
-        return cmd_deg - bl
-    if cmd_deg - prev_out < -bl:
-        return cmd_deg + bl
+    half_bl = 0.5 * bl
+    if cmd_deg - prev_out > half_bl:
+        return cmd_deg - half_bl
+    if cmd_deg - prev_out < -half_bl:
+        return cmd_deg + half_bl
     return prev_out
 
 

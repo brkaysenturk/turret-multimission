@@ -64,13 +64,13 @@ class ControlConfig:
     ego_tau_s: float = 0.0300            # Ego icin komut adimi servo zaman sabiti (30 ms fiziksel taret)
     ego_motion_uncertainty_ratio: float = 0.35  # Olculmeyen servo hareketi bagil standart sapmasi
     ego_backlash_uncertainty_ratio: float = 0.25  # Disli boslugu alimi sirasindaki belirsizlik orani
-    dob_enabled: bool = True             # Gecikme hizalamali + step-jump korumali DOB (Webots Optuna Trial #4)
-    dob_gain: float = 0.3480             # DOB kazanci (Webots 9-senaryo Optuna TPE Trial #4)
-    dob_tau_s: float = 0.2008            # DOB Q-filtresi zaman sabiti (saniye, Webots Optuna Trial #4)
-    max_dob_speed_deg_s: float = 23.9684 # DOB maksimum kompanzasyon hiz siniri (deg/s)
+    dob_enabled: bool = True             # Gecikme hizalamali + step-jump korumali DOB (Optuna TPE Trial #108)
+    dob_gain: float = 0.8403             # DOB kazanci (Ayristirilmis 5-senaryo Optuna TPE Trial #108)
+    dob_tau_s: float = 0.0825            # DOB Q-filtresi zaman sabiti (saniye, Optuna TPE Trial #108)
+    max_dob_speed_deg_s: float = 26.2978 # DOB maksimum kompanzasyon hiz siniri (deg/s)
     dob_delay_frames: int = 3            # Kamera gecikmesine faz hizalamasi (3 kare ~ 96 ms)
-    dob_deadband_low_deg_s: float = 1.8129   # DOB yumusak hiz olu bolgesi alt esigi (deg/s, Webots Optuna Trial #4)
-    dob_deadband_high_deg_s: float = 3.6101  # DOB yumusak hiz olu bolgesi ust esigi (deg/s, Webots Optuna Trial #4)
+    dob_deadband_low_deg_s: float = 3.0993   # DOB yumusak hiz olu bolgesi alt esigi (deg/s, Optuna TPE Trial #108)
+    dob_deadband_high_deg_s: float = 4.9763  # DOB yumusak hiz olu bolgesi ust esigi (deg/s, Optuna TPE Trial #108)
 
 
 @dataclass(frozen=True)
@@ -131,13 +131,13 @@ class BallisticsConfig:
 class RLConfig:
     """RL cikarim ve egitim ortaminin ortak sabitleri (tek kaynak - Yol A 15-D Simetrik PPO)."""
     soft_deadband_enabled: bool = True   # Acisal yumusak olu bolge + taper anahtari
-    reversal_damping: float = 0.9651     # Yon degistiren aksiyonun sonum orani (Optuna TPE Trial #114, Webots 1.'si)
+    reversal_damping: float = 0.4117     # Yon degistiren aksiyonun sonum orani (Optuna TPE Trial #99)
     reversal_hold_frames: int = 3        # Yon degisim sonumunu 3 kare (~90ms, gecikme+backlash) koru
-    taper_pan_deg: float = 0.4147        # Soft deadband gecis genisligi (pan - Optuna TPE Trial #114)
-    taper_tilt_deg: float = 0.2591       # Soft deadband gecis genisligi (tilt - Optuna TPE Trial #114)
-    deadband_pan_deg: float = 0.3265     # RL acisal olu bolge (pan - Optuna TPE Trial #114)
-    deadband_tilt_deg: float = 0.4559    # RL acisal olu bolge (tilt - Optuna TPE Trial #114)
-    in_flight_damping: float = 0.1871    # RL yoldaki komut sonumleme katsayisi (Optuna TPE Trial #114)
+    taper_pan_deg: float = 0.4620        # Soft deadband gecis genisligi (pan - Optuna TPE Trial #99)
+    taper_tilt_deg: float = 0.2789       # Soft deadband gecis genisligi (tilt - Optuna TPE Trial #99)
+    deadband_pan_deg: float = 0.3378     # RL acisal olu bolge (pan - Optuna TPE Trial #99)
+    deadband_tilt_deg: float = 0.3297    # RL acisal olu bolge (tilt - Optuna TPE Trial #99)
+    in_flight_damping: float = 0.1287    # RL yoldaki komut sonumleme katsayisi (Optuna TPE Trial #99)
     nominal_dt_s: float = 0.03333        # Egitim kare periyodu (adim limiti olcekleme referansi)
     d_err_scale: float = 0.05            # Hata turevi gozlem olcegi (egitimle ayni)
     d_err_ema_alpha: float = 0.5688      # Hata turevi EMA katsayisi (15-D PPO Optuna TPE Trial #6)

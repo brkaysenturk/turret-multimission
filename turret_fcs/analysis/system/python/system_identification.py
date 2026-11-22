@@ -91,7 +91,7 @@ def run_system_identification():
     # ADIM 1: SENTETIK BASAMAK TESTI VERISI URETIMI
     # -------------------------------------------------------------------------
     K_true = 1.0
-    theta_true = CONFIG.ballistics.system_latency_s # 0.080 s (80 ms)
+    theta_true = CONFIG.ballistics.system_latency_s  # CONFIG SSOT (90.0 ms)
     wn_true = 17.5                               # rad/s (~2.8 Hz dogal frekans)
     zeta_true = 0.72                             # Kritik sonumluya yakin
 
@@ -185,7 +185,6 @@ def run_system_identification():
 
     roots_pan = get_roots_for_kp(CONFIG.control.kp_pan)
     roots_tilt = get_roots_for_kp(CONFIG.control.kp_tilt)
-    roots_dyn = get_roots_for_kp(0.32)
 
     print("\n[OK] S-Duzlemi Kararlilik Siniri (Kritik Kazanc):")
     print(f"     Kritik Hiz Kazanci Kv_crit = {crit_kv:.2f} s^-1 (Kp_crit = {crit_kp:.3f})")
@@ -309,8 +308,6 @@ def run_system_identification():
     ax2.plot(roots_pan[2].real, -roots_pan[2].imag, "b*", markersize=14)
     ax2.plot(roots_tilt[2].real, roots_tilt[2].imag, "m*", markersize=12, label=f"Tilt Ekseni (Kp={CONFIG.control.kp_tilt:.2f}, Kv={CONFIG.control.kp_tilt/0.03333:.2f})")
     ax2.plot(roots_tilt[2].real, -roots_tilt[2].imag, "m*", markersize=12)
-    ax2.plot(roots_dyn[2].real, roots_dyn[2].imag, "g^", markersize=9, label="Dinamik Sinir (Kp=0.32, Kv=9.60)")
-    ax2.plot(roots_dyn[2].real, -roots_dyn[2].imag, "g^", markersize=9)
 
     ax2.axvspan(0, 30, color="red", alpha=0.08, label="Kararsiz Bolge (RHP)")
     ax2.set_xlim(-30, 30)
@@ -341,7 +338,7 @@ def run_system_identification():
     ax3.grid(True, which="both", alpha=0.3)
 
     lines_bode = l1 + l2 + l3 + l4
-    labels_bode = [l.get_label() for l in lines_bode]
+    labels_bode = [ln.get_label() for ln in lines_bode]
     ax3.legend(lines_bode, labels_bode, loc="upper right", fontsize=7.2, framealpha=0.9)
 
     ax3.text(0.03, 0.08, f"Kararlilik Marjlari:\n• Pan: PM = {pm_pan:.1f}°, GM = {gm_pan:.1f} dB (Gecis w_gc = {w_gc_pan:.2f} rad/s)\n• Tilt: PM = {pm_tilt:.1f}°, GM = {gm_tilt:.1f} dB",

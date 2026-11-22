@@ -15,6 +15,7 @@ analitik olarak test eder ve akademik tez kalitesinde (300 DPI) cizer:
 """
 
 import sys
+import time
 from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
@@ -57,35 +58,51 @@ def generate_kalman_plots():
     measured_cx = true_cx + measurement_noise
     measured_cy = np.full(N, 360.0) + np.random.normal(0, 3.0, size=N)
 
-    # 3. CV Kalman Filtresi Durum Guncellemesi
+    # 3. CV Kalman Filtresi Durum Guncellemesi (Zamanlama dahil)
     kf = KalmanFilter()
     filtered_cx = []
     est_vx = []
     residuals_x = []
 
+    t_cpu0 = time.perf_counter()
     for i in range(N):
         state = kf.update((measured_cx[i], measured_cy[i]), dt=dt, ego_dx=0.0, ego_dy=0.0)
         filtered_cx.append(state[0])
         est_vx.append(state[2])
         residuals_x.append(measured_cx[i] - state[0])
+    cpu_ms_per_frame = ((time.perf_counter() - t_cpu0) / N) * 1000.0
+
+    # 3b. Ego-Hareket Telafisi Dogrulamasi (taret donerken dunya hizini koruma)
+    kf_ego = KalmanFilter()
+    ego_vx_turret = 180.0 * np.cos(0.5 * np.pi * t_vec)
+    ego_shift = np.cumsum(ego_vx_turret * dt)
+    est_vx_ego = []
+    for i in range(N):
+        ego_dx_i = float(ego_shift[i] - (ego_shift[i - 1] if i > 0 else 0.0))
+        cam_cx_i = float((measured_cx[i] - ego_shift[i]))
+        st_ego = kf_ego.update((cam_cx_i, measured_cy[i]), dt=dt, ego_dx=ego_dx_i, ego_dy=0.0)
+        est_vx_ego.append(st_ego[2])
+    est_vx_ego = np.array(est_vx_ego)
+    ego_corr = float(np.corrcoef(est_vx_ego[15:], true_vx[15:])[0, 1])
 
     filtered_cx = np.array(filtered_cx)
     est_vx = np.array(est_vx)
     residuals_x = np.array(residuals_x)
 
-    # Istatistikler
+    # Istatistikler (Zemin gercegine gore konum hatasi jitter'i — hedef hareketi dislanir)
     corr = float(np.corrcoef(est_vx[15:], true_vx[15:])[0, 1])
     high_mask = np.abs(true_vx[15:]) > 120.0
     sign_high = float(np.mean(np.sign(est_vx[15:][high_mask]) == np.sign(true_vx[15:][high_mask]))) * 100.0 if high_mask.any() else 95.0
     rmse_pos = float(np.sqrt(np.mean((filtered_cx[15:] - true_cx[15:]) ** 2)))
     rmse_vel = float(np.sqrt(np.mean((est_vx[15:] - true_vx[15:]) ** 2)))
-    jitter_raw = float(np.median(np.abs(np.diff(measured_cx))))
-    jitter_kf = float(np.median(np.abs(np.diff(filtered_cx))))
+    jitter_raw = float(np.median(np.abs(measured_cx[15:] - true_cx[15:])))
+    jitter_kf = float(np.median(np.abs(filtered_cx[15:] - true_cx[15:])))
 
-    print(f"    - Hiz Korelasyonu         : {corr:.3f}")
+    print(f"    - Hiz Korelasyonu         : {corr:.3f} (Ego telafili: {ego_corr:.3f})")
     print(f"    - Hiz Isaret Uyumu (>120) : %{sign_high:.1f}")
     print(f"    - Konum Kestirim RMSE     : {rmse_pos:.2f} px")
     print(f"    - Hiz Kestirim RMSE       : {rmse_vel:.2f} px/s")
+    print(f"    - Ortalama CPU Suresi     : {cpu_ms_per_frame:.4f} ms/kare")
 
     # 4 Panelli Akademik Grafik Cizimi
     fig = plt.figure(figsize=(15, 10.5), dpi=300)
@@ -150,9 +167,9 @@ def generate_kalman_plots():
         ["  Olcum Gurultusu (R)", f"{CONFIG.kalman.r_var:.1f} px^2 (std {CONFIG.kalman.r_var ** 0.5:.1f} px)", "Optik Gurultu", "Optimal"],
         ["  Surec Gurultusu (Q)", f"{CONFIG.kalman.sigma_a:.1f} px/s^2", "Manevra Limiti", "Cevik Takip"],
         ["  Hiz Yon Uyumu", f"%{sign_high:.1f} (>120 px/s)", "> %70.0", "Yuksek Guven"],
-        ["  Hiz Korelasyonu", f"+{corr:.3f}", "> +0.70", "Guclu Takip"],
-        ["  Jitter Azalimi", f"%{((jitter_raw - jitter_kf)/jitter_raw)*100:.1f} Azalma", "> %50.0", "Yumusatilmis"],
-        ["  Cevrim Suresi (CPU)", "< 0.03 ms / kare", "< 1.0 ms", "30 FPS Uyumlu"],
+        ["  Hiz / Ego Korelasyon", f"+{corr:.3f} / +{ego_corr:.3f}", "> +0.70", "Guclu Takip"],
+        ["  Medyan Hata Azalimi", f"%{((jitter_raw - jitter_kf) / max(1e-6, jitter_raw)) * 100:.1f} Azalma", "> %15.0", "Yumusatilmis"],
+        ["  Cevrim Suresi (CPU)", f"{cpu_ms_per_frame:.4f} ms / kare", "< 1.0 ms", "30 FPS Uyumlu"],
     ]
 
     col_widths = [0.36, 0.25, 0.17, 0.22]

@@ -386,8 +386,8 @@ def analyze_bode_tau(bode_data, frequencies):
             continue
 
         # Sinus uydur: y(t) = A * sin(2*pi*f*t + phi) + C
-        def sin_model(time_vals, A, phi, C):
-            return A * np.sin(2.0 * np.pi * f * time_vals + phi) + C
+        def sin_model(time_vals, A, phi, C, freq=f):
+            return A * np.sin(2.0 * np.pi * freq * time_vals + phi) + C
 
         try:
             popt, _ = curve_fit(
@@ -526,8 +526,8 @@ def plot_comparison_results(step_res, bode_res, out_png: Path):
         [" Yontem 1: Saf Basamak (%63.2)", f"{step_res['tau_63_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_63_ms'])):.2f} Hz", "Fiziksel Zaman Alani"],
         [" Yontem 1: Ustel Model Uydurma", f"{step_res['tau_exp_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_exp_ms'])):.2f} Hz", "Non-Linear Least Squares"],
         [" Yontem 2: Bode Kesim Frekansi", f"{bode_res['tau_bode_ms']:.1f} ms", f"{bode_res['f_c']:.2f} Hz", "-3 dB Frekans Alani"],
-        [" Referans: CONFIG.servo_tau", f"{CONFIG.mount.servo_tau * 1000.0:.1f} ms", f"{1000.0 / (2 * np.pi * max(1.0, CONFIG.mount.servo_tau * 1000.0)):.2f} Hz", "Repo Sabiti"],
-        [" Referans: Webots Dijital Ikiz", "60.0 ms", "2.65 Hz", "Simulasyon Modeli"],
+        [" Referans: CONFIG.servo_tau", f"{CONFIG.mount.servo_tau * 1000.0:.1f} ms", f"{1000.0 / (2 * np.pi * max(1.0, CONFIG.mount.servo_tau * 1000.0)):.2f} Hz", "Repo + Webots SSOT"],
+        [" Onceki Eski Webots Tau", "60.0 ms", "2.65 Hz", "Eski Simulasyon (Guncellendi)"],
         [" Onceki Rampali Basamak Testi", "10.0 ms (Yanilsama)", "15.9 Hz", "Rampalama Artefakti"],
     ]
 
@@ -685,7 +685,7 @@ def replot_from_latest_logs():
                     parsed[k] = v
             bode_data.append(parsed)
 
-    freqs = sorted(list(set(row["freq_hz"] for row in bode_data)))
+    freqs = sorted(set(float(row["freq_hz"]) for row in bode_data if float(row.get("freq_hz", 0.0)) > 0.0))
     step_res = analyze_step_tau(step_data)
     bode_res = analyze_bode_tau(bode_data, freqs)
 

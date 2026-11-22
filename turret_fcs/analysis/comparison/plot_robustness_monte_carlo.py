@@ -51,42 +51,62 @@ def run_episode(env, controller_type, rl_ctrl=None, p_ctrl=None, seed=None):
     total_steps = 0
 
     for _ in range(env.max_steps):
-        px, py = env.last_pixel_pos
-        pan_err_deg = math.degrees(math.atan((px - env.center_x) / env.fx))
-        tilt_err_deg = math.degrees(math.atan(-(py - env.center_y) / env.fy))
-        total_err_deg = math.hypot(pan_err_deg, tilt_err_deg)
+        # Gercek hata degerlendirmesi (env.step oncesi)
+        true_px, true_py = env.last_pixel_pos
+        true_pan_deg = math.degrees(math.atan((true_px - env.center_x) / env.fx))
+        true_tilt_deg = math.degrees(math.atan(-(true_py - env.center_y) / env.fy))
+        total_err_deg = math.hypot(true_pan_deg, true_tilt_deg)
         errors_deg.append(total_err_deg)
 
         if total_err_deg <= CONFIG.lock.gate_slow_deg:
             locked_steps += 1
         total_steps += 1
 
+        # Kontrolcu yalnizca gecikmeli + YOLO-gurultulu kamera gozlemini (obs) gorur
+        px_obs = env.center_x + float(obs[0]) * (env.screen_w / 2.0)
+        py_obs = env.center_y + float(obs[1]) * (env.screen_h / 2.0)
+        obs_pan_deg = math.degrees(math.atan((px_obs - env.center_x) / env.fx))
+        obs_tilt_deg = math.degrees(math.atan(-(py_obs - env.center_y) / env.fy))
+
         if controller_type == "P":
-            p_pan, p_tilt = p_ctrl.compute_angles(px, py, env.center_x, env.center_y, env.fx, env.fy)
-            u_pan_deg, u_tilt_deg = p_ctrl.compute_p(p_pan, p_tilt, dt=env.dt)
+            p_pan, p_tilt = p_ctrl.compute_angles(
+                px_obs, py_obs, env.center_x, env.center_y, env.fx, env.fy, dt=env.dt
+            )
+            u_pan_deg, u_tilt_deg = p_ctrl.compute_p(p_pan, p_tilt, dt=env.dt, record_history=False)
             action = np.array([
                 np.clip(u_pan_deg / max(1e-4, env.max_step_pan_deg), -1.0, 1.0),
-                np.clip(u_tilt_deg / max(1e-4, env.max_step_tilt_deg), -1.0, 1.0)
+                np.clip(u_tilt_deg / max(1e-4, env.max_step_tilt_deg), -1.0, 1.0),
             ], dtype=np.float32)
+            p_ctrl.record_applied(
+                float(action[0]) * env.max_step_pan_deg,
+                float(action[1]) * env.max_step_tilt_deg,
+                env.dt,
+            )
         else:
             if rl_ctrl is not None and rl_ctrl.is_loaded:
                 d_pan, d_tilt = rl_ctrl.predict_angles(
-                    px, py, env.center_x, env.center_y, env.screen_w, env.screen_h,
-                    0.0, 0.0, CONFIG.ballistics.default_distance_m, pan_err_deg, tilt_err_deg, env.dt,
+                    px_obs, py_obs, env.center_x, env.center_y, env.screen_w, env.screen_h,
+                    0.0, 0.0, CONFIG.ballistics.default_distance_m,
+                    obs_pan_deg, obs_tilt_deg, env.dt, record_history=False,
                 )
                 action = np.array([
                     np.clip(d_pan / max(1e-4, env.max_step_pan_deg), -1.0, 1.0),
-                    np.clip(d_tilt / max(1e-4, env.max_step_tilt_deg), -1.0, 1.0)
+                    np.clip(d_tilt / max(1e-4, env.max_step_tilt_deg), -1.0, 1.0),
                 ], dtype=np.float32)
+                rl_ctrl.record_applied(
+                    float(action[0]) * env.max_step_pan_deg,
+                    float(action[1]) * env.max_step_tilt_deg,
+                    env.dt,
+                )
             else:
                 action = np.array([
-                    np.clip(pan_err_deg * 0.18 / env.max_step_pan_deg, -1.0, 1.0),
-                    np.clip(tilt_err_deg * 0.12 / env.max_step_tilt_deg, -1.0, 1.0)
+                    np.clip(obs_pan_deg * 0.18 / env.max_step_pan_deg, -1.0, 1.0),
+                    np.clip(obs_tilt_deg * 0.12 / env.max_step_tilt_deg, -1.0, 1.0),
                 ], dtype=np.float32)
 
         actions_pan.append(float(action[0]))
         actions_tilt.append(float(action[1]))
-        _, _, done, truncated, _ = env.step(action)
+        obs, _, done, truncated, _ = env.step(action)
         if done or truncated:
             break
 
@@ -132,9 +152,9 @@ def run_monte_carlo():
         p_flip_list.append(res_p["flip_rate"])
         rl_flip_list.append(res_rl["flip_rate"])
 
-    # 2. Degisen Tasima Gecikmesi Supurmesi (Latency Sweep: 33 ms to 120 ms)
-    # Gecikme kuyrugu frame sayisi: 1, 2, 3, 4 kare (~33ms, ~67ms, ~90ms, ~120ms)
-    latencies_ms = [33.3, 66.7, 90.0, 120.0]
+    # 2. Degisen Tasima Gecikmesi Supurmesi (Latency Sweep: 33 ms to 133 ms @ 30 FPS)
+    # Gecikme kuyrugu frame sayisi: 1, 2, 3, 4 kare (~33.3ms, ~66.7ms, ~100.0ms, ~133.3ms)
+    latencies_ms = [33.3, 66.7, 100.0, 133.3]
     lat_p_rms, lat_rl_rms = [], []
     lat_p_lock, lat_rl_lock = [], []
 
@@ -194,18 +214,19 @@ def generate_plots(data):
     ax1.set_ylabel("RMS Aci Hatasi (derece)", fontsize=10)
     ax1.grid(True, ls=":", alpha=0.6)
 
-    # Sayisal aciklama (Kayan metinleri onleyen cerceveli rozetler)
+    # Sayisal aciklama (Whisker uzerinde cakismayan cerceveli rozetler)
     med_p = float(np.median(data["p_rms"]))
     med_rl = float(np.median(data["rl_rms"]))
-    q3_p = float(np.percentile(data["p_rms"], 75))
-    q3_rl = float(np.percentile(data["rl_rms"], 75))
-    max_rms = max(max(data["p_rms"]), max(data["rl_rms"]))
-    ax1.set_ylim(0.5, max_rms * 1.18)
+    whi_p = float(np.min([np.max(data["p_rms"]), np.percentile(data["p_rms"], 75) + 1.5 * (np.percentile(data["p_rms"], 75) - np.percentile(data["p_rms"], 25))]))
+    whi_rl = float(np.min([np.max(data["rl_rms"]), np.percentile(data["rl_rms"], 75) + 1.5 * (np.percentile(data["rl_rms"], 75) - np.percentile(data["rl_rms"], 25))]))
+    max_rms = max(max(data["p_rms"]), max(data["rl_rms"]), whi_p, whi_rl)
+    y_top_1 = max(2.0, max_rms * 1.24)
+    ax1.set_ylim(0.0, y_top_1)
 
-    ax1.text(1, q3_p + 0.55, f"Medyan: {med_p:.2f}°", ha='center', va='bottom',
+    ax1.text(1, whi_p + 0.04 * y_top_1, f"Medyan: {med_p:.2f}°", ha='center', va='bottom',
              bbox=dict(boxstyle='round,pad=0.35', fc='white', ec=c_p, lw=1.2, alpha=0.95),
              fontweight='bold', fontsize=9.5, color=c_p)
-    ax1.text(2, q3_rl + 0.55, f"Medyan: {med_rl:.2f}°", ha='center', va='bottom',
+    ax1.text(2, whi_rl + 0.04 * y_top_1, f"Medyan: {med_rl:.2f}°", ha='center', va='bottom',
              bbox=dict(boxstyle='round,pad=0.35', fc='white', ec=c_rl, lw=1.2, alpha=0.95),
              fontweight='bold', fontsize=9.5, color=c_rl)
 
@@ -227,15 +248,16 @@ def generate_plots(data):
 
     l_med_p = float(np.median(data["p_lock"]))
     l_med_rl = float(np.median(data["rl_lock"]))
-    q3_lock_p = float(np.percentile(data["p_lock"], 75))
-    q3_lock_rl = float(np.percentile(data["rl_lock"], 75))
-    max_lock = max(max(data["p_lock"]), max(data["rl_lock"]))
-    ax2.set_ylim(-0.5, min(100.0, max(60.0, max_lock * 1.20)))
+    whi_lp = float(np.min([np.max(data["p_lock"]), np.percentile(data["p_lock"], 75) + 1.5 * (np.percentile(data["p_lock"], 75) - np.percentile(data["p_lock"], 25))]))
+    whi_lrl = float(np.min([np.max(data["rl_lock"]), np.percentile(data["rl_lock"], 75) + 1.5 * (np.percentile(data["rl_lock"], 75) - np.percentile(data["rl_lock"], 25))]))
+    max_lock = max(max(data["p_lock"]), max(data["rl_lock"]), whi_lp, whi_lrl)
+    y_top_2 = max(65.0, min(115.0, max_lock + 18.0))
+    ax2.set_ylim(-2.0, y_top_2)
 
-    ax2.text(1, q3_lock_p + 1.2, f"Medyan: %{l_med_p:.1f}", ha='center', va='bottom',
+    ax2.text(1, whi_lp + 2.5, f"Medyan: %{l_med_p:.1f}", ha='center', va='bottom',
              bbox=dict(boxstyle='round,pad=0.35', fc='white', ec=c_p, lw=1.2, alpha=0.95),
              fontweight='bold', fontsize=9.5, color=c_p)
-    ax2.text(2, q3_lock_rl + 1.2, f"Medyan: %{l_med_rl:.1f}", ha='center', va='bottom',
+    ax2.text(2, whi_lrl + 2.5, f"Medyan: %{l_med_rl:.1f}", ha='center', va='bottom',
              bbox=dict(boxstyle='round,pad=0.35', fc='white', ec=c_rl, lw=1.2, alpha=0.95),
              fontweight='bold', fontsize=9.5, color=c_rl)
 
@@ -248,7 +270,7 @@ def generate_plots(data):
     ax3.set_xlabel("Sistem Tasima Gecikmesi", fontsize=10)
     ax3.set_ylabel("Ortalama RMS Hata (derece)", fontsize=10)
     ax3.set_xticks(lats)
-    ax3.set_xticklabels(["33 ms (1k)", "67 ms (2k)", "90 ms (3k)", "120 ms (4k)"])
+    ax3.set_xticklabels(["33 ms (1k)", "67 ms (2k)", "100 ms (3k)", "133 ms (4k)"])
     ax3.grid(True, ls=":", alpha=0.6)
     ax3.legend(loc="upper left", framealpha=0.95, facecolor="white")
 
@@ -260,7 +282,7 @@ def generate_plots(data):
     ax4.set_xlabel("Sistem Tasima Gecikmesi", fontsize=10)
     ax4.set_ylabel("Ortalama Kilit Orani (%)", fontsize=10)
     ax4.set_xticks(lats)
-    ax4.set_xticklabels(["33 ms (1k)", "67 ms (2k)", "90 ms (3k)", "120 ms (4k)"])
+    ax4.set_xticklabels(["33 ms (1k)", "67 ms (2k)", "100 ms (3k)", "133 ms (4k)"])
     ax4.grid(True, ls=":", alpha=0.6)
     ax4.legend(loc="upper right", framealpha=0.95, facecolor="white")
 

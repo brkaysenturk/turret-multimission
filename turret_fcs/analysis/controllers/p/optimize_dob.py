@@ -103,10 +103,12 @@ def simulate_plant_scenario(
         py = 360.0 - math.tan(math.radians(del_et)) * fy_val + rng.normal(0.0, 3.5)
 
         ep_f, et_f = p_ctrl.compute_angles(px, py, 640.0, 360.0, fx_val, fy_val, dt=dt)
-        up, ut = p_ctrl.compute_p(ep_f, et_f, dt=dt)
-        dp, dt_c = dob.update(ep_f, et_f, up, ut, dt)
-        up = float(np.clip(up + dp, -p_ctrl.max_step_for(dt, "pan"), p_ctrl.max_step_for(dt, "pan")))
-        ut = float(np.clip(ut + dt_c, -p_ctrl.max_step_for(dt, "tilt"), p_ctrl.max_step_for(dt, "tilt")))
+        up_p, ut_p = p_ctrl.compute_p(ep_f, et_f, dt=dt, record_history=False)
+        dp, dt_c = dob.estimate(ep_f, et_f, dt)
+        up = float(np.clip(up_p + dp, -p_ctrl.max_step_for(dt, "pan"), p_ctrl.max_step_for(dt, "pan")))
+        ut = float(np.clip(ut_p + dt_c, -p_ctrl.max_step_for(dt, "tilt"), p_ctrl.max_step_for(dt, "tilt")))
+        p_ctrl.record_applied(up, ut, dt=dt)
+        dob.record_applied(up, ut, dt)
 
         cmd_pan = float(np.clip(cmd_pan + up, -75.0, 75.0))
         cmd_tilt = float(np.clip(cmd_tilt + ut, -25.0, 25.0))
@@ -115,14 +117,15 @@ def simulate_plant_scenario(
         lag_pan += alpha_zoh * (qp - lag_pan)
         lag_tilt += alpha_zoh * (qt - lag_tilt)
 
-        if lag_pan - bl_pan > backlash:
-            bl_pan = lag_pan - backlash
-        elif lag_pan - bl_pan < -backlash:
-            bl_pan = lag_pan + backlash
-        if lag_tilt - bl_tilt > backlash:
-            bl_tilt = lag_tilt - backlash
-        elif lag_tilt - bl_tilt < -backlash:
-            bl_tilt = lag_tilt + backlash
+        half_bl = 0.5 * backlash
+        if lag_pan - bl_pan > half_bl:
+            bl_pan = lag_pan - half_bl
+        elif lag_pan - bl_pan < -half_bl:
+            bl_pan = lag_pan + half_bl
+        if lag_tilt - bl_tilt > half_bl:
+            bl_tilt = lag_tilt - half_bl
+        elif lag_tilt - bl_tilt < -half_bl:
+            bl_tilt = lag_tilt + half_bl
 
         if k >= 90:
             errs.append(math.hypot(true_ep, true_et))

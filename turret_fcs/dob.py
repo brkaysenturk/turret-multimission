@@ -48,12 +48,12 @@ class DisturbanceObserver:
         self.d_hat_pan: float = 0.0
         self.d_hat_tilt: float = 0.0
 
-        # Bir onceki olcum ve kamera gecikmesine hizali komut kuyrugu
+        # Bir onceki olcum ve kamera gecikmesine hizali hiz (deg/s) kuyrugu
         self._initialized: bool = False
         self.prev_err_pan: float = 0.0
         self.prev_err_tilt: float = 0.0
-        self._u_pan_queue: deque = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
-        self._u_tilt_queue: deque = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
+        self._v_pan_queue: deque = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
+        self._v_tilt_queue: deque = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
 
     def reset(self):
         """Gozlemci ic durumlarini ve gecikme kuyrugunu sifirlar."""
@@ -62,8 +62,8 @@ class DisturbanceObserver:
         self._initialized = False
         self.prev_err_pan = 0.0
         self.prev_err_tilt = 0.0
-        self._u_pan_queue = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
-        self._u_tilt_queue = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
+        self._v_pan_queue = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
+        self._v_tilt_queue = deque([0.0] * self.delay_frames, maxlen=self.delay_frames)
 
     def _apply_soft_deadband(self, speed_deg_s: float) -> float:
         """Sabit hedef / YOLO titresiminde sifir cikti veren yumusak hiz olu bolgesi."""
@@ -75,47 +75,38 @@ class DisturbanceObserver:
         scale = (mag - self.deadband_low_deg_s) / (self.deadband_high_deg_s - self.deadband_low_deg_s)
         return float(np.clip(speed_deg_s * scale, -self.max_speed_deg_s, self.max_speed_deg_s))
 
-    def update(
+    def estimate(
         self,
         err_pan_deg: float,
         err_tilt_deg: float,
-        u_cmd_pan_deg: float,
-        u_cmd_tilt_deg: float,
         dt: float,
     ) -> Tuple[float, float]:
         """
-        Gecikme hizalamali bozucu hizini gunceller ve ileri besleme adimini (derece) dondurur.
+        Gecikme hizalamali bozucu hizini kestirir ve ileri besleme adimini (derece) dondurur.
+        Gercekte uygulanan komut (slew ve limit kirpmasi dahil) ayri record_applied() ile bildirilir.
         """
         ep = float(err_pan_deg)
         et = float(err_tilt_deg)
-        up = float(u_cmd_pan_deg)
-        ut = float(u_cmd_tilt_deg)
 
-        if not self.enabled or dt <= 1e-5:
+        if dt <= 1e-5:
             self.prev_err_pan = ep
             self.prev_err_tilt = et
-            self._u_pan_queue.append(up)
-            self._u_tilt_queue.append(ut)
             self._initialized = True
             return 0.0, 0.0
 
-        # Ilk karede turev sicramasini (derivative kick) onle
-        if not self._initialized:
+        # Ilk karede turev sicramasini onle; DOB kapaliyken olcum hafizasini guncel tut
+        if not self.enabled or not self._initialized:
             self.prev_err_pan = ep
             self.prev_err_tilt = et
-            self._u_pan_queue.append(up)
-            self._u_tilt_queue.append(ut)
             self._initialized = True
             return 0.0, 0.0
 
-        # 1. Kamera gecikmesine (delay_frames) hizalanmis gecmis taret hizi: u(k - N) / dt
-        u_delayed_pan = float(self._u_pan_queue[0])
-        u_delayed_tilt = float(self._u_tilt_queue[0])
+        # 1. Kamera gecikmesine (delay_frames) hizalanmis gecmis taret hizi (deg/s)
+        v_turret_pan = float(self._v_pan_queue[0])
+        v_turret_tilt = float(self._v_tilt_queue[0])
 
         delta_ep = ep - self.prev_err_pan
         delta_et = et - self.prev_err_tilt
-        v_turret_pan = u_delayed_pan / dt
-        v_turret_tilt = u_delayed_tilt / dt
 
         # 2. Ani sicrama (step-jump / yeni hedef girisi) korumasi + Q-Filtresi anti-windup
         alpha = dt / (self.tau_s + dt)
@@ -139,13 +130,30 @@ class DisturbanceObserver:
         eff_pan = float(np.clip(eff_pan, -self.max_speed_deg_s, self.max_speed_deg_s))
         eff_tilt = float(np.clip(eff_tilt, -self.max_speed_deg_s, self.max_speed_deg_s))
 
-        comp_pan = eff_pan * dt
-        comp_tilt = eff_tilt * dt
-
-        # 4. Bellegi ve gecikme kuyrugunu guncelle (toplam uygulanan adimi kaydet)
         self.prev_err_pan = ep
         self.prev_err_tilt = et
-        self._u_pan_queue.append(up + comp_pan)
-        self._u_tilt_queue.append(ut + comp_tilt)
+        return eff_pan * dt, eff_tilt * dt
 
+    def record_applied(
+        self,
+        u_applied_pan_deg: float,
+        u_applied_tilt_deg: float,
+        dt: float,
+    ) -> None:
+        """Gercekte servoya giden toplam komutu (deg/s) gecikme kuyruguna kaydeder."""
+        if dt > 1e-5:
+            self._v_pan_queue.append(float(u_applied_pan_deg) / dt)
+            self._v_tilt_queue.append(float(u_applied_tilt_deg) / dt)
+
+    def update(
+        self,
+        err_pan_deg: float,
+        err_tilt_deg: float,
+        u_cmd_pan_deg: float,
+        u_cmd_tilt_deg: float,
+        dt: float,
+    ) -> Tuple[float, float]:
+        """Geriye donuk uyumlu tek-adimli wrapper: bozucu adimini hesapla ve uygula."""
+        comp_pan, comp_tilt = self.estimate(err_pan_deg, err_tilt_deg, dt)
+        self.record_applied(float(u_cmd_pan_deg) + comp_pan, float(u_cmd_tilt_deg) + comp_tilt, dt)
         return comp_pan, comp_tilt

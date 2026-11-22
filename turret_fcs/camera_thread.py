@@ -66,56 +66,60 @@ class CameraThread:
             mfplat = ctypes.windll.mfplat
             mf = ctypes.windll.mf
 
-            ole32.CoInitializeEx(None, 0x2)
-            if mfplat.MFStartup(MF_VERSION, 0) != 0:
-                return devices
+            co_hr = ole32.CoInitializeEx(None, 0x2)
+            mf_started = False
+            try:
+                if mfplat.MFStartup(MF_VERSION, 0) != 0:
+                    return devices
+                mf_started = True
 
-            pAttributes = c_void_p()
-            if mfplat.MFCreateAttributes(byref(pAttributes), 1) != 0 or not pAttributes:
-                mfplat.MFShutdown()
-                return devices
+                pAttributes = c_void_p()
+                if mfplat.MFCreateAttributes(byref(pAttributes), 1) != 0 or not pAttributes:
+                    return devices
 
-            vtbl = cast(cast(pAttributes, POINTER(c_void_p))[0], POINTER(c_void_p))
-            SetGUID = ctypes.WINFUNCTYPE(ctypes.c_long, c_void_p, POINTER(_GUID), POINTER(_GUID))(vtbl[24])
-            Release_proto = ctypes.WINFUNCTYPE(ctypes.c_ulong, c_void_p)
-            Release = Release_proto(vtbl[2])
+                vtbl = cast(cast(pAttributes, POINTER(c_void_p))[0], POINTER(c_void_p))
+                SetGUID = ctypes.WINFUNCTYPE(ctypes.c_long, c_void_p, POINTER(_GUID), POINTER(_GUID))(vtbl[24])
+                Release_proto = ctypes.WINFUNCTYPE(ctypes.c_ulong, c_void_p)
+                Release = Release_proto(vtbl[2])
 
-            if SetGUID(pAttributes, byref(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE),
-                       byref(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID)) != 0:
+                if SetGUID(pAttributes, byref(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE),
+                           byref(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID)) != 0:
+                    Release(pAttributes)
+                    return devices
+
+                pppSourceActivate = POINTER(c_void_p)()
+                count = c_uint32(0)
+                hr = mf.MFEnumDeviceSources(pAttributes, byref(pppSourceActivate), byref(count))
                 Release(pAttributes)
-                mfplat.MFShutdown()
-                return devices
 
-            pppSourceActivate = POINTER(c_void_p)()
-            count = c_uint32(0)
-            hr = mf.MFEnumDeviceSources(pAttributes, byref(pppSourceActivate), byref(count))
-            Release(pAttributes)
+                if hr == 0 and count.value > 0 and pppSourceActivate:
+                    GetAllocatedString_proto = ctypes.WINFUNCTYPE(
+                        ctypes.c_long, c_void_p, POINTER(_GUID), POINTER(wintypes.LPWSTR), POINTER(c_uint32)
+                    )
+                    for i in range(count.value):
+                        pActivate = pppSourceActivate[i]
+                        if not pActivate:
+                            continue
+                        act_vtbl = cast(cast(pActivate, POINTER(c_void_p))[0], POINTER(c_void_p))
+                        GetAllocatedString = GetAllocatedString_proto(act_vtbl[13])
+                        ActRelease = Release_proto(act_vtbl[2])
 
-            if hr == 0 and count.value > 0 and pppSourceActivate:
-                GetAllocatedString_proto = ctypes.WINFUNCTYPE(
-                    ctypes.c_long, c_void_p, POINTER(_GUID), POINTER(wintypes.LPWSTR), POINTER(c_uint32)
-                )
-                for i in range(count.value):
-                    pActivate = pppSourceActivate[i]
-                    if not pActivate:
-                        continue
-                    act_vtbl = cast(cast(pActivate, POINTER(c_void_p))[0], POINTER(c_void_p))
-                    GetAllocatedString = GetAllocatedString_proto(act_vtbl[13])
-                    ActRelease = Release_proto(act_vtbl[2])
+                        pwsz = wintypes.LPWSTR()
+                        cch = c_uint32()
+                        name = f"MSMF Camera {i}"
+                        if GetAllocatedString(pActivate, byref(MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME), byref(pwsz), byref(cch)) == 0:
+                            if pwsz and pwsz.value:
+                                name = str(pwsz.value)
+                                ole32.CoTaskMemFree(pwsz)
+                        devices.append(name)
+                        ActRelease(pActivate)
 
-                    pwsz = wintypes.LPWSTR()
-                    cch = c_uint32()
-                    name = f"MSMF Camera {i}"
-                    if GetAllocatedString(pActivate, byref(MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME), byref(pwsz), byref(cch)) == 0:
-                        if pwsz and pwsz.value:
-                            name = str(pwsz.value)
-                            ole32.CoTaskMemFree(pwsz)
-                    devices.append(name)
-                    ActRelease(pActivate)
-
-                ole32.CoTaskMemFree(pppSourceActivate)
-
-            mfplat.MFShutdown()
+                    ole32.CoTaskMemFree(pppSourceActivate)
+            finally:
+                if mf_started:
+                    mfplat.MFShutdown()
+                if co_hr in (0, 1):
+                    ole32.CoUninitialize()
         except Exception:
             pass
         return devices
@@ -199,6 +203,7 @@ class CameraThread:
         self.grabbed, self.frame = self.cap.read()
         self.last_frame_time = time.monotonic()
         self.frame_id = 0
+        self._last_delivered_id = 0
         self.new_frame_event = threading.Event()
         self.running = False
         self.lock = threading.Lock()
@@ -217,8 +222,11 @@ class CameraThread:
 
     def _update(self):
         """Arka planda surekli en guncel kareyi okur ve yeni kare olayini tetikler."""
-        while self.running and self.cap.isOpened():
-            grabbed, frame = self.cap.read()
+        while self.running:
+            cap = self.cap
+            if cap is None or not cap.isOpened():
+                break
+            grabbed, frame = cap.read()
             if not grabbed:
                 time.sleep(0.005)
                 continue
@@ -233,13 +241,24 @@ class CameraThread:
     def read(self, timeout=0.35, wait_for_new=False, return_id=False):
         """
         Ana donguye sifir gecikmeli en son kareyi kopyalar (donma korumali).
-        wait_for_new=True secilirse ana dongu 30 FPS kamera yakalama hiziyla donanimsal olarak
-        senkronize edilir; ayni karenin tekrar tekrar (duplike) islenmesi %100 engellenir.
-        return_id=True verilirse (ok, frame, frame_id) seklinde doner.
+        wait_for_new=True secilirse yalnizca henuz teslim edilmemis yeni kare geldiginde
+        (True, frame, frame_id) dondurur; zaman asiminda ayni kareyi duplike dondurmez.
         """
         if wait_for_new:
-            self.new_frame_event.wait(timeout=min(0.100, timeout))
-            self.new_frame_event.clear()
+            deadline = time.monotonic() + max(0.0, float(timeout))
+            while True:
+                with self.lock:
+                    is_stale = (time.monotonic() - self.last_frame_time) > timeout
+                    if self.grabbed and self.frame is not None and not is_stale and self.frame_id != self._last_delivered_id:
+                        copied_frame = self.frame.copy()
+                        fid = self.frame_id
+                        self._last_delivered_id = fid
+                        return (True, copied_frame, fid) if return_id else (True, copied_frame)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.0:
+                    return (False, None, 0) if return_id else (False, None)
+                self.new_frame_event.wait(timeout=min(0.100, remaining))
+                self.new_frame_event.clear()
 
         with self.lock:
             is_stale = (time.monotonic() - self.last_frame_time) > timeout
@@ -247,6 +266,7 @@ class CameraThread:
                 return (False, None, 0) if return_id else (False, None)
             copied_frame = self.frame.copy()
             fid = self.frame_id
+            self._last_delivered_id = fid
             return (True, copied_frame, fid) if return_id else (True, copied_frame)
 
     @property
@@ -265,7 +285,9 @@ class CameraThread:
 
     def release(self):
         self.running = False
+        self.new_frame_event.set()
         if self.thread and self.thread.is_alive():
             self.thread.join(timeout=0.5)
-        if self.cap.isOpened():
-            self.cap.release()
+        with self.lock:
+            if self.cap is not None and self.cap.isOpened():
+                self.cap.release()

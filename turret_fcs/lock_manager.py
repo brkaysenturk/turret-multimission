@@ -24,7 +24,7 @@ ALGORITMA VE GUCLU MEKANIZMALAR:
 import numpy as np
 from scipy.special import chndtr
 
-
+from .ballistics import compute_rk4_super_elevation
 from .config import CONFIG
 
 
@@ -57,7 +57,7 @@ class LockManager:
     def _compute_angular_speed(target_velocity, fx, fy, target_pos_deg=None):
         """
         Piksel hizindan tam trigonometrik acisal hizi hesaplar (kamera kenarlarinda sec^2 duzeltmeli).
-        
+
         theta = arctan((x - cx) / fx) bagintisinin tam turevi:
         omega_x = deg((vx * fx) / (fx^2 + (x - cx)^2)) = deg(vx / fx) * cos^2(theta_pan)
         Kamera kenarlarindaki (+/-24 derece) %15-20 abartili acisal hiz kestirimini onler.
@@ -110,6 +110,7 @@ class LockManager:
         stability_progress=1.0,
         dynamic_threshold=None,
         target_pos_deg=None,
+        flight_time_s=None,
     ):
         """
         Tam 2B Dairesel Gauss Integrali (Non-Central Chi-Squared CDF / Marcum Q) + Takip Kararliligi:
@@ -135,9 +136,19 @@ class LockManager:
 
         theta_target = max(0.10, theta_target)
 
-        # 2. Ucus Suresi ve Sistem Gecikmesi Ayrilimi
+        # 2. Ucus Suresi ve Sistem Gecikmesi Ayrilimi (RK4 hava suruklemeli veya vakum)
         v_proj = CONFIG.ballistics.projectile_speed_mps
-        t_flight = d / max(1.0, v_proj)
+        if flight_time_s is not None and float(flight_time_s) > 0.0:
+            t_flight = float(flight_time_s)
+        elif CONFIG.ballistics.drag_enabled:
+            _, t_flight = compute_rk4_super_elevation(
+                d,
+                v0=v_proj,
+                g=CONFIG.ballistics.gravity_accel,
+                k=CONFIG.ballistics.drag_k,
+            )
+        else:
+            t_flight = d / max(1.0, v_proj)
         system_latency_s = CONFIG.ballistics.system_latency_s
         total_lead_time = t_flight + system_latency_s
 
@@ -186,6 +197,7 @@ class LockManager:
         fy=None,
         box_dim=None,
         target_pos_deg=None,
+        flight_time_s=None,
     ):
         if is_firing:
             self._prev_is_firing = True
@@ -206,9 +218,11 @@ class LockManager:
         )
         dynamic_exit_threshold = dynamic_threshold + self.lock_exit_margin_deg
 
-        # Hedef tolerans icindeyse sayaci artir, ciktiysa her kare 1 azalt 
+        # Hedef tolerans icindeyse sayaci artir; kilitliyken histerezis bandinda sabit tut; disindaysa azalt
         if angular_error_deg <= dynamic_threshold:
             self.stability_counter = min(self.lock_threshold_frames, self.stability_counter + 1)
+        elif self.is_locked and angular_error_deg <= dynamic_exit_threshold:
+            pass
         else:
             self.stability_counter = max(0, self.stability_counter - 1)
 
@@ -243,6 +257,7 @@ class LockManager:
             stability_progress=stability_progress,
             dynamic_threshold=dynamic_threshold,
             target_pos_deg=target_pos_deg,
+            flight_time_s=flight_time_s,
         )
         self.lock_quality = self.hit_probability / 100.0
 

@@ -36,7 +36,7 @@ def benchmark_all():
     print("=" * 80)
     print("  TURRET FCS // TUM PROFILLERDE DETAYLI KARSILASTIRMA TESTI (WEBOTS)")
     print("=" * 80)
-    
+
     results = []
 
     configs = [

@@ -195,32 +195,42 @@ class PController:
         step = float(np.clip(speed * dt, -max_step, max_step))
         return step, step / dt
 
-    def compute_p(self, active_pan, active_tilt, dt=CONFIG.rl.nominal_dt_s):
-        """Asimetrik hiz-ivme sinirli ve 3-kare Smith Predictor ongorulu Tip-1 P komutu."""
-        dt_safe = self.normalize_dt(dt)
-
-        u_pan, self.command_speed_pan_deg_s = self._axis_command(
-            active_pan, self.kp_frame_pan, self.deadband_pan,
-            self.cmd_accel_pan_deg_s2, self.command_speed_pan_deg_s, dt_safe,
-            self.max_step_for(dt_safe, axis="pan"),
-            hist_1=self.cmd_hist_pan_1, hist_2=self.cmd_hist_pan_2, hist_3=self.cmd_hist_pan_3,
-        )
-        u_tilt, self.command_speed_tilt_deg_s = self._axis_command(
-            active_tilt, self.kp_frame_tilt, self.deadband_tilt,
-            self.cmd_accel_tilt_deg_s2, self.command_speed_tilt_deg_s, dt_safe,
-            self.max_step_for(dt_safe, axis="tilt"),
-            hist_1=self.cmd_hist_tilt_1, hist_2=self.cmd_hist_tilt_2, hist_3=self.cmd_hist_tilt_3,
-        )
-
+    def record_applied(self, u_pan_applied: float, u_tilt_applied: float, dt=None):
+        """Sonradan eklenen DOB, slew veya mekanik limit kirpmasi sonrasi uygulanan adimi bellege yazar."""
+        u_pan = float(u_pan_applied)
+        u_tilt = float(u_tilt_applied)
         self.cmd_hist_pan_3 = self.cmd_hist_pan_2
         self.cmd_hist_pan_2 = self.cmd_hist_pan_1
         self.cmd_hist_pan_1 = u_pan
         self.cmd_hist_tilt_3 = self.cmd_hist_tilt_2
         self.cmd_hist_tilt_2 = self.cmd_hist_tilt_1
         self.cmd_hist_tilt_1 = u_tilt
-
         self.smooth_cmd_pan = u_pan
         self.smooth_cmd_tilt = u_tilt
+        if dt is not None:
+            dt_safe = self.normalize_dt(dt)
+            self.command_speed_pan_deg_s = u_pan / dt_safe
+            self.command_speed_tilt_deg_s = u_tilt / dt_safe
+
+    def compute_p(self, active_pan, active_tilt, dt=CONFIG.rl.nominal_dt_s, record_history=True):
+        """Asimetrik hiz-ivme sinirli ve 3-kare Smith Predictor ongorulu Tip-1 P komutu."""
+        dt_safe = self.normalize_dt(dt)
+
+        u_pan, _ = self._axis_command(
+            active_pan, self.kp_frame_pan, self.deadband_pan,
+            self.cmd_accel_pan_deg_s2, self.command_speed_pan_deg_s, dt_safe,
+            self.max_step_for(dt_safe, axis="pan"),
+            hist_1=self.cmd_hist_pan_1, hist_2=self.cmd_hist_pan_2, hist_3=self.cmd_hist_pan_3,
+        )
+        u_tilt, _ = self._axis_command(
+            active_tilt, self.kp_frame_tilt, self.deadband_tilt,
+            self.cmd_accel_tilt_deg_s2, self.command_speed_tilt_deg_s, dt_safe,
+            self.max_step_for(dt_safe, axis="tilt"),
+            hist_1=self.cmd_hist_tilt_1, hist_2=self.cmd_hist_tilt_2, hist_3=self.cmd_hist_tilt_3,
+        )
+
+        if record_history:
+            self.record_applied(u_pan, u_tilt, dt=dt_safe)
         return u_pan, u_tilt
 
     def reset(self):

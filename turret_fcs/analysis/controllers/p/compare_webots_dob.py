@@ -1,4 +1,9 @@
-import os, subprocess, time, json, tempfile, csv
+import os
+import subprocess
+import time
+import json
+import tempfile
+import csv
 from pathlib import Path
 import numpy as np
 
@@ -101,8 +106,10 @@ if __name__ == "__main__":
     print("="*60)
     r_base_p2 = run_webots_trial("baseline_p2", profile=2, dob_enabled=False)
     r_dob_p2 = run_webots_trial("dob_p2", profile=2, dob_enabled=True, dob_gain=0.70)
-    if r_base_p2: results.append(r_base_p2)
-    if r_dob_p2: results.append(r_dob_p2)
+    if r_base_p2:
+        results.append(r_base_p2)
+    if r_dob_p2:
+        results.append(r_dob_p2)
 
     # 2. Test: Profil 5 (Zigzag - Sert Yon Degisimleri ve Overshoot Testi)
     print("\n" + "="*60)
@@ -110,8 +117,10 @@ if __name__ == "__main__":
     print("="*60)
     r_base_p5 = run_webots_trial("baseline_p5", profile=5, dob_enabled=False)
     r_dob_p5 = run_webots_trial("dob_p5", profile=5, dob_enabled=True, dob_gain=0.70)
-    if r_base_p5: results.append(r_base_p5)
-    if r_dob_p5: results.append(r_dob_p5)
+    if r_base_p5:
+        results.append(r_base_p5)
+    if r_dob_p5:
+        results.append(r_dob_p5)
 
     print("\n" + "="*80)
     print(f"{'Kosu':<15} | {'Profil':<8} | {'Pan RMS':<10} | {'Pan MAE':<10} | {'Pan Max':<10} | {'Kilit %':<10} | {'Flip %':<8}")

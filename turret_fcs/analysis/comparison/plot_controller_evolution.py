@@ -4,13 +4,13 @@
 MODUL: KONTROLCU EVRIMI (ONCEKI vs GUNCEL) VE GUNCEL P / P+DOB / RL KARSILASTIRMASI
 ================================================================================
 Iki akademik grafik uretir:
-1) python_fig18_old_vs_new_controllers.png:
-   Onceki (git HEAD: eski P, eski 1-kare gecikmesiz DOB gain=1.22, eski 9-D RL)
-   ile Guncel (P, 3-kare delay-aligned + step-jump korumali Webots Trial #4 P+DOB,
+1) python_fig19_old_vs_new_controllers.png:
+   Onceki (v2.1: eski P, eski 1-kare gecikmesiz DOB gain=1.22, eski 9-D RL)
+   ile Guncel (Tip-1 P, 3-kare delay-aligned + step-jump korumali P+DOB,
    yeni 15-D Saf Simetrik PPO RL) kontrolculerini birebir ayni gercek donanim
-   plantinda (96 ms gecikme + 30 ms ZOH lag + 1.61 deg backlash + 0.10 deg quant
-   + 3.5 px YOLO gurultusu) 5 senaryo x 5 tohumda karsilastirir.
-2) python_fig19_current_p_pdob_rl_comparison.png:
+   plantinda (90 ms gecikme + 30 ms ZOH lag + 1.61 deg merkezlenmis backlash
+   + 0.10 deg quant + 3.5 px YOLO gurultusu) 5 senaryo x 5 tohumda karsilastirir.
+2) python_fig20_current_p_pdob_rl_comparison.png:
    Guncel P, Guncel P+DOB ve Guncel 15-D Simetrik RL'i hem 5-senaryo donanim
    plantinda hem de gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose)
    olcumlerinde yan yana karsilastirir.
@@ -81,10 +81,15 @@ class _LegacyDOB:
 
 
 def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
-    if cmd_deg - prev_out > bl:
-        return cmd_deg - bl
-    if cmd_deg - prev_out < -bl:
-        return cmd_deg + bl
+    """Merkezlenmis tam genislikli (bl) mekanik disli boslugu modeli."""
+    if bl <= 0.0:
+        return float(cmd_deg)
+    half_bl = 0.5 * bl
+    delta = cmd_deg - prev_out
+    if delta > half_bl:
+        return cmd_deg - half_bl
+    if delta < -half_bl:
+        return cmd_deg + half_bl
     return prev_out
 
 
@@ -92,11 +97,20 @@ def _extract_legacy_rl_npz() -> Path:
     tmp = Path(tempfile.gettempdir()) / "turret_legacy_eval"
     tmp.mkdir(parents=True, exist_ok=True)
     out = tmp / "legacy_rl_9d_policy.npz"
-    raw = subprocess.check_output(
-        ["git", "show", "HEAD:turret_fcs/rl/models/rl_v2-1_policy.npz"],
-        cwd=str(PROJECT_ROOT),
-    )
-    out.write_bytes(raw)
+    for ref in (
+        "2fb62c5~1:turret_fcs/rl/models/rl_v2-1_policy.npz",
+        "be834d7:turret_fcs/rl/models/rl_v2-1_policy.npz",
+        "HEAD:turret_fcs/rl/models/rl_v2-1_policy.npz",
+    ):
+        try:
+            raw = subprocess.check_output(["git", "show", ref], cwd=str(PROJECT_ROOT), stderr=subprocess.DEVNULL)
+            out.write_bytes(raw)
+            with np.load(out) as w:
+                shape = tuple(w["w1"].shape)
+            if shape in ((64, 9), (64, 11)):
+                return out
+        except Exception:
+            continue
     return out
 
 
@@ -112,7 +126,20 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
     fx = CONFIG.optics.compute_fx(int(w))
     fy = CONFIG.optics.compute_fy(int(h))
 
-    p_ctrl = PController()
+    if kind in ("old_p", "old_pdob"):
+        p_ctrl = PController(
+            kp_pan=0.22,
+            kp_tilt=0.11,
+            alpha=0.85,
+            deadband_pan=0.85,
+            deadband_tilt=0.95,
+            cmd_accel_pan_deg_s2=400.0,
+            cmd_accel_tilt_deg_s2=267.0,
+            in_flight_damping=0.0,
+            asymmetric_braking=False,
+        )
+    else:
+        p_ctrl = PController()
     dob = None
     rl_ctrl = None
     if kind == "old_pdob":
@@ -145,7 +172,7 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
     cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = 0.0
     if scenario == "near_lock_static":
         sign = 1.0 if seed % 2 == 0 else -1.0
-        cmd_p = -sign * bl
+        cmd_p = -sign * 0.5 * bl
         lag_p = cmd_p
         if rl_ctrl is not None:
             rl_ctrl.gear_dir_pan = -sign
@@ -182,14 +209,25 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
 
         d_px, d_py, d_ep, d_et = obs_q[0]
         if rl_ctrl is not None:
-            dp, dt_cmd = rl_ctrl.predict_angles(d_px, d_py, cx, cy, w, h, 0.0, 0.0, 2.0, d_ep, d_et, dt)
+            dp, dt_cmd = rl_ctrl.predict_angles(
+                d_px, d_py, cx, cy, w, h, 0.0, 0.0, 2.0, d_ep, d_et, dt, record_history=False
+            )
+            dp = float(np.clip(dp, -CONFIG.actuator.max_step_pan_deg, CONFIG.actuator.max_step_pan_deg))
+            dt_cmd = float(np.clip(dt_cmd, -CONFIG.actuator.max_step_tilt_deg, CONFIG.actuator.max_step_tilt_deg))
+            rl_ctrl.record_applied(dp, dt_cmd, dt)
         else:
             pan_deg, tilt_deg = p_ctrl.compute_angles(d_px, d_py, cx, cy, fx, fy, dt=dt)
-            dp, dt_cmd = p_ctrl.compute_p(pan_deg, tilt_deg, dt=dt)
+            dp, dt_cmd = p_ctrl.compute_p(pan_deg, tilt_deg, dt=dt, record_history=False)
             if dob is not None:
-                dob_p, dob_t = dob.update(pan_deg, tilt_deg, dp, dt_cmd, dt)
+                if hasattr(dob, "estimate"):
+                    dob_p, dob_t = dob.estimate(pan_deg, tilt_deg, dt)
+                else:
+                    dob_p, dob_t = dob.update(pan_deg, tilt_deg, dp, dt_cmd, dt)
                 dp = float(np.clip(dp + dob_p, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
                 dt_cmd = float(np.clip(dt_cmd + dob_t, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
+            p_ctrl.record_applied(dp, dt_cmd, dt)
+            if dob is not None and hasattr(dob, "record_applied"):
+                dob.record_applied(dp, dt_cmd, dt)
 
         cmd_p = float(np.clip(cmd_p + dp, -75.0, 75.0))
         cmd_t = float(np.clip(cmd_t + dt_cmd, -25.0, 25.0))
@@ -233,7 +271,8 @@ def load_webots_2m_metrics():
     p_dir = PROJECT_ROOT / "turret_fcs" / "analysis" / "controllers" / "p"
     dob_json = json.loads((p_dir / "p_webots_optuna_dob_results.json").read_text(encoding="utf-8"))
     rl_json = json.loads((p_dir / "p_webots_optuna_rl_results.json").read_text(encoding="utf-8"))
-    t4 = [r for r in dob_json["trials"] if r["trial"] == 3][0]["metrics"]
+    best_id = dob_json["best_trial"]
+    t_best = next(r for r in dob_json["trials"] if r["trial"] == best_id)["metrics"]
     rl_m = rl_json["baseline_metrics"]
     # Saf P (DOB kapali) 2.0m Webots olcumleri (4-yonlu Webots karsilastirmasi)
     p_saf = {
@@ -241,7 +280,7 @@ def load_webots_2m_metrics():
         "p7_200cm": {"rms_deg": 3.34, "lock_pct": 21.3, "flip_pct": 1.25},
         "p8_200cm": {"rms_deg": 2.03, "lock_pct": 65.4, "flip_pct": 1.12},
     }
-    return {"P": p_saf, "P+DOB": t4, "RL": rl_m}
+    return {"P": p_saf, "P+DOB": t_best, "RL": rl_m, "dob_best_id": best_id}
 
 
 def plot_fig18_old_vs_new(res: dict):
@@ -361,7 +400,7 @@ def plot_fig18_old_vs_new(res: dict):
     ax.set_title("Onceki vs Guncel Sayisal Ozet (5 Senaryo x 5 Tohum)", fontsize=11, fontweight="bold", pad=10)
 
     plt.tight_layout(rect=[0, 0, 1, 0.94])
-    out = FIG_DIR / "python_fig18_old_vs_new_controllers.png"
+    out = FIG_DIR / "python_fig19_old_vs_new_controllers.png"
     plt.savefig(out, bbox_inches="tight")
     plt.close()
     print(f"[+] Kaydedildi: {out}")
@@ -369,8 +408,9 @@ def plot_fig18_old_vs_new(res: dict):
 
 def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     fig, axes = plt.subplots(2, 2, figsize=(16, 11), dpi=300)
+    best_id = webots_2m.get("dob_best_id", "?")
     fig.suptitle(
-        "Guncel Kontrolculer Karsilastirmasi: Saf P vs P+DOB (Webots Trial #4) vs 15-D Saf Simetrik RL\n"
+        f"Guncel Kontrolculer Karsilastirmasi: Saf P vs P+DOB (Webots Best T#{best_id}) vs 15-D Saf Simetrik RL\n"
         "(Sol/Ust: 5-Senaryo Gercek Donanim Planti | Alt-Sol: Gercek Webots 2.0 m Dogrulamasi)",
         fontsize=13, fontweight="bold", y=0.98,
     )
@@ -415,11 +455,12 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     w_keys = ("p2_200cm", "p7_200cm", "p8_200cm")
     w_labels = ["2.0 m Standart\nSinus (P2)", "2.0 m Figure-8\n(P7)", "2.0 m Koseden\nAni Giris (P8)"]
     xw = np.arange(len(w_keys))
-    for idx, (name, lbl, col) in enumerate((("P", "Saf P", c_p), ("P+DOB", "P + DOB (Webots T#4)", c_dob), ("RL", "15-D Simetrik RL", c_rl))):
+    best_id = webots_2m.get("dob_best_id", "?")
+    for idx, (name, lbl, col) in enumerate((("P", "Saf P", c_p), ("P+DOB", f"P + DOB (Webots Best T#{best_id})", c_dob), ("RL", "15-D Simetrik RL", c_rl))):
         vals = [webots_2m[name][k]["lock_pct"] for k in w_keys]
         rms_vals = [webots_2m[name][k]["rms_deg"] for k in w_keys]
         bars = ax.bar(xw + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#333333", alpha=0.88)
-        for bar, r_v in zip(bars, rms_vals):
+        for bar, r_v in zip(bars, rms_vals, strict=False):
             v = bar.get_height()
             ax.text(bar.get_x() + bar.get_width() / 2, v + 1.5, f"%{v:.1f}\n({r_v:.2f}°)", ha="center", va="bottom", fontsize=8.0, fontweight="bold")
     ax.set_xticks(xw)
@@ -436,15 +477,27 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     st_flip_p = 0.5 * (res["new_p"]["near_lock_static"]["flip_pct"] + res["new_p"]["static_step"]["flip_pct"])
     st_flip_dob = 0.5 * (res["new_pdob"]["near_lock_static"]["flip_pct"] + res["new_pdob"]["static_step"]["flip_pct"])
     st_flip_rl = 0.5 * (res["new_rl"]["near_lock_static"]["flip_pct"] + res["new_rl"]["static_step"]["flip_pct"])
+
+    def _winner_3(vals, higher_better=True):
+        labels = ("Saf P", "P + DOB", "15-D RL")
+        if all(abs(v - vals[0]) < 1e-6 for v in vals):
+            return f"Hepsi {vals[0]:.2f}"
+        idx = int(np.argmax(vals) if higher_better else np.argmin(vals))
+        return labels[idx]
+
+    def _winner_2(v_dob, v_rl, higher_better=True):
+        idx = 0 if ((v_dob >= v_rl) if higher_better else (v_dob <= v_rl)) else 1
+        return ("P + DOB", "15-D RL")[idx]
+
     table_data = [
         ["Metrik / Senaryo", "Saf P", "P + DOB", "15-D Sym RL", "Kazanan"],
-        ["Yakin-Kilit Statik RMS", f"{res['new_p']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_pdob']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_rl']['near_lock_static']['rms_deg']:.2f}°", "15-D RL"],
-        ["Statik Basamak RMS", f"{res['new_p']['static_step']['rms_deg']:.2f}°", f"{res['new_pdob']['static_step']['rms_deg']:.2f}°", f"{res['new_rl']['static_step']['rms_deg']:.2f}°", "15-D RL"],
-        ["Statik Salinim (Flip)", f"%{st_flip_p:.2f}", f"%{st_flip_dob:.2f}", f"%{st_flip_rl:.2f}", "Hepsi %0.0"],
-        ["Webots 2m Sinus Kilit", f"%{webots_2m['P']['p2_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p2_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p2_200cm']['lock_pct']:.1f}", "15-D RL"],
-        ["Webots 2m Fig-8 Kilit", f"%{webots_2m['P']['p7_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p7_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}", "15-D RL"],
-        ["Webots 2m Kose (P8)", f"%{webots_2m['P']['p8_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p8_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p8_200cm']['lock_pct']:.1f}", "P + DOB"],
-        ["Webots 3m Kose (P8)", "N/A", f"%{webots_2m['P+DOB']['p8_300cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p8_300cm']['lock_pct']:.1f}", "P + DOB"],
+        ["Yakin-Kilit Statik RMS", f"{res['new_p']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_pdob']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_rl']['near_lock_static']['rms_deg']:.2f}°", _winner_3([res["new_p"]["near_lock_static"]["rms_deg"], res["new_pdob"]["near_lock_static"]["rms_deg"], res["new_rl"]["near_lock_static"]["rms_deg"]], False)],
+        ["Statik Basamak RMS", f"{res['new_p']['static_step']['rms_deg']:.2f}°", f"{res['new_pdob']['static_step']['rms_deg']:.2f}°", f"{res['new_rl']['static_step']['rms_deg']:.2f}°", _winner_3([res["new_p"]["static_step"]["rms_deg"], res["new_pdob"]["static_step"]["rms_deg"], res["new_rl"]["static_step"]["rms_deg"]], False)],
+        ["Statik Salinim (Flip)", f"%{st_flip_p:.2f}", f"%{st_flip_dob:.2f}", f"%{st_flip_rl:.2f}", _winner_3([st_flip_p, st_flip_dob, st_flip_rl], False)],
+        ["Webots 2m Sinus Kilit", f"%{webots_2m['P']['p2_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p2_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p2_200cm']['lock_pct']:.1f}", _winner_3([webots_2m["P"]["p2_200cm"]["lock_pct"], webots_2m["P+DOB"]["p2_200cm"]["lock_pct"], webots_2m["RL"]["p2_200cm"]["lock_pct"]], True)],
+        ["Webots 2m Fig-8 Kilit", f"%{webots_2m['P']['p7_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p7_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}", _winner_3([webots_2m["P"]["p7_200cm"]["lock_pct"], webots_2m["P+DOB"]["p7_200cm"]["lock_pct"], webots_2m["RL"]["p7_200cm"]["lock_pct"]], True)],
+        ["Webots 2m Kose (P8)", f"%{webots_2m['P']['p8_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p8_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p8_200cm']['lock_pct']:.1f}", _winner_3([webots_2m["P"]["p8_200cm"]["lock_pct"], webots_2m["P+DOB"]["p8_200cm"]["lock_pct"], webots_2m["RL"]["p8_200cm"]["lock_pct"]], True)],
+        ["Webots 3m Kose (P8)", "N/A", f"%{webots_2m['P+DOB']['p8_300cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p8_300cm']['lock_pct']:.1f}", _winner_2(webots_2m["P+DOB"]["p8_300cm"]["lock_pct"], webots_2m["RL"]["p8_300cm"]["lock_pct"], True)],
     ]
     tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.30, 0.15, 0.17, 0.18, 0.20])
     tbl.auto_set_font_size(False)
@@ -464,7 +517,7 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     ax.set_title("Guncel Kontrolculer Karar Matrisi", fontsize=11, fontweight="bold", pad=10)
 
     plt.tight_layout(rect=[0, 0, 1, 0.94])
-    out = FIG_DIR / "python_fig19_current_p_pdob_rl_comparison.png"
+    out = FIG_DIR / "python_fig20_current_p_pdob_rl_comparison.png"
     plt.savefig(out, bbox_inches="tight")
     plt.close()
     print(f"[+] Kaydedildi: {out}")

@@ -67,10 +67,11 @@ class PatrolGenerator:
         self.accum_tilt = 0.0
         self.min_dispatch_deg = float(min_dispatch_deg)
 
-    def _rate_scaled_slew(self, dt):
-        """STM32 Servo_ApplyCorrection (45 deg/s * dt) hiz siniriyla uyumlu kare basi adim tavanini hesaplar."""
+    def _rate_scaled_slew(self, dt, axis="pan"):
+        """STM32 Servo_ApplyCorrection (pan 45 deg/s, tilt 22.5 deg/s * dt) hiz siniriyla uyumlu kare basi adim tavanini hesaplar."""
         nominal_dt = max(1e-6, float(CONFIG.rl.nominal_dt_s))
-        return float(min(self.max_slew, self.max_slew * (dt / nominal_dt)))
+        base = self.max_slew if axis == "pan" else min(self.max_slew, float(CONFIG.actuator.max_step_tilt_deg))
+        return float(min(base, base * (dt / nominal_dt)))
 
     def on_target_detected(self, actual_pan=0.0, actual_tilt=0.0, confirmed=True):
         """Reset patrol generator upon confirmed target acquisition."""
@@ -90,7 +91,8 @@ class PatrolGenerator:
         dt = 0.033 if (dt is None or dt <= 0.0) else float(dt)
         curr_p = self.current_pan if current_pan is None else float(current_pan)
         curr_t = self.current_tilt if current_tilt is None else float(current_tilt)
-        max_step = self._rate_scaled_slew(dt)
+        max_step_pan = self._rate_scaled_slew(dt, axis="pan")
+        max_step_tilt = self._rate_scaled_slew(dt, axis="tilt")
 
         # STAGE 1: HOLD LAST KNOWN POSITION FOR 1.5s
         if self.state == "WAITING":
@@ -123,7 +125,7 @@ class PatrolGenerator:
 
             # Merkeze yaklasirken yumusak yavaslama + vektorel orantili (es zamanli) inis
             slow_factor = max(0.35, min(1.0, dist_to_center / 2.5))
-            step = min(self.return_speed_dps * slow_factor * dt, max_step)
+            step = min(self.return_speed_dps * slow_factor * dt, max_step_pan)
             frac = min(1.0, step / max(1e-6, dist_to_center))
 
             self.accum_pan += err_pan * frac
@@ -131,12 +133,12 @@ class PatrolGenerator:
 
             delta_p = 0.0
             if abs(self.accum_pan) >= self.min_dispatch_deg or abs(err_pan) <= self.min_dispatch_deg:
-                delta_p = float(np.clip(self.accum_pan, -max_step, max_step))
+                delta_p = float(np.clip(self.accum_pan, -max_step_pan, max_step_pan))
                 self.accum_pan -= delta_p
 
             delta_t = 0.0
             if abs(self.accum_tilt) >= self.min_dispatch_deg or abs(err_tilt) <= self.min_dispatch_deg:
-                delta_t = float(np.clip(self.accum_tilt, -max_step, max_step))
+                delta_t = float(np.clip(self.accum_tilt, -max_step_tilt, max_step_tilt))
                 self.accum_tilt -= delta_t
 
             self.current_pan = curr_p + delta_p
@@ -160,8 +162,8 @@ class PatrolGenerator:
             err_pan = target_pan - curr_p
             err_tilt = target_tilt - curr_t
 
-            delta_p = float(np.clip(err_pan, -max_step, max_step))
-            delta_t = float(np.clip(err_tilt, -max_step, max_step))
+            delta_p = float(np.clip(err_pan, -max_step_pan, max_step_pan))
+            delta_t = float(np.clip(err_tilt, -max_step_tilt, max_step_tilt))
 
             self.current_pan = curr_p + delta_p
             self.current_tilt = curr_t + delta_t

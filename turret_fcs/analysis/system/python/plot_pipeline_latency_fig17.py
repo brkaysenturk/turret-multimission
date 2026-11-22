@@ -40,11 +40,12 @@ def generate_fig17():
     p95_ms = float(np.percentile(lat_clean, 95))
     mean_ms = float(np.mean(lat_clean))
 
-    # Donanim gecikme bilesenleri (System ID: toplam 90.0 ms SSOT)
+    # Donanim gecikme bilesenleri: Saf tasima gecikmesi (theta) vs 1. derece servo lag (tau) ayri tutulur
     total_budget_ms = CONFIG.ballistics.system_latency_s * 1000.0
     cam_usb_ms = 33.3   # 30 FPS pozlama + USB UVC aktarim (1 kare)
     pc_proc_ms = med_ms
     uart_stm_ms = 10.0  # 115200 baud TX + 100 Hz STM32 cevrimi
+    transport_sum_ms = cam_usb_ms + pc_proc_ms + uart_stm_ms
     servo_lag_ms = CONFIG.mount.servo_tau * 1000.0  # 30.0 ms FOPDT zaman sabiti
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.4), dpi=300)
@@ -61,25 +62,30 @@ def generate_fig17():
     ax1.grid(True, ls="--", alpha=0.5)
     ax1.legend(loc="upper right", framealpha=0.92, fontsize=9)
 
-    # Panel 2: Uctan Uca Boru Hatti Gecikme Dagilimi
+    # Panel 2: Tasima Gecikmesi Butcesi vs Ayri Servo Zaman Sabiti (tau)
     stages = [
-        "C270 Pozlama +\nUSB Aktarim",
-        "PC Islem\n(Medyan Olcum)",
-        "UART TX +\nSTM32 100 Hz",
-        "MG996R Servo\nZaman Sabiti (tau)",
+        "C270 Pozlama +\nUSB (Tasima)",
+        "PC Islem\n(Medyan Tasima)",
+        "UART TX +\nSTM32 (Tasima)",
+        "Servo Lag (tau)\n(Ayri Dinamik Kutup)",
     ]
     vals = [cam_usb_ms, pc_proc_ms, uart_stm_ms, servo_lag_ms]
     colors = ["#0284C7", "#1565C0", "#7C3AED", "#E65100"]
 
     bars = ax2.barh(stages, vals, color=colors, alpha=0.88, height=0.55)
-    for bar, val in zip(bars, vals):
+    bars[3].set_hatch("//")
+    for bar, val in zip(bars, vals, strict=False):
         ax2.text(val + 0.8, bar.get_y() + bar.get_height() / 2.0, f"{val:.1f} ms", va="center", fontsize=9.5, fontweight="bold")
-    ax2.axvline(total_budget_ms, color="#B71C1C", ls="--", lw=1.8, label=f"CONFIG.system_latency_s = {total_budget_ms:.1f} ms")
-    ax2.set_title(f"2. Uctan Uca Gecikme Butcesi (Toplam ~{sum(vals):.1f} ms | Ort PC: {mean_ms:.1f} ms)", fontsize=11, fontweight="bold")
+    ax2.axvline(transport_sum_ms, color="#1565C0", ls=":", lw=1.8, label=f"Olculen Tasima Toplami = {transport_sum_ms:.1f} ms")
+    ax2.axvline(total_budget_ms, color="#B71C1C", ls="--", lw=1.8, label=f"CONFIG.system_latency_s (theta) = {total_budget_ms:.1f} ms")
+    ax2.set_title(
+        f"2. Saf Tasima (~{transport_sum_ms:.1f} ms) vs Ayri Servo tau ({servo_lag_ms:.1f} ms) | Ort PC: {mean_ms:.1f} ms",
+        fontsize=10.5, fontweight="bold",
+    )
     ax2.set_xlabel("Gecikme Katkisi (ms)", fontsize=10)
-    ax2.set_xlim(0, max(total_budget_ms + 12.0, sum(vals) + 12.0))
+    ax2.set_xlim(0, max(total_budget_ms, transport_sum_ms, servo_lag_ms) + 25.0)
     ax2.grid(True, axis="x", ls="--", alpha=0.5)
-    ax2.legend(loc="lower right", framealpha=0.92, fontsize=9)
+    ax2.legend(loc="lower right", framealpha=0.92, fontsize=8.8)
 
     plt.tight_layout()
     out_png = FIG_DIR / "python_fig17_pipeline_latency_breakdown.png"

@@ -49,7 +49,7 @@ _COMBAT_STAGE_SPEC = {
 
 class TurretHUD:
     """
-    Hedef kutusu etiketi, merkez nisangah, kilit dolum cizgisi, 
+    Hedef kutusu etiketi, merkez nisangah, kilit dolum cizgisi,
     iyonlama (lead) oku, isabet olasiligi, merkez atis paneli ve atis sonrasi
     geri bildirim metinlerini cizer.
     """
@@ -100,7 +100,7 @@ class TurretHUD:
         cv2.line(frame, (center_x + r_inner, center_y), (center_x + r_outer, center_y), reticle_color, 2, cv2.LINE_AA)
         cv2.line(frame, (center_x, center_y - r_outer), (center_x, center_y - r_inner), reticle_color, 2, cv2.LINE_AA)
         cv2.line(frame, (center_x, center_y + r_inner), (center_x, center_y + r_outer), reticle_color, 2, cv2.LINE_AA)
-        
+
         cv2.circle(frame, (center_x, center_y), 2, reticle_color, -1)
 
     def draw_lock_bar(self, frame, center_x, center_y, lock_counter, max_frames, is_locked):
@@ -111,7 +111,7 @@ class TurretHUD:
 
         # Dis Cerceve
         cv2.rectangle(frame, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (180, 180, 180), 2)
-        
+
         # Doluluk orani hesabi (ekrandan tasmasini onlemek icin 0.0 - 1.0 arasina sinirla)
         fill_ratio = min(1.0, max(0.0, lock_counter / float(max(1, max_frames))))
         current_fill_w = int((bar_w - 4) * fill_ratio)
@@ -120,10 +120,10 @@ class TurretHUD:
         if current_fill_w > 0:
             bar_fill_color = (0, 0, 255) if is_locked else (0, 191, 255)
             cv2.rectangle(
-                frame, 
-                (bar_x + 2, bar_y + 2), 
-                (bar_x + 2 + current_fill_w, bar_y + bar_h - 2), 
-                bar_fill_color, 
+                frame,
+                (bar_x + 2, bar_y + 2),
+                (bar_x + 2 + current_fill_w, bar_y + bar_h - 2),
+                bar_fill_color,
                 -1
             )
 
@@ -242,12 +242,12 @@ class TurretHUD:
             cv2.rectangle(frame, (px1 + 12, py2 - 9), (px1 + 12 + bar_w, py2 - 4), (0, 215, 255), -1)
 
         # Metinleri ortala ve yaz
-        for (text, scale, color, thickness), y_offset in zip(lines, line_y_offsets):
+        for (text, scale, color, thickness), y_offset in zip(lines, line_y_offsets, strict=False):
             (t_w, _), _ = cv2.getTextSize(text, self.font, scale, thickness)
             x_pos = center_x - (t_w // 2)
             cv2.putText(frame, text, (x_pos, py1 + y_offset), self.font, scale, color, thickness, cv2.LINE_AA)
 
-    def draw_telemetry(self, frame, fps, status_text, status_color, 
+    def draw_telemetry(self, frame, fps, status_text, status_color,
                        angle_err_text, angle_err_color, dist_cm, strength,
                        target_detected=False, target_centered=False,
                        is_locked=False, firing=False, center_x=None, center_y=None,
@@ -261,7 +261,7 @@ class TurretHUD:
         # Kilit varsa veya atis devredeyse merkez muharebe panelini ac
         if is_locked or firing:
             self.draw_combat_panel(
-                frame, center_x, center_y, dist_cm, 
+                frame, center_x, center_y, dist_cm,
                 firing=firing, ballistic_result=ballistic_result,
                 fire_stage=fire_stage, spinup_progress=spinup_progress,
                 spinup_duration_s=spinup_duration_s,

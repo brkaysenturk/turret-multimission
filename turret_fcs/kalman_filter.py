@@ -228,9 +228,10 @@ class KalmanFilter:
 
         # 3. Robust inovasyon ve tekil-sicrama kapisi (100 px + Ki-Kare NIS kapisi)
         if residual > self.outlier_jump_px and self.last_nis > self.innovation_gate_chi2:
-            self._candidate_age_s += dt
-            if self._candidate_age_s > self.reacquire_window_s:
-                self._clear_candidates()
+            if self._outlier_history:
+                self._candidate_age_s += dt
+                if self._candidate_age_s > self.reacquire_window_s:
+                    self._clear_candidates()
             if self._outlier_history:
                 prev_mx, prev_my, *_ = self._outlier_history[-1]
                 if float(np.hypot(mx - prev_mx - ego_dx, my - prev_my - ego_dy)) > self.outlier_jump_px:

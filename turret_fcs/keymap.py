@@ -21,7 +21,7 @@ def process_key_event(
 ) -> Tuple[bool, bool]:
     """
     Operator tus kodunu isler.
-    
+
     Returns:
         (should_exit: bool, new_is_estop: bool)
     """

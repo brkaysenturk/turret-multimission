@@ -35,6 +35,7 @@ from .weights import ensure_weight_file
 from .engagement import EngagementManager
 from .presenter import HUDPresenter
 from .keymap import process_key_event
+from .target_selector import resolve_target_classes
 
 
 def main():
@@ -75,6 +76,10 @@ def main():
     except Exception:
         model = YOLO(str(model_path), task='detect')
 
+    allowed_class_ids = None
+    if getattr(model, "names", None):
+        allowed_class_ids = resolve_target_classes(model.names)
+
     cap = CameraThread()
     WINDOW_NAME = "Turret FCS"
     cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
@@ -88,7 +93,6 @@ def main():
     presenter = HUDPresenter(hud)
 
     prev_frame_time = time.monotonic()
-    prev_target_detected = False
     is_estop = False
     PAN_INVERT = CONFIG.mount.pan_invert
     TILT_INVERT = CONFIG.mount.tilt_invert
@@ -165,6 +169,8 @@ def main():
             fy = CONFIG.optics.compute_fy(h)
             dist_cm, strength = stm.get_luna_data()
             hw_pan, hw_tilt = stm.get_servo_angles()
+            eff_hw_pan = None
+            eff_hw_tilt = None
             if hw_pan is not None and hw_tilt is not None:
                 eff_hw_pan = -hw_pan if PAN_INVERT else hw_pan
                 eff_hw_tilt = -hw_tilt if TILT_INVERT else hw_tilt
@@ -187,7 +193,9 @@ def main():
                     verbose=False,
                 )
                 boxes = results[0].boxes if len(results) > 0 else []
-                best_box = fcs.select_best_target(boxes, center_x, center_y, dt=dt)
+                best_box = fcs.select_best_target(
+                    boxes, center_x, center_y, dt=dt, allowed_class_ids=allowed_class_ids
+                )
                 target_present = (best_box is not None) or (fcs.frames_since_lost < 2)
                 eng_state = engagement.update(now, is_locked=fcs.is_locked, target_present=target_present)
                 if engagement.last_abort_reason:
@@ -212,45 +220,45 @@ def main():
                 stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
                 if hw_pan is not None and hw_tilt is not None:
                     fcs.sync_turret_pose(eff_hw_pan, eff_hw_tilt, force=True)
-            elif target_detected:
-                prev_target_detected = True
+            elif target_detected or fcs.is_coasting or eng_state.is_physical_firing:
                 fcs_state = eng_state.fcs_fire_cmd_state
-                active_pan_cmd = -pan_cmd if PAN_INVERT else pan_cmd
-                active_tilt_cmd = -tilt_cmd if TILT_INVERT else tilt_cmd
+                if target_detected or fcs.is_coasting:
+                    active_pan_cmd = -pan_cmd if PAN_INVERT else pan_cmd
+                    active_tilt_cmd = -tilt_cmd if TILT_INVERT else tilt_cmd
+                else:
+                    active_pan_cmd = 0.0
+                    active_tilt_cmd = 0.0
                 stm.send(active_pan_cmd, active_tilt_cmd, fcs_state, speed_pwm=flywheel_speed)
             elif fcs.patrol_enabled:
                 fcs_state = FCSState.TRACKING
                 active_pan_cmd = -pan_cmd if PAN_INVERT else pan_cmd
                 active_tilt_cmd = -tilt_cmd if TILT_INVERT else tilt_cmd
                 stm.send(active_pan_cmd, active_tilt_cmd, fcs_state, speed_pwm=0)
-                prev_target_detected = False
             else:
                 fcs_state = FCSState.TRACKING
                 active_pan_cmd = 0.0
                 active_tilt_cmd = 0.0
-                if prev_target_detected:
-                    stm.send(0.0, 0.0, FCSState.TRACKING, speed_pwm=0)
-                    if fcs.frames_since_lost >= fcs.max_lost_frames:
-                        prev_target_detected = False
+                stm.send(0.0, 0.0, FCSState.TRACKING, speed_pwm=0)
 
             target_box_tuple = tuple(best_box[:4]) if best_box is not None else None
 
-            # 4. Telemetri kaydi
+            # 4. Telemetri kaydi (mantiksal taret ekseni isaret konvansiyonunda)
             if telemetry is not None:
+                has_motion_cmd = target_detected or fcs.is_coasting or fcs.patrol_enabled
                 telemetry.log_frame(
                     dt=dt,
                     fps=fps,
                     target_detected=target_detected,
                     best_box=best_box,
                     fcs=fcs,
-                    pan_cmd=active_pan_cmd if (target_detected or fcs.patrol_enabled) else 0.0,
-                    tilt_cmd=active_tilt_cmd if (target_detected or fcs.patrol_enabled) else 0.0,
+                    pan_cmd=pan_cmd if has_motion_cmd else 0.0,
+                    tilt_cmd=tilt_cmd if has_motion_cmd else 0.0,
                     dist_cm=dist_cm,
                     strength=strength,
                     fcs_state=int(fcs_state),
                     fire_stage=eng_state.phase,
-                    servo_pan_fb=hw_pan,
-                    servo_tilt_fb=hw_tilt,
+                    servo_pan_fb=eff_hw_pan,
+                    servo_tilt_fb=eff_hw_tilt,
                     frame_id=frame_id,
                     latency_ms=(time.perf_counter() - loop_started) * 1000.0,
                 )

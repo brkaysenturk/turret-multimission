@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from turret_fcs.config import CONFIG  # noqa: E402
+from turret_fcs.protocol import CMD_FRAME_LEN, TLM_FRAME_LEN  # noqa: E402
 
 ASSETS = ROOT / "turret_fcs" / "docs" / "assets"
 FONT = "Segoe UI, Arial, sans-serif"
@@ -142,7 +143,7 @@ class SVG:
         draw_color = BRIGHT_ACCENTS.get(color, color)
         marker = self.marker(draw_color)
         dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
-        if curve and len(points) == 4:
+        if curve and len(points) == 3:
             (x1, y1), (cx, cy), (x2, y2) = points
             path = f"M {x1} {y1} Q {cx} {cy} {x2} {y2}"
         else:
@@ -240,8 +241,8 @@ def architecture() -> None:
         "YOLOv8n + ByteTrack",
         "Hava hedefi tespiti ve kimlik surekliligi",
         [
-            "Arama esigi conf >= 0.28",
-            "Kilitli takipte conf >= 0.16",
+            f"Arama esigi conf >= {C.selector.min_conf:.2f}",
+            f"Kilitli takipte conf >= {C.selector.track_min_conf:.2f}",
             "Sinir kutusu + track ID + uzamsal kapi",
         ],
         "#7c3aed", tag="target_selector.py",
@@ -275,8 +276,8 @@ def architecture() -> None:
         "Devriye Ureteci",
         "PatrolGenerator",
         [
-            "1.5 s bekleme, merkeze donus",
-            "8 s Lissajous figure-8 tarama",
+            f"{C.patrol.wait_delay_sec:.1f} s bekleme, merkeze donus",
+            f"{C.patrol.scan_period_sec:.0f} s Lissajous figure-8 tarama",
         ],
         "#0f766e", tag="patrol_generator.py",
     )
@@ -309,8 +310,8 @@ def architecture() -> None:
         "Kilit Yoneticisi",
         "LockManager",
         [
-            f"{C.lock.lock_threshold_frames} kare / 0.33 s kararlilik",
-            "Dinamik esik 1.60 - 3.00 derece",
+            f"{C.lock.lock_threshold_frames} kare / {C.lock.lock_threshold_frames * C.rl.nominal_dt_s:.2f} s kararlilik",
+            f"Dinamik esik {C.lock.gate_slow_deg:.2f} - {C.lock.gate_fast_deg:.2f} derece",
             f"+{C.lock.lock_exit_margin_deg:.2f} derece cikis histerezisi",
             "2B Gauss vurus olasiligi (ncx2)",
         ],
@@ -319,13 +320,18 @@ def architecture() -> None:
 
     # Katman 3
     svg.band(28, 568, 1544, 230, "3. KONTROL KATMANI - IKI BAGIMSIZ MOD", "#b45309", "#1a1408")
+    dob_bullet = (
+        f"DOB: gain {C.control.dob_gain:.2f}, tau {C.control.dob_tau_s * 1000:.0f} ms (3k)"
+        if C.control.dob_enabled
+        else "DOB kapali (yalnizca saf P)"
+    )
     svg.card(
         48, 604, 470, 166,
         "P Kontrolcu - Hassas Kilit",
-        "Tip-1, tek EMA, yumusak olu bolge",
+        "Tip-1 P (+DOB), tek EMA, yumusak olu bolge",
         [
-            f"Kp_pan {C.control.kp_pan:.2f} | Kp_tilt {C.control.kp_tilt:.2f}",
-            f"Olu bolge {C.control.deadband_pan_deg:.2f} / {C.control.deadband_tilt_deg:.2f} derece",
+            f"Kp {C.control.kp_pan:.2f}/{C.control.kp_tilt:.2f} | Olu bolge {C.control.deadband_pan_deg:.2f}/{C.control.deadband_tilt_deg:.2f} deg",
+            dob_bullet,
             f"Ivme siniri {C.control.cmd_accel_pan_deg_s2:.0f} / {C.control.cmd_accel_tilt_deg_s2:.0f} derece/s^2",
             f"Adim siniri {C.actuator.max_step_pan_deg:.2f} / {C.actuator.max_step_tilt_deg:.2f} derece",
         ],
@@ -336,7 +342,7 @@ def architecture() -> None:
         "Operator Mod Secimi",
         "[M] tusu ile ayrik gecis",
         [
-            "P: hassas, dusuk titresim",
+            "P: hassas, dusuk titresim (+DOB opsiyonel)",
             "RL: cevik manevra takibi",
             "Geciste kontrolcu durumu sifirlanir",
         ],
@@ -345,9 +351,9 @@ def architecture() -> None:
     svg.card(
         890, 604, 664, 166,
         "RL Kontrolcu - Cevik Takip",
-        "Saf PPO | 11-64-64-2 NumPy MLP",
+        "Saf PPO | 15-64-64-2 NumPy MLP (Simetrik)",
         [
-            "11 boyut: hata, hata turevi, hiz, mesafe, 2 adim eylem",
+            "15 boyut: hata(2), d_err(2), mesafe(1), eylem(t-1..4), disli yonu(2)",
             "P harmani yok; politika dogrudan motor adimi uretir",
             "Acisal taper, yon degistirme sonumu, ayni ivme siniri",
         ],
@@ -361,12 +367,12 @@ def architecture() -> None:
         "STM32F401RE",
         "ARM Cortex-M4 @ 84 MHz | 115200 Baud",
         [
-            "7 bayt TX / 10 bayt RX ikili protokol",
+            f"{CMD_FRAME_LEN} bayt TX / {TLM_FRAME_LEN} bayt RX ikili protokol",
             "100 Hz servo ve LiDAR telemetrisi",
             "300 ms heartbeat + 800 ms IWDG",
             "Zaman tabanli 45 derece/s servo siniri",
         ],
-        "#0e7490", tag="turret_fcs/stm32/turret_fcs",
+        "#0e7490", tag="turret_fcs/stm32",
     )
     svg.card(
         516, 854, 476, 198,
@@ -390,7 +396,7 @@ def architecture() -> None:
             "35 kolon CSV + meta.json + events.csv",
             "Oturum ozeti ve KPI analizi",
         ],
-        "#b45309", tag="turret_hud.py / telemetry.py",
+        "#b45309", tag="fcs_hud.py / telemetry.py",
     )
 
     # Oklar
@@ -402,7 +408,7 @@ def architecture() -> None:
 
     svg.arrow([(1148, 430), (1172, 430)], "#0f766e", label="hata", label_at=(1160, 414))
     svg.arrow([(970, 532), (970, 556), (283, 556), (283, 604)], "#b45309", label="aci + lead", label_at=(620, 550))
-    svg.arrow([(1060, 532), (1060, 556), (1112, 556), (1112, 604)], "#7c3aed", label="11D gozlem", label_at=(1140, 574))
+    svg.arrow([(1060, 532), (1060, 556), (1112, 556), (1112, 604)], "#7c3aed", label="15D gozlem", label_at=(1140, 574))
     svg.arrow([(542, 687), (518, 687)], "#b45309", label="P", label_at=(530, 673))
     svg.arrow([(864, 687), (890, 687)], "#7c3aed", label="RL", label_at=(877, 673))
     # Adim komutu: P Kontrolcu -> STM32 (Dikey dogrudan inis)
@@ -421,6 +427,7 @@ def architecture() -> None:
 
 
 def flowchart() -> None:
+    C = CONFIG
     svg = SVG(1180, 1860)
     svg.text(40, 36, "Turret FCS - Calisma Akisi", size=21, color=INK, weight="bold")
     svg.text(40, 58, "Her kamera karesinde tekrarlanan algilama, takip, kilit ve atis zinciri", size=12, color=NOTE)
@@ -455,9 +462,9 @@ def flowchart() -> None:
 
     # Hedef yok -> devriye
     svg.card(54, 492, 310, 150, "HAYIR: Devriye", None, [
-        "1.5 s son konumu koru",
+        f"{C.patrol.wait_delay_sec:.1f} s son konumu koru",
         "Merkeze yumusak donus",
-        "8 s figure-8 tarama",
+        f"{C.patrol.scan_period_sec:.0f} s figure-8 tarama",
         "Yeni karede tekrar ara",
     ], "#b45309", tag="patrol_generator.py")
     svg.arrow([(440, 540), (364, 540)], "#b45309", label="HAYIR", label_at=(402, 526))
@@ -508,8 +515,8 @@ def flowchart() -> None:
 
     step(1476, 116, "12. Kademeli atis sekansi", [
         "SPINUP + SLEW: volan devri ve balistik aciya yonelme",
-        "SETTLE 0.15 s -> FIRING 80 ms -> RECOVER 0.35 s",
-        "EVAL 1.50 s; ilk 0.75 s kilit muafiyeti",
+        f"SETTLE {C.ballistics.settle_time_s:.2f} s -> FIRING {C.ballistics.firing_pulse_s * 1000:.0f} ms -> RECOVER {C.ballistics.recovery_time_s:.2f} s",
+        f"EVAL {C.ballistics.eval_display_time_s:.2f} s; ilk {C.lock.post_fire_grace_duration_frames} kare kilit muafiyeti",
     ], "#dc2626", )
     svg.arrow([(590, 1442), (590, 1476)], "#b45309", label="EVET", label_at=(620, 1460))
     svg.arrow([(590, 1592), (590, 1632)], "#dc2626")
@@ -519,7 +526,7 @@ def flowchart() -> None:
     svg.text(center, 1680, "E-STOP her asamada onceliklidir", size=11, color="#f87171", weight="bold", anchor="middle")
     svg.arrow([(330, 1664), (280, 1664), (280, 340), (310, 340)], "#64748b", dash="6 5", label="döngü", label_at=(280, 1550))
 
-    svg.text(40, 1818, "Kilit olcutu: 10 kare kararlilik + dinamik esik + histerezis. Atis yalnizca kilitli, menzili dogrulanmis ve sekans bosken tetiklenir.", size=10.5, color=NOTE)
+    svg.text(40, 1818, f"Kilit olcutu: {C.lock.lock_threshold_frames} kare kararlilik + dinamik esik ({C.lock.gate_slow_deg:.2f}-{C.lock.gate_fast_deg:.2f} deg) + histerezis. Atis yalnizca kilitli ve menzili dogrulanmisken tetiklenir.", size=10.5, color=NOTE)
     svg.save(ASSETS / "turret_fcs_flowchart.svg")
 
 
@@ -576,16 +583,17 @@ def hardware() -> None:
     # Eyleme
     svg.rect(28, 584, 1384, 246, "#071e14", "#15803d", rx=16, sw=1.3, dash="7 5")
     svg.text(46, 610, "EYLEME", size=13, color="#86efac", weight="bold")
+    C = CONFIG
     svg.card(48, 630, 330, 174, "Pan / Tilt Servolar", "MG996R / DS3218", [
         "50 Hz PWM (TIM3 CH1 / CH2)",
-        "Pan +/-75 derece, tilt +/-25 derece",
+        f"Pan {C.mount.pan_limit_min:.0f}/+{C.mount.pan_limit_max:.0f} derece, Tilt {C.mount.tilt_limit_min:.0f}/+{C.mount.tilt_limit_max:.0f} derece",
         "Zaman tabanli 45 derece/s sinir",
         "0.1 derece cozunurluklu geri bildirim",
     ], "#15803d")
     svg.card(408, 630, 330, 174, "Cift Volan", "FF-180 x 2", [
         "23.500 RPM nominal atis devri",
         "Kilitliyken bosta donus",
-        "MOSFET enable / PWM",
+        "TB6612FNG 20 kHz PWM",
         "Atistan sonra kontrollu stop",
     ], "#15803d")
     svg.card(768, 630, 300, 174, "Solenoid", "JF-0530B", [

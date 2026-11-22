@@ -104,6 +104,7 @@ class TelemetryLogger:
         self.locked_records = 0
         self.detected_records = 0
         self.frame_id_counter = 0
+        self.last_frame_id = 0
         self.is_active = True
 
         # Basliklar dogrudan TelemetryRow alanlarindan dinamik uretilir (pozisyon kaymasi imkansizdir)
@@ -210,9 +211,9 @@ class TelemetryLogger:
         """Kritik sistem olaylarini zaman damgali olarak _events.csv dosyasina yazar."""
         if not self.is_active or self.events_file is None or self.events_file.closed:
             return
-        now = time.time()
+        now = time.monotonic()
         elapsed = round(now - (self.start_time or now), 4)
-        self.events_writer.writerow([elapsed, self.frame_id_counter, str(event_type), str(message)])
+        self.events_writer.writerow([elapsed, self.last_frame_id, str(event_type), str(message)])
         self.events_file.flush()
 
     def log_frame(
@@ -237,7 +238,7 @@ class TelemetryLogger:
         if not self.is_active:
             return
 
-        now = time.time()
+        now = time.monotonic()
         if self.start_time is None:
             self.start_time = now
         elapsed_sec = round(now - self.start_time, 4)
@@ -247,6 +248,7 @@ class TelemetryLogger:
         else:
             current_frame_id = self.frame_id_counter
         self.frame_id_counter += 1
+        self.last_frame_id = current_frame_id
 
         latency_val = round(float(latency_ms), 1) if latency_ms is not None else round(float(dt) * 1000.0, 1)
 
@@ -378,7 +380,8 @@ class TelemetryLogger:
 
         self.is_active = False
 
-        duration_s = round(time.time() - (self.start_time or time.time()), 2)
+        now_mono = time.monotonic()
+        duration_s = round(now_mono - (self.start_time or now_mono), 2)
         mean_fps = round(self.total_records / max(0.1, duration_s), 1)
         lock_ratio = round(self.locked_records / max(1, self.total_records), 3)
         detect_ratio = round(self.detected_records / max(1, self.total_records), 3)

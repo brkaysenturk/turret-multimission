@@ -104,6 +104,25 @@ class _NumpyPolicy:
         return action.astype(np.float32), None
 
 
+class _SymmetricSB3Policy:
+    """SB3 .zip modellerine .npz ile %100 esdeger tek-fonksiyon simetrisi uygular."""
+
+    def __init__(self, sb3_model, obs_dim: int):
+        self._model = sb3_model
+        self.obs_dim = int(obs_dim)
+        self.symmetric = True
+        self._sign_mask = make_symmetry_sign_mask(self.obs_dim)
+
+    def predict(self, obs, deterministic=True):
+        x = np.asarray(obs, dtype=np.float32).reshape(self.obs_dim)
+        a_pos, _ = self._model.predict(x, deterministic=deterministic)
+        a_neg, _ = self._model.predict(x * self._sign_mask, deterministic=deterministic)
+        action = 0.5 * (
+            np.asarray(a_pos, dtype=np.float32) - np.asarray(a_neg, dtype=np.float32)
+        )
+        return np.clip(action, -1.0, 1.0).astype(np.float32), None
+
+
 class RLController:
     """PPO politikasini egitim semantigine sadik calistiran temiz cikarim motoru."""
 
@@ -171,6 +190,7 @@ class RLController:
         self.has_prev_target = False
         self.last_action = np.zeros(2, dtype=np.float32)
         self.prev_policy_action = np.zeros(2, dtype=np.float32)
+        self._pending_policy_action = np.zeros(2, dtype=np.float32)
         self._in_deadband = False
         self.soft_deadband_enabled = bool(soft_deadband_enabled)
         self.asymmetric_braking = bool(asymmetric_braking)
@@ -238,7 +258,7 @@ class RLController:
             if obs_shape not in ((9,), (15,)) or act_shape != (self.ACT_DIM,):
                 self.load_error = f"model boyutu uyumsuz: obs={obs_shape}, action={act_shape}"
                 return False
-            self.model = model
+            self.model = _SymmetricSB3Policy(model, int(obs_shape[0]))
             self.active_obs_dim = int(obs_shape[0])
             self.is_loaded = True
             self.policy_format = "sb3"
@@ -268,6 +288,7 @@ class RLController:
         self.has_prev_target = False
         self.last_action = np.zeros(2, dtype=np.float32)
         self.prev_policy_action = np.zeros(2, dtype=np.float32)
+        self._pending_policy_action = np.zeros(2, dtype=np.float32)
         self._in_deadband = False
         self._reversal_timer = np.zeros(self.ACT_DIM, dtype=int)
         self.command_speed_pan_deg_s = 0.0
@@ -291,11 +312,11 @@ class RLController:
         fx = CONFIG.optics.compute_fx(screen_w)
         fy = CONFIG.optics.compute_fy(screen_h)
         err_pan = (
-            float(curr_pan_deg) if (curr_pan_deg is not None and abs(float(curr_pan_deg)) > 1e-4)
+            float(curr_pan_deg) if curr_pan_deg is not None
             else float(np.degrees(np.arctan((bx - center_x) / max(1e-3, fx))))
         )
         err_tilt = (
-            float(curr_tilt_deg) if (curr_tilt_deg is not None and abs(float(curr_tilt_deg)) > 1e-4)
+            float(curr_tilt_deg) if curr_tilt_deg is not None
             else float(np.degrees(np.arctan(-(by - center_y) / max(1e-3, fy))))
         )
         if self.in_flight_damping <= 0.0:
@@ -363,8 +384,9 @@ class RLController:
         )
 
     def predict_angles(self, bx, by, center_x, center_y, screen_w, screen_h,
-                       vx=0.0, vy=0.0, dist_m=2.0, curr_pan_deg=0.0, curr_tilt_deg=0.0, dt=0.033):
-        """Politikadan 9-boyutlu durum ile egitimdeki gibi ham aksiyon alir ve fiziksel adima cevirir."""
+                       vx=0.0, vy=0.0, dist_m=2.0, curr_pan_deg=None, curr_tilt_deg=None, dt=0.033,
+                       record_history=True):
+        """Politikadan 15-boyutlu durum ile egitimdeki gibi ham aksiyon alir ve fiziksel adima cevirir."""
         if not self.is_loaded or self.model is None:
             return 0.0, 0.0
 
@@ -385,16 +407,76 @@ class RLController:
         return self.apply_action(
             action, bx_pred, by_pred, center_x, center_y, screen_w, screen_h,
             dt_safe, curr_pan_deg=err_pan_pred, curr_tilt_deg=err_tilt_pred,
+            record_history=record_history,
         )
 
+    def record_applied(self, d_pan_applied: float, d_tilt_applied: float, dt, policy_action=None):
+        """Slew/kirpma sonrasi servoya gercekte uygulanan adimi kuyruga ve backlash gozlemcisine yazar."""
+        dt_safe = PController.normalize_dt(dt)
+        d_pan_deg = float(d_pan_applied)
+        d_tilt_deg = float(d_tilt_applied)
+        max_pan_step, max_tilt_step, _ = rate_scaled_step_limits(
+            self.max_step_pan_deg, self.max_step_tilt_deg, dt_safe
+        )
+
+        self.command_speed_pan_deg_s = d_pan_deg / dt_safe
+        self.command_speed_tilt_deg_s = d_tilt_deg / dt_safe
+        self.cmd_hist_pan_3 = self.cmd_hist_pan_2
+        self.cmd_hist_pan_2 = self.cmd_hist_pan_1
+        self.cmd_hist_pan_1 = d_pan_deg
+        self.cmd_hist_tilt_3 = self.cmd_hist_tilt_2
+        self.cmd_hist_tilt_2 = self.cmd_hist_tilt_1
+        self.cmd_hist_tilt_1 = d_tilt_deg
+
+        # Egitimdeki gibi normalize komut gecmisi (4-kare kuyruk) ve disli temas yonu gozlemcisi
+        applied = np.clip(
+            np.array(
+                [d_pan_deg / max(1e-6, max_pan_step), d_tilt_deg / max(1e-6, max_tilt_step)],
+                dtype=np.float32,
+            ),
+            -1.0,
+            1.0,
+        )
+        self.act_history.appendleft(applied.copy())
+        self.act_hist_2 = self.act_hist_1.copy()
+        self.act_hist_1 = applied
+        self.last_action = applied
+        if policy_action is not None:
+            self.prev_policy_action = np.asarray(policy_action, dtype=np.float32).reshape(self.ACT_DIM)
+        else:
+            self.prev_policy_action = self._pending_policy_action.copy()
+
+        self._bl_cmd_pan += d_pan_deg
+        self._bl_cmd_tilt += d_tilt_deg
+        half_bl = 0.5 * self.backlash_deg
+        if half_bl > 0.0:
+            if self._bl_cmd_pan - self._bl_out_pan > half_bl:
+                self._bl_out_pan = self._bl_cmd_pan - half_bl
+                self.gear_dir_pan = 1.0
+            elif self._bl_cmd_pan - self._bl_out_pan < -half_bl:
+                self._bl_out_pan = self._bl_cmd_pan + half_bl
+                self.gear_dir_pan = -1.0
+            if self._bl_cmd_tilt - self._bl_out_tilt > half_bl:
+                self._bl_out_tilt = self._bl_cmd_tilt - half_bl
+                self.gear_dir_tilt = 1.0
+            elif self._bl_cmd_tilt - self._bl_out_tilt < -half_bl:
+                self._bl_out_tilt = self._bl_cmd_tilt + half_bl
+                self.gear_dir_tilt = -1.0
+        else:
+            if abs(d_pan_deg) > 1e-4:
+                self.gear_dir_pan = float(math.copysign(1.0, d_pan_deg))
+            if abs(d_tilt_deg) > 1e-4:
+                self.gear_dir_tilt = float(math.copysign(1.0, d_tilt_deg))
+
     def apply_action(self, action, bx, by, center_x, center_y, screen_w, screen_h,
-                     dt, curr_pan_deg=None, curr_tilt_deg=None):
+                     dt, curr_pan_deg=None, curr_tilt_deg=None, record_history=True):
         """Paylasimli egitim/calisma zamani aksiyon isleme ve asimetrik hiz-ivme sinirlamasi."""
         dt_safe = PController.normalize_dt(dt)
         action = np.asarray(action, dtype=np.float32).reshape(self.ACT_DIM)
         if not np.all(np.isfinite(action)):
             action = np.zeros(self.ACT_DIM, dtype=np.float32)
         action = np.clip(action, -1.0, 1.0)
+        self._pending_policy_action = action.copy()
 
         max_pan_step, max_tilt_step, _ = rate_scaled_step_limits(
             self.max_step_pan_deg, self.max_step_tilt_deg, dt_safe
@@ -417,11 +499,11 @@ class RLController:
             fx = CONFIG.optics.compute_fx(screen_w)
             fy = CONFIG.optics.compute_fy(screen_h)
             err_pan = (
-                float(curr_pan_deg) if (curr_pan_deg is not None and abs(float(curr_pan_deg)) > 1e-4)
+                float(curr_pan_deg) if curr_pan_deg is not None
                 else float(np.degrees(np.arctan((bx - center_x) / max(1e-3, fx))))
             )
             err_tilt = (
-                float(curr_tilt_deg) if (curr_tilt_deg is not None and abs(float(curr_tilt_deg)) > 1e-4)
+                float(curr_tilt_deg) if curr_tilt_deg is not None
                 else float(np.degrees(np.arctan(-(by - center_y) / max(1e-3, fy))))
             )
 
@@ -469,45 +551,6 @@ class RLController:
             commands.append(float(np.clip(speed * dt_safe, -cap, cap)))
 
         d_pan_deg, d_tilt_deg = commands
-        self.command_speed_pan_deg_s = d_pan_deg / dt_safe
-        self.command_speed_tilt_deg_s = d_tilt_deg / dt_safe
-        self.cmd_hist_pan_3 = self.cmd_hist_pan_2
-        self.cmd_hist_pan_2 = self.cmd_hist_pan_1
-        self.cmd_hist_pan_1 = d_pan_deg
-        self.cmd_hist_tilt_3 = self.cmd_hist_tilt_2
-        self.cmd_hist_tilt_2 = self.cmd_hist_tilt_1
-        self.cmd_hist_tilt_1 = d_tilt_deg
-
-        # Egitimdeki gibi normalize komut gecmisi (4-kare kuyruk) ve disli temas yonu gozlemcisi
-        applied = np.array(
-            [d_pan_deg / max(1e-6, max_pan_step), d_tilt_deg / max(1e-6, max_tilt_step)],
-            dtype=np.float32,
-        )
-        self.act_history.appendleft(applied.copy())
-        self.act_hist_2 = self.act_hist_1.copy()
-        self.act_hist_1 = applied
-        self.last_action = applied
-        self.prev_policy_action = action
-
-        self._bl_cmd_pan += d_pan_deg
-        self._bl_cmd_tilt += d_tilt_deg
-        bl = self.backlash_deg
-        if bl > 0.0:
-            if self._bl_cmd_pan - self._bl_out_pan > bl:
-                self._bl_out_pan = self._bl_cmd_pan - bl
-                self.gear_dir_pan = 1.0
-            elif self._bl_cmd_pan - self._bl_out_pan < -bl:
-                self._bl_out_pan = self._bl_cmd_pan + bl
-                self.gear_dir_pan = -1.0
-            if self._bl_cmd_tilt - self._bl_out_tilt > bl:
-                self._bl_out_tilt = self._bl_cmd_tilt - bl
-                self.gear_dir_tilt = 1.0
-            elif self._bl_cmd_tilt - self._bl_out_tilt < -bl:
-                self._bl_out_tilt = self._bl_cmd_tilt + bl
-                self.gear_dir_tilt = -1.0
-        else:
-            if abs(d_pan_deg) > 1e-4:
-                self.gear_dir_pan = float(math.copysign(1.0, d_pan_deg))
-            if abs(d_tilt_deg) > 1e-4:
-                self.gear_dir_tilt = float(math.copysign(1.0, d_tilt_deg))
+        if record_history:
+            self.record_applied(d_pan_deg, d_tilt_deg, dt_safe, policy_action=action)
         return d_pan_deg, d_tilt_deg

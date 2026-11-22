@@ -121,7 +121,7 @@ class TargetSelector:
         if max(aw / bw, bw / aw, ah / bh, bh / ah) > S.handoff_max_size_ratio:
             return False
         if any(abs(x - y) > S.handoff_max_center_fraction * dim
-               for x, y, dim in zip(candidate["center"], reference["center"], (bw, bh))):
+               for x, y, dim in zip(candidate["center"], reference["center"], (bw, bh), strict=False)):
             return False
         inter_w = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
         inter_h = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
@@ -177,11 +177,14 @@ class TargetSelector:
             if coords is None or len(coords) != 4:
                 continue
             x1, y1, x2, y2 = coords
-            bw, bh = (x2 - x1) / sx, (y2 - y1) / sy
+            raw_w, raw_h = (x2 - x1), (y2 - y1)
+            if raw_w <= 0 or raw_h <= 0:
+                continue
+            bw, bh = raw_w / sx, raw_h / sy
             area = bw * bh
             if area < self.min_area or area > self.max_area or bw < self.min_dim or bh < self.min_dim:
                 continue
-            if not (self.min_aspect_ratio < bw / float(bh) < self.max_aspect_ratio):
+            if not (self.min_aspect_ratio < raw_w / float(raw_h) < self.max_aspect_ratio):
                 continue
 
             cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
@@ -259,8 +262,8 @@ class TargetSelector:
         if consistent:
             candidate = min(
                 consistent,
-                key=lambda c: ((c["center"][0] - self._pending["center"][0]) ** 2
-                               + (c["center"][1] - self._pending["center"][1]) ** 2),
+                key=lambda c: (((c["center"][0] - self._pending["center"][0]) / sx) ** 2
+                               + ((c["center"][1] - self._pending["center"][1]) / sy) ** 2),
             )
             self._pending_count += 1
         else:

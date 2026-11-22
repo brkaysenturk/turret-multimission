@@ -21,6 +21,7 @@ URETILEN GRAFIKLER (analysis/figures/):
 """
 
 import json
+import math
 import os
 import sys
 from datetime import datetime
@@ -35,7 +36,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from turret_fcs.config import CONFIG
+from turret_fcs.ballistics import compute_drag_constant, compute_rk4_super_elevation  # noqa: E402
+from turret_fcs.config import CONFIG  # noqa: E402
+from turret_fcs.kalman_filter import KalmanFilter  # noqa: E402
+from turret_fcs.p_controller import PController  # noqa: E402
 
 # Dizin yapilandirmasi
 FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
@@ -74,44 +78,61 @@ def safe_savefig(fig, path, dpi=300):
 # =========================================================================
 # SSOT PARAMETRELERI (turret_fcs.config.CONFIG)
 # =========================================================================
-DT_FRAME = 0.03333333333333333  # 30 FPS ornekleme periyodu (saniye)
-KP_PAN_FRAME = CONFIG.control.kp_pan               # 0.22 deg/kare
-KV_PAN_CONTINUOUS = KP_PAN_FRAME / DT_FRAME        # 6.60 1/s
-KP_TILT_FRAME = CONFIG.control.kp_tilt             # 0.11 deg/kare
-KV_TILT_CONTINUOUS = KP_TILT_FRAME / DT_FRAME      # 3.30 1/s
-MAX_OUTPUT_FRAME = CONFIG.control.max_output_deg   # 1.50 deg/kare
-MAX_SLEW_VELOCITY = MAX_OUTPUT_FRAME / DT_FRAME    # 45.0 deg/s
-MAX_STEP_TILT_FRAME = CONFIG.actuator.max_step_tilt_deg  # 0.75 deg/kare
-MAX_SLEW_TILT = MAX_STEP_TILT_FRAME / DT_FRAME     # 22.5 deg/s
-DEADBAND_PAN = CONFIG.control.deadband_pan_deg     # 0.85 deg
-DEADBAND_TILT = CONFIG.control.deadband_tilt_deg   # 0.95 deg
-TAPER_PAN = CONFIG.rl.taper_pan_deg                # 1.00 deg
-TAPER_TILT = CONFIG.rl.taper_tilt_deg              # 2.50 deg
+DT_FRAME = CONFIG.rl.nominal_dt_s                   # ~0.03333 s (30 FPS)
+KP_PAN_FRAME = CONFIG.control.kp_pan                # CONFIG SSOT deg/kare
+KV_PAN_CONTINUOUS = KP_PAN_FRAME / DT_FRAME
+KP_TILT_FRAME = CONFIG.control.kp_tilt              # CONFIG SSOT deg/kare
+KV_TILT_CONTINUOUS = KP_TILT_FRAME / DT_FRAME
+MAX_OUTPUT_FRAME = CONFIG.control.max_output_deg    # 1.50 deg/kare
+MAX_SLEW_VELOCITY = MAX_OUTPUT_FRAME / DT_FRAME     # 45.0 deg/s
+MAX_STEP_TILT_FRAME = CONFIG.actuator.max_step_tilt_deg
+MAX_SLEW_TILT = MAX_STEP_TILT_FRAME / DT_FRAME
+DEADBAND_PAN = CONFIG.control.deadband_pan_deg
+DEADBAND_TILT = CONFIG.control.deadband_tilt_deg
+TAPER_PAN = CONFIG.rl.taper_pan_deg
+TAPER_TILT = CONFIG.rl.taper_tilt_deg
+BACKLASH_DEG = CONFIG.actuator.backlash_deg
+FX_OPTICS = CONFIG.optics.compute_fx()
 
-TAU_SERVO = CONFIG.mount.servo_tau                 # 0.030 s (30 ms)
+TAU_SERVO = CONFIG.mount.servo_tau                  # 0.030 s (30 ms)
 LATENCY_SYSTEM = CONFIG.ballistics.system_latency_s # 0.090 s (90 ms)
-V0_PROJECTILE = CONFIG.ballistics.projectile_speed_mps # 10.0 m/s
-GRAVITY = CONFIG.ballistics.gravity_accel          # 9.80665 m/s^2
+V0_PROJECTILE = CONFIG.ballistics.projectile_speed_mps
+GRAVITY = CONFIG.ballistics.gravity_accel
+DRAG_K = compute_drag_constant()
 
 print("[*] Turret FCS Matematiksel Model Parametreleri:")
-print(f"    - Kp Pan (kare basi): {KP_PAN_FRAME:.2f} deg/kare (Kv = {KV_PAN_CONTINUOUS:.2f} 1/s)")
-print(f"    - Kp Tilt           : {KP_TILT_FRAME:.2f} deg/kare (Kv = {KV_TILT_CONTINUOUS:.2f} 1/s)")
+print(f"    - Kp Pan (kare basi): {KP_PAN_FRAME:.4f} deg/kare (Kv = {KV_PAN_CONTINUOUS:.2f} 1/s)")
+print(f"    - Kp Tilt           : {KP_TILT_FRAME:.4f} deg/kare (Kv = {KV_TILT_CONTINUOUS:.2f} 1/s)")
 print(f"    - Pan Slew Limiti   : {MAX_OUTPUT_FRAME:.2f} deg/kare ({MAX_SLEW_VELOCITY:.1f} deg/s)")
 print(f"    - Tilt Slew Limiti  : {MAX_STEP_TILT_FRAME:.2f} deg/kare ({MAX_SLEW_TILT:.1f} deg/s)")
-print(f"    - Soft Deadband Pan : {DEADBAND_PAN:.2f} deg (Taper: {TAPER_PAN:.2f} deg)")
-print(f"    - Soft Deadband Tilt: {DEADBAND_TILT:.2f} deg (Taper: {TAPER_TILT:.2f} deg)")
-print(f"    - Mermi Cikis Hizi  : {V0_PROJECTILE:.1f} m/s")
+print(f"    - Soft Deadband Pan : {DEADBAND_PAN:.3f} deg | Tilt: {DEADBAND_TILT:.3f} deg | Backlash: {BACKLASH_DEG:.2f} deg")
+print(f"    - Mermi Cikis Hizi  : {V0_PROJECTILE:.1f} m/s | Drag k: {DRAG_K:.5f} 1/m")
 print(f"    - Gecikme (Latency) : {LATENCY_SYSTEM * 1000:.0f} ms | Servo Lag: {TAU_SERVO * 1000:.0f} ms")
 
 
+def _apply_centered_backlash(cmd_deg: float, prev_out_deg: float, bl: float = BACKLASH_DEG) -> float:
+    if bl <= 0.0:
+        return float(cmd_deg)
+    half_bl = 0.5 * bl
+    delta = cmd_deg - prev_out_deg
+    if delta > half_bl:
+        return cmd_deg - half_bl
+    if delta < -half_bl:
+        return cmd_deg + half_bl
+    return prev_out_deg
+
+
 # =========================================================================
-# ANALITIK FREKANS CEVABI (Bode Analizi Modeli)
+# ANALITIK FREKANS CEVABI (ZOH Yarim-Kare Faz Gecikmesi + Delay + Servo Lag)
 # =========================================================================
-# Cizim izgarasi yayin kalitesi icin ince tutulur (onceki 1000 nokta, gecis
-# frekanslarini ~0.15 derece / ~0.04 dB yanilta biliyordu).
 w_bode = np.logspace(-1, 2.5, 40_000)
 s_bode = 1j * w_bode
-L_bode = (KV_PAN_CONTINUOUS / s_bode) * np.exp(-s_bode * LATENCY_SYSTEM) / (1.0 + TAU_SERVO * s_bode)
+L_bode = (
+    (KV_PAN_CONTINUOUS / s_bode)
+    * np.exp(-s_bode * LATENCY_SYSTEM)
+    * np.exp(-s_bode * (0.5 * DT_FRAME))
+    / (1.0 + TAU_SERVO * s_bode)
+)
 mag_db = 20.0 * np.log10(np.abs(L_bode))
 phase_deg = np.degrees(np.unwrap(np.angle(L_bode)))
 
@@ -126,7 +147,7 @@ gm_val = -mag_db[idx_pc]
 
 
 # =========================================================================
-# 1. GRAFIK: BASAMAK TEPKISI VE MOTOR KONTROL EFORU (PAN VE TILT)
+# 1. GRAFIK: BASAMAK TEPKISI VE MOTOR KONTROL EFORU (GERCEK PController + BACKLASH)
 # =========================================================================
 print("\n[*] 1. Grafik: Basamak Tepkisi ve Motor Kontrol Eforu (Pan ve Tilt)...")
 
@@ -135,37 +156,40 @@ t_sim = np.arange(0, 2.5, dt_sim)
 N_sim = len(t_sim)
 step_deg = 20.0
 delay_steps = int(LATENCY_SYSTEM / dt_sim)
-frame_steps = int(DT_FRAME / dt_sim)
+frame_steps = max(1, int(round(DT_FRAME / dt_sim)))
 
-def sim_step_response(kp_f, max_s_f, deadband_deg):
+
+def sim_step_response(axis="pan"):
+    ctrl = PController()
     y_vec = np.zeros(N_sim)
     v_vec = np.zeros(N_sim)
     u_cmd_vec = np.zeros(N_sim)
-    curr_cmd = 0.0
+    cmd_motor = 0.0
+    lag_motor = 0.0
+    curr_step = 0.0
+    is_pan = axis == "pan"
+    max_s_f = MAX_OUTPUT_FRAME if is_pan else MAX_STEP_TILT_FRAME
 
     for k in range(1, N_sim):
         if k % frame_steps == 0:
             idx_m = max(0, k - delay_steps)
             e = step_deg - y_vec[idx_m]
-            abs_e = abs(e)
-            if abs_e <= deadband_deg:
-                curr_cmd = 0.0
-            else:
-                eff_e = np.sign(e) * (abs_e - deadband_deg)
-                curr_cmd = np.clip(kp_f * eff_e, -max_s_f, max_s_f)
+            up, ut = ctrl.compute_p(e if is_pan else 0.0, 0.0 if is_pan else e, dt=DT_FRAME)
+            curr_step = np.clip(up if is_pan else ut, -max_s_f, max_s_f)
+            cmd_motor += curr_step
 
-        u_target = curr_cmd / DT_FRAME
+        u_target = curr_step / DT_FRAME
         u_cmd_vec[k] = u_target
-
-        dv = (u_target - v_vec[k-1]) / TAU_SERVO
-        v_vec[k] = v_vec[k-1] + dv * dt_sim
-        y_vec[k] = y_vec[k-1] + v_vec[k] * dt_sim
+        lag_prev = lag_motor
+        lag_motor += (1.0 - math.exp(-dt_sim / max(1e-4, TAU_SERVO))) * (cmd_motor - lag_motor)
+        v_vec[k] = (lag_motor - lag_prev) / dt_sim
+        y_vec[k] = _apply_centered_backlash(lag_motor, y_vec[k - 1], BACKLASH_DEG)
 
     return y_vec, u_cmd_vec
 
-# Pan ve Tilt eksenleri basamak yaniti
-y_pan, u_pan = sim_step_response(kp_f=KP_PAN_FRAME, max_s_f=MAX_OUTPUT_FRAME, deadband_deg=DEADBAND_PAN)
-y_tilt, u_tilt = sim_step_response(kp_f=KP_TILT_FRAME, max_s_f=MAX_STEP_TILT_FRAME, deadband_deg=DEADBAND_TILT)
+
+y_pan, u_pan = sim_step_response(axis="pan")
+y_tilt, u_tilt = sim_step_response(axis="tilt")
 
 settled_idx = np.where(np.abs(y_pan - step_deg) <= DEADBAND_PAN)[0]
 t_settle_pan = t_sim[settled_idx[0]] if len(settled_idx) > 0 else 0.51
@@ -311,7 +335,7 @@ ax_bode_m.annotate(f"Kazanc Payi (GM): {gm_val:.1f} dB\n(w_pc = {w_pc:.2f} rad/s
                    fontsize=9, fontweight="bold")
 
 ax_bode_m.set_ylabel("Genlik (dB)", fontsize=11)
-ax_bode_m.set_title("Acik ve Kapali Cevrim Frekans Cevabi (Bode Kararlilik Analizi)", fontsize=12, fontweight="bold", pad=10)
+ax_bode_m.set_title("Acik Cevrim Frekans Cevabi (Bode Kararlilik Analizi | ZOH Dahil)", fontsize=12, fontweight="bold", pad=10)
 ax_bode_m.grid(True, which="both", alpha=0.7)
 ax_bode_m.legend(loc="upper right", framealpha=0.92, fontsize=8.8)
 ax_bode_m.set_ylim(-45, 35)
@@ -359,43 +383,26 @@ target_pan_dyn = 12.0 * np.sin(2.0 * np.pi * 0.25 * t_dyn)
 target_tilt_dyn = 5.0 * np.sin(2.0 * np.pi * 0.35 * t_dyn)
 
 def sim_p_multiaxis_tracking():
+    ctrl = PController()
     pos_p = np.zeros(N_dyn)
-    vel_p = np.zeros(N_dyn)
     pos_t = np.zeros(N_dyn)
-    vel_t = np.zeros(N_dyn)
-    
-    cmd_p_cur = 0.0
-    cmd_t_cur = 0.0
+    cmd_p = lag_p = 0.0
+    cmd_t = lag_t = 0.0
 
     for k in range(1, N_dyn):
         if k % frame_steps == 0:
             idx_m = max(0, k - delay_steps)
-            # Pan hesaplamasi (Yumusak olu bolge + saf oransal Tip-1 P)
             e_p = target_pan_dyn[idx_m] - pos_p[idx_m]
-            abs_ep = abs(e_p)
-            if abs_ep <= DEADBAND_PAN:
-                cmd_p_cur = 0.0
-            else:
-                eff_p = np.sign(e_p) * (abs_ep - DEADBAND_PAN)
-                cmd_p_cur = np.clip(KP_PAN_FRAME * eff_p, -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)
-
-            # Tilt hesaplamasi (Yumusak olu bolge + saf oransal Tip-1 P)
             e_t = target_tilt_dyn[idx_m] - pos_t[idx_m]
-            abs_et = abs(e_t)
-            if abs_et <= DEADBAND_TILT:
-                cmd_t_cur = 0.0
-            else:
-                eff_t = np.sign(e_t) * (abs_et - DEADBAND_TILT)
-                cmd_t_cur = np.clip(KP_TILT_FRAME * eff_t, -MAX_STEP_TILT_FRAME, MAX_STEP_TILT_FRAME)
+            dp, dt_c = ctrl.compute_p(e_p, e_t, dt=DT_FRAME)
+            cmd_p += np.clip(dp, -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)
+            cmd_t += np.clip(dt_c, -MAX_STEP_TILT_FRAME, MAX_STEP_TILT_FRAME)
 
-        # 1. derece eyleyici gecikmesi (tau = 45 ms)
-        u_p = cmd_p_cur / DT_FRAME
-        vel_p[k] = vel_p[k-1] + ((u_p - vel_p[k-1]) / TAU_SERVO) * dt_sim
-        pos_p[k] = pos_p[k-1] + vel_p[k] * dt_sim
-
-        u_t = cmd_t_cur / DT_FRAME
-        vel_t[k] = vel_t[k-1] + ((u_t - vel_t[k-1]) / TAU_SERVO) * dt_sim
-        pos_t[k] = pos_t[k-1] + vel_t[k] * dt_sim
+        a_zoh = 1.0 - math.exp(-dt_sim / max(1e-4, TAU_SERVO))
+        lag_p += a_zoh * (cmd_p - lag_p)
+        lag_t += a_zoh * (cmd_t - lag_t)
+        pos_p[k] = _apply_centered_backlash(lag_p, pos_p[k - 1], BACKLASH_DEG)
+        pos_t[k] = _apply_centered_backlash(lag_t, pos_t[k - 1], BACKLASH_DEG)
 
     err_p = target_pan_dyn - pos_p
     err_t = target_tilt_dyn - pos_t
@@ -453,14 +460,13 @@ plt.close(fig4)
 # =========================================================================
 print("[*] 5. Grafik: Lissajous Sekiz (Figure-8) Arama Modeli...")
 
-t_pat = np.linspace(0, 8.0, 1000)
-A_pan, A_tilt = 45.0, 16.0
-f_scan = 0.125  # T = 8.0 saniye periyot
+T_pat = float(CONFIG.patrol.scan_period_sec)
+t_pat = np.linspace(0, T_pat, 1000)
+A_pan = float(CONFIG.patrol.scan_pan_amp)
+A_tilt = float(CONFIG.patrol.scan_tilt_amp)
+f_scan = 1.0 / T_pat
 
-# 1:2 Figure-8 Lissajous (merkezden iki kez gecer, tam '8' cizer)
-# patrol_generator.py ile birebir ayni denklem:
-# target_pan = A_pan * sin(w * t)
-# target_tilt = A_tilt * sin(2 * w * t)
+# 1:2 Figure-8 Lissajous (patrol_generator.py ile birebir ayni denklem)
 pan_pat = A_pan * np.sin(2.0 * np.pi * f_scan * t_pat)
 tilt_pat = A_tilt * np.sin(4.0 * np.pi * f_scan * t_pat)
 
@@ -468,7 +474,7 @@ fig5 = plt.figure(figsize=(11, 5.5))
 
 # 2B Taret Aci Yolu
 ax_pat1 = fig5.add_subplot(1, 2, 1)
-ax_pat1.plot(pan_pat, tilt_pat, color=COLOR_PRIMARY, linewidth=2.4, label="Figure-8 Tarama Yolu (T = 8.0 s)")
+ax_pat1.plot(pan_pat, tilt_pat, color=COLOR_PRIMARY, linewidth=2.4, label=f"Figure-8 Tarama Yolu (T = {T_pat:.1f} s)")
 ax_pat1.plot(pan_pat[0], tilt_pat[0], "go", markersize=8, label="Baslangic / Merkez (0, 0)")
 ax_pat1.plot(0, 0, "k+", markersize=14, mew=2.0, label="Boresight Merkez (90°, 90°)")
 ax_pat1.axvspan(-A_pan, A_pan, color="#EBF5FB", alpha=0.35)
@@ -491,9 +497,10 @@ Z_cone = D_scan * np.sin(np.radians(tilt_pat))
 ax_pat2.plot(X_cone, Y_cone, Z_cone, color=COLOR_TRACK, linewidth=2.4, label="Parametrik Sekiz Yolu (2m)")
 ax_pat2.scatter([0], [0], [0], color="k", s=60, label="Taret (Orjin)")
 ax_pat2.set_xlabel("X (metre)", fontsize=9, labelpad=5)
-ax_pat2.set_ylabel("Y (metre)", fontsize=9, labelpad=5)
+ax_pat2.set_ylabel("Y (metre)", fontsize=9, labelpad=8)
 ax_pat2.set_zlabel("Z (metre)", fontsize=9, labelpad=5)
-ax_pat2.set_title("3B Parametrik Tarama Yolu\n(90° Pan x 32° Tilt Hacim Kapsamasi)", fontsize=11, fontweight="bold", pad=12)
+ax_pat2.locator_params(axis="y", nbins=4)
+ax_pat2.set_title(f"3B Parametrik Tarama Yolu\n({2*A_pan:.0f}° Pan x {2*A_tilt:.0f}° Tilt Hacim Kapsamasi)", fontsize=11, fontweight="bold", pad=12)
 ax_pat2.view_init(elev=24, azim=42)
 ax_pat2.legend(loc="upper left", fontsize=8.2)
 
@@ -503,38 +510,40 @@ plt.close(fig5)
 
 
 # =========================================================================
-# 6. GRAFIK: BALISTIK KARAKTERISTIK (v0 = 10.0 m/s GERCEK SUNGER DART)
+# 6. GRAFIK: BALISTIK KARAKTERISTIK (RK4 HAVA DIRENCI vs VAKUM)
 # =========================================================================
-print("[*] 6. Grafik: Balistik Dusurme Kompansasyonu (v0 = 10.0 m/s)...")
+print("[*] 6. Grafik: Balistik Dusurme Kompansasyonu (RK4 Drag, v0 = 10.0 m/s)...")
 
-d_rng = np.linspace(0.5, 5.0, 250)
+d_rng = np.linspace(0.5, 5.0, 120)
+rk4_pairs = [compute_rk4_super_elevation(float(d), v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K) for d in d_rng]
+theta_rk4 = np.array([p[0] for p in rk4_pairs])
+t_rk4_ms = np.array([p[1] * 1000.0 for p in rk4_pairs])
 v0_sq_2 = 2.0 * (V0_PROJECTILE ** 2)
-theta_grav = np.degrees(np.arctan((GRAVITY * d_rng) / v0_sq_2))
-t_flight_ms = (d_rng / V0_PROJECTILE) * 1000.0
+theta_vac = np.degrees(0.5 * np.arcsin(np.clip((GRAVITY * d_rng) / (V0_PROJECTILE ** 2), 0.0, 0.999)))
+
+theta_2m, t_2m_s = compute_rk4_super_elevation(2.0, v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K)
+theta_5m, t_5m_s = compute_rk4_super_elevation(5.0, v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K)
+t_2m_ms = t_2m_s * 1000.0
+t_5m_ms = t_5m_s * 1000.0
 
 fig6, ax_b1 = plt.subplots(figsize=(9.2, 5.2))
 ax_b2 = ax_b1.twinx()
 
-l1 = ax_b1.plot(d_rng, theta_grav, color=COLOR_ACTUATOR, linewidth=2.4, label="Super-Elevation theta_comp (derece)")
-l2 = ax_b2.plot(d_rng, t_flight_ms, "--", color=COLOR_PRIMARY, linewidth=2.0, label="Mermi Ucus Suresi t_flight (ms)")
+l1 = ax_b1.plot(d_rng, theta_rk4, color=COLOR_ACTUATOR, linewidth=2.4, label=f"RK4 Super-Elevation (k={DRAG_K:.4f})")
+l1v = ax_b1.plot(d_rng, theta_vac, ":", color=COLOR_ACTUATOR, alpha=0.65, linewidth=1.8, label="Vakum Parabolik Referans (k=0)")
+l2 = ax_b2.plot(d_rng, t_rk4_ms, "--", color=COLOR_PRIMARY, linewidth=2.0, label="RK4 Mermi Ucus Suresi t_flight (ms)")
 
-ax_b1.plot(2.0, np.degrees(np.arctan((GRAVITY * 2.0) / v0_sq_2)), "ro", markersize=6)
-ax_b1.plot(5.0, np.degrees(np.arctan((GRAVITY * 5.0) / v0_sq_2)), "ro", markersize=6)
+ax_b1.plot(2.0, theta_2m, "ro", markersize=6)
+ax_b1.plot(5.0, theta_5m, "ro", markersize=6)
 
-# Notlar egri uzerinden degil, ayni formulden hesaplanarak yazilir (etiket-matematik uyumu).
-theta_2m = float(np.degrees(np.arctan((GRAVITY * 2.0) / v0_sq_2)))
-theta_5m = float(np.degrees(np.arctan((GRAVITY * 5.0) / v0_sq_2)))
-t_2m_ms = float((2.0 / V0_PROJECTILE) * 1000.0)
-t_5m_ms = float((5.0 / V0_PROJECTILE) * 1000.0)
-
-ax_b1.annotate(f"2m: theta = {theta_2m:.2f} derece\nt_flight = {t_2m_ms:.0f} ms",
-               xy=(2.0, theta_2m), xytext=(1.0, 8.5),
+ax_b1.annotate(f"2m (RK4): theta = {theta_2m:.2f} deg\nt_flight = {t_2m_ms:.1f} ms",
+               xy=(2.0, theta_2m), xytext=(0.9, 8.8),
                arrowprops=dict(facecolor=COLOR_ACTUATOR, shrink=0.08, width=1.2, headwidth=6),
                bbox=dict(boxstyle="round,pad=0.3", facecolor="#FEF9E7", edgecolor=COLOR_ACTUATOR),
                fontsize=9, fontweight="bold")
 
-ax_b1.annotate(f"5m: theta = {theta_5m:.2f} derece\nt_flight = {t_5m_ms:.0f} ms",
-               xy=(5.0, theta_5m), xytext=(3.4, 14.5),
+ax_b1.annotate(f"5m (RK4): theta = {theta_5m:.2f} deg\nt_flight = {t_5m_ms:.1f} ms",
+               xy=(5.0, theta_5m), xytext=(3.15, 14.2),
                arrowprops=dict(facecolor=COLOR_ACTUATOR, shrink=0.08, width=1.2, headwidth=6),
                bbox=dict(boxstyle="round,pad=0.3", facecolor="#FEF9E7", edgecolor=COLOR_ACTUATOR),
                fontsize=9, fontweight="bold")
@@ -543,12 +552,12 @@ ax_b1.set_xlabel("Hedef Menzili (metre)", fontsize=11)
 ax_b1.set_ylabel("Yukselis Acisi - Super-Elevation (derece)", color=COLOR_ACTUATOR, fontsize=11)
 ax_b2.set_ylabel("Ucus Suresi (ms)", color=COLOR_PRIMARY, fontsize=11)
 ax_b1.grid(True)
-lines_b = l1 + l2
-labels_b = [l.get_label() for l in lines_b]
-ax_b1.legend(lines_b, labels_b, loc="upper left", fontsize=9.2)
-ax_b1.set_title("Balistik Yercekimi Dususu Telafisi ve Mermi Ucus Suresi (v0 = 10.0 m/s)", fontsize=12, fontweight="bold")
-ax_b1.set_ylim(0, 18)
-ax_b2.set_ylim(0, 600)
+lines_b = l1 + l1v + l2
+labels_b = [ln.get_label() for ln in lines_b]
+ax_b1.legend(lines_b, labels_b, loc="upper left", fontsize=8.8)
+ax_b1.set_title("Balistik Yercekimi Dususu ve Aerodinamik Surukleme (RK4, v0 = 10.0 m/s)", fontsize=11.5, fontweight="bold")
+ax_b1.set_ylim(0, max(19.0, float(np.max(theta_rk4)) * 1.15))
+ax_b2.set_ylim(0, max(650.0, float(np.max(t_rk4_ms)) * 1.15))
 
 plt.tight_layout()
 safe_savefig(fig6, FIG_DIR / "python_fig6_tuned_ballistic_characteristics.png")
@@ -573,42 +582,26 @@ tilt_err_sim = np.zeros(N_still)
 cmd_pan_sim = np.zeros(N_still)
 is_locked_sim = np.zeros(N_still)
 
+still_ctrl = PController()
 cur_pan = 2.8
 cur_tilt = 1.9
-# 1. derece servo modeli: komut adimi ani pozisyon sicramasi degil, sonlu hizdir.
-alpha_servo = DT_FRAME / (TAU_SERVO + DT_FRAME)
-pan_vel = 0.0
-tilt_vel = 0.0
+cmd_pan_acc = lag_pan_acc = cur_pan
+cmd_tilt_acc = lag_tilt_acc = cur_tilt
+alpha_zoh_frame = 1.0 - math.exp(-DT_FRAME / max(1e-4, TAU_SERVO))
 lock_counter = 0
 
 for i in range(N_still):
-    # Optik olcum gurultusu (YOLO kutu titremesi ~ 0.12°)
     meas_pan_err = (target_pan_const - cur_pan) + np.random.normal(0, 0.12)
     meas_tilt_err = (target_tilt_const - cur_tilt) + np.random.normal(0, 0.10)
 
-    # Pan kontroloru (Yumusak olu bolgeli P)
-    abs_pe = abs(meas_pan_err)
-    if abs_pe <= DEADBAND_PAN:
-        cmd_p = 0.0
-    else:
-        eff_p = np.sign(meas_pan_err) * (abs_pe - DEADBAND_PAN)
-        cmd_p = np.clip(KP_PAN_FRAME * eff_p, -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)
+    cmd_p, cmd_t = still_ctrl.compute_p(meas_pan_err, meas_tilt_err, dt=DT_FRAME)
+    cmd_pan_acc += cmd_p
+    cmd_tilt_acc += cmd_t
+    lag_pan_acc += alpha_zoh_frame * (cmd_pan_acc - lag_pan_acc)
+    lag_tilt_acc += alpha_zoh_frame * (cmd_tilt_acc - lag_tilt_acc)
+    cur_pan = _apply_centered_backlash(lag_pan_acc, cur_pan, BACKLASH_DEG)
+    cur_tilt = _apply_centered_backlash(lag_tilt_acc, cur_tilt, BACKLASH_DEG)
 
-    # Tilt kontroloru
-    abs_te = abs(meas_tilt_err)
-    if abs_te <= DEADBAND_TILT:
-        cmd_t = 0.0
-    else:
-        eff_t = np.sign(meas_tilt_err) * (abs_te - DEADBAND_TILT)
-        cmd_t = np.clip(KP_TILT_FRAME * eff_t, -MAX_STEP_TILT_FRAME, MAX_STEP_TILT_FRAME)
-
-    # Servo 1. derece yanit (derece/kare komutu -> yumusak pozisyon)
-    pan_vel = (1.0 - alpha_servo) * pan_vel + alpha_servo * cmd_p
-    tilt_vel = (1.0 - alpha_servo) * tilt_vel + alpha_servo * cmd_t
-    cur_pan += pan_vel
-    cur_tilt += tilt_vel
-
-    # Kilit histerezisi (Tolerans ±1.6°)
     if np.hypot(meas_pan_err, meas_tilt_err) <= CONFIG.lock.gate_slow_deg:
         lock_counter += 1
     else:
@@ -663,48 +656,40 @@ kalman_vx = np.zeros(N_dyn)
 pan_err_dyn = np.zeros(N_dyn)
 is_locked_dyn = np.zeros(N_dyn)
 
-# Uretim CV Kalman filtresi (turret_fcs.kalman_filter.KalmanFilter) kullanilir.
-# Gecmis surumde hiz bir EMA ile "Kalman" diye ciziliyordu; artik gercek filtre.
-from turret_fcs.kalman_filter import KalmanFilter  # noqa: E402
-
 _kf = KalmanFilter(dt=DT_FRAME)
+_dyn_ctrl = PController()
 cur_target_x = 0.0
 cur_turret_pan_deg = 0.0
+cmd_dyn_acc = lag_dyn_acc = 0.0
 cur_turret_pan_px = 0.0
+ego_step_px = 0.0
 lock_cnt_dyn = 0
-
-# Optik olcek: piksel -> derece (C270 odak uzakligi ile tutarli ~0.04 derece/px)
-DEG_PER_PX = 0.05
+alpha_zoh_dyn = 1.0 - math.exp(-DT_FRAME / max(1e-4, TAU_SERVO))
+cx_opt = float(CONFIG.optics.default_width) / 2.0
 
 for i in range(N_dyn):
     dt = DT_FRAME
     cur_target_x += true_vx[i] * dt
-    # Gurultulu optik olcum (piksel cinsinden)
-    meas_x = cur_target_x + np.random.normal(0, 6.0)
+    prev_turret_px = cur_turret_pan_px
+    rel_px = cur_target_x - cur_turret_pan_px
+    meas_px_screen = cx_opt + rel_px + np.random.normal(0, 6.0)
 
-    # Gercek CV Kalman: konum olcumu -> (konum, hiz) kestirimi
-    _kf_px, _kf_py, kf_vx, _kf_vy = _kf.update((meas_x, 360.0), dt=dt)
+    # Optik aci donusumu: atan(dx / fx_optics)
+    err_deg = math.degrees(math.atan2(meas_px_screen - cx_opt, FX_OPTICS))
+    cmd_p, _ = _dyn_ctrl.compute_p(err_deg, 0.0, dt=dt)
+
+    # Gercek CV Kalman + ego telafisi (onceki karenin taret hareketi dislanir, dunya hizi kalir)
+    _kf_px, _kf_py, kf_vx, _kf_vy = _kf.update((meas_px_screen, 360.0), dt=dt, ego_dx=ego_step_px)
     kalman_vx[i] = kf_vx
 
-    # Ayni eksende hata: hedef (px) ile taretin ACIK KONUMU (px karsiligi).
-    # Taret komutu derece/karedir; konumu derecede biriktirip geri ceviriyoruz.
-    err_deg = (cur_target_x - cur_turret_pan_px) * DEG_PER_PX + np.random.normal(0, 0.15)
+    cmd_dyn_acc += np.clip(cmd_p, -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)
+    lag_dyn_acc += alpha_zoh_dyn * (cmd_dyn_acc - lag_dyn_acc)
+    cur_turret_pan_deg = _apply_centered_backlash(lag_dyn_acc, cur_turret_pan_deg, BACKLASH_DEG)
+    cur_turret_pan_px = math.tan(math.radians(cur_turret_pan_deg)) * FX_OPTICS
+    ego_step_px = cur_turret_pan_px - prev_turret_px
+    pan_err_dyn[i] = math.degrees(math.atan2(cur_target_x - cur_turret_pan_px, FX_OPTICS))
 
-    abs_e = abs(err_deg)
-    if abs_e <= DEADBAND_PAN:
-        cmd = 0.0
-    else:
-        cmd = np.clip(KP_PAN_FRAME * np.sign(err_deg) * (abs_e - DEADBAND_PAN), -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)
-
-    # Saf oransal P kontrol komutu (Kalman yalnizca lead/telemetri icindir, motoru surmez)
-    total_cmd = np.clip(cmd, -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)
-
-    # P komutu derece/karedir: aci durumu biriktirilir, piksel karsiligi guncellenir.
-    cur_turret_pan_deg += total_cmd
-    cur_turret_pan_px = cur_turret_pan_deg / DEG_PER_PX
-    pan_err_dyn[i] = err_deg
-
-    if abs(err_deg) <= CONFIG.lock.gate_slow_deg:
+    if abs(pan_err_dyn[i]) <= CONFIG.lock.gate_slow_deg:
         lock_cnt_dyn += 1
     else:
         lock_cnt_dyn = max(0, lock_cnt_dyn - 1)
@@ -770,8 +755,7 @@ metrics_dict = {
         "gain_margin_gm_db": round(float(gm_val), 1),
         "bode_theoretical_exact_model": {
             "model_description": f"Analitik L(s): exact pure delay ({LATENCY_SYSTEM*1000:.1f} ms) + "
-                                 f"1. derece servo lag (tau = {TAU_SERVO*1000:.1f} ms); "
-                                 f"1000 yerine {len(w_bode)} nokta ile cozuldu",
+                                 f"ZOH yarim-kare ({0.5*DT_FRAME*1000:.1f} ms) + 1. derece servo lag (tau = {TAU_SERVO*1000:.1f} ms)",
             "crossover_freq_w_gc_rad_s": round(float(w_gc), 2),
             "phase_margin_pm_deg": round(float(pm_val), 1),
             "phase_crossover_w_pc_rad_s": round(float(w_pc), 2),
@@ -783,10 +767,11 @@ metrics_dict = {
     "ballistics": {
         "projectile_speed_v0_mps": V0_PROJECTILE,
         "gravity_mps2": GRAVITY,
-        "superelevation_2m_deg": round(float(np.degrees(np.arctan((GRAVITY * 2.0) / v0_sq_2))), 2),
-        "flight_time_2m_ms": 200.0,
-        "superelevation_5m_deg": round(float(np.degrees(np.arctan((GRAVITY * 5.0) / v0_sq_2))), 2),
-        "flight_time_5m_ms": 500.0
+        "drag_constant_k": round(float(DRAG_K), 6),
+        "superelevation_2m_deg": round(float(theta_2m), 3),
+        "flight_time_2m_ms": round(float(t_2m_ms), 2),
+        "superelevation_5m_deg": round(float(theta_5m), 3),
+        "flight_time_5m_ms": round(float(t_5m_ms), 2),
     },
     "hardware_dynamics": {
         "servo_tau_s": TAU_SERVO,

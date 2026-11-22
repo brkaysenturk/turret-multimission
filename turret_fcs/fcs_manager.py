@@ -34,7 +34,7 @@ from .dob import DisturbanceObserver
 
 class FCSManager:
     """
-    Hedef secimi, Kalman durum takibi, dinamik kilit yonetimi, balistik ve tarete 
+    Hedef secimi, Kalman durum takibi, dinamik kilit yonetimi, balistik ve tarete
     atesleme koordinasyonunu yoneten ust seviye yonetici sinifi.
     """
 
@@ -56,6 +56,7 @@ class FCSManager:
         self.max_lost_frames = max_lost_frames
         self.frames_since_lost = 0
         self.consecutive_target_frames = 0
+        self.is_coasting = False
 
         self.target_velocity = np.array([0.0, 0.0], dtype=float)
         self.pred_center = np.array([0.0, 0.0], dtype=float)
@@ -126,14 +127,14 @@ class FCSManager:
         """Hesaplanan inkremental adimlari limitler dahilinde tarete ve ego modeline uygular."""
         new_pan = float(np.clip(self.turret_pan_deg + u_pan, self.PAN_LIMIT_MIN, self.PAN_LIMIT_MAX))
         new_tilt = float(np.clip(self.turret_tilt_deg + u_tilt, self.TILT_LIMIT_MIN, self.TILT_LIMIT_MAX))
-        pan_applied = new_pan - self.turret_pan_deg
-        tilt_applied = new_tilt - self.turret_tilt_deg
+        pan_applied = float(new_pan - self.turret_pan_deg)
+        tilt_applied = float(new_tilt - self.turret_tilt_deg)
         self.turret_pan_deg = new_pan
         self.turret_tilt_deg = new_tilt
         self.ego_model.command(pan_applied, tilt_applied)
-        self.last_cmd_pan = u_pan
-        self.last_cmd_tilt = u_tilt
-        return u_pan, u_tilt
+        self.last_cmd_pan = pan_applied
+        self.last_cmd_tilt = tilt_applied
+        return pan_applied, tilt_applied
 
     def _compute_ego_pixel_shift(self, dt, fx, fy):
         """Servo yanitini (backlash dahil) gunceller ve 3B pinhole ego piksel kaymasini hesaplar."""
@@ -205,9 +206,10 @@ class FCSManager:
         if box_center is not None and frame_center is not None and box_dim is not None:
             bw, bh = float(box_dim[0]), float(box_dim[1])
             if bw > 0.0 and bh > 0.0:
-                d_ref = float(self.last_valid_target_dist_m)
-                if self.range_geom_m is not None:
-                    d_ref = max(d_ref, float(self.range_geom_m))
+                if self.range_geom_m is not None and self.range_geom_m > 0.0:
+                    d_ref = float(self.range_geom_m)
+                else:
+                    d_ref = float(self.last_valid_target_dist_m)
                 d_ref = max(L.min_distance_m, d_ref)
                 fy_safe = float(fy) if (fy is not None and float(fy) > 1.0) else 1100.0
                 # CAD v10: camera_to_lidar_z_m = -0.0330 m -> Goruntude (asagi +Y) +dy_lidar_px kayma
@@ -251,8 +253,8 @@ class FCSManager:
             self.range_valid = False
             self.range_stable = False
             self.range_status = "jump_rejected"
-            # Duvar/arka plan ise adayi hic kabul etme.
-            if geom_bad:
+            # Yalnizca arkadaki duvar/arka plan ise adayi reddet; kucuk/yaklasan balon yeniden kilitlenebilir.
+            if geom_far_wall:
                 self._range_candidate = None
                 self._range_candidate_count = 0
                 return
@@ -344,7 +346,7 @@ class FCSManager:
     def target_conf(self):
         return getattr(self.selector, "last_target_conf", 0.0)
 
-    def select_best_target(self, boxes, center_x, center_y, dt=None):
+    def select_best_target(self, boxes, center_x, center_y, dt=None, allowed_class_ids=None):
         dt = self.p_controller.normalize_dt(dt)
         self._image_center = (float(center_x), float(center_y))
         fx = CONFIG.optics.compute_fx(int(center_x * 2))
@@ -365,12 +367,15 @@ class FCSManager:
             point = np.asarray(assoc_center, dtype=float) - np.asarray(self._image_center, dtype=float)
             shift = tuple(map(float, rotated_pixel_shift(point, self.ego_step_pan_deg, self.ego_step_tilt_deg, fx, fy)))
 
-        return self.selector.select_best_target(boxes, center_x, center_y, dt=dt, ego_shift=shift)
+        return self.selector.select_best_target(
+            boxes, center_x, center_y, dt=dt, ego_shift=shift, allowed_class_ids=allowed_class_ids
+        )
 
     def _update_tracking_and_ballistics(self, best_box, center_x, center_y, fx, fy, dt, is_firing, dist_cm):
         """Hedef acilari, menzil kapilama, ego-hareket, Kalman hiz kestirimi ve kilit durumunu gunceller."""
         self.frames_since_lost = 0
         self.consecutive_target_frames += 1
+        self.is_coasting = False
         x1, y1, x2, y2 = best_box
         bx = (x1 + x2) // 2
         by = (y1 + y2) // 2
@@ -406,15 +411,16 @@ class FCSManager:
         effective_dist_cm = float(d_m * 100.0)
         theta_rk4_deg = None
         if CONFIG.ballistics.drag_enabled:
-            theta_rk4_deg, t_flight_rk4 = compute_rk4_super_elevation(
+            theta_rk4_deg, t_flight = compute_rk4_super_elevation(
                 d_m,
                 v0=self.p_controller.PROJECTILE_SPEED_MPS,
                 g=self.p_controller.GRAVITY_ACCEL,
                 k=CONFIG.ballistics.drag_k,
             )
-            raw_lead_time = t_flight_rk4 + CONFIG.control.lead_time_offset_s
+            raw_lead_time = t_flight + CONFIG.control.lead_time_offset_s
         else:
-            raw_lead_time = (d_m / self.p_controller.PROJECTILE_SPEED_MPS) + CONFIG.control.lead_time_offset_s
+            t_flight = d_m / max(1.0, self.p_controller.PROJECTILE_SPEED_MPS)
+            raw_lead_time = t_flight + CONFIG.control.lead_time_offset_s
 
         lead_time = float(np.clip(
             raw_lead_time,
@@ -458,7 +464,7 @@ class FCSManager:
             effective_dist_cm, precomputed_theta_deg=theta_rk4_deg
         )
 
-        # 5. Kilit durumu kontrolu (Tam 2B Gauss integrali ve hedef kutu boyutu ile)
+        # 5. Kilit durumu kontrolu (Tam 2B Gauss integrali, hedef kutu boyutu ve RK4 ucus suresi ile)
         self.lock_mgr.update(
             angular_err,
             self.target_velocity,
@@ -468,11 +474,12 @@ class FCSManager:
             fy=fy,
             box_dim=box_dim,
             target_pos_deg=(pan_deg, tilt_deg),
+            flight_time_s=t_flight,
         )
         return bx, by, pan_deg, tilt_deg, d_m
 
     def _select_control_command(self, bx, by, center_x, center_y, fx, fy, pan_deg, tilt_deg, d_m, dt, slew_factor):
-        """Slew rampasi ileri beslemesini ve P / RL kontrolcu komut secimini hesaplar."""
+        """Slew rampasi ileri beslemesini, DOB'u ve P / RL kontrolcu komut secimini hesaplar."""
         slew = float(np.clip(slew_factor, 0.0, 1.0))
         applied_lead_pan = float(slew * self.firing_lead_offset[0])
         applied_lead_tilt = float(slew * (self.firing_lead_offset[1] + self.gravity_comp_deg))
@@ -501,50 +508,45 @@ class FCSManager:
                 obs_vx, obs_vy = 0.0, 0.0
                 d_pan_deg, d_tilt_deg = self.rl_controller.predict_angles(
                     eff_bx, eff_by, center_x, center_y, screen_w, screen_h,
-                    obs_vx, obs_vy, d_m, active_pan, active_tilt, dt
+                    obs_vx, obs_vy, d_m, active_pan, active_tilt, dt,
+                    record_history=False,
                 )
                 u_pan = float(np.clip(d_pan_deg + delta_slew_pan, -step_limit_pan, step_limit_pan))
                 u_tilt = float(np.clip(d_tilt_deg + delta_slew_tilt, -step_limit_tilt, step_limit_tilt))
-                return self._integrate_command(u_pan, u_tilt)
+                pan_applied, tilt_applied = self._integrate_command(u_pan, u_tilt)
+                self.rl_controller.record_applied(pan_applied, tilt_applied, dt)
+                self.dob.record_applied(pan_applied, tilt_applied, dt)
+                return pan_applied, tilt_applied
 
-        u_p_pan, u_p_tilt = self.p_controller.compute_p(active_pan, active_tilt, dt=dt)
+        u_p_pan, u_p_tilt = self.p_controller.compute_p(
+            active_pan, active_tilt, dt=dt, record_history=False
+        )
 
-        # Disturbance Observer (DOB) kompanzasyonu
-        dob_pan, dob_tilt = self.dob.update(active_pan, active_tilt, u_p_pan, u_p_tilt, dt)
+        # Disturbance Observer (DOB): Slew rampasini bozucu sanmamasi icin saf optik hata ile beslenir.
+        dob_pan, dob_tilt = self.dob.estimate(pan_deg, tilt_deg, dt)
 
-        u_p_pan = float(np.clip(u_p_pan + delta_slew_pan + dob_pan, -step_limit_pan, step_limit_pan))
-        u_p_tilt = float(np.clip(u_p_tilt + delta_slew_tilt + dob_tilt, -step_limit_tilt, step_limit_tilt))
+        u_total_pan = float(np.clip(u_p_pan + delta_slew_pan + dob_pan, -step_limit_pan, step_limit_pan))
+        u_total_tilt = float(np.clip(u_p_tilt + delta_slew_tilt + dob_tilt, -step_limit_tilt, step_limit_tilt))
+        pan_applied, tilt_applied = self._integrate_command(u_total_pan, u_total_tilt)
+        self.p_controller.record_applied(pan_applied, tilt_applied, dt=dt)
+        self.dob.record_applied(pan_applied, tilt_applied, dt)
+        return pan_applied, tilt_applied
 
-        return self._integrate_command(u_p_pan, u_p_tilt)
-
-    def _handle_target_lost(self, dt, fx=None, fy=None):
-        """Hedef kaybinda tolerans sayacini, coasting kestirimini, sifirlamayi ve Figure-8 devriye hareketini yonetir."""
+    def _handle_target_lost(self, dt, fx=None, fy=None, slew_factor=0.0):
+        """Hedef kaybinda coasting kestirimini, gecikmeli sifirlamayi ve Figure-8 devriyeyi yonetir."""
         if fx is None:
             fx = CONFIG.optics.compute_fx(CONFIG.optics.default_width)
         if fy is None:
             fy = CONFIG.optics.compute_fy(CONFIG.optics.default_height)
         self.frames_since_lost += 1
         self.consecutive_target_frames = 0
-        self.last_pan_err_deg = 0.0
-        self.last_tilt_err_deg = 0.0
-        self._reset_lidar_range()
-        self.p_controller.on_target_lost()
-        self.dob.reset()
-        if self.rl_controller is not None and hasattr(self.rl_controller, "on_target_lost"):
-            self.rl_controller.on_target_lost()
-        if self.frames_since_lost >= self.max_lost_frames:
-            self.tracker.reset()
-            self.lock_mgr.reset()
-            self.target_velocity = np.array([0.0, 0.0], dtype=float)
-            self.firing_lead_offset = np.array([0.0, 0.0], dtype=float)
-            self.ego_step_pan_deg = 0.0
-            self.ego_step_tilt_deg = 0.0
-            self.ego_var_x = 0.0
-            self.ego_var_y = 0.0
-            self.ego_model.reset(self.turret_pan_deg, self.turret_tilt_deg)
-            self.prev_applied_lead_pan = 0.0
-            self.prev_applied_lead_tilt = 0.0
-        elif self.tracker.initialized:
+
+        can_coast = (
+            self.frames_since_lost <= self.max_lost_frames
+            and self.tracker.initialized
+            and (not self.patrol_enabled or self.patrol.state == "WAITING")
+        )
+        if can_coast:
             if not self._ego_prepared:
                 ego_dx, ego_dy = self._compute_ego_pixel_shift(dt, fx, fy)
             else:
@@ -556,9 +558,43 @@ class FCSManager:
             )
             self.target_velocity = np.array([kvx, kvy], dtype=float)
             self.pred_center = np.array([px, py], dtype=float)
+            cx, cy = self._image_center
+            pan_deg, tilt_deg = self.p_controller.compute_angles(px, py, cx, cy, fx, fy, dt=dt)
+            self.last_pan_err_deg = float(np.degrees(np.arctan((px - cx) / max(float(fx), 1e-6))))
+            self.last_tilt_err_deg = float(np.degrees(np.arctan(-(py - cy) / max(float(fy), 1e-6))))
+            self.is_coasting = True
+            self.patrol_status = "COASTING"
+            return self._select_control_command(
+                px, py, cx, cy, fx, fy,
+                pan_deg, tilt_deg, self.last_valid_target_dist_m,
+                dt, slew_factor=slew_factor,
+            )
 
+        self._ego_prepared = False
+        self.is_coasting = False
+        self.last_pan_err_deg = 0.0
+        self.last_tilt_err_deg = 0.0
+        self._reset_lidar_range()
+        self.p_controller.on_target_lost()
+        self.dob.reset()
+        if self.rl_controller is not None and hasattr(self.rl_controller, "on_target_lost"):
+            self.rl_controller.on_target_lost()
         self.p_controller.actual_pan = 0.0
         self.p_controller.actual_tilt = 0.0
+
+        if self.frames_since_lost > self.max_lost_frames:
+            self.tracker.reset()
+            self.lock_mgr.reset()
+            self.target_velocity = np.array([0.0, 0.0], dtype=float)
+            self.firing_lead_offset = np.array([0.0, 0.0], dtype=float)
+            self.ego_step_pan_deg = 0.0
+            self.ego_step_tilt_deg = 0.0
+            self.ego_var_x = 0.0
+            self.ego_var_y = 0.0
+            self.ego_model.reset(self.turret_pan_deg, self.turret_tilt_deg)
+            self.prev_applied_lead_pan = 0.0
+            self.prev_applied_lead_tilt = 0.0
+
         if self.patrol_enabled:
             d_p, d_t, self.patrol_status = self.patrol.update(
                 dt, current_pan=self.turret_pan_deg, current_tilt=self.turret_tilt_deg
@@ -581,7 +617,7 @@ class FCSManager:
             return self._select_control_command(
                 bx, by, center_x, center_y, fx, fy, pan_deg, tilt_deg, d_m, dt, slew_factor
             )
-        return self._handle_target_lost(dt, fx=fx, fy=fy)
+        return self._handle_target_lost(dt, fx=fx, fy=fy, slew_factor=slew_factor)
 
     def sync_turret_pose(self, pan_deg, tilt_deg, force=False):
         """STM32 geri beslemesinden donanimsal (sensed) taret pozunu gunceller."""
@@ -615,6 +651,7 @@ class FCSManager:
     def reset(self):
         self.frames_since_lost = 0
         self.consecutive_target_frames = 0
+        self.is_coasting = False
         self.patrol_status = "STANDBY"
         self._reset_lidar_range()
         self.last_valid_target_dist_m = float(CONFIG.ballistics.default_distance_m)
