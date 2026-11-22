@@ -192,7 +192,7 @@ void Servo_ApplyCorrection(float d_pan, float d_tilt)
     // 1. Zaman tabanli hiz siniri: PC kare basina delta gonderir. FPS artarsa
     // ayni delta daha sik gelir; burada gercek dt olculerek hiz sabitlenir.
     uint32_t now = HAL_GetTick();
-    float dt_s = 0.010f; // ilk komutta dongu periyodu varsayimi
+    float dt_s = 0.033f; // ilk komutta nominal 30 FPS periyodu varsayimi
     if (have_last_cmd)
     {
         uint32_t dt_ms = now - last_cmd_ms;

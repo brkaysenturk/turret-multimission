@@ -60,9 +60,6 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
-TIM_HandleTypeDef htim1;
-TIM_HandleTypeDef htim3;
-
 UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
 
@@ -83,8 +80,6 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART1_UART_Init(void);
 static void MX_USART2_UART_Init(void);
-static void MX_TIM1_Init(void);
-static void MX_TIM3_Init(void);
 /* USER CODE BEGIN PFP */
 static void MX_IWDG_Init(void);
 
@@ -128,8 +123,7 @@ int main(void)
   MX_GPIO_Init();
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
-  MX_TIM1_Init();
-  MX_TIM3_Init();
+  /* TIM3 (servo) Servo_Init() ile, TIM1 (volan) Launcher_Init() ile baslatilir */
   /* USER CODE BEGIN 2 */
   /* Modulleri Baslat ---------------------------------------------------------*/
   Luna_Init(&huart1);
@@ -140,7 +134,7 @@ int main(void)
   uint32_t last_pc_cmd_time = HAL_GetTick();
   bool servos_park = false;  // Yumusak merkez donusu (E-stop veya link kaybi)
 #if ENABLE_PHYSICAL_FIRE
-  static uint8_t prev_fcs_state = PROTO_STATE_TRACKING;
+  bool fire_triggered_in_cycle = false;
 #endif
   uint32_t last_led_time = 0;
   /* USER CODE END 2 */
@@ -158,8 +152,9 @@ int main(void)
 
     // 1. Sabit ~100 Hz Periyodik Telemetri: LiDAR'dan bagimsiz periyodik gonderim
     // (LiDAR kopuk veya gecikmeli olsa bile servo geri bildirimi ve odometri asla kesilmez)
-    uint16_t dist = Luna_GetDistance();
-    uint16_t strength = Luna_GetStrength();
+    uint16_t dist = 0u;
+    uint16_t strength = 0u;
+    Luna_GetReading(&dist, &strength);
     FCS_Comm_SendTelemetry(dist, strength, Servo_GetPan(), Servo_GetTilt());
 
     // 2. B1 mavi buton: her basista E-stop mandalini degistir.
@@ -173,18 +168,22 @@ int main(void)
         Launcher_EmergencyStop();
         servos_park = true;
 #if ENABLE_PHYSICAL_FIRE
-        prev_fcs_state = PROTO_STATE_TRACKING;
+        fire_triggered_in_cycle = false;
 #endif
       }
       else
       {
         servos_park = false;
+        last_pc_cmd_time = HAL_GetTick();
       }
     }
     if (b1_estop_latched)
     {
       Launcher_EmergencyStop();
       servos_park = true;
+#if ENABLE_PHYSICAL_FIRE
+      fire_triggered_in_cycle = false;
+#endif
     }
 
     // 3. PC'den yeni aci duzeltme komutu geldiginde motorlari sur (Atomik okuma ile veri yarisi onlendi)
@@ -209,7 +208,7 @@ int main(void)
         Launcher_EmergencyStop();
         servos_park = true;
 #if ENABLE_PHYSICAL_FIRE
-        prev_fcs_state = PROTO_STATE_TRACKING;  // E-stop sonrasi yanlis ates kenari olusmasin
+        fire_triggered_in_cycle = false;  // E-stop sonrasi yanlis ates tetigi olusmasin
 #endif
       }
       else
@@ -230,12 +229,19 @@ int main(void)
         /*
          * Ates tetigi, volan enable blogundan ONCE calisir. Aksi halde ayni
          * karede enerjilendirilen volan "hazir" sanilir ve dart devirsiz
-         * firlatilirdi. Bu sira ile Launcher_TriggerFire() yalnizca volan
-         * onceki karelerde (PC SPINUP fazinda) gercekten hazirsa ates eder.
+         * firlatilirdi. Volan rampadaysa sonraki FIRING karesinde tekrar denenir
+         * ve ates basladiktan sonra dongu bitene dek mandallanir.
          */
-        if (state == PROTO_STATE_FIRING && prev_fcs_state != PROTO_STATE_FIRING)
+        if (state == PROTO_STATE_FIRING)
         {
-          (void)Launcher_TriggerFire();
+          if (!fire_triggered_in_cycle && Launcher_TriggerFire())
+          {
+            fire_triggered_in_cycle = true;
+          }
+        }
+        else
+        {
+          fire_triggered_in_cycle = false;
         }
 #endif
 
@@ -263,9 +269,6 @@ int main(void)
           }
         }
       }
-#if ENABLE_PHYSICAL_FIRE
-      prev_fcs_state = (state == PROTO_STATE_ESTOP) ? PROTO_STATE_TRACKING : state;
-#endif
     }
 
     // 4. Heartbeat: PC komut akisi kesilirse firlaticiyi fail-safe durdur.
@@ -273,7 +276,7 @@ int main(void)
     {
       Launcher_EmergencyStop();
 #if ENABLE_PHYSICAL_FIRE
-      prev_fcs_state = PROTO_STATE_TRACKING;  // Yeniden baglanmada yanlis ates kenari olusmasin
+      fire_triggered_in_cycle = false;  // Yeniden baglanmada yanlis ates tetigi olusmasin
 #endif
     }
 
@@ -353,129 +356,6 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
-}
-
-/**
-  * @brief TIM1 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_TIM1_Init(void)
-{
-
-  /* USER CODE BEGIN TIM1_Init 0 */
-
-  /* USER CODE END TIM1_Init 0 */
-
-  TIM_MasterConfigTypeDef sMasterConfig = {0};
-  TIM_OC_InitTypeDef sConfigOC = {0};
-  TIM_BreakDeadTimeConfigTypeDef sBreakDeadTimeConfig = {0};
-
-  /* USER CODE BEGIN TIM1_Init 1 */
-
-  /* USER CODE END TIM1_Init 1 */
-  htim1.Instance = TIM1;
-  htim1.Init.Prescaler = 0;
-  htim1.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim1.Init.Period = 4199;
-  htim1.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
-  htim1.Init.RepetitionCounter = 0;
-  htim1.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
-  if (HAL_TIM_PWM_Init(&htim1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
-  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
-  if (HAL_TIMEx_MasterConfigSynchronization(&htim1, &sMasterConfig) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  sConfigOC.OCMode = TIM_OCMODE_PWM1;
-  sConfigOC.Pulse = 0;
-  sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
-  sConfigOC.OCNPolarity = TIM_OCNPOLARITY_HIGH;
-  sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
-  sConfigOC.OCIdleState = TIM_OCIDLESTATE_RESET;
-  sConfigOC.OCNIdleState = TIM_OCNIDLESTATE_RESET;
-  if (HAL_TIM_PWM_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_2) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  sBreakDeadTimeConfig.OffStateRunMode = TIM_OSSR_DISABLE;
-  sBreakDeadTimeConfig.OffStateIDLEMode = TIM_OSSI_DISABLE;
-  sBreakDeadTimeConfig.LockLevel = TIM_LOCKLEVEL_OFF;
-  sBreakDeadTimeConfig.DeadTime = 0;
-  sBreakDeadTimeConfig.BreakState = TIM_BREAK_DISABLE;
-  sBreakDeadTimeConfig.BreakPolarity = TIM_BREAKPOLARITY_HIGH;
-  sBreakDeadTimeConfig.AutomaticOutput = TIM_AUTOMATICOUTPUT_ENABLE;
-  if (HAL_TIMEx_ConfigBreakDeadTime(&htim1, &sBreakDeadTimeConfig) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN TIM1_Init 2 */
-
-  /* USER CODE END TIM1_Init 2 */
-  HAL_TIM_MspPostInit(&htim1);
-
-}
-
-/**
-  * @brief TIM3 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_TIM3_Init(void)
-{
-
-  /* USER CODE BEGIN TIM3_Init 0 */
-
-  /* USER CODE END TIM3_Init 0 */
-
-  TIM_MasterConfigTypeDef sMasterConfig = {0};
-  TIM_OC_InitTypeDef sConfigOC = {0};
-
-  /* USER CODE BEGIN TIM3_Init 1 */
-
-  /* USER CODE END TIM3_Init 1 */
-  htim3.Instance = TIM3;
-  htim3.Init.Prescaler = 83;
-  htim3.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim3.Init.Period = 19999;
-  htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
-  htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
-  if (HAL_TIM_PWM_Init(&htim3) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  if (HAL_TIM_OC_Init(&htim3) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
-  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
-  if (HAL_TIMEx_MasterConfigSynchronization(&htim3, &sMasterConfig) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  sConfigOC.OCMode = TIM_OCMODE_PWM1;
-  sConfigOC.Pulse = 0;
-  sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
-  sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
-  if (HAL_TIM_PWM_ConfigChannel(&htim3, &sConfigOC, TIM_CHANNEL_1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  sConfigOC.OCMode = TIM_OCMODE_TIMING;
-  if (HAL_TIM_OC_ConfigChannel(&htim3, &sConfigOC, TIM_CHANNEL_2) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN TIM3_Init 2 */
-
-  /* USER CODE END TIM3_Init 2 */
-  HAL_TIM_MspPostInit(&htim3);
-
 }
 
 /**
@@ -676,8 +556,8 @@ void Error_Handler(void)
   __disable_irq();
   // Donanim Guvenligi: TIM1 PWM cikisini (PB0 AF pin) ve solenoidi (PB1) aninda kes
   TIM1->CCR2 = 0u;
-  TIM1->BDTR &= ~TIM_BDTR_MOE;
-  HAL_GPIO_WritePin(SOLENOID_GPIO_PORT, SOLENOID_PIN, GPIO_PIN_RESET);
+  TIM1->BDTR &= ~(TIM_BDTR_MOE | TIM_BDTR_AOE);
+  GPIOB->BSRR = (uint32_t)GPIO_PIN_1 << 16u;
 
   // Watchdog bilincli olarak BESLENMEZ: IWDG ~800 ms icinde reset atar,
   // boylece cihaz kalici olarak kilitli kalmaz; acilista pinler tekrar LOW'a cekilir.

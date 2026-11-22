@@ -49,26 +49,41 @@ extern UART_HandleTypeDef huart2;
 /******************************************************************************/
 void NMI_Handler(void)
 {
+  TIM1->CCR2 = 0u;
+  TIM1->BDTR &= ~(TIM_BDTR_MOE | TIM_BDTR_AOE);
+  GPIOB->BSRR = (uint32_t)GPIO_PIN_1 << 16u;
   while (1) {}
 }
 
 void HardFault_Handler(void)
 {
+  TIM1->CCR2 = 0u;
+  TIM1->BDTR &= ~(TIM_BDTR_MOE | TIM_BDTR_AOE);
+  GPIOB->BSRR = (uint32_t)GPIO_PIN_1 << 16u;
   while (1) {}
 }
 
 void MemManage_Handler(void)
 {
+  TIM1->CCR2 = 0u;
+  TIM1->BDTR &= ~(TIM_BDTR_MOE | TIM_BDTR_AOE);
+  GPIOB->BSRR = (uint32_t)GPIO_PIN_1 << 16u;
   while (1) {}
 }
 
 void BusFault_Handler(void)
 {
+  TIM1->CCR2 = 0u;
+  TIM1->BDTR &= ~(TIM_BDTR_MOE | TIM_BDTR_AOE);
+  GPIOB->BSRR = (uint32_t)GPIO_PIN_1 << 16u;
   while (1) {}
 }
 
 void UsageFault_Handler(void)
 {
+  TIM1->CCR2 = 0u;
+  TIM1->BDTR &= ~(TIM_BDTR_MOE | TIM_BDTR_AOE);
+  GPIOB->BSRR = (uint32_t)GPIO_PIN_1 << 16u;
   while (1) {}
 }
 

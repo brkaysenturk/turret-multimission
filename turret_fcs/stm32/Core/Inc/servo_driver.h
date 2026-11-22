@@ -26,13 +26,13 @@
 
 // Donanim Koruma: Tek komutta Maksimum Aci Adimi (Delta Clamping)
 #define MAX_STEP_PAN_DEG  1.5f    // Tek pakette ani tork sokunu engeller
-#define MAX_STEP_TILT_DEG 1.5f
+#define MAX_STEP_TILT_DEG 0.75f   // Pirinc namlu eylemsizligi icin CONFIG.actuator.max_step_tilt_deg
 
 // Zaman Tabanli Hiz Siniri (derece/saniye).
 // PC kare basina delta gonderir; FPS artarsa ayni delta daha sik gelir ve
 // efektif hiz artar. Bu sinir sozlesmeyi firmware tarafinda zorunlu kilar.
 #define MAX_RATE_PAN_DPS   45.0f   // 1.50 deg/kare @ 30 FPS
-#define MAX_RATE_TILT_DPS  45.0f   // P tilt cikisi 1.50 deg/kare olabilir
+#define MAX_RATE_TILT_DPS  22.5f   // 0.75 deg/kare @ 30 FPS
 
 // Yumusak merkez (E-stop / PC baglantisi koptugunda)
 #define SERVO_CENTER_DEG   90.0f

@@ -67,8 +67,11 @@ void Launcher_Init(void)
     HAL_TIM_PWM_ConfigChannel(&htim_flywheel, &oc, TIM_CHANNEL_2);
 
     TIM_BreakDeadTimeConfigTypeDef bdt = {0};
-    bdt.AutomaticOutput = TIM_AUTOMATICOUTPUT_ENABLE;
+    bdt.AutomaticOutput = TIM_AUTOMATICOUTPUT_DISABLE;
     HAL_TIMEx_ConfigBreakDeadTime(&htim_flywheel, &bdt);
+
+    /* RM0368: CC2E=0, CC2NE=1 iken OC2N = OC2REF (terslenmez). CC2E acilirsa CH2N terslenir! */
+    TIM1->CCER &= ~TIM_CCER_CC2E;
 
     HAL_TIMEx_PWMN_Start(&htim_flywheel, TIM_CHANNEL_2);
 
@@ -80,15 +83,38 @@ void Launcher_Init(void)
 void Launcher_Flywheel_SetSpeed(uint8_t speed_0_255)
 {
     current_speed = speed_0_255;
-    flywheel_active = (current_speed > 0);
+    flywheel_active = (current_speed > 0u);
 
     /* 0..255 arasini 0..FLYWHEEL_PWM_ARR darbe genisligine esle */
     uint32_t new_target = ((uint32_t)current_speed * FLYWHEEL_PWM_ARR) / 255u;
-    if (new_target != target_pulse)
+    if (new_target == target_pulse)
     {
+        return;
+    }
+
+    if (new_target == 0u || target_pulse == 0u)
+    {
+        /* Durdurma veya 0'dan ilk kalkis: yeni 150 ms soft-start rampasi baslat */
         target_pulse = new_target;
         ramp_start_ms = HAL_GetTick();
         ramp_start_pulse = current_pulse;
+        return;
+    }
+
+    uint32_t diff = (new_target > target_pulse) ? (new_target - target_pulse) : (target_pulse - new_target);
+    target_pulse = new_target;
+
+    if (diff > 40u)
+    {
+        /* Buyuk devir degisimi (>%1 duty): mevcut darbeden yeni rampa baslat */
+        ramp_start_ms = HAL_GetTick();
+        ramp_start_pulse = current_pulse;
+    }
+    else if (current_pulse != target_pulse && (HAL_GetTick() - ramp_start_ms) >= FLYWHEEL_SOFT_START_MS)
+    {
+        /* Rampa zaten tamamlandiysa kucuk salinimi (~%1) rampayi sifirlamadan uygula */
+        current_pulse = target_pulse;
+        __HAL_TIM_SET_COMPARE(&htim_flywheel, TIM_CHANNEL_2, (uint16_t)current_pulse);
     }
 }
 

@@ -47,7 +47,7 @@
 
 /**
  * @brief 8-bit toplama checksum dogrulayici ortak yardimci fonksiyon.
- *        Hem fcs_comm.c (7 bayt) hem luna_read.c (9 bayt) ayni cerceve
+ *        Hem fcs_comm.c (8 bayt) hem luna_read.c (9 bayt) ayni cerceve
  *        butunlugu kontrolunu kullanir.
  */
 static inline bool Proto_VerifyChecksum(const uint8_t *buf, uint8_t frame_len)

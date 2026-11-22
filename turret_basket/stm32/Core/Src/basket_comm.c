@@ -29,11 +29,32 @@ static uint8_t estop_streak = 0;
 
 static void accept_command(int16_t p, int16_t t, uint8_t spd, uint8_t state)
 {
-    cmd_pan = (float)p / PROTO_ANGLE_SCALE;
-    cmd_tilt = (float)t / PROTO_ANGLE_SCALE;
-    cmd_speed = spd;
-    cmd_state = state;
+    float dp = (float)p / PROTO_ANGLE_SCALE;
+    float dt = (float)t / PROTO_ANGLE_SCALE;
+    if (new_cmd_flag && state != PROTO_STATE_ESTOP && cmd_state != PROTO_STATE_ESTOP)
+    {
+        cmd_pan += dp;
+        cmd_tilt += dt;
+        cmd_speed = spd;
+        if (cmd_state != PROTO_STATE_FIRING)
+        {
+            cmd_state = state;
+        }
+    }
+    else
+    {
+        cmd_pan = dp;
+        cmd_tilt = dt;
+        cmd_speed = spd;
+        cmd_state = state;
+    }
     new_cmd_flag = true;
+}
+
+static int16_t round_angle_i16(float angle_deg)
+{
+    float scaled = angle_deg * PROTO_ANGLE_SCALE;
+    return (int16_t)((scaled >= 0.0f) ? (scaled + 0.5f) : (scaled - 0.5f));
 }
 
 void Basket_Comm_Init(UART_HandleTypeDef *huart)
@@ -147,8 +168,8 @@ void Basket_Comm_SendTelemetry(uint16_t distance_cm, uint16_t signal_strength, f
     tx_pkt[3] = (uint8_t)(signal_strength & 0xFF);
     tx_pkt[4] = (uint8_t)(signal_strength >> 8);
 
-    int16_t p = (int16_t)(pan_deg * PROTO_ANGLE_SCALE);
-    int16_t t = (int16_t)(tilt_deg * PROTO_ANGLE_SCALE);
+    int16_t p = round_angle_i16(pan_deg);
+    int16_t t = round_angle_i16(tilt_deg);
     tx_pkt[5] = (uint8_t)(p & 0xFF);
     tx_pkt[6] = (uint8_t)(p >> 8);
     tx_pkt[7] = (uint8_t)(t & 0xFF);

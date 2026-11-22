@@ -117,7 +117,7 @@ int main(void)
   uint32_t last_pc_cmd_time = HAL_GetTick();
   bool servos_park = false;
 #if ENABLE_PHYSICAL_FIRE
-  static uint8_t prev_cmd_state = PROTO_STATE_TRACKING;
+  bool fire_triggered_in_cycle = false;
 #endif
   uint32_t last_led_time = 0;
   /* USER CODE END 2 */
@@ -133,8 +133,9 @@ int main(void)
     HAL_IWDG_Refresh(&hiwdg);
 
     /* 1. Sabit ~100 Hz Periyodik Telemetri Gonderimi (LiDAR + Servo Aci Geri Bildirimi) */
-    uint16_t dist = Luna_GetDistance();
-    uint16_t strength = Luna_GetStrength();
+    uint16_t dist = 0u;
+    uint16_t strength = 0u;
+    Luna_GetReading(&dist, &strength);
     Basket_Comm_SendTelemetry(dist, strength, Servo_GetPan(), Servo_GetTilt());
 
     /* 2. B1 Mavi Buton E-stop Mandali */
@@ -147,12 +148,13 @@ int main(void)
         Launcher_EmergencyStop();
         servos_park = true;
 #if ENABLE_PHYSICAL_FIRE
-        prev_cmd_state = PROTO_STATE_TRACKING;
+        fire_triggered_in_cycle = false;
 #endif
       }
       else
       {
         servos_park = false;
+        last_pc_cmd_time = HAL_GetTick();
       }
     }
 
@@ -160,6 +162,9 @@ int main(void)
     {
       Launcher_EmergencyStop();
       servos_park = true;
+#if ENABLE_PHYSICAL_FIRE
+      fire_triggered_in_cycle = false;
+#endif
     }
 
     /* 3. PC'den yeni komut alimi ve motor kontrolu
@@ -178,7 +183,7 @@ int main(void)
         Launcher_EmergencyStop();
         servos_park = true;
 #if ENABLE_PHYSICAL_FIRE
-        prev_cmd_state = PROTO_STATE_TRACKING;
+        fire_triggered_in_cycle = false;
 #endif
       }
       else
@@ -187,10 +192,17 @@ int main(void)
         Servo_ApplyCorrection(d_pan, d_tilt);
 
 #if ENABLE_PHYSICAL_FIRE
-        /* Ates tetigi: Volan hazirsa ve yukselen kenar (FIRING) gelmisse */
-        if (state == PROTO_STATE_FIRING && prev_cmd_state != PROTO_STATE_FIRING)
+        /* Ates tetigi: Volan hazirsa atesle ve FIRING dongusu boyunca mandalla */
+        if (state == PROTO_STATE_FIRING)
         {
-          (void)Launcher_TriggerFire();
+          if (!fire_triggered_in_cycle && Launcher_TriggerFire())
+          {
+            fire_triggered_in_cycle = true;
+          }
+        }
+        else
+        {
+          fire_triggered_in_cycle = false;
         }
 #endif
 
@@ -210,10 +222,6 @@ int main(void)
           }
         }
       }
-
-#if ENABLE_PHYSICAL_FIRE
-      prev_cmd_state = (state == PROTO_STATE_ESTOP) ? PROTO_STATE_TRACKING : state;
-#endif
     }
 
     /* 4. Heartbeat Watchdog: PC akisi 300 ms kesilirse firlatici kapatilir */
@@ -221,7 +229,7 @@ int main(void)
     {
       Launcher_EmergencyStop();
 #if ENABLE_PHYSICAL_FIRE
-      prev_cmd_state = PROTO_STATE_TRACKING;
+      fire_triggered_in_cycle = false;
 #endif
     }
 
@@ -420,7 +428,7 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(LD2_GPIO_Port, &GPIO_InitStruct);
 
   /* EXTI Interrupt Configuration for B1 Button */
-  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 }
 
@@ -432,8 +440,8 @@ void Error_Handler(void)
   /* Acil guvenlik: TIM1 PWM cikisini (PB0 AF pin) ve solenoidi (PB1) aninda kes */
   __disable_irq();
   TIM1->CCR2 = 0u;
-  TIM1->BDTR &= ~TIM_BDTR_MOE;
-  HAL_GPIO_WritePin(SOLENOID_GPIO_PORT, SOLENOID_PIN, GPIO_PIN_RESET);
+  TIM1->BDTR &= ~(TIM_BDTR_MOE | TIM_BDTR_AOE);
+  GPIOB->BSRR = (uint32_t)GPIO_PIN_1 << 16u;
 
   while (1)
   {

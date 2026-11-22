@@ -92,7 +92,7 @@ void Servo_ApplyCorrection(float d_pan, float d_tilt)
 {
     /* 1. Zaman tabanli hiz siniri: PC kare basina delta gonderir. Gercek dt ile hiz sabitlenir */
     uint32_t now = HAL_GetTick();
-    float dt_s = 0.010f;
+    float dt_s = 0.033f;
     if (have_last_cmd)
     {
         uint32_t dt_ms = now - last_cmd_ms;
