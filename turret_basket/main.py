@@ -67,17 +67,18 @@ def main():
     hud.log_event("[SYS] TURRET BASKET ONLINE", hud.C_GREEN)
     hud.log_event("[RL] 2-STAGE HIERARCHICAL AGENTS READY", hud.C_CYAN)
 
-    prev_time = time.time()
+    prev_time = time.monotonic()
     fps = 30.0
 
     try:
         while True:
-            t_now = time.time()
-            dt = max(1e-4, t_now - prev_time)
+            t_mono = time.monotonic()
+            dt = max(1e-4, t_mono - prev_time)
             fps = 0.9 * fps + 0.1 * (1.0 / dt)
-            prev_time = t_now
+            prev_time = t_mono
+            t_now = time.time()
 
-            grabbed, frame = cam.read()
+            grabbed, frame = cam.read(wait_for_new=True)
             if not grabbed or frame is None:
                 time.sleep(0.01)
                 continue

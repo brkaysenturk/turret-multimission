@@ -52,10 +52,11 @@ class StaticDartboardSimulator:
 
     def _apply_backlash(self, target_angle: float, last_output: float) -> float:
         delta = float(target_angle) - float(last_output)
-        if delta > self.backlash_deg:
-            return float(target_angle) - self.backlash_deg
-        if delta < -self.backlash_deg:
-            return float(target_angle) + self.backlash_deg
+        half_bl = 0.5 * self.backlash_deg
+        if delta > half_bl:
+            return float(target_angle) - half_bl
+        if delta < -half_bl:
+            return float(target_angle) + half_bl
         return float(last_output)
 
     def run_scenario(
@@ -71,6 +72,8 @@ class StaticDartboardSimulator:
 
         cmd_pan_deg = 0.0
         cmd_tilt_deg = 0.0
+        lag_pan_deg = 0.0
+        lag_tilt_deg = 0.0
         act_pan_deg = 0.0
         act_tilt_deg = 0.0
         backlash_pan = 0.0
@@ -81,6 +84,8 @@ class StaticDartboardSimulator:
 
         time_steps = int(sim_duration_s / dt)
         err_records = []
+        err_pan_records = []
+        err_tilt_records = []
         cmd_pan_history = []
         cmd_tilt_history = []
 
@@ -101,9 +106,9 @@ class StaticDartboardSimulator:
 
             history.append((px, py, board_y))
             if len(history) > delay_frames:
-                delayed_px, delayed_py, delayed_dist = history[-delay_frames]
+                delayed_px, delayed_py, delayed_dist = history[-(delay_frames + 1)]
             else:
-                delayed_px, delayed_py, delayed_dist = px, py, board_y
+                delayed_px, delayed_py, delayed_dist = history[0]
 
             d_p, d_t = tracker.predict_angles(
                 bx=delayed_px,
@@ -126,17 +131,19 @@ class StaticDartboardSimulator:
             q_pan = round(cmd_pan_deg / self.servo_deadband) * self.servo_deadband
             q_tilt = round(cmd_tilt_deg / self.servo_deadband) * self.servo_deadband
 
-            alpha_m = dt / (self.tau + dt)
-            raw_act_pan = (1.0 - alpha_m) * act_pan_deg + alpha_m * q_pan
-            raw_act_tilt = (1.0 - alpha_m) * act_tilt_deg + alpha_m * q_tilt
+            alpha_m = 1.0 - math.exp(-dt / max(1e-4, self.tau))
+            lag_pan_deg += alpha_m * (q_pan - lag_pan_deg)
+            lag_tilt_deg += alpha_m * (q_tilt - lag_tilt_deg)
 
-            act_pan_deg = self._apply_backlash(raw_act_pan, backlash_pan)
+            act_pan_deg = self._apply_backlash(lag_pan_deg, backlash_pan)
             backlash_pan = act_pan_deg
-            act_tilt_deg = self._apply_backlash(raw_act_tilt, backlash_tilt)
+            act_tilt_deg = self._apply_backlash(lag_tilt_deg, backlash_tilt)
             backlash_tilt = act_tilt_deg
 
             tot_err = math.hypot(err_pan, err_tilt)
             err_records.append(tot_err)
+            err_pan_records.append(err_pan)
+            err_tilt_records.append(err_tilt)
 
             if tot_err < LOCK_THRESHOLD_DEG and time_to_lock is None:
                 time_to_lock = t
@@ -152,12 +159,20 @@ class StaticDartboardSimulator:
         hunting_ratio = float((pan_revs + tilt_revs) / (2.0 * max(1, ss_steps)))
 
         settling = time_to_lock if time_to_lock is not None else sim_duration_s
+        ep_arr = np.asarray(err_pan_records, dtype=float)
+        et_arr = np.asarray(err_tilt_records, dtype=float)
+        init_sp = float(np.sign(ep_arr[0])) if abs(ep_arr[0]) > 1.0 else 0.0
+        init_st = float(np.sign(et_arr[0])) if abs(et_arr[0]) > 1.0 else 0.0
+        over_p = float(np.max(np.maximum(0.0, -init_sp * ep_arr))) if init_sp != 0.0 else 0.0
+        over_t = float(np.max(np.maximum(0.0, -init_st * et_arr))) if init_st != 0.0 else 0.0
+        overshoot_deg = max(over_p, over_t)
 
         return {
             "settling_time_s": settling,
             "steady_state_rms_deg": steady_state_rms,
             "hunting_ratio": hunting_ratio,
             "final_err_deg": err_records[-1],
+            "overshoot_deg": overshoot_deg,
         }
 
 
@@ -175,13 +190,15 @@ TEST_SCENARIOS = [
 
 
 def objective(trial: optuna.Trial) -> float:
-    """Optuna TPE amac fonksiyonu: 9 kanonik senaryoda agirlikli maliyeti minimize eder."""
-    deadband_pan = trial.suggest_float("deadband_pan_deg", 0.10, 0.45)
-    deadband_tilt = trial.suggest_float("deadband_tilt_deg", 0.08, 0.40)
-    taper_pan = trial.suggest_float("taper_pan_deg", 0.08, 0.35)
-    taper_tilt = trial.suggest_float("taper_tilt_deg", 0.08, 0.32)
-    in_flight_damping = trial.suggest_float("in_flight_damping", 0.05, 0.55)
+    """Optuna TPE amac fonksiyonu: 9 kanonik senaryoda sifir-overshoot agirlikli maliyeti minimize eder."""
+    deadband_pan = trial.suggest_float("deadband_pan_deg", 0.06, 0.25)
+    deadband_tilt = trial.suggest_float("deadband_tilt_deg", 0.06, 0.25)
+    taper_pan = trial.suggest_float("taper_pan_deg", 1.20, 3.80)
+    taper_tilt = trial.suggest_float("taper_tilt_deg", 0.80, 2.80)
+    in_flight_damping = trial.suggest_float("in_flight_damping", 0.90, 1.75)
     reversal_damping = trial.suggest_float("reversal_damping", 0.25, 0.75)
+    cmd_accel_pan = trial.suggest_float("cmd_accel_pan_deg_s2", 90.0, 240.0)
+    cmd_accel_tilt = trial.suggest_float("cmd_accel_tilt_deg_s2", 70.0, 180.0)
 
     policy_path = ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_policy.npz"
     controller = RLController(
@@ -192,6 +209,8 @@ def objective(trial: optuna.Trial) -> float:
         taper_tilt_deg=taper_tilt,
         in_flight_damping=in_flight_damping,
         reversal_damping=reversal_damping,
+        cmd_accel_pan_deg_s2=cmd_accel_pan,
+        cmd_accel_tilt_deg_s2=cmd_accel_tilt,
         soft_deadband_enabled=True,
     )
 
@@ -205,9 +224,11 @@ def objective(trial: optuna.Trial) -> float:
             tracker=controller,
         )
         cost = (
-            2.0 * res["settling_time_s"]
+            0.35 * res["settling_time_s"]
             + 6.0 * res["steady_state_rms_deg"]
-            + 15.0 * res["hunting_ratio"]
+            + 25.0 * res["overshoot_deg"]
+            + 40.0 * (res["overshoot_deg"] ** 2)
+            + 20.0 * res["hunting_ratio"]
             + 4.0 * res["final_err_deg"]
         ) * weight
         scenario_costs.append(cost)

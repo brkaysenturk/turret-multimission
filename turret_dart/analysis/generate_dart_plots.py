@@ -115,31 +115,37 @@ def generate_fig1_windage_ilc():
         # Kucuk sistematik baslangic dikey ofseti (+2.2 cm) ekleyerek 2B ogrenmeyi goster
         init_z_bias = 0.022
         xs_cm, zs_cm, errs_cm = [], [], []
-        for s_idx in shots:
+        for _ in shots:
             lp = b.compute_launch_parameters(dist_m=dist_m, delta_z_m=0.0)
-            tilt_comp_m = dist_m * math.tan(math.radians(b.feedback_tilt_trim_deg))
+            y_end, _, _, _, _, _ = solve_rk4_dart_trajectory(
+                dist_m=dist_m,
+                v0=lp.speed_mps,
+                theta_launch_rad=math.radians(lp.tilt_offset_deg),
+                target_rel_y=0.0,
+            )
+            pan_trim = b.compute_pan_trim_deg(dist_m, speed_mps=lp.speed_mps)
             dx_drift, dz_drift = _simulate_wind_shot_2d(
                 dist_m=dist_m,
                 v0=lp.speed_mps,
                 wind_mps=wind_mps,
-                pan_trim_deg=b.feedback_pan_trim_deg,
-                tilt_err_m=init_z_bias + tilt_comp_m,
+                pan_trim_deg=pan_trim,
+                tilt_err_m=init_z_bias + y_end,
             )
             imp_x = tgt.dx_m + dx_drift
             imp_z = tgt.dz_m + dz_drift
             xs_cm.append(imp_x * 100.0)
             zs_cm.append(imp_z * 100.0)
             errs_cm.append(math.hypot(dx_drift, dz_drift) * 100.0)
-            b.record_shot_feedback(dz_drift, dist_m, horizontal_err_m=dx_drift)
+            b.record_shot_feedback(dz_drift, dist_m, horizontal_err_m=dx_drift, speed_mps=lp.speed_mps)
 
         ax_b.plot(xs_cm, zs_cm, "-o", color=color, lw=2.0, ms=6.5, label=label, zorder=10)
         ax_b.scatter([tgt.dx_m * 100.0], [tgt.dz_m * 100.0], marker="*", s=160, color="white", edgecolor="black", zorder=12)
-        for idx, (px, pz) in enumerate(zip(xs_cm[:3], zs_cm[:3]), start=1):
+        for idx, (px, pz) in enumerate(zip(xs_cm[:3], zs_cm[:3], strict=False), start=1):
             ax_b.annotate(f"#{idx}", (px, pz), textcoords="offset points", xytext=(5, 4), color=color, fontsize=8, fontweight="bold", zorder=13)
 
         ax_c.plot(shots, errs_cm, "-o", color=color, lw=2.3, ms=7, label=label)
 
-    ax_b.legend(loc="lower center", bbox_to_anchor=(0.5, -0.22), ncol=1, fontsize=8.5, framealpha=0.95)
+    ax_b.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=1, fontsize=8.3, framealpha=0.95)
     ax_c.axhline(R_INNER_BULL_M * 100.0, color="#16a34a", ls="--", lw=1.6, label="Bullseye Yaricapi (1.5 cm)")
     ax_c.set_title("Atis-Arasi Kapali Cevrim Hata Yakinsamasi (2B ILC)")
     ax_c.set_xlabel("Atis Numarasi")
@@ -149,7 +155,7 @@ def generate_fig1_windage_ilc():
     ax_c.legend(loc="upper right", fontsize=8.5, framealpha=0.95)
 
     fig.suptitle("Turret Dart — 20-Dilim Geometrik Nisan & Sensörsüz 2B Rüzgar Öğrenmesi", fontsize=13, fontweight="bold", y=0.98)
-    plt.tight_layout(rect=[0, 0.02, 1, 0.94])
+    plt.tight_layout(rect=[0, 0.12, 1, 0.94])
     out = OUT_DIR / "python_fig1_dart_windage_ilc_convergence.png"
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -216,7 +222,8 @@ def _make_board_img(w=640, h=480, cx=320, cy=240, r=150):
 
 
 def generate_fig3_post_frame_alignment():
-    """Fig 3: Servo Backlash Altinda Hizalamasiz vs FFT Hizalamali post_frame Darbe Tespiti."""
+    """Fig 3: Sentetik Servo Backlash Altinda Hizalamasiz vs FFT Hizalamali post_frame Darbe Tespiti."""
+    rng = np.random.default_rng(42)
     det = DartDetector(model_path=None)
     pre = _make_board_img()
     res = det.detect(pre)
@@ -226,10 +233,11 @@ def generate_fig3_post_frame_alignment():
     post_base = pre.copy()
     cv2.circle(post_base, true_dart, 7, (245, 130, 15), -1)  # Mavi sunger dart
 
-    # 12 px saga, 9 px yukari servo geri donus kaymasi + pozlama farki
+    # 12 px saga, 9 px yukari servo geri donus kaymasi + pozlama farki + hafif sensor gurultusu (std=3.0)
     M = np.array([[1.0, 0.0, 12.0], [0.0, 1.0, -9.0]], dtype=np.float32)
     post_shifted = cv2.warpAffine(post_base, M, (640, 480), borderMode=cv2.BORDER_REPLICATE)
-    post_shifted = np.clip(post_shifted.astype(np.int16) + 10, 0, 255).astype(np.uint8)
+    noise_main = rng.normal(0.0, 3.0, size=post_shifted.shape)
+    post_shifted = np.clip(post_shifted.astype(np.float32) + 10.0 + noise_main, 0, 255).astype(np.uint8)
 
     x1, y1, x2, y2 = res.bbox
     raw_diff = np.max(cv2.absdiff(pre[y1:y2, x1:x2], post_shifted[y1:y2, x1:x2]), axis=2)
@@ -246,6 +254,7 @@ def generate_fig3_post_frame_alignment():
     for sh in shifts:
         Ms = np.array([[1.0, 0.0, float(sh)], [0.0, 1.0, -0.75 * float(sh)]], dtype=np.float32)
         ps = cv2.warpAffine(post_base, Ms, (640, 480), borderMode=cv2.BORDER_REPLICATE)
+        ps = np.clip(ps.astype(np.float32) + rng.normal(0.0, 3.0, size=ps.shape), 0, 255).astype(np.uint8)
         # Hizalamasiz en buyuk kontur hatasi
         d_raw = np.max(cv2.absdiff(pre[y1:y2, x1:x2], ps[y1:y2, x1:x2]), axis=2)
         _, th_r = cv2.threshold(d_raw, 38, 255, cv2.THRESH_BINARY)
@@ -265,7 +274,7 @@ def generate_fig3_post_frame_alignment():
         else:
             err_aligned.append(120.0)
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14.0, 4.4))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14.0, 4.6))
     ax1.imshow(raw_diff, cmap="inferno", vmin=0, vmax=180)
     ax1.set_title("Hizalamasiz Fark (+12, -9 px Kayma)\nTahta Halkalari Sahte Gurultu Uretir")
     ax1.axis("off")
@@ -283,8 +292,8 @@ def generate_fig3_post_frame_alignment():
     ax3.set_ylabel("Darbe Konum Hatasi (piksel)")
     ax3.legend(loc="upper left", fontsize=8.5)
 
-    fig.suptitle("Turret Dart — Gerçek Donanım post_frame Alt-Piksel Hizalama Doğrulaması", fontsize=12.5, fontweight="bold", y=1.00)
-    plt.tight_layout()
+    fig.suptitle("Turret Dart — Sentetik Test Goruntusunde post_frame Alt-Piksel Hizalama Dogrulamasi", fontsize=12.5, fontweight="bold", y=0.97)
+    plt.tight_layout(rect=[0, 0, 1, 0.92])
     out = OUT_DIR / "python_fig3_post_frame_alignment_backlash.png"
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)

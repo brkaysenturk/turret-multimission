@@ -44,9 +44,9 @@ from turret_basket.rl_ballistics import RLBallistics
 TABLE_REL_Y = -0.3287   # Masa yuzeyi (0.710m - 1.0387m CAD v10 namlu seviyesi)
 RIM_REL_Y = -0.2222     # Kupa agiz cemberi (0.8165m - 1.0387m)
 BOTTOM_REL_Y = -0.3137  # Kupa ic taban seviyesi (0.725m - 1.0387m)
-CUP_OUTER_R = 0.045     # 9.0 cm dis govde yaricapi
-CUP_INNER_R = 0.038     # 7.6 cm ic agiz yaricapi
-K_DRAG = CONFIG.ballistics.drag_k  # Karesel hava direnci k = (0.5*rho*Cd*A)/m = 0.0404 1/m
+CUP_OUTER_R = float(CONFIG.cup.mouth_diameter_m) / 2.0        # Dis agiz yaricapi (CONFIG SSOT)
+CUP_INNER_R = float(CONFIG.cup.inner_mouth_diameter_m) / 2.0  # Ic agiz yaricapi (CONFIG SSOT)
+K_DRAG = CONFIG.ballistics.drag_k  # Karesel hava direnci k = (0.5*rho*Cd*A)/m
 GRAVITY = CONFIG.ballistics.gravity  # Yercekimi ivmesi (m/s^2)
 
 
@@ -242,7 +242,7 @@ def plot_fig1_trajectories():
                      markeredgecolor="#854d0e", markeredgewidth=1.2, zorder=8)
 
     ax_main.set_title("Turret Basket: Aerodinamik RK4 Balistik Yorungeleri ve Kupa Agzi Giris Dinamigi\n"
-                      "4. Mertebe Runge-Kutta, Hava Surtunmesi (k_drag=0.05) ve Model 2 RL Politika Kararlari",
+                      f"4. Mertebe Runge-Kutta, Hava Surtunmesi (k_drag={K_DRAG:.4f}) ve Model 2 RL Politika Kararlari",
                       fontsize=12.5, fontweight="bold", pad=12, color="#0f172a")
     ax_main.set_xlabel("Yatay Mesafe x [metre]", fontsize=10.5, labelpad=6)
     ax_main.set_ylabel("Dikey Konum y [metre]", fontsize=10.5, labelpad=6)
@@ -262,7 +262,7 @@ def plot_fig1_trajectories():
     fine_speeds = []
 
     for fd in fine_dists:
-        lp_f = ai.compute_launch_parameters(fd, -0.2287)
+        lp_f = ai.compute_launch_parameters(fd, RIM_REL_Y)
         _, _, ts_c, _, ang_c, v_c = simulate_full_trajectory(fd, lp_f.speed_mps, lp_f.tilt_offset_deg)
         fine_angles.append(abs(ang_c))
         fine_times.append(ts_c[-1] * 1000.0)
@@ -353,8 +353,9 @@ def plot_fig3_tolerance_heatmap():
     cbar = plt.colorbar(im, ax=ax_heat)
     cbar.set_label("Hedef Merkezinden Sapma [mm]", fontsize=9.5)
 
-    # Basket Konturu (Agiz Cemberi Siniri: +/- 38 mm)
-    cs = ax_heat.contour(d_thetas, d_vels, miss_dist_grid, levels=[-38.0, 38.0],
+    # Basket Konturu (Agiz Cemberi Siniri: +/- CUP_INNER_R mm)
+    inner_mm = CUP_INNER_R * 1000.0
+    cs = ax_heat.contour(d_thetas, d_vels, miss_dist_grid, levels=[-inner_mm, inner_mm],
                          colors=["#15803d", "#15803d"], linewidths=2.5, linestyles="--")
     ax_heat.clabel(cs, inline=True, fmt="%1.0f mm", fontsize=8.5)
 

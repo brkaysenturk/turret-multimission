@@ -90,8 +90,9 @@ class DartDetector:
         self.conf_thresh = CONFIG.board.confidence_threshold
         self.alpha = CONFIG.board.ema_alpha
 
-        # EMA Kutu Filtresi (Titreme onleyici)
+        # EMA Kutu ve Merkez Filtresi (Titreme onleyici)
         self.smooth_box = None
+        self.smooth_center = None
         self.lost_frames = 0
         self.MAX_LOST_FRAMES = 8
 
@@ -110,17 +111,36 @@ class DartDetector:
     def reset(self):
         """Filtre bellegini sifirlar."""
         self.smooth_box = None
+        self.smooth_center = None
         self.lost_frames = 0
 
     def _detect_concentric_board_cv(
-        self, frame: np.ndarray
+        self,
+        frame: np.ndarray,
+        roi: Optional[Tuple[float, float, float, float]] = None,
     ) -> Optional[Tuple[Tuple[float, float, float, float], Tuple[float, float], float]]:
         """
-        HSV uzayinda kirmizi bullseye merkezini ve cevrelendigi dairesel tahta sinirini bulur.
-        Donus: (bbox_xyxy, (bull_cx, bull_cy), confidence) veya None
+        HSV uzayinda kirmizi bullseye merkezini ve cevrelendigi esmerkezli halka/siyah
+        tahta sinirini dogrular. Odadaki rastgele kirmizi nesneleri elemek icin
+        esmerkezli koyu tahta diski veya coklu halka kontrast yapisi zorunludur.
         """
-        h, w = frame.shape[:2]
-        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        if frame is None or frame.ndim != 3:
+            return None
+
+        full_h, full_w = frame.shape[:2]
+        ox, oy = 0, 0
+        sub = frame
+        if roi is not None:
+            rx1 = max(0, int(math.floor(roi[0] - 0.10 * max(1.0, roi[2] - roi[0]))))
+            ry1 = max(0, int(math.floor(roi[1] - 0.10 * max(1.0, roi[3] - roi[1]))))
+            rx2 = min(full_w, int(math.ceil(roi[2] + 0.10 * max(1.0, roi[2] - roi[0]))))
+            ry2 = min(full_h, int(math.ceil(roi[3] + 0.10 * max(1.0, roi[3] - roi[1]))))
+            if (rx2 - rx1) >= 16 and (ry2 - ry1) >= 16:
+                sub = frame[ry1:ry2, rx1:rx2]
+                ox, oy = rx1, ry1
+
+        h, w = sub.shape[:2]
+        hsv = cv2.cvtColor(sub, cv2.COLOR_BGR2HSV)
 
         # Kirmizi bullseye maskesi (iki uctaki red tonlari)
         mask1 = cv2.inRange(hsv, np.array([0, 85, 55]), np.array([12, 255, 255]))
@@ -158,9 +178,9 @@ class DartDetector:
             # Dolu bullseye ile bos (hollow) kirmizi dis halkayi ayir
             icx, icy = int(round(bx)), int(round(by))
             ir = max(2, int(round(br * 0.75)))
-            ry1, ry2 = max(0, icy - ir), min(h, icy + ir + 1)
-            rx1, rx2 = max(0, icx - ir), min(w, icx + ir + 1)
-            patch = red_mask[ry1:ry2, rx1:rx2]
+            pr1, pr2 = max(0, icy - ir), min(h, icy + ir + 1)
+            pc1, pc2 = max(0, icx - ir), min(w, icx + ir + 1)
+            patch = red_mask[pr1:pr2, pc1:pc2]
             if patch.size == 0 or (np.count_nonzero(patch) / float(patch.size)) < 0.50:
                 continue
 
@@ -175,7 +195,7 @@ class DartDetector:
         bull_cx, bull_cy, r_bull = best_bull
 
         # Tahta dis sinirini bul: koyu/siyah tahta diski icinde bullseye merkezi var mi?
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        gray = cv2.cvtColor(sub, cv2.COLOR_BGR2GRAY)
         dark_mask = cv2.inRange(gray, 0, 75)
         dark_mask = cv2.morphologyEx(dark_mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
         board_cnts, _ = cv2.findContours(dark_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -198,17 +218,37 @@ class DartDetector:
                 if best_board_r is None or dr > best_board_r:
                     best_board_r = float(dr)
 
-        if best_board_r is None:
-            # Fiziksel orandan tahta yaricapini kestir (board_r / bull_r = 0.225 / 0.015 = 15.0)
-            scale = CONFIG.board.board_radius_m / max(1e-4, CONFIG.board.bullseye_radius_m)
-            best_board_r = float(np.clip(r_bull * scale, r_bull * 4.0, min(w, h) * 0.48))
+        # Esmerkezli halka dogrulamasi (rastgele kirmizi nesne hirsizligini engeller)
+        ring_mask = np.zeros((h, w), dtype=np.uint8)
+        outer_ring_r = int(round(min(max(r_bull * 5.0, (best_board_r or r_bull * 6.0) * 0.8), min(h, w) * 0.48)))
+        inner_ring_r = max(1, int(round(r_bull * 1.3)))
+        if outer_ring_r > inner_ring_r + 2:
+            cv2.circle(ring_mask, (int(round(bull_cx)), int(round(bull_cy))), outer_ring_r, 255, -1)
+            cv2.circle(ring_mask, (int(round(bull_cx)), int(round(bull_cy))), inner_ring_r, 0, -1)
+            ring_vals = gray[ring_mask > 0]
+        else:
+            ring_vals = np.array([], dtype=np.uint8)
 
-        x1 = max(0.0, bull_cx - best_board_r)
-        y1 = max(0.0, bull_cy - best_board_r)
-        x2 = min(float(w - 1), bull_cx + best_board_r)
-        y2 = min(float(h - 1), bull_cy + best_board_r)
+        if best_board_r is not None:
+            if ring_vals.size < 20 or float(np.std(ring_vals)) < 15.0:
+                return None
+        else:
+            if ring_vals.size < 30:
+                return None
+            contrast_span = float(np.percentile(ring_vals, 90) - np.percentile(ring_vals, 10))
+            if float(np.std(ring_vals)) < 22.0 or contrast_span < 60.0:
+                return None
+            scale = CONFIG.board.board_radius_m / max(1e-4, CONFIG.board.bullseye_radius_m)
+            best_board_r = float(np.clip(r_bull * scale, r_bull * 4.0, min(full_w, full_h) * 0.48))
+
+        full_cx = bull_cx + ox
+        full_cy = bull_cy + oy
+        x1 = max(0.0, full_cx - best_board_r)
+        y1 = max(0.0, full_cy - best_board_r)
+        x2 = min(float(full_w - 1), full_cx + best_board_r)
+        y2 = min(float(full_h - 1), full_cy + best_board_r)
         conf = float(np.clip(0.75 + 0.20 * min(1.0, best_score), 0.70, 0.96))
-        return (x1, y1, x2, y2), (bull_cx, bull_cy), conf
+        return (x1, y1, x2, y2), (full_cx, full_cy), conf
 
     def detect(self, frame: np.ndarray, tilt_deg: Optional[float] = None) -> DartDetection:
         """Kare uzerinde dart tahtasini ve bullseye merkezini tespit eder."""
@@ -218,10 +258,7 @@ class DartDetector:
         h, w = frame.shape[:2]
         cx_screen, cy_screen = w / 2.0, h / 2.0
 
-        # 1. Esmerkezli Bullseye CV Algilama (yuksek merkez hassasiyeti)
-        cv_res = self._detect_concentric_board_cv(frame)
-
-        # 2. YOLOv8 Algilama (varsa)
+        # 1. YOLOv8 Algilama (varsa)
         yolo_box = None
         yolo_conf = 0.0
         if self.model is not None:
@@ -240,6 +277,9 @@ class DartDetector:
                         yolo_conf = conf
                         yolo_box = boxes.xyxy[i].cpu().numpy().tolist()
 
+        # 2. Esmerkezli Bullseye CV Algilama (YOLO varsa ROI ile sinirlanir)
+        cv_res = self._detect_concentric_board_cv(frame, roi=yolo_box)
+
         best_box = None
         best_conf = 0.0
         exact_center = None
@@ -249,7 +289,6 @@ class DartDetector:
             best_box = list(cv_box)
             best_conf = cv_conf
             exact_center = bull_pt
-            # YOLO kutusu bullseye'i kapsiyorsa dis cerceveyi onunla dogrula
             if yolo_box is not None:
                 yx1, yy1, yx2, yy2 = yolo_box
                 if yx1 <= bull_pt[0] <= yx2 and yy1 <= bull_pt[1] <= yy2:
@@ -277,6 +316,7 @@ class DartDetector:
                 detected = True
             else:
                 self.smooth_box = None
+                self.smooth_center = None
                 return DartDetection(detected=False)
 
         board_w = max(1.0, x2 - x1)
@@ -284,19 +324,24 @@ class DartDetector:
         board_radius_px = 0.25 * (board_w + board_h)
 
         if exact_center is not None:
-            # Bullseye tam tespit edildiginde pikseli dogrudan kullan
-            aim_x, aim_y = exact_center
+            curr_c = np.array(exact_center, dtype=np.float32)
+            if self.smooth_center is None:
+                self.smooth_center = curr_c
+            else:
+                self.smooth_center = self.alpha * curr_c + (1.0 - self.alpha) * self.smooth_center
+            aim_x, aim_y = float(self.smooth_center[0]), float(self.smooth_center[1])
         else:
+            self.smooth_center = None
             aim_x = x1 + (board_w * 0.5)
             aim_y = y1 + (board_h * self.aim_center_ratio)
 
         err_x_norm = (aim_x - cx_screen) / cx_screen
         err_y_norm = (aim_y - cy_screen) / cy_screen
 
-        fx = CONFIG.camera.fx
-        fy = CONFIG.camera.fy
+        fx = CONFIG.camera.compute_fx(w)
+        fy = CONFIG.camera.compute_fy(h)
         err_pan_deg = math.degrees(math.atan((aim_x - cx_screen) / fx))
-        err_tilt_deg = math.degrees(math.atan((aim_y - cy_screen) / fy))
+        err_tilt_deg = math.degrees(math.atan(-(aim_y - cy_screen) / fy))
 
         return DartDetection(
             detected=detected,
@@ -354,12 +399,28 @@ class DartDetector:
         else:
             post_coarse = post_frame
 
-        pre_gray = cv2.cvtColor(pre_frame[y1_c:y2_c, x1_c:x2_c], cv2.COLOR_BGR2GRAY).astype(np.float32)
-        post_gray = cv2.cvtColor(post_coarse[y1_c:y2_c, x1_c:x2_c], cv2.COLOR_BGR2GRAY).astype(np.float32)
+        pre_sub = pre_frame[y1_c:y2_c, x1_c:x2_c]
+        post_sub = post_coarse[y1_c:y2_c, x1_c:x2_c]
+        pre_gray = (
+            cv2.cvtColor(pre_sub, cv2.COLOR_BGR2GRAY).astype(np.float32)
+            if pre_sub.ndim == 3
+            else pre_sub.astype(np.float32)
+        )
+        post_gray = (
+            cv2.cvtColor(post_sub, cv2.COLOR_BGR2GRAY).astype(np.float32)
+            if post_sub.ndim == 3
+            else post_sub.astype(np.float32)
+        )
+
+        # Pozlama kaymasini ve DC bilesenini cikararak faz korelasyonu zirvesini keskinlestir
+        med_delta = float(np.median(post_gray - pre_gray))
+        post_gray = post_gray - med_delta
+        pre_zm = pre_gray - float(np.mean(pre_gray))
+        post_zm = post_gray - float(np.mean(post_gray))
 
         hann = cv2.createHanningWindow((roi_w, roi_h), cv2.CV_32F)
         try:
-            (ref_dx, ref_dy), response = cv2.phaseCorrelate(pre_gray * hann, post_gray * hann)
+            (ref_dx, ref_dy), response = cv2.phaseCorrelate(pre_zm * hann, post_zm * hann)
         except Exception:
             return coarse_dx, coarse_dy
 
@@ -411,7 +472,7 @@ class DartDetector:
             by = y1 + (y2 - y1) * self.aim_center_ratio
 
         # 1. Servo geri donus kaymasini telafi et (post_frame -> pre_frame hizalama)
-        if post_bullseye_px is None:
+        if post_bullseye_px is None and post_frame.ndim == 3:
             cv_post = self._detect_concentric_board_cv(post_frame)
             if cv_post is not None:
                 post_bullseye_px = (int(round(cv_post[1][0])), int(round(cv_post[1][1])))

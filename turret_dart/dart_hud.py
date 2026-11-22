@@ -39,6 +39,8 @@ class DartHUD:
         self.last_shot_color = self.C_GRAY
 
         self.event_logs = []
+        self.target_input_active = False
+        self.target_input_buffer = ""
 
     def log_event(self, msg: str, color: Tuple[int, int, int] = (200, 210, 220)):
         """HUD olay gunlugune yeni bir olay ekler."""
@@ -344,6 +346,35 @@ class DartHUD:
                 full_text = str(item)
             cv2.putText(frame, full_text, (px1 + 10, curr_y - 3), self.font, 0.38, color, 1, cv2.LINE_AA)
             curr_y += line_height
+
+    def draw_target_input_overlay(self, frame: np.ndarray):
+        """Bloklamayan klavye hedef giris kutusunu cizer."""
+        if not self.target_input_active:
+            return
+
+        h, w, _ = frame.shape
+        cx, cy = w // 2, max(90, h // 2 - 40)
+        prompt_line = f"TARGET INPUT: {self.target_input_buffer}_"
+        hint_line = "[ENTER] APPLY   |   [ESC] CANCEL   |   [SPACE] E-STOP"
+
+        (pw, _), _ = cv2.getTextSize(prompt_line, self.font, 0.56, 2)
+        (hw, _), _ = cv2.getTextSize(hint_line, self.font, 0.36, 1)
+        box_w = max(pw, hw, 320) + 32
+        box_h = 64
+
+        px1 = max(0, cx - box_w // 2)
+        py1 = max(0, cy - box_h // 2)
+        px2 = min(w, px1 + box_w)
+        py2 = min(h, py1 + box_h)
+
+        roi = frame[py1:py2, px1:px2]
+        if roi.size > 0:
+            black_layer = np.zeros_like(roi)
+            frame[py1:py2, px1:px2] = cv2.addWeighted(roi, 0.20, black_layer, 0.80, 0)
+        cv2.rectangle(frame, (px1, py1), (px2, py2), self.C_CYAN, 2)
+
+        cv2.putText(frame, prompt_line, (cx - pw // 2, py1 + 28), self.font, 0.56, self.C_CYAN, 2, cv2.LINE_AA)
+        cv2.putText(frame, hint_line, (cx - hw // 2, py1 + 50), self.font, 0.36, self.C_GRAY, 1, cv2.LINE_AA)
 
     def draw_footer(self, frame: np.ndarray, is_locked: bool = False, firing: bool = False, is_estop: bool = False):
         """Alt operator kontrol lejandi."""

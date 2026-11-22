@@ -26,15 +26,21 @@ class CameraConfig:
     h_fov_deg: float = 48.8    # Logitech C270 yatay gorunur alan
     v_fov_deg: float = 28.6    # Logitech C270 16:9 dikey gorunur alan (kare piksel uyumu)
 
+    def compute_fx(self, width: int) -> float:
+        import math
+        return float((width / 2.0) / math.tan(math.radians(self.h_fov_deg / 2.0)))
+
+    def compute_fy(self, height: int) -> float:
+        import math
+        return float((height / 2.0) / math.tan(math.radians(self.v_fov_deg / 2.0)))
+
     @property
     def fx(self) -> float:
-        import math
-        return float(self.width / (2.0 * math.tan(math.radians(self.h_fov_deg / 2.0))))
+        return self.compute_fx(self.width)
 
     @property
     def fy(self) -> float:
-        import math
-        return float(self.height / (2.0 * math.tan(math.radians(self.v_fov_deg / 2.0))))
+        return self.compute_fy(self.height)
 
 
 @dataclass(frozen=True)
@@ -96,7 +102,7 @@ class BallisticsConfig:
     max_speed_mps: float = 12.0          # FF-180 tam devir (guclu firlatma: 12.0 m/s)
     projectile_mass_kg: float = 0.0012   # 1.2 gram sunger dart (turret_fcs SSOT uyumlu)
     drag_coefficient: float = 0.60       # Silindirik govde surukleme katsayisi
-    cross_area_m2: float = 0.000132      # 13 mm cap kesit alani
+    cross_area_m2: float = 1.131e-4      # 12 mm cap (pi * 0.006^2, 3 gorev SSOT)
     air_density: float = 1.225           # kg/m^3
     gravity: float = 9.80665
     camera_to_muzzle_z_m: float = 0.0570 # CAD v10: Namlu ekseni kameranin 57 mm yukarisindadir
@@ -122,8 +128,8 @@ class RLConfig:
     # Atis Karar Limitleri (Ultra-Genişletilmiş Parabolik Aşırtma ve Motor Devri)
     # [1.0m .. 3.1m] mesafe ve [-0.85m .. +0.35m] kupa kot farkı
     tilt_offset_min_deg: float = 5.0     # Min ek yukselis acisi
-    tilt_offset_max_deg: float = 30.0    # Max ek yukselis acisi (+35cm yuksek hedefler icin)
-    speed_min_mps: float = 2.0           # Min dart hizi (Yerdeki yakin hedefler icin lob: 2.0 m/s)
+    tilt_offset_max_deg: float = 40.0    # Max ek yukselis acisi (+45 deg donanim tavaniyla uyumlu)
+    speed_min_mps: float = 3.0           # Min dart hizi (BallisticsConfig.min_speed_mps ile SSOT)
     speed_max_mps: float = 12.0          # Max dart hizi (Uzak mesafe firlatma: 12.0 m/s)
 
     basket_reward: float = 100.0

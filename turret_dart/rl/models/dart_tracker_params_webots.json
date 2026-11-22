@@ -1,0 +1,11 @@
+{
+    "deadband_pan_deg": 0.095,
+    "deadband_tilt_deg": 0.09,
+    "taper_pan_deg": 1.35,
+    "taper_tilt_deg": 0.6,
+    "in_flight_damping": 1.08,
+    "reversal_damping": 0.4499,
+    "cmd_accel_pan_deg_s2": 196.88,
+    "cmd_accel_tilt_deg_s2": 121.88,
+    "aim_center_ratio": 0.5
+}

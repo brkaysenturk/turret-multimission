@@ -47,7 +47,12 @@ class BasketEngagement:
 
         self.is_active = False
         self.start_time = 0.0
+        self.phase: Optional[str] = None
+        self.phase_start_time = 0.0
+        self._elevate_delayed = False
         self.dart_fired = False
+        self.max_elevate_timeout_s = max(self.spinup_time_s * 3.0, 1.5)
+        self.max_recover_timeout_s = max(self.recovery_time_s * 3.0, 1.5)
 
         self.tilt_at_lock = 0.0
         self.active_fire_speed = 4.4
@@ -68,6 +73,9 @@ class BasketEngagement:
 
         self.is_active = True
         self.start_time = float(now)
+        self.phase = "SPINUP_ELEVATE"
+        self.phase_start_time = float(now)
+        self._elevate_delayed = False
         self.dart_fired = False
         self.tilt_at_lock = float(tilt_at_lock)
         self.active_fire_speed = float(fire_speed)
@@ -79,114 +87,114 @@ class BasketEngagement:
         """Atis sekansini derhal sonlandirir."""
         self.is_active = False
         self.start_time = 0.0
+        self.phase = None
+        self.phase_start_time = 0.0
+        self._elevate_delayed = False
         self.dart_fired = False
 
-    def update(self, now: float, current_tilt: float) -> EngagementStep:
-        """Anlik zamana ve tilt acisina gore atis FSM durumunu ilerletir."""
-        if not self.is_active or self.start_time <= 0:
-            return EngagementStep(
-                is_active=False,
-                phase=None,
-                step_tilt=0.0,
-                cmd_state=STATE_TRACKING,
-                just_fired=False,
-                is_finished=False,
-                active_fire_speed=self.active_fire_speed,
-                active_fire_tilt=self.active_fire_tilt,
-                applied_super_elevation=self.applied_super_elevation,
-            )
+    def _make_step(
+        self,
+        is_active: bool,
+        phase: Optional[str],
+        step_tilt: float,
+        cmd_state: int,
+        just_fired: bool,
+        is_finished: bool,
+    ) -> EngagementStep:
+        return EngagementStep(
+            is_active=is_active,
+            phase=phase,
+            step_tilt=step_tilt,
+            cmd_state=cmd_state,
+            just_fired=just_fired,
+            is_finished=is_finished,
+            active_fire_speed=self.active_fire_speed,
+            active_fire_tilt=self.active_fire_tilt,
+            applied_super_elevation=self.applied_super_elevation,
+        )
 
-        elapsed = now - self.start_time
-        t_spinup = self.spinup_time_s
-        t_settle_end = t_spinup + self.settle_time_s
-        t_fire_end = t_settle_end + self.firing_pulse_s
-        t_total = self.total_seq_time_s
+    def update(
+        self,
+        now: float,
+        current_tilt: float,
+        dt: float = 0.033,
+        has_tilt_feedback: bool = True,
+    ) -> EngagementStep:
+        """Anlik zamana, dt'ye ve kapali-cevrim tilt geri bildirimine gore atis FSM'ini ilerletir."""
+        if not self.is_active or self.start_time <= 0 or self.phase is None:
+            return self._make_step(False, None, 0.0, STATE_TRACKING, False, False)
 
-        # 1. Asama: Super-elevasyon acisina yuksel ve spin-up yap (0 - 0.50s)
-        # Model 2 mutlak atis acisini (active_fire_tilt ~21-23 deg) hesaplar
-        if elapsed < t_spinup:
-            target_elevated_tilt = self.active_fire_tilt
-            tilt_error = target_elevated_tilt - current_tilt
-            step_tilt = float(np.clip(tilt_error * 0.40, -1.50, 1.50))
-            return EngagementStep(
-                is_active=True,
-                phase="SPINUP_ELEVATE",
-                step_tilt=step_tilt,
-                cmd_state=STATE_LOCKED,
-                just_fired=False,
-                is_finished=False,
-                active_fire_speed=self.active_fire_speed,
-                active_fire_tilt=self.active_fire_tilt,
-                applied_super_elevation=self.applied_super_elevation,
-            )
+        dt_safe = float(np.clip(dt, 0.005, 0.10))
+        max_step = min(
+            CONFIG.hardware.max_step_deg,
+            CONFIG.hardware.max_step_deg * (dt_safe / (1.0 / 30.0)),
+        )
+        target_elev = self.applied_super_elevation
 
-        # 2. Asama: Mekanik oturma ve stabilizasyon (0.50 - 0.75s)
-        elif elapsed < t_settle_end:
-            target_elevated_tilt = self.active_fire_tilt
-            tilt_error = target_elevated_tilt - current_tilt
-            step_tilt = float(np.clip(tilt_error * 0.40, -1.50, 1.50))
-            return EngagementStep(
-                is_active=True,
-                phase="SETTLE",
-                step_tilt=step_tilt,
-                cmd_state=STATE_LOCKED,
-                just_fired=False,
-                is_finished=False,
-                active_fire_speed=self.active_fire_speed,
-                active_fire_tilt=self.active_fire_tilt,
-                applied_super_elevation=self.applied_super_elevation,
-            )
-
-        # 3. Asama: Solenoid darbesi ile dart firlat (0.75 - 0.83s)
-        elif elapsed < t_fire_end:
-            just_fired = False
-            if not self.dart_fired:
+        # Acik-cevrim zamanlayici modu (donanim tilt geri bildirimi yokken)
+        if not has_tilt_feedback:
+            elapsed = now - self.start_time
+            t_spinup = self.spinup_time_s
+            t_settle_end = t_spinup + self.settle_time_s
+            t_fire_end = t_settle_end + self.firing_pulse_s
+            if elapsed < t_spinup:
+                step_tilt = float(np.clip((target_elev - current_tilt) * 0.40, -max_step, max_step))
+                return self._make_step(True, "SPINUP_ELEVATE", step_tilt, STATE_LOCKED, False, False)
+            if elapsed < t_settle_end:
+                step_tilt = float(np.clip((target_elev - current_tilt) * 0.40, -max_step, max_step))
+                return self._make_step(True, "SETTLE", step_tilt, STATE_LOCKED, False, False)
+            if elapsed < t_fire_end:
+                just_fired = not self.dart_fired
                 self.dart_fired = True
-                just_fired = True
+                return self._make_step(True, "FIRING", 0.0, STATE_FIRING, just_fired, False)
+            if elapsed < self.total_seq_time_s:
+                rec_progress = (elapsed - t_fire_end) / max(1e-4, self.total_seq_time_s - t_fire_end)
+                target_tilt = target_elev + (self.tilt_at_lock - target_elev) * rec_progress
+                step_tilt = float(np.clip((target_tilt - current_tilt) * 0.40, -max_step, max_step))
+                return self._make_step(True, "RECOVER", step_tilt, STATE_TRACKING, False, False)
+            self.abort()
+            return self._make_step(False, None, 0.0, STATE_TRACKING, False, True)
 
-            return EngagementStep(
-                is_active=True,
-                phase="FIRING",
-                step_tilt=0.0,
-                cmd_state=STATE_FIRING,
-                just_fired=just_fired,
-                is_finished=False,
-                active_fire_speed=self.active_fire_speed,
-                active_fire_tilt=self.active_fire_tilt,
-                applied_super_elevation=self.applied_super_elevation,
-            )
+        # Kapali-cevrim durum makinesi (target_tilt <= 0.5 deg veya timeout korumali)
+        if self.phase == "SPINUP_ELEVATE":
+            phase_elapsed = now - self.phase_start_time
+            arrived = abs(target_elev - current_tilt) <= 0.5
+            timed_out = phase_elapsed >= self.max_elevate_timeout_s
+            if phase_elapsed < self.spinup_time_s or (not arrived and not timed_out):
+                if phase_elapsed >= self.spinup_time_s and not arrived:
+                    self._elevate_delayed = True
+                step_tilt = float(np.clip((target_elev - current_tilt) * 0.40, -max_step, max_step))
+                return self._make_step(True, "SPINUP_ELEVATE", step_tilt, STATE_LOCKED, False, False)
+            self.phase = "SETTLE"
+            self.phase_start_time = now if self._elevate_delayed else (self.start_time + self.spinup_time_s)
 
-        # 4. Asama: Geri toplama ve kilit acisina yumusak inis (0.83 - 1.33s)
-        elif elapsed < t_total:
-            rec_progress = (elapsed - t_fire_end) / max(1e-4, t_total - t_fire_end)
-            target_tilt = self.active_fire_tilt + (self.tilt_at_lock - self.active_fire_tilt) * rec_progress
-            tilt_error = target_tilt - current_tilt
-            step_tilt = float(np.clip(tilt_error * 0.40, -1.50, 1.50))
-            return EngagementStep(
-                is_active=True,
-                phase="RECOVER",
-                step_tilt=step_tilt,
-                cmd_state=STATE_TRACKING,
-                just_fired=False,
-                is_finished=False,
-                active_fire_speed=self.active_fire_speed,
-                active_fire_tilt=self.active_fire_tilt,
-                applied_super_elevation=self.applied_super_elevation,
-            )
+        if self.phase == "SETTLE":
+            phase_elapsed = now - self.phase_start_time
+            if phase_elapsed < self.settle_time_s:
+                step_tilt = float(np.clip((target_elev - current_tilt) * 0.40, -max_step, max_step))
+                return self._make_step(True, "SETTLE", step_tilt, STATE_LOCKED, False, False)
+            self.phase = "FIRING"
+            self.phase_start_time = self.phase_start_time + self.settle_time_s
 
-        # 4. Asama: Toparlama tamamlandi
-        else:
-            self.is_active = False
-            self.dart_fired = False
-            return EngagementStep(
-                is_active=False,
-                phase=None,
-                step_tilt=0.0,
-                cmd_state=STATE_TRACKING,
-                just_fired=False,
-                is_finished=True,
-                active_fire_speed=self.active_fire_speed,
-                active_fire_tilt=self.active_fire_tilt,
-                applied_super_elevation=self.applied_super_elevation,
-            )
+        if self.phase == "FIRING":
+            phase_elapsed = now - self.phase_start_time
+            if phase_elapsed < self.firing_pulse_s:
+                just_fired = not self.dart_fired
+                self.dart_fired = True
+                return self._make_step(True, "FIRING", 0.0, STATE_FIRING, just_fired, False)
+            self.phase = "RECOVER"
+            self.phase_start_time = self.phase_start_time + self.firing_pulse_s
+
+        if self.phase == "RECOVER":
+            phase_elapsed = now - self.phase_start_time
+            arrived = abs(self.tilt_at_lock - current_tilt) <= 0.5
+            timed_out = phase_elapsed >= self.max_recover_timeout_s
+            if phase_elapsed < self.recovery_time_s or (not arrived and not timed_out):
+                rec_progress = min(1.0, max(0.0, phase_elapsed / max(1e-4, self.recovery_time_s)))
+                target_tilt = target_elev + (self.tilt_at_lock - target_elev) * rec_progress
+                step_tilt = float(np.clip((target_tilt - current_tilt) * 0.40, -max_step, max_step))
+                return self._make_step(True, "RECOVER", step_tilt, STATE_TRACKING, False, False)
+
+        self.abort()
+        return self._make_step(False, None, 0.0, STATE_TRACKING, False, True)
 

@@ -126,5 +126,8 @@ class DartPresenter:
                 pan_trim_deg=status.pan_trim_deg,
             )
 
+        if getattr(self.hud, "target_input_active", False):
+            self.hud.draw_target_input_overlay(out)
+
         self.hud.draw_footer(out, is_locked=status.is_locked, firing=status.firing, is_estop=status.is_estop)
         return out

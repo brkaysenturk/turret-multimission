@@ -188,7 +188,7 @@ class CameraThread:
                 self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
         self.grabbed, self.frame = self.cap.read() if self.cap.isOpened() else (False, None)
-        self.last_frame_time = time.time()
+        self.last_frame_time = time.monotonic()
         self.frame_id = 0
         self.new_frame_event = threading.Event()
         self.running = False
@@ -202,7 +202,7 @@ class CameraThread:
         """Kare yakalama is parcacigini baslatir."""
         if not self.running:
             self.running = True
-            self.last_frame_time = time.time()
+            self.last_frame_time = time.monotonic()
             self.thread = threading.Thread(target=self._update, daemon=True)
             self.thread.start()
 
@@ -217,7 +217,7 @@ class CameraThread:
                 self.grabbed = grabbed
                 self.frame = frame
                 self.frame_id += 1
-                self.last_frame_time = time.time()
+                self.last_frame_time = time.monotonic()
             self.new_frame_event.set()
 
     def read(self, timeout=0.35, wait_for_new=False, return_id=False):
@@ -227,7 +227,7 @@ class CameraThread:
             self.new_frame_event.clear()
 
         with self.lock:
-            is_stale = (time.time() - self.last_frame_time) > timeout
+            is_stale = (time.monotonic() - self.last_frame_time) > timeout
             if not self.grabbed or self.frame is None or is_stale:
                 return (False, None, 0) if return_id else (False, None)
             copied_frame = self.frame.copy()
@@ -236,7 +236,7 @@ class CameraThread:
 
     def isOpened(self):
         with self.lock:
-            is_stale = (time.time() - self.last_frame_time) > 0.60
+            is_stale = (time.monotonic() - self.last_frame_time) > 0.60
             return self.running and self.cap.isOpened() and self.grabbed and not is_stale
 
     def stop(self):

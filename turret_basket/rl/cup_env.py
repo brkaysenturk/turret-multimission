@@ -31,9 +31,8 @@ def solve_rk4_trajectory(
     theta_launch_rad: float,
     table_rel_y: float = -0.3287,   # Masa yuzeyi (0.710m - 1.0387m CAD v10 namlu)
     rim_rel_y: float = -0.2222,     # Bardak agzi kenari (0.8165m - 1.0387m CAD v10 namlu)
-    bottom_rel_y: float = -0.3137,  # Bardak dibi ic yuzeyi (0.725m - 1.0387m CAD v10 namlu)
-    cup_outer_r: float = 0.045,     # 9.0 cm dis cap
-    cup_inner_r: float = 0.038,     # 7.6 cm ic agiz acikligi
+    cup_outer_r: float = CONFIG.cup.mouth_diameter_m / 2.0,       # 4.5 cm dis yaricap (SSOT)
+    cup_inner_r: float = CONFIG.cup.inner_mouth_diameter_m / 2.0, # 4.3 cm ic agiz yaricapi (SSOT)
     g: float = CONFIG.ballistics.gravity,
     k_drag: float = CONFIG.ballistics.drag_k,
     dt: float = 0.001,
@@ -82,8 +81,8 @@ def solve_rk4_trajectory(
         if y > apex_y:
             apex_y = y
 
-        # 1. Masa yuzeyi carpismasi
-        if y <= table_rel_y:
+        # 1. Masa yuzeyi carpismasi (yalnizca kupanin bulundugu masa bolgesinde kontrol edilir)
+        if x >= (dist_m - 0.35) and y <= table_rel_y:
             hit_table = True
             break
 
@@ -104,8 +103,8 @@ def simulate_cup_shot(
     theta_launch_rad: float,
     table_rel_y: float = -0.3287,
     rim_rel_y: float = -0.2222,
-    cup_outer_r: float = 0.045,
-    cup_inner_r: float = 0.038,
+    cup_outer_r: float = CONFIG.cup.mouth_diameter_m / 2.0,
+    cup_inner_r: float = CONFIG.cup.inner_mouth_diameter_m / 2.0,
     g: float = CONFIG.ballistics.gravity,
     k_drag: float = CONFIG.ballistics.drag_k,
     dt: float = 0.002,
@@ -162,7 +161,7 @@ def simulate_cup_shot(
             x_at_rim = prev_x + frac * (x - prev_x)
             vy_at_rim = vy
 
-        if y <= table_rel_y:
+        if x >= (dist_m - 0.35) and y <= table_rel_y:
             hit_table = True
             break
 
@@ -197,7 +196,7 @@ def solve_basket_baseline(
         np.clip(
             max(25.0 - (safe_dist - 1.2) * 1.2, los_deg + 19.0),
             max(20.0, CONFIG.rl.tilt_offset_min_deg),
-            min(29.0, CONFIG.rl.tilt_offset_max_deg),
+            min(40.0, CONFIG.rl.tilt_offset_max_deg),
         )
     )
     theta_rad = math.radians(base_tilt_deg)
@@ -262,7 +261,7 @@ class BallisticBasketEnv(gym.Env):
 
         if self.domain_randomization:
             self.cup_distance_m = float(self.np_random.uniform(1.15, 2.85))
-            self.cup_height_offset_m = float(self.np_random.uniform(-0.30, 0.22))
+            self.cup_height_offset_m = float(self.np_random.uniform(-0.45, 0.45))
         else:
             self.cup_distance_m = 2.0
             self.cup_height_offset_m = 0.0

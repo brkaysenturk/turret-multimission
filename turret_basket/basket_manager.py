@@ -9,6 +9,8 @@ ve Atis Angajman Durum Makinesini tek bir merkezde koordine eder.
 """
 
 import math
+import time
+from collections import deque
 from dataclasses import dataclass
 from typing import Optional, Tuple, Callable
 import numpy as np
@@ -69,6 +71,7 @@ class BasketManager:
 
         self.last_valid_dist_m = CONFIG.cup.nominal_distance_m
         self.dist_m = CONFIG.cup.nominal_distance_m
+        self._lidar_window: deque = deque(maxlen=3)
         self.locked_dist_m: Optional[float] = None
         self.target_speed_mps = 4.4
         self.target_tilt_offset = 21.8
@@ -106,7 +109,14 @@ class BasketManager:
         else:
             self.pending_pan_trim_deg = 0.0
 
-        current_tilt = self.comm.tilt_angle if self.comm else 0.0
+        current_tilt = 0.0
+        if self.comm:
+            if hasattr(self.comm, "get_servo_angles"):
+                _, hw_tilt = self.comm.get_servo_angles()
+                if hw_tilt is not None:
+                    current_tilt = hw_tilt
+            else:
+                current_tilt = self.comm.tilt_angle
         super_elev = self.ballistics.compute_super_elevation(self.target_tilt_offset)
 
         ok, reason = self.engagement.trigger(
@@ -140,6 +150,9 @@ class BasketManager:
             self.abort_throw()
             if self.comm:
                 self.comm.send_command(0.0, 0.0, state=STATE_ESTOP)
+                if getattr(self.comm, "is_port_open", False):
+                    time.sleep(0.003)
+                self.comm.send_command(0.0, 0.0, state=STATE_ESTOP)
             if log_cb:
                 log_cb("[E-STOP] MOTORS HALTED & ZEROED (LATCHED)", (0, 60, 255))
         else:
@@ -160,6 +173,7 @@ class BasketManager:
         self.is_locked = False
         self.lock_ratio = 0.0
         self.locked_dist_m = None
+        self._lidar_window.clear()
         self.target_lost_counter = 0
         self.last_err_pan_deg = 0.0
         self.pending_pan_trim_deg = 0.0
@@ -179,21 +193,40 @@ class BasketManager:
         h, w = frame.shape[:2]
         cx_screen, cy_screen = w // 2, h // 2
 
-        # 1. Telemetri Oku ve Egim Bilgisi
-        current_tilt = self.comm.tilt_angle if self.comm else 0.0
+        # 1. Telemetri Oku ve Egim Bilgisi (kilitli + tazelik kontrollu)
+        has_tilt_feedback = False
+        current_tilt = 0.0
+        if self.comm:
+            if hasattr(self.comm, "get_servo_angles"):
+                _, hw_tilt = self.comm.get_servo_angles()
+                if hw_tilt is not None:
+                    current_tilt = hw_tilt
+                    has_tilt_feedback = True
+            else:
+                current_tilt = float(getattr(self.comm, "tilt_angle", 0.0))
 
         # 2. Kupa Tespiti (YOLOv8, anlik egime gore dinamik agiz perspektif standardizasyonu)
         det: CupDetection = self.detector.detect(frame, tilt_deg=current_tilt)
 
-        # 3. Lidar Menzil Kapilama
+        # 3. Lidar Menzil Kapilama (Pan <= 3.0 deg + 3-kare medyan filtresi)
         # LiDAR taret merkezinden 5.5cm onde, kupa on yuzu ise merkezinden 4.5cm ondedir.
         # Kupa merkez mesafesi = raw_dist_m + 0.10m
         cup_offset = CONFIG.cup.cup_center_offset_m
         if self.comm:
-            raw_dist_m = (self.comm.distance / 100.0) if self.comm.distance > 0 else 0.0
+            if hasattr(self.comm, "get_luna_data"):
+                dist_cm, _ = self.comm.get_luna_data()
+            else:
+                dist_cm = getattr(self.comm, "distance", 0)
+            raw_dist_m = (dist_cm / 100.0) if dist_cm > 0 else 0.0
             compensated_dist = raw_dist_m + cup_offset if raw_dist_m > 0 else 0.0
-            if CONFIG.cup.lidar_range_min_m <= compensated_dist <= CONFIG.cup.lidar_range_max_m:
-                self.dist_m = compensated_dist
+            beam_on_cup = (
+                det.detected
+                and abs(det.err_pan_deg) < 1.15
+                and abs(det.err_tilt_deg) < 1.35
+            )
+            if beam_on_cup and (CONFIG.cup.lidar_range_min_m <= compensated_dist <= CONFIG.cup.lidar_range_max_m):
+                self._lidar_window.append(compensated_dist)
+                self.dist_m = float(np.median(self._lidar_window))
                 self.last_valid_dist_m = self.dist_m
             else:
                 self.dist_m = self.last_valid_dist_m
@@ -228,12 +261,12 @@ class BasketManager:
 
         # 4. Model 2 (RLBallistics) Balistik Cikarim
         # TF-Luna egik mesafe (slant range) olcer; yatay mesafe = r * cos(tilt),
-        # dikey kot farki = r * sin(tilt) - camera_to_muzzle_z_m (CAD v10: 0.0570 m).
+        # dikey kot farki = r * sin(tilt) - camera_to_muzzle_z_m * cos(tilt) (CAD v10: 0.0570 m).
         if not self.engagement.is_active:
             tilt_rad = math.radians(current_tilt)
             horiz_dist_m = max(0.30, self.dist_m * math.cos(tilt_rad))
             delta_z_camera = self.dist_m * math.sin(tilt_rad)
-            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m
+            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m * math.cos(tilt_rad)
             launch_params = self.ballistics.compute_launch_parameters(horiz_dist_m, delta_z_m=delta_z_m)
             self.target_tilt_offset = launch_params.tilt_offset_deg
             self.target_speed_mps = launch_params.speed_mps
@@ -244,7 +277,12 @@ class BasketManager:
                 self.comm.send_command(0.0, 0.0, state=STATE_ESTOP)
 
         elif self.engagement.is_active:
-            step: EngagementStep = self.engagement.update(now=now, current_tilt=current_tilt)
+            step: EngagementStep = self.engagement.update(
+                now=now,
+                current_tilt=current_tilt,
+                dt=dt,
+                has_tilt_feedback=has_tilt_feedback,
+            )
 
             if step.just_fired:
                 if on_event_cb:
@@ -289,12 +327,10 @@ class BasketManager:
                     distance_m=float(self.dist_m),
                     dt=float(dt)
                 )
-                cmd_state = STATE_LOCKED if self.is_locked else STATE_TRACKING
-                spd_pwm = self.compute_flywheel_pwm(self.target_speed_mps) if self.is_locked else 0.0
                 eff_pan = -d_pan if CONFIG.hardware.pan_invert else d_pan
                 eff_tilt = -d_tilt if CONFIG.hardware.tilt_invert else d_tilt
                 if self.comm:
-                    self.comm.send_command(eff_pan, eff_tilt, speed_pwm=spd_pwm, state=cmd_state)
+                    self.comm.send_command(eff_pan, eff_tilt, speed_pwm=0.0, state=STATE_TRACKING)
             else:
                 self.target_lost_counter += 1
                 if self.target_lost_counter >= 10:

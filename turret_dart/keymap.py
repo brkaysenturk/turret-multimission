@@ -9,7 +9,7 @@ ve ruzgar bozucusu (W/X/Z) kontrolunu yonetir.
 """
 
 import time
-from typing import Callable
+from typing import Callable, Optional
 import numpy as np
 
 from turret_dart.dart_manager import DartManager
@@ -21,10 +21,38 @@ def process_key_event(
     key_code: int,
     manager: DartManager,
     hud: DartHUD,
-    input_fn: Callable[[str], str] = input,
+    input_fn: Optional[Callable[[str], str]] = None,
 ) -> bool:
     """Operator klavye girdisini isler."""
     if key_code == -1 or key_code == 255:
+        return False
+
+    if getattr(hud, "target_input_active", False):
+        if key_code == 32:
+            hud.target_input_active = False
+            hud.target_input_buffer = ""
+            manager.toggle_estop(log_cb=hud.log_event)
+            return False
+        if key_code == 27:
+            hud.target_input_active = False
+            hud.target_input_buffer = ""
+            hud.log_event("[TARGET] INPUT CANCELLED", (180, 180, 180))
+            return False
+        if key_code in (10, 13):
+            raw = getattr(hud, "target_input_buffer", "").strip()
+            hud.target_input_active = False
+            hud.target_input_buffer = ""
+            if raw:
+                manager.set_target_spec(raw, log_cb=hud.log_event)
+            return False
+        if key_code in (8, 127):
+            hud.target_input_buffer = getattr(hud, "target_input_buffer", "")[:-1]
+            return False
+        if 32 < key_code < 127:
+            ch = chr(key_code)
+            if ch.isalnum() and len(getattr(hud, "target_input_buffer", "")) < 12:
+                hud.target_input_buffer = getattr(hud, "target_input_buffer", "") + ch.upper()
+            return False
         return False
 
     if key_code in (ord("q"), ord("Q"), 27):
@@ -56,11 +84,16 @@ def process_key_event(
 
     # T: Ozel hedef puan/dilim girisi (orn. T17, D12, 60, 32, S18)
     if key_code in (ord("t"), ord("T")):
-        try:
-            raw = input_fn("[TARGET] Hedef puan/dilim girin (orn. BULL, T20, D16, 57, 32): ")
-            manager.set_target_spec(raw, log_cb=hud.log_event)
-        except (EOFError, KeyboardInterrupt):
-            pass
+        if input_fn is not None:
+            try:
+                raw = input_fn("[TARGET] Hedef puan/dilim girin (orn. BULL, T20, D16, 57, 32): ")
+                manager.set_target_spec(raw, log_cb=hud.log_event)
+            except (EOFError, KeyboardInterrupt):
+                pass
+        else:
+            hud.target_input_active = True
+            hud.target_input_buffer = ""
+            hud.log_event("[TARGET] TYPE TARGET (e.g. T20, D16, BULL) + ENTER / ESC", (255, 215, 0))
         return False
 
     # W / X / Z: Ruzgar bozucusu telemetri/ayar (+0.5 / -0.5 / 0.0 m/s)

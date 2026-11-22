@@ -40,37 +40,37 @@ WORLD_PATH = PROJECT_ROOT / "webots" / "worlds" / "turret_basket.wbt"
 
 # 6 mesafe x ofset senaryosu: (Mesafe Y metre, Ofset X metre, Sure saniye, Agirlik)
 SCENARIOS = [
-    (1.00, -0.16, 2.6, 1.3),  # 100 cm: Yakin mesafe, genis aci, asim/titresim riski
-    (1.40, +0.20, 2.6, 1.1),  # 140 cm: Orta-yakin, sag ofset
-    (1.80, -0.18, 2.6, 1.2),  # 180 cm: Nominal, sol ofset
-    (2.20, +0.22, 2.6, 1.0),  # 220 cm: Nominal-uzak, sag ofset
-    (2.60, -0.14, 2.6, 1.2),  # 260 cm: Uzak mesafe, sol ofset
-    (3.00, +0.18, 2.6, 1.1),  # 300 cm: Maksimum menzil, dar aci, hassas kilit
+    (1.00, -0.16, 3.0, 1.3),  # 100 cm: Yakin mesafe, genis aci, asim/titresim riski
+    (1.40, +0.20, 3.0, 1.1),  # 140 cm: Orta-yakin, sag ofset
+    (1.80, -0.18, 3.0, 1.2),  # 180 cm: Nominal, sol ofset
+    (2.20, +0.22, 3.0, 1.0),  # 220 cm: Nominal-uzak, sag ofset
+    (2.60, -0.14, 3.0, 1.2),  # 260 cm: Uzak mesafe, sol ofset
+    (3.00, +0.18, 3.0, 1.1),  # 300 cm: Maksimum menzil, dar aci, hassas kilit
 ]
 
-# Python Pareto Trial #82'den gelen Baseline Parametreleri (Trial 0)
+# Onceki 0-gecikmeli Webots Trial #7 Baseline Parametreleri (Trial 0)
 BASELINE_PARAMS = {
-    "deadband_pan_deg": 0.0941,
-    "deadband_tilt_deg": 0.1073,
-    "taper_pan_deg": 2.1759,
-    "taper_tilt_deg": 0.4973,
-    "in_flight_damping": 1.2708,
-    "reversal_damping": 0.6214,
-    "cmd_accel_pan_deg_s2": 182.23,
-    "cmd_accel_tilt_deg_s2": 120.47,
-    "aim_mouth_ratio": 0.4971,
+    "deadband_pan_deg": 0.1656,
+    "deadband_tilt_deg": 0.2336,
+    "taper_pan_deg": 0.4478,
+    "taper_tilt_deg": 0.5126,
+    "in_flight_damping": 0.3475,
+    "reversal_damping": 0.4115,
+    "cmd_accel_pan_deg_s2": 259.92,
+    "cmd_accel_tilt_deg_s2": 145.12,
+    "aim_mouth_ratio": 0.10,
 }
 
 SEARCH_SPACE = {
     "deadband_pan_deg": (0.04, 0.25),
     "deadband_tilt_deg": (0.04, 0.25),
-    "taper_pan_deg": (0.20, 3.00),
-    "taper_tilt_deg": (0.15, 2.00),
-    "in_flight_damping": (0.30, 1.35),
+    "taper_pan_deg": (0.40, 3.80),
+    "taper_tilt_deg": (0.40, 2.80),
+    "in_flight_damping": (0.30, 1.75),
     "reversal_damping": (0.20, 0.85),
-    "cmd_accel_pan_deg_s2": (120.0, 480.0),
-    "cmd_accel_tilt_deg_s2": (80.0, 320.0),
-    "aim_mouth_ratio": (0.20, 0.55),
+    "cmd_accel_pan_deg_s2": (90.0, 320.0),
+    "cmd_accel_tilt_deg_s2": (70.0, 240.0),
+    "aim_mouth_ratio": (0.06, 0.15),
 }
 
 
@@ -122,14 +122,14 @@ def score_scenario_csv(csv_path: Path, weight: float = 1.0) -> tuple[float, dict
     # 5. Kilitli kalma orani (%)
     tail_lock_pct = float(np.mean(is_locked[tail_mask]) * 100.0) if np.any(tail_mask) else 0.0
 
-    # Maliyet: Hem cok dusuk RMS hem dusuk overshoot + sifir titresim + %100 kilit
+    # Maliyet: Sifir overshoot (en yuksek oncelik) + dusuk RMS + sifir titresim + %100 kilit
     cost = (
         6.0 * tail_rms
-        + 4.5 * overshoot_deg
-        + 6.0 * (overshoot_deg ** 2)
-        + 0.35 * settling_time
-        + 0.08 * flip_rate
-        + 4.0 * (1.0 - tail_lock_pct / 100.0)
+        + 18.0 * overshoot_deg
+        + 25.0 * (overshoot_deg ** 2)
+        + 0.15 * settling_time
+        + 0.25 * flip_rate
+        + 5.0 * (1.0 - tail_lock_pct / 100.0)
     ) * weight
 
     metrics = {
@@ -204,10 +204,10 @@ def run_single_simulation(
 
 def evaluate_trial_all_scenarios(params: dict[str, float], trial_idx: int) -> tuple[float, dict]:
     """Tum 6 senaryoyu kosturur ve robust bilesik maliyeti hesaplar."""
-    scenario_costs = []
-    scenario_metrics = {}
+    from concurrent.futures import ThreadPoolExecutor
 
-    for target_y, target_x, sim_t, weight in SCENARIOS:
+    def _run_one(idx_scen):
+        idx, (target_y, target_x, sim_t, weight) = idx_scen
         dist_tag = f"{int(target_y * 100)}cm"
         cost, metrics = run_single_simulation(
             params=params,
@@ -215,10 +215,16 @@ def evaluate_trial_all_scenarios(params: dict[str, float], trial_idx: int) -> tu
             target_x=target_x,
             sim_time=sim_t,
             label=f"trial_{trial_idx}",
-            port=1291,
+            port=1291 + idx,
         )
-        scenario_costs.append(cost * weight)
-        scenario_metrics[dist_tag] = metrics
+        return dist_tag, cost * weight, metrics
+
+    scenario_costs = []
+    scenario_metrics = {}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for dist_tag, w_cost, metrics in pool.map(_run_one, enumerate(SCENARIOS)):
+            scenario_costs.append(w_cost)
+            scenario_metrics[dist_tag] = metrics
 
     robust_cost = float(np.mean(scenario_costs) + 0.30 * np.max(scenario_costs))
     return robust_cost, scenario_metrics
@@ -238,6 +244,30 @@ def main():
 
     study = optuna.create_study(direction="minimize", sampler=optuna.samplers.TPESampler(seed=42, multivariate=True))
     study.enqueue_trial(BASELINE_PARAMS)
+    # 96ms gecikmeli Python tesisinde bulunan sifir-overshoot adayini Trial 1 olarak ekle
+    study.enqueue_trial({
+        "deadband_pan_deg": 0.1110,
+        "deadband_tilt_deg": 0.0985,
+        "taper_pan_deg": 1.6500,
+        "taper_tilt_deg": 0.6500,
+        "in_flight_damping": 1.2704,
+        "reversal_damping": 0.4499,
+        "cmd_accel_pan_deg_s2": 196.88,
+        "cmd_accel_tilt_deg_s2": 121.88,
+        "aim_mouth_ratio": 0.1000,
+    })
+    # Asiri sonumlu (overdamped) adayini Trial 2 olarak ekle
+    study.enqueue_trial({
+        "deadband_pan_deg": 0.1400,
+        "deadband_tilt_deg": 0.1400,
+        "taper_pan_deg": 3.1000,
+        "taper_tilt_deg": 1.8500,
+        "in_flight_damping": 1.4800,
+        "reversal_damping": 0.3500,
+        "cmd_accel_pan_deg_s2": 145.00,
+        "cmd_accel_tilt_deg_s2": 105.00,
+        "aim_mouth_ratio": 0.1000,
+    })
     trial_history = []
 
     def objective(trial: optuna.Trial) -> float:
@@ -282,13 +312,15 @@ def main():
 
     out_dir = Path(__file__).resolve().parent / "models"
     out_dir.mkdir(parents=True, exist_ok=True)
+    best_params_out = dict(study.best_params)
+    best_params_out["aim_mouth_ratio"] = 0.10
     best_file = out_dir / "cup_tracker_params_webots.json"
     active_file = out_dir / "cup_tracker_params.json"
-    best_file.write_text(json.dumps(study.best_params, indent=4), encoding="utf-8")
-    active_file.write_text(json.dumps(study.best_params, indent=4), encoding="utf-8")
+    best_file.write_text(json.dumps(best_params_out, indent=4), encoding="utf-8")
+    active_file.write_text(json.dumps(best_params_out, indent=4), encoding="utf-8")
 
     # Dart tracker'i da aim_center_ratio=0.5 koruyarak senkronla
-    dart_params = dict(study.best_params)
+    dart_params = dict(best_params_out)
     dart_params.pop("aim_mouth_ratio", None)
     dart_params["aim_center_ratio"] = 0.5
     dart_file = PROJECT_ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_params.json"

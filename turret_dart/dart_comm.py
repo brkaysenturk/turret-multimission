@@ -150,6 +150,20 @@ class FCSCommunicator:
                 and (self.distance > 0 or self.strength > 0)
             )
 
+    def get_luna_data(self):
+        """Kilitli ve tazelik kontrollu (dist_cm, strength) okur."""
+        with self._lock:
+            if not (self.ser and self.ser.is_open) or (time.monotonic() - self.last_rx_time > self.stale_timeout):
+                return 0, 0
+            return int(self.distance), int(self.strength)
+
+    def get_servo_angles(self):
+        """Kilitli ve tazelik kontrollu (pan_deg, tilt_deg) okur; bayatsa (None, None)."""
+        with self._lock:
+            if not (self.ser and self.ser.is_open) or (time.monotonic() - self.last_rx_time > self.stale_timeout):
+                return None, None
+            return float(self.pan_angle), float(self.tilt_angle)
+
     def send_command(
         self,
         delta_pan_deg: float,

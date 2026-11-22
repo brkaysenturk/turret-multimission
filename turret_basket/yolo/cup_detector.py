@@ -76,7 +76,7 @@ class CupDetector:
 
     def detect(self, frame: np.ndarray, tilt_deg: Optional[float] = None) -> CupDetection:
         """Kare uzerinde kupa tespiti yapar, kutuyu EMA ile filtreler ve nisan hatalarini hesaplar.
-        
+
         Args:
             frame: BGR goruntu matrisi
             tilt_deg: Taret anlik dikey egim acisi (derece). Verilirse kamera baxis acisina gore
@@ -136,8 +136,13 @@ class CupDetector:
         # Kupa Agzi Elipsinin Merkez Koordinati (Standart Kararli Oran)
         # ---------------------------------------------------------------------
         # Kulplu kupanın ağzı kutunun en üstünden (y1) standart oranda (aim_mouth_ratio = %10) aşağıdadır.
-        # Sabit oran kullanılarak taret eğimi ile hedefleme arasında geri besleme döngüsü engellenir.
+        # Downward tilt açısı verilirse perspektif açılımına uyumlu çok sınırlı düzeltme uygulanır.
         effective_ratio = self.aim_mouth_ratio
+        if tilt_deg is not None and math.isfinite(float(tilt_deg)):
+            down_deg = max(0.0, -float(tilt_deg))
+            effective_ratio = float(
+                np.clip(self.aim_mouth_ratio + 0.10 * math.sin(math.radians(down_deg)), 0.06, 0.15)
+            )
 
         cup_w = x2 - x1
         cup_h = y2 - y1
@@ -148,11 +153,11 @@ class CupDetector:
         err_x_norm = (aim_x - cx_screen) / cx_screen
         err_y_norm = (aim_y - cy_screen) / cy_screen
 
-        # Açısal hata (pinhole kamera modeli: theta = atan(err_px / f))
-        fx = CONFIG.camera.fx
-        fy = CONFIG.camera.fy
+        # Açısal hata (pinhole kamera modeli: yukarı = pozitif tilt açısı)
+        fx = CONFIG.camera.compute_fx(w)
+        fy = CONFIG.camera.compute_fy(h)
         err_pan_deg = math.degrees(math.atan((aim_x - cx_screen) / fx))
-        err_tilt_deg = math.degrees(math.atan((aim_y - cy_screen) / fy))
+        err_tilt_deg = math.degrees(math.atan(-(aim_y - cy_screen) / fy))
 
         return CupDetection(
             detected=detected,

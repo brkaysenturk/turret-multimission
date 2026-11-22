@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODUL: TURRET BASKET 2-ASAMALI ANGAJMAN DURUM MAKINESI ZAMAN CIZELGESI ANALIZI
+MODUL: TURRET BASKET 4-ASAMALI ANGAJMAN DURUM MAKINESI ZAMAN CIZELGESI ANALIZI
 ================================================================================
 Bu betik; BasketEngagement durum makinesinin (FSM) ve fiziksel eyleyicilerin
-(Tilt Servosu, TB6612FNG Volan Motorlari, 12V Solenoid Darbesi) 1.58 saniyelik
-tam atis dongusundeki zaman-domen profilini akademik grafiklerle modeller:
-  - Phase 1: SPINUP_ELEVATE (0.00 s - 0.60 s): Tilt yukselisi ve motor devir alma
-  - Phase 2: FIRING (0.60 s - 0.68 s / 80 ms): STM32 donanimsal darbe tetiklemesi
-  - Phase 3: RECOVER (0.68 s - 1.58 s): Solenoid yayla donusu, tilt inisi ve hazirlik
+(Tilt Servosu, TB6612FNG FF-180 Volan Motorlari, 12V Solenoid Darbesi)
+BasketEngagement.total_seq_time_s sureli tam atis dongusundeki zaman-domen
+profilini akademik grafiklerle modeller:
+  - Phase 1: SPINUP_ELEVATE (spinup_time_s): Tilt yukselisi ve motor devir alma
+  - Phase 2: SETTLE (settle_time_s): Mekanik titreme oturma beklemesi
+  - Phase 3: FIRING (firing_pulse_s = 80 ms): STM32 donanimsal darbe tetiklemesi
+  - Phase 4: RECOVER (recovery_time_s): Solenoid yayla donusu ve hedef izlemeye donus
 ================================================================================
 """
 
@@ -118,9 +120,11 @@ def plot_fig4_engagement_profile():
 
     fig, axes = plt.subplots(4, 1, figsize=(14, 11), sharex=True)
     fig.patch.set_facecolor("#ffffff")
-    fig.suptitle("Turret Basket: 4-Asamali Firlatma Durum Makinesi Zaman Cizelgesi ve Eyleyici Profili (1.33s)\n"
-                 "SPINUP_ELEVATE (0.50s) -> SETTLE (0.25s) -> FIRING (80ms Solenoid) -> RECOVER (0.50s)",
-                 fontsize=13, fontweight="bold", y=0.98, color="#0f172a")
+    fig.suptitle(
+        f"Turret Basket: 4-Asamali Firlatma Durum Makinesi Zaman Cizelgesi ve Eyleyici Profili ({eng.total_seq_time_s:.2f} s)\n"
+        f"SPINUP_ELEVATE ({eng.spinup_time_s:.2f}s) -> SETTLE ({eng.settle_time_s:.2f}s) -> FIRING ({eng.firing_pulse_s*1000:.0f}ms Solenoid) -> RECOVER ({eng.recovery_time_s:.2f}s)",
+        fontsize=13, fontweight="bold", y=0.98, color="#0f172a",
+    )
 
     # Faz Arkaplan Renklendirmeleri (Tüm panellere)
     t_start = t_trigger
@@ -132,10 +136,10 @@ def plot_fig4_engagement_profile():
     for ax in axes:
         ax.set_facecolor("#fcfcfc")
         ax.grid(True, linestyle="--", alpha=0.5, color="#cbd5e1")
-        ax.axvspan(t_start, t_spinup_end, color="#fef08a", alpha=0.35, label="SPINUP_ELEVATE (0.50s)" if ax == axes[0] else "")
-        ax.axvspan(t_spinup_end, t_settle_end, color="#bae6fd", alpha=0.40, label="SETTLE (0.25s Mekanik Oturma)" if ax == axes[0] else "")
-        ax.axvspan(t_settle_end, t_fire_end, color="#fca5a5", alpha=0.55, label="FIRING (0.08s Solenoid)" if ax == axes[0] else "")
-        ax.axvspan(t_fire_end, t_total_end, color="#bbf7d0", alpha=0.35, label="RECOVER (0.50s)" if ax == axes[0] else "")
+        ax.axvspan(t_start, t_spinup_end, color="#fef08a", alpha=0.35, label=f"SPINUP_ELEVATE ({eng.spinup_time_s:.2f}s)" if ax == axes[0] else "")
+        ax.axvspan(t_spinup_end, t_settle_end, color="#bae6fd", alpha=0.40, label=f"SETTLE ({eng.settle_time_s:.2f}s Oturma)" if ax == axes[0] else "")
+        ax.axvspan(t_settle_end, t_fire_end, color="#fca5a5", alpha=0.55, label=f"FIRING ({eng.firing_pulse_s:.2f}s Solenoid)" if ax == axes[0] else "")
+        ax.axvspan(t_fire_end, t_total_end, color="#bbf7d0", alpha=0.35, label=f"RECOVER ({eng.recovery_time_s:.2f}s)" if ax == axes[0] else "")
 
     # 1. Tilt Acisi Profili
     ax1 = axes[0]
@@ -143,8 +147,8 @@ def plot_fig4_engagement_profile():
     ax1.axhline(super_elevation, color="#dc2626", linestyle=":", linewidth=1.4, label=f"Super-elevasyon Zirvesi (+{super_elevation:.1f}°)")
     ax1.axhline(0.0, color="#64748b", linestyle="--", linewidth=1.0, label="Optik Hedef Kilit Seviyesi (0.0°)")
     ax1.set_ylabel("Tilt Acisi [derece]", fontsize=10)
-    ax1.set_ylim(-2.0, 26.0)
-    ax1.legend(loc="upper right", framealpha=0.92, fontsize=8.5, edgecolor="#cbd5e1")
+    ax1.set_ylim(-2.0, 30.0)
+    ax1.legend(loc="upper right", ncol=2, framealpha=0.92, fontsize=7.6, edgecolor="#cbd5e1")
     ax1.set_title("1. Tilt Servosu Kinematik Super-elevasyon Egrisi", fontsize=10.5, fontweight="bold", pad=6)
 
     # 2. Volan PWM ve Hiz
@@ -153,7 +157,7 @@ def plot_fig4_engagement_profile():
     ax2.set_ylabel("Volan PWM [Duty]", fontsize=10)
     ax2.set_ylim(-10, 220)
     ax2.legend(loc="upper right", framealpha=0.92, fontsize=8.5, edgecolor="#cbd5e1")
-    ax2.set_title("2. Fircasiz Cift Volan Motoru Hiz Rampasi (4.4 m/s Cikis)", fontsize=10.5, fontweight="bold", pad=6)
+    ax2.set_title("2. Fircali Cift Volan Motoru (FF-180 + TB6612FNG) Hiz Rampasi (4.4 m/s Cikis)", fontsize=10.5, fontweight="bold", pad=6)
 
     # 3. Solenoid Darbe Sinyali (12V Darbe)
     ax3 = axes[2]

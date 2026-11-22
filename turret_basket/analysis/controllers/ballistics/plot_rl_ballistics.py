@@ -31,8 +31,38 @@ if str(PROJECT_ROOT) not in sys.path:
 FIG_DIR = PROJECT_ROOT / "turret_basket" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
+from turret_basket.config import CONFIG
 from turret_basket.rl_ballistics import RLBallistics
 from turret_basket.basket_manager import BasketManager
+
+
+def _rk4_apex_cm(v0: float, theta_deg: float, k_drag: float, gravity: float) -> float:
+    """Karesel hava direnci altinda RK4 ile gercek tepe yuksekligini (cm) hesaplar."""
+    th_rad = np.radians(theta_deg)
+    vx = float(v0 * np.cos(th_rad))
+    vy = float(v0 * np.sin(th_rad))
+    y = 0.0
+    max_y = 0.0
+    dt = 0.0005
+    t = 0.0
+
+    def _deriv(svx, svy):
+        spd = float(np.hypot(svx, svy))
+        return -k_drag * spd * svx, -gravity - k_drag * spd * svy
+
+    while vy > 0.0 and t < 1.5:
+        ax1, ay1 = _deriv(vx, vy)
+        ax2, ay2 = _deriv(vx + 0.5 * dt * ax1, vy + 0.5 * dt * ay1)
+        ax3, ay3 = _deriv(vx + 0.5 * dt * ax2, vy + 0.5 * dt * ay2)
+        ax4, ay4 = _deriv(vx + dt * ax3, vy + dt * ay3)
+        vy_mid = vy + (dt / 6.0) * (ay1 + 2.0 * ay2 + 2.0 * ay3 + ay4)
+        y += 0.5 * (vy + vy_mid) * dt
+        vx += (dt / 6.0) * (ax1 + 2.0 * ax2 + 2.0 * ax3 + ax4)
+        vy = vy_mid
+        t += dt
+        if y > max_y:
+            max_y = y
+    return max_y * 100.0
 
 
 def plot_fig2_ballistics_policy():
@@ -70,8 +100,8 @@ def plot_fig2_ballistics_policy():
     ax1.set_title("Super-elevasyon Tilt Atis Acisi vs Mesafe (15° - 30° Zarfi)", fontsize=11, fontweight="bold", pad=8)
     ax1.set_xlabel("LiDAR Hedef Mesafesi [metre]", fontsize=9.5)
     ax1.set_ylabel("Atis Aci Ofseti [derece]", fontsize=9.5)
-    ax1.set_ylim(15.0, 30.0)
-    ax1.legend(loc="upper right", fontsize=8.0, framealpha=0.92, edgecolor="#cbd5e1")
+    ax1.set_ylim(10.0, 32.0)
+    ax1.legend(loc="lower right", fontsize=7.8, framealpha=0.92, edgecolor="#cbd5e1")
 
     # 2. Volan Firlatma Hizi (Sag Ust)
     ax2 = axes[0, 1]
@@ -103,28 +133,27 @@ def plot_fig2_ballistics_policy():
     ax3.set_title("Aktuator Surucu: TB6612FNG Volan PWM vs Mesafe", fontsize=11, fontweight="bold", pad=8)
     ax3.set_xlabel("LiDAR Hedef Mesafesi [metre]", fontsize=9.5)
     ax3.set_ylabel("PWM Duty Degeri [8-bit Ticks: 80 - 255]", fontsize=9.5)
-    ax3.set_ylim(75, 200)
+    ax3.set_ylim(min(75.0, min(pwms) - 10.0), max(210.0, max(pwms) + 20.0))
     ax3.legend(loc="upper left", fontsize=8.5, framealpha=0.92, edgecolor="#cbd5e1")
 
-    # 4. Tepe Noktasi (Apex) Yuksekligi (Sag Alt)
+    # 4. Tepe Noktasi (Apex) Yuksekligi - Gercek Karesel Hava Direncli RK4 (Sag Alt)
     ax4 = axes[1, 1]
     ax4.set_facecolor("#fcfcfc")
     ax4.grid(True, linestyle="--", alpha=0.5, color="#cbd5e1")
 
-    # Basit balistik tepe noktasi yaklasimi: y_apex = (v0 * sin(th))^2 / (2 * g)
-    apexes = []
-    for d, s in zip(distances, nominal_speeds):
-        th = ballistics_ai.compute_launch_parameters(d, delta_z_nominal).tilt_offset_deg
-        th_rad = np.radians(th)
-        y_ap = (s * np.sin(th_rad)) ** 2 / (2 * 9.80665)
-        apexes.append(y_ap * 100.0)  # cm cinsinden
+    k_drag = float(CONFIG.ballistics.drag_k)
+    g_val = float(CONFIG.ballistics.gravity)
+    apexes = [
+        _rk4_apex_cm(s, ballistics_ai.compute_launch_parameters(d, delta_z_nominal).tilt_offset_deg, k_drag, g_val)
+        for d, s in zip(distances, nominal_speeds, strict=False)
+    ]
 
-    ax4.plot(distances, apexes, color="#0284c7", linewidth=2.4, label="Tepe Noktasi (Apex) Yukselisi (cm)")
+    ax4.plot(distances, apexes, color="#0284c7", linewidth=2.4, label=f"RK4 Tepe Noktasi (Apex, k={k_drag:.4f})")
     ax4.fill_between(distances, 0, apexes, color="#38bdf8", alpha=0.2)
-    ax4.set_title("Dart Tepe Noktasi (Apex) vs Mesafe", fontsize=11, fontweight="bold", pad=8)
+    ax4.set_title("Dart Tepe Noktasi (Apex) vs Mesafe (RK4 Suruklemeli)", fontsize=11, fontweight="bold", pad=8)
     ax4.set_xlabel("LiDAR Hedef Mesafesi [metre]", fontsize=9.5)
     ax4.set_ylabel("Namlu Ustu Maksimum Yukselis [cm]", fontsize=9.5)
-    ax4.set_ylim(0, 35)
+    ax4.set_ylim(0, max(35.0, max(apexes) * 1.18))
     ax4.legend(loc="upper left", fontsize=8.5, framealpha=0.92, edgecolor="#cbd5e1")
 
     plt.tight_layout()
