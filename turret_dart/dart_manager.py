@@ -1,0 +1,442 @@
+"""
+================================================================================
+MODUL: DART CHALLENGE SISTEM ORKESTRATORU (DART MANAGER)
+================================================================================
+Hedef Tespiti (DartDetector), LiDAR Menzil Kapilama, Kilit Kararliligi,
+Balistik AI Cikarimi (RLBallistics), Atis Angajman Durum Makinesi ve atis
+sonrasi kare farkiyla puan/geri bildirim okumasini tek merkezde koordine eder.
+================================================================================
+"""
+
+import math
+from dataclasses import dataclass
+from typing import Callable, Optional, Tuple
+import numpy as np
+
+from turret_dart.config import CONFIG
+from turret_dart.dartboard_targets import (
+    DartTargetSpec,
+    PRESET_TARGETS,
+    parse_target_spec,
+    score_board_impact_2d,
+    target_offset_to_pixel,
+)
+from turret_dart.protocol import STATE_TRACKING, STATE_LOCKED, STATE_FIRING, STATE_ESTOP
+from turret_dart.yolo.dart_detector import DartDetector, DartDetection
+from turret_dart.rl_tracker import RLTracker
+from turret_dart.rl_ballistics import RLBallistics
+from turret_dart.engagement import DartEngagement, EngagementStep
+from turret_dart.dart_comm import FCSCommunicator
+
+
+@dataclass
+class DartStatus:
+    """HUD ve istemciler icin anlik sistem durumu."""
+    board_detected: bool
+    bbox: Optional[Tuple[int, int, int, int]]
+    confidence: float
+    distance_m: float
+    err_pan_deg: float
+    err_tilt_deg: float
+    is_locked: bool
+    firing: bool
+    is_estop: bool
+    lock_ratio: float
+    speed_mps: float
+    tilt_offset_deg: float
+    center_px: Optional[Tuple[int, int]] = None
+    last_score: int = 0
+    total_score: int = 0
+    last_ring: str = "STANDBY"
+    target_label: str = "BULL"
+    wind_mps: float = 0.0
+    pan_trim_deg: float = 0.0
+    tilt_trim_deg: float = 0.0
+
+
+class DartManager:
+    """Dart tahtasi gorevinin tum karar ve kontrol dongusunu yoneten orkestrator."""
+
+    def __init__(
+        self,
+        comm: Optional[FCSCommunicator] = None,
+        detector: Optional[DartDetector] = None,
+        tracker: Optional[RLTracker] = None,
+        ballistics: Optional[RLBallistics] = None,
+        engagement: Optional[DartEngagement] = None,
+    ):
+        self.comm = comm or FCSCommunicator(
+            port=CONFIG.hardware.manual_port,
+            baudrate=CONFIG.hardware.baudrate,
+        )
+        self.detector = detector or DartDetector()
+        self.tracker = tracker or RLTracker()
+        self.ballistics = ballistics or RLBallistics()
+        self.engagement = engagement or DartEngagement()
+
+        # Sistem durum degiskenleri
+        self.is_estop = False
+        self.lock_counter = 0
+        self.MAX_LOCK_FRAMES = CONFIG.board.lock_threshold_frames
+        self.is_locked = False
+        self.lock_ratio = 0.0
+
+        self.last_valid_dist_m = CONFIG.board.nominal_distance_m
+        self.dist_m = CONFIG.board.nominal_distance_m
+        self.locked_dist_m: Optional[float] = None
+        self.target_speed_mps = CONFIG.ballistics.default_speed_mps
+        self.target_tilt_offset = 2.0
+        self.target_lost_counter = 0
+        self.last_err_pan_deg = 0.0
+        self.pending_pan_trim_deg = 0.0
+        self._applied_pan_trim_deg = 0.0
+
+        # Hedef dilim ve ruzgar telemetrisi
+        self.target_spec: DartTargetSpec = PRESET_TARGETS[1]  # Varsayilan: BULL (50)
+        self.wind_mps: float = 0.0
+
+        # Skor & atis sonrasi geri bildirim durumu
+        self.last_score = 0
+        self.total_score = 0
+        self.last_ring = "STANDBY"
+        self._last_locked_frame: Optional[np.ndarray] = None
+        self._last_locked_bbox: Optional[Tuple[int, int, int, int]] = None
+        self._last_locked_center: Optional[Tuple[int, int]] = None
+        self.pre_shot_frame: Optional[np.ndarray] = None
+        self.pre_shot_bbox: Optional[Tuple[int, int, int, int]] = None
+        self.pre_shot_center: Optional[Tuple[int, int]] = None
+        self.shot_dist_m = CONFIG.board.nominal_distance_m
+
+    def compute_flywheel_pwm(self, speed_mps: float) -> float:
+        """FF-180 + TB6612FNG firlatma hizi (m/s) -> 20 kHz PWM duty (80 - 255) eslemesi."""
+        b = CONFIG.ballistics
+        clipped_spd = float(np.clip(speed_mps, b.min_speed_mps, b.max_speed_mps))
+        return float(np.interp(clipped_spd, [b.min_speed_mps, b.max_speed_mps], [80.0, 255.0]))
+
+    def trigger_throw(
+        self,
+        now: float,
+        log_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None,
+    ) -> bool:
+        """Kilitli durumdaysa atis sekansini baslatir."""
+        if self.is_estop:
+            if log_cb:
+                log_cb("[WARN] CANNOT FIRE - E-STOP ACTIVE", (0, 60, 255))
+            return False
+
+        if not self.is_locked:
+            if log_cb:
+                log_cb("[WARN] CANNOT FIRE - BOARD NOT LOCKED", (0, 60, 255))
+            return False
+
+        if abs(self.last_err_pan_deg) < 2.0:
+            self.pending_pan_trim_deg = float(
+                np.clip(
+                    0.85 * self.last_err_pan_deg + self.ballistics.feedback_pan_trim_deg,
+                    -12.0,
+                    12.0,
+                )
+            )
+        else:
+            self.pending_pan_trim_deg = float(np.clip(self.ballistics.feedback_pan_trim_deg, -12.0, 12.0))
+
+        # Atis oncesi kilit karesini sakla (RECOVER donusunde darbe tespiti icin)
+        self._applied_pan_trim_deg = 0.0
+        self.pre_shot_frame = self._last_locked_frame
+        self.pre_shot_bbox = self._last_locked_bbox
+        self.pre_shot_center = self._last_locked_center
+        self.shot_dist_m = self.dist_m
+
+        current_tilt = self.comm.tilt_angle if self.comm else 0.0
+        super_elev = self.ballistics.compute_super_elevation(self.target_tilt_offset)
+
+        ok, reason = self.engagement.trigger(
+            now=now,
+            tilt_at_lock=current_tilt,
+            fire_speed=self.target_speed_mps,
+            fire_tilt=self.target_tilt_offset,
+            super_elevation=super_elev,
+        )
+        if ok and log_cb:
+            log_cb(f"[AUTH] {reason}", (0, 191, 255))
+        return ok
+
+    def abort_throw(
+        self,
+        log_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None,
+    ):
+        """Atisi derhal iptal eder."""
+        if self.engagement.is_active:
+            self.engagement.abort()
+            self.pre_shot_frame = None
+            if log_cb:
+                log_cb("[ABORT] SHOT CANCELLED", (0, 60, 255))
+
+    def toggle_estop(
+        self,
+        log_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None,
+    ) -> bool:
+        """E-Stop mandalini degistirir ve guvenlik komutunu iletir."""
+        self.is_estop = not self.is_estop
+        if self.is_estop:
+            self.abort_throw()
+            if self.comm:
+                self.comm.send_command(0.0, 0.0, state=STATE_ESTOP)
+            if log_cb:
+                log_cb("[E-STOP] MOTORS HALTED & ZEROED (LATCHED)", (0, 60, 255))
+        else:
+            if self.comm:
+                self.comm.send_command(0.0, 0.0, state=STATE_TRACKING)
+            if log_cb:
+                log_cb("[E-STOP] DISENGAGED - RESUMING ALIGNMENT", (0, 255, 128))
+        return self.is_estop
+
+    def set_target_spec(
+        self,
+        spec: str,
+        log_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None,
+    ) -> bool:
+        """Klavyeden girilen hedef puan/dilimi (BULL, T20, D16, 60 vb.) aktif hedef yapar."""
+        parsed = parse_target_spec(spec)
+        if parsed is None:
+            if log_cb:
+                log_cb(f"[WARN] INVALID TARGET SPEC: {spec}", (0, 60, 255))
+            return False
+        self.target_spec = parsed
+        self.lock_counter = 0
+        self.is_locked = False
+        self.locked_dist_m = None
+        if log_cb:
+            log_cb(
+                f"[TARGET] {parsed.label} ({parsed.expected_points} PTS | dx={parsed.dx_m*100:+.1f}cm dz={parsed.dz_m*100:+.1f}cm)",
+                (255, 215, 0),
+            )
+        return True
+
+    def reset(
+        self,
+        log_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None,
+    ):
+        """Takipci, dedektor EMA kutusu, geri bildirim ve kilit sayacini sifirlar."""
+        self.tracker.reset()
+        self.detector.reset()
+        self.ballistics.reset_feedback()
+        self.lock_counter = 0
+        self.is_locked = False
+        self.lock_ratio = 0.0
+        self.locked_dist_m = None
+        self.target_lost_counter = 0
+        self.last_err_pan_deg = 0.0
+        self.pending_pan_trim_deg = 0.0
+        self._applied_pan_trim_deg = 0.0
+        self.pre_shot_frame = None
+        self.abort_throw()
+        if log_cb:
+            log_cb("[RESET] SYSTEM FILTERS & FEEDBACK FLUSHED", (255, 215, 0))
+
+    def step(
+        self,
+        frame: np.ndarray,
+        dt: float,
+        now: float,
+        on_event_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None,
+        on_shot_cb: Optional[Callable[[int, str], None]] = None,
+    ) -> DartStatus:
+        """Tek bir cevrim adimini calistirir."""
+        h, w = frame.shape[:2]
+        cx_screen, cy_screen = w // 2, h // 2
+
+        current_tilt = self.comm.tilt_angle if self.comm else 0.0
+        det: DartDetection = self.detector.detect(frame, tilt_deg=current_tilt)
+
+        # Lidar Menzil Kapilama
+        board_offset = CONFIG.board.board_surface_offset_m
+        if self.comm:
+            raw_dist_m = (self.comm.distance / 100.0) if self.comm.distance > 0 else 0.0
+            compensated_dist = raw_dist_m + board_offset if raw_dist_m > 0 else 0.0
+            if CONFIG.board.lidar_range_min_m <= compensated_dist <= CONFIG.board.lidar_range_max_m:
+                self.dist_m = compensated_dist
+                self.last_valid_dist_m = self.dist_m
+            else:
+                self.dist_m = self.last_valid_dist_m
+
+        # Secilen hedef dilimin (BULL, T20, D16 vb.) piksel ve acisal hata hesabi
+        aim_px = det.center_px
+        err_pan_deg = float(det.err_pan_deg)
+        err_tilt_deg = float(det.err_tilt_deg)
+        if det.detected and det.bbox is not None and (abs(self.target_spec.dx_m) > 1e-5 or abs(self.target_spec.dz_m) > 1e-5):
+            aim_px = target_offset_to_pixel(det.bbox, det.center_px, self.target_spec.dx_m, self.target_spec.dz_m)
+            err_pan_deg = math.degrees(math.atan((aim_px[0] - cx_screen) / max(1.0, CONFIG.camera.fx)))
+            err_tilt_deg = math.degrees(math.atan((aim_px[1] - cy_screen) / max(1.0, CONFIG.camera.fy)))
+
+        # Kilit Kararliligi Kontrolu (Mesafe olcekli acisal tolerans)
+        dist_scale = min(1.0, max(0.55, 1.50 / max(1.20, float(self.dist_m))))
+        eff_lock_pan_deg = CONFIG.board.lock_tolerance_pan_deg * dist_scale
+        eff_lock_tilt_deg = CONFIG.board.lock_tolerance_tilt_deg * dist_scale
+        if det.detected:
+            self.last_err_pan_deg = err_pan_deg
+            is_close = (
+                abs(err_pan_deg) < eff_lock_pan_deg
+                and abs(err_tilt_deg) < eff_lock_tilt_deg
+            )
+            if is_close:
+                self.lock_counter = min(self.MAX_LOCK_FRAMES, self.lock_counter + 1)
+            else:
+                self.lock_counter = max(0, self.lock_counter - 1)
+        else:
+            self.lock_counter = max(0, self.lock_counter - 2)
+
+        self.is_locked = (self.lock_counter >= self.MAX_LOCK_FRAMES)
+        self.lock_ratio = float(self.lock_counter) / float(self.MAX_LOCK_FRAMES)
+
+        if self.is_locked:
+            if self.locked_dist_m is None:
+                self.locked_dist_m = self.dist_m
+            self.dist_m = self.locked_dist_m
+            if det.detected and not self.engagement.is_active:
+                self._last_locked_frame = frame.copy()
+                self._last_locked_bbox = det.bbox
+                self._last_locked_center = det.center_px
+        elif not self.engagement.is_active:
+            self.locked_dist_m = None
+
+        # Model 2 (RLBallistics) Balistik Cikarim
+        # TF-Luna egik mesafe (slant range) olcer: yatay = r * cos(tilt), dikey = r * sin(tilt) - 0.0570 m
+        if not self.engagement.is_active:
+            tilt_rad = math.radians(current_tilt)
+            horiz_dist_m = max(0.30, self.dist_m * math.cos(tilt_rad))
+            delta_z_camera = self.dist_m * math.sin(tilt_rad)
+            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m
+            launch_params = self.ballistics.compute_launch_parameters(horiz_dist_m, delta_z_m=delta_z_m)
+            self.target_tilt_offset = launch_params.tilt_offset_deg
+            self.target_speed_mps = launch_params.speed_mps
+
+        # Hareket ve Atis Yonetimi
+        if self.is_estop:
+            if self.comm:
+                self.comm.send_command(0.0, 0.0, state=STATE_ESTOP)
+
+        elif self.engagement.is_active:
+            step: EngagementStep = self.engagement.update(now=now, current_tilt=current_tilt)
+
+            if step.just_fired:
+                if on_event_cb:
+                    on_event_cb(
+                        f"[FIRE] DART FIRED ({step.active_fire_speed:.1f} m/s @ {step.applied_super_elevation:+.1f} deg)",
+                        (0, 255, 128),
+                    )
+
+            if step.is_finished:
+                # Atis bittiginde vurus farki ile puan hesapla ve geri bildirim ver
+                if self.pre_shot_frame is not None and self.pre_shot_bbox is not None:
+                    impact = self.detector.detect_impact(
+                        self.pre_shot_frame,
+                        frame,
+                        self.pre_shot_bbox,
+                        bullseye_px=self.pre_shot_center,
+                        post_bullseye_px=(det.center_px if det.detected else None),
+                    )
+                    if impact.hit_detected:
+                        if self.target_spec.label != "BULL":
+                            hit_score, hit_ring = score_board_impact_2d(impact.dx_m, impact.dy_m)
+                        else:
+                            hit_score, hit_ring = impact.score, impact.ring_name
+                        self.last_score = hit_score
+                        self.total_score += hit_score
+                        self.last_ring = hit_ring
+                        self.ballistics.record_shot_feedback(
+                            impact.dy_m - self.target_spec.dz_m,
+                            self.shot_dist_m,
+                            horizontal_err_m=(impact.dx_m - self.target_spec.dx_m),
+                        )
+                        if on_shot_cb:
+                            on_shot_cb(hit_score, hit_ring)
+                        if on_event_cb:
+                            on_event_cb(
+                                f"[SCORE] {hit_ring}: +{hit_score} PTS (tgt {self.target_spec.label} | err {impact.radial_err_m*100:.1f} cm)",
+                                (0, 255, 128) if hit_score >= 25 else (255, 215, 0),
+                            )
+                self.pre_shot_frame = None
+                self.tracker.reset()
+                self.locked_dist_m = None
+                self.lock_counter = 0
+                self.is_locked = False
+                self.lock_ratio = 0.0
+                self.pending_pan_trim_deg = 0.0
+                self._applied_pan_trim_deg = 0.0
+                if on_event_cb:
+                    on_event_cb("[SYS] RECOVERED - READY FOR NEXT SHOT", (255, 215, 0))
+
+            pan_trim = 0.0
+            max_step = CONFIG.hardware.max_step_deg
+            if abs(self.pending_pan_trim_deg) > 1e-4 and step.cmd_state == STATE_LOCKED:
+                pan_trim = float(np.clip(self.pending_pan_trim_deg, -max_step, max_step))
+                self.pending_pan_trim_deg -= pan_trim
+                self._applied_pan_trim_deg += pan_trim
+            elif step.phase == "RECOVER" and abs(self._applied_pan_trim_deg) > 1e-4:
+                # Atis sonrasi uygulanan ruzgar pan trimini geri toplayip post_frame'i merkeze getir
+                pan_trim = -float(np.clip(self._applied_pan_trim_deg, -max_step, max_step))
+                self._applied_pan_trim_deg += pan_trim
+            if self.comm:
+                active_spd = step.active_fire_speed
+                spd_pwm = self.compute_flywheel_pwm(active_spd) if step.cmd_state in (STATE_LOCKED, STATE_FIRING) else 0.0
+                eff_step_pan = -pan_trim if CONFIG.hardware.pan_invert else pan_trim
+                eff_step_tilt = -step.step_tilt if CONFIG.hardware.tilt_invert else step.step_tilt
+                self.comm.send_command(eff_step_pan, eff_step_tilt, speed_pwm=spd_pwm, state=step.cmd_state)
+
+        else:
+            if det.detected:
+                self.target_lost_counter = 0
+                cx, cy = aim_px
+                d_pan, d_tilt, _ = self.tracker.compute(
+                    cx=float(cx),
+                    cy=float(cy),
+                    center_x=float(cx_screen),
+                    center_y=float(cy_screen),
+                    screen_w=float(w),
+                    screen_h=float(h),
+                    distance_m=float(self.dist_m),
+                    dt=float(dt),
+                )
+                cmd_state = STATE_LOCKED if self.is_locked else STATE_TRACKING
+                spd_pwm = self.compute_flywheel_pwm(self.target_speed_mps) if self.is_locked else 0.0
+                eff_pan = -d_pan if CONFIG.hardware.pan_invert else d_pan
+                eff_tilt = -d_tilt if CONFIG.hardware.tilt_invert else d_tilt
+                if self.comm:
+                    self.comm.send_command(eff_pan, eff_tilt, speed_pwm=spd_pwm, state=cmd_state)
+            else:
+                self.target_lost_counter += 1
+                if self.target_lost_counter >= 10:
+                    self.tracker.on_target_lost()
+                if self.comm:
+                    self.comm.send_command(0.0, 0.0, speed_pwm=0.0, state=STATE_TRACKING)
+
+        disp_speed = self.engagement.active_fire_speed if self.engagement.is_active else self.target_speed_mps
+        disp_tilt = (
+            self.engagement.applied_super_elevation
+            if self.engagement.is_active
+            else self.ballistics.compute_super_elevation(self.target_tilt_offset)
+        )
+
+        return DartStatus(
+            board_detected=det.detected,
+            bbox=det.bbox if det.detected else None,
+            confidence=det.confidence if det.detected else 0.0,
+            distance_m=self.dist_m,
+            err_pan_deg=err_pan_deg if det.detected else 0.0,
+            err_tilt_deg=err_tilt_deg if det.detected else 0.0,
+            is_locked=self.is_locked,
+            firing=self.engagement.is_active,
+            is_estop=self.is_estop,
+            lock_ratio=self.lock_ratio,
+            speed_mps=disp_speed,
+            tilt_offset_deg=disp_tilt,
+            center_px=aim_px if det.detected else None,
+            last_score=self.last_score,
+            total_score=self.total_score,
+            last_ring=self.last_ring,
+            target_label=self.target_spec.label,
+            wind_mps=self.wind_mps,
+            pan_trim_deg=self.ballistics.feedback_pan_trim_deg,
+            tilt_trim_deg=self.ballistics.feedback_tilt_trim_deg,
+        )

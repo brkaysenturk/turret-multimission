@@ -1,0 +1,406 @@
+"""
+================================================================================
+TURRET DART: KAPSAMLI BIRIM VE ENTEGRASYON TEST PAKETI
+================================================================================
+Kapsam (5 Kategori):
+1. Config SSOT, Ikili Protokol & UART Paketleme (config, protocol, dart_comm)
+2. Bullseye / Tahta CV Tespiti, Puanlama, Kare Farki Vurus & 1. Model RLTracker
+3. 2. Model RLBallistics, RK4 Yorunge, BallisticDartEnv & Webots 3B Muzzle + CCD
+4. 4-Asamali Engagement FSM & DartManager Orkestratoru
+5. DartHUD, DartPresenter & Operator Keymap
+================================================================================
+"""
+
+import math
+import struct
+from pathlib import Path
+import cv2
+import numpy as np
+
+from turret_dart.config import CONFIG
+from turret_dart.protocol import (
+    PC_TO_STM_HEADER,
+    STM_TO_PC_HEADER,
+    LUNA_HEADER,
+    CMD_FRAME_LEN,
+    TLM_FRAME_LEN,
+    LUNA_FRAME_LEN,
+    ANGLE_SCALE,
+    ANGLE_OFFSET_DEG,
+    CMD_FORMAT,
+    TLM_FORMAT,
+    STATE_TRACKING,
+    STATE_LOCKED,
+    STATE_FIRING,
+    STATE_ESTOP,
+)
+from turret_dart.dart_comm import FCSCommunicator
+from turret_dart.yolo.dart_detector import (
+    DartDetector,
+    compute_dartboard_score,
+)
+from turret_dart.rl_tracker import RLTracker
+from turret_dart.rl_ballistics import RLBallistics, LaunchParameters
+from turret_dart.dartboard_targets import (
+    PRESET_TARGETS,
+    parse_target_spec,
+    score_board_impact_2d,
+    target_offset_to_pixel,
+)
+from turret_dart.rl.dart_env import BallisticDartEnv, solve_rk4_dart_trajectory
+from turret_dart.engagement import DartEngagement
+from turret_dart.dart_manager import DartManager, DartStatus
+from turret_dart.dart_hud import DartHUD
+from turret_dart.presenter import DartPresenter
+from turret_dart.keymap import process_key_event
+
+
+def _make_synthetic_dartboard(width=640, height=480, cx=320, cy=240, board_r=150):
+    """Testler icin esmerkezli sentetik dart tahtasi goruntusu uretir."""
+    img = np.full((height, width, 3), 210, dtype=np.uint8)
+    cv2.circle(img, (cx, cy), board_r, (20, 20, 20), -1)
+    cv2.circle(img, (cx, cy), int(board_r * 0.75), (30, 30, 220), -1)
+    cv2.circle(img, (cx, cy), int(board_r * 0.68), (200, 230, 240), -1)
+    cv2.circle(img, (cx, cy), int(board_r * 0.48), (40, 150, 20), -1)
+    cv2.circle(img, (cx, cy), int(board_r * 0.42), (30, 30, 35), -1)
+    cv2.circle(img, (cx, cy), max(6, int(board_r * 0.14)), (40, 170, 25), -1)
+    cv2.circle(img, (cx, cy), max(4, int(board_r * 0.067)), (20, 20, 240), -1)
+    return img
+
+
+# -----------------------------------------------------------------------------
+# KATEGORI 1: CONFIG SSOT, PROTOKOL & HABERLESME
+# -----------------------------------------------------------------------------
+def test_dart_config_ssot_and_protocol():
+    cam = CONFIG.camera
+    assert cam.width == 1280
+    assert cam.height == 720
+    assert cam.fps == 30
+    assert abs(cam.fx - cam.fy) / cam.fx < 0.01
+
+    hw = CONFIG.hardware
+    assert hw.pan_min_deg < hw.pan_center_deg < hw.pan_max_deg
+    assert hw.tilt_min_deg < hw.tilt_center_deg < hw.tilt_max_deg
+
+    b = CONFIG.board
+    assert b.board_diameter_m == 0.380
+    assert b.board_radius_m == 0.190
+    assert 0 < b.bullseye_radius_m < b.outer_bull_radius_m < b.triple_ring_radius_m < b.double_ring_radius_m < b.board_radius_m
+    assert 0 not in b.target_classes  # Insan (COCO class 0) asla hedef sinifi olmamali
+    assert CONFIG.hardware.manual_port is None
+
+    assert PC_TO_STM_HEADER == 0xAA
+    assert STM_TO_PC_HEADER == 0x55
+    assert LUNA_HEADER == 0x59
+    assert CMD_FRAME_LEN == 8
+    assert TLM_FRAME_LEN == 10
+    assert LUNA_FRAME_LEN == 9
+    assert ANGLE_SCALE == 10.0
+    assert ANGLE_OFFSET_DEG == 90.0
+    assert (STATE_TRACKING, STATE_LOCKED, STATE_FIRING, STATE_ESTOP) == (0, 1, 2, 3)
+
+
+def test_dart_comm_serialization_and_residue_reset():
+    comm = FCSCommunicator(port=None)
+    payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, 25, -15, 200, STATE_LOCKED)
+    pkt = payload + bytes([sum(payload) & 0xFF])
+    assert len(pkt) == CMD_FRAME_LEN
+    assert (sum(pkt[:-1]) & 0xFF) == pkt[-1]
+
+    tlm_payload = bytes([STM_TO_PC_HEADER]) + struct.pack(TLM_FORMAT, 165, 90, 0, 0)
+    tlm_pkt = tlm_payload + bytes([sum(tlm_payload) & 0xFF])
+    assert len(tlm_pkt) == TLM_FRAME_LEN
+    assert (sum(tlm_pkt[:-1]) & 0xFF) == tlm_pkt[-1]
+
+    comm._accum_pan = 0.07
+    comm._accum_tilt = -0.06
+    comm.send_command(0.0, 0.0)
+    assert comm._accum_pan == 0.0
+    assert comm._accum_tilt == 0.0
+    comm.close()
+
+    # Cift backend kamera tespiti ve 4 katmanli COM tarama sozlesmesi
+    from turret_dart.camera_thread import CameraThread
+    assert hasattr(CameraThread, "_list_msmf_devices")
+    assert hasattr(CameraThread, "_list_dshow_devices")
+    msmf_idx, msmf_name = CameraThread.detect_camera(backend="msmf")
+    dshow_idx, dshow_name = CameraThread.detect_camera(backend="dshow")
+    assert isinstance(msmf_idx, int) and isinstance(msmf_name, str)
+    assert isinstance(dshow_idx, int) and isinstance(dshow_name, str)
+
+
+# -----------------------------------------------------------------------------
+# KATEGORI 2: BULLSEYE CV TESPITI, PUANLAMA, VURUS FARKI & 1. MODEL TRACKER
+# -----------------------------------------------------------------------------
+def test_dartboard_scoring_and_cv_detector():
+    assert compute_dartboard_score(0.008) == (50, "BULLSEYE")
+    assert compute_dartboard_score(0.025) == (25, "OUTER_BULL")
+    assert compute_dartboard_score(0.070) == (20, "TRIPLE_RING")
+    assert compute_dartboard_score(0.120) == (10, "DOUBLE_RING")
+    assert compute_dartboard_score(0.170) == (5, "SINGLE_BOARD")
+    assert compute_dartboard_score(0.200) == (0, "MISS")
+
+    det = DartDetector(model_path=None)
+    pre = _make_synthetic_dartboard(cx=340, cy=220, board_r=150)
+    res = det.detect(pre)
+    assert res.detected is True
+    assert abs(res.center_px[0] - 340) <= 3
+    assert abs(res.center_px[1] - 220) <= 3
+
+    # Vurus farki (frame diff) testi: tam bullseye uzerine mavi dart yapismasi
+    post = pre.copy()
+    cv2.circle(post, (342, 218), 6, (240, 120, 20), -1)
+    impact = det.detect_impact(pre, post, res.bbox, bullseye_px=(340, 220))
+    assert impact.hit_detected is True
+    assert impact.score == 50
+    assert impact.ring_name == "BULLSEYE"
+
+    # Servo geri donus kaymasi (MG996R backlash: +12 px saga, -9 px yukari) + pozlama kaymasi testi
+    # Tahta kaymis + parlaklik artmis + dart saga (+35 px) saplanmis olsa bile dogru okumali
+    post_dart_unshifted = pre.copy()
+    cv2.circle(post_dart_unshifted, (340 + 35, 220 - 15), 7, (245, 130, 15), -1)
+    M_shift = np.array([[1.0, 0.0, 12.0], [0.0, 1.0, -9.0]], dtype=np.float32)
+    post_shifted = cv2.warpAffine(
+        post_dart_unshifted, M_shift, (pre.shape[1], pre.shape[0]), borderMode=cv2.BORDER_REPLICATE
+    )
+    post_shifted = np.clip(post_shifted.astype(np.int16) + 10, 0, 255).astype(np.uint8)
+    impact_aligned = det.detect_impact(pre, post_shifted, res.bbox, bullseye_px=(340, 220))
+    assert impact_aligned.hit_detected is True
+    assert impact_aligned.impact_px is not None
+    assert abs(impact_aligned.impact_px[0] - (340 + 35)) <= 3
+    assert abs(impact_aligned.impact_px[1] - (220 - 15)) <= 3
+    assert impact_aligned.dx_m > 0.03 and impact_aligned.dy_m > 0.01
+
+
+def test_dart_rl_tracker_inference():
+    tracker = RLTracker()
+    tracker.reset()
+
+    d_pan, d_tilt, locked = tracker.compute(
+        cx=320.0, cy=240.0, center_x=320.0, center_y=240.0, screen_w=640, screen_h=480, distance_m=1.65
+    )
+    assert locked is True
+    assert abs(d_pan) < 0.20
+    assert abs(d_tilt) < 0.20
+
+    d_pan_far, d_tilt_far, locked_far = tracker.compute(
+        cx=100.0, cy=100.0, center_x=320.0, center_y=240.0, screen_w=640, screen_h=480, distance_m=1.65
+    )
+    assert locked_far is False
+    assert abs(d_pan_far) <= CONFIG.hardware.max_step_deg
+    assert abs(d_tilt_far) <= CONFIG.hardware.max_step_deg
+
+
+# -----------------------------------------------------------------------------
+# KATEGORI 3: 2. MODEL RL BALLISTICS, RK4, DART ENV & WEBOTS 3B CCD
+# -----------------------------------------------------------------------------
+def test_dart_rl_ballistics_and_gym_env():
+    ballistics = RLBallistics()
+    params = ballistics.compute_launch_parameters(dist_m=1.65, delta_z_m=0.05)
+    assert isinstance(params, LaunchParameters)
+    assert CONFIG.rl.tilt_offset_min_deg <= params.tilt_offset_deg <= CONFIG.rl.tilt_offset_max_deg
+    assert CONFIG.rl.speed_min_mps <= params.speed_mps <= CONFIG.rl.speed_max_mps
+
+    # Donanim RK4 dogrulamasi: bullseye hedefi icinde kalmali (<= 1.5 cm)
+    y, t_fl, v_imp, vy, r_err, hit_floor = solve_rk4_dart_trajectory(
+        dist_m=1.65,
+        v0=params.speed_mps,
+        theta_launch_rad=math.radians(params.tilt_offset_deg),
+        target_rel_y=0.05,
+    )
+    assert not hit_floor
+    assert t_fl > 0.05 and v_imp > 0.0
+    assert r_err <= CONFIG.board.bullseye_radius_m
+
+    # Atis-arasi geri bildirim duzeltmesi (yukari saptiysa sonraki aciyi asagi cekmeli)
+    tilt_before = ballistics.compute_launch_parameters(dist_m=1.65, delta_z_m=0.0).tilt_offset_deg
+    ballistics.record_shot_feedback(vertical_err_m=0.04, dist_m=1.65)
+    tilt_after = ballistics.compute_launch_parameters(dist_m=1.65, delta_z_m=0.0).tilt_offset_deg
+    assert tilt_after < tilt_before
+
+    # Gym Ortami Sozlesmesi
+    env = BallisticDartEnv(domain_randomization=False)
+    obs, _ = env.reset(seed=42)
+    assert obs.shape == (2,)
+    next_obs, reward, terminated, truncated, info = env.step(np.array([0.0, 0.0], dtype=np.float32))
+    assert next_obs.shape == (2,)
+    assert isinstance(reward, (float, np.floating))
+    assert terminated is True and truncated is False
+    assert "bullseye" in info and "score" in info and "ring_name" in info
+
+
+def test_webots_dart_3d_muzzle_ballistics_and_ccd():
+    webots_npz = Path(__file__).resolve().parents[1] / "turret_dart" / "rl" / "models" / "webots_dart_ballistic_policy.npz"
+    assert webots_npz.exists()
+    data = np.load(str(webots_npz))
+    w1, b1, w2, b2, w3, b3 = data["w1"], data["b1"], data["w2"], data["b2"], data["w3"], data["b3"]
+
+    b, g = 0.05, 9.81
+    for dist_m in [1.30, 1.65, 2.30]:
+        for delta_z_m in [-0.20, 0.0, 0.25]:
+            target_z = 1.0451 + delta_z_m
+            obs = np.array([
+                np.clip((dist_m - 2.05) / 1.05, -1.0, 1.0),
+                np.clip(delta_z_m / 0.45, -1.0, 1.0),
+            ], dtype=np.float32)
+            h1 = np.tanh(np.dot(w1, obs) + b1)
+            h2 = np.tanh(np.dot(w2, h1) + b2)
+            act = np.clip(np.dot(w3, h2) + b3, -1.0, 1.0)
+            th_deg = float(11.5 + act[0] * 16.5)
+            v0 = float(8.0 + act[1] * 4.0)
+            th = math.radians(th_deg)
+            r_spawn = 0.075 * math.cos(th) - 0.0256 * math.sin(th)
+            sz = 1.0131 + 0.075 * math.sin(th) + 0.0256 * math.cos(th)
+            d_flight = dist_m - r_spawn
+            vx0, vz0 = v0 * math.cos(th), v0 * math.sin(th)
+            t_c = -(1.0 / b) * math.log(1.0 - b * d_flight / vx0)
+            z_c = sz + ((vz0 + g / b) / b) * (1.0 - math.exp(-b * t_c)) - (g / b) * t_c
+            assert abs(z_c - target_z) <= CONFIG.board.bullseye_radius_m
+
+    # 20 alt adimli dartboard duzlemi CCD dogrulamasi
+    board_pos = [0.0, 1.65, 1.05]
+    board_face_y = board_pos[1] - 0.016
+    prev_pos = [0.0, 1.45, 1.052]
+    dart_pos = [0.0, 1.72, 1.048]
+    hit_r = None
+    for step_i in range(1, 21):
+        a = step_i / 20.0
+        sx_i = prev_pos[0] + a * (dart_pos[0] - prev_pos[0])
+        sy_i = prev_pos[1] + a * (dart_pos[1] - prev_pos[1])
+        sz_i = prev_pos[2] + a * (dart_pos[2] - prev_pos[2])
+        if sy_i >= board_face_y - 0.036:
+            r_i = math.hypot(sx_i - board_pos[0], sz_i - board_pos[2])
+            if r_i <= CONFIG.board.board_radius_m:
+                hit_r = r_i
+                break
+    assert hit_r is not None
+    score, ring = compute_dartboard_score(hit_r)
+    assert score == 50 and ring == "BULLSEYE"
+
+
+# -----------------------------------------------------------------------------
+# KATEGORI 4: ENGAGEMENT FSM & DART MANAGER ORKESTRATORU
+# -----------------------------------------------------------------------------
+def test_dart_engagement_and_manager_lifecycle():
+    eng = DartEngagement(spinup_time_s=0.50, settle_time_s=0.25, firing_pulse_s=0.08, recovery_time_s=0.50)
+    ok, _ = eng.trigger(now=10.0, tilt_at_lock=1.0, fire_speed=10.0, fire_tilt=3.0, super_elevation=3.0)
+    assert ok is True
+    assert eng.update(now=10.30, current_tilt=1.0).phase == "SPINUP_ELEVATE"
+    assert eng.update(now=10.60, current_tilt=3.0).phase == "SETTLE"
+    s_fire = eng.update(now=10.78, current_tilt=3.0)
+    assert s_fire.phase == "FIRING" and s_fire.just_fired is True
+    assert eng.update(now=11.00, current_tilt=2.0).phase == "RECOVER"
+    assert eng.update(now=11.40, current_tilt=1.0).is_finished is True
+
+    det = DartDetector(model_path=None)
+    mgr = DartManager(comm=None, detector=det)
+    pre_frame = _make_synthetic_dartboard(cx=320, cy=240, board_r=150)
+
+    # Kilitlenme + menzil mandali
+    for i in range(CONFIG.board.lock_threshold_frames):
+        status = mgr.step(pre_frame, dt=0.033, now=1.0 + i * 0.033)
+    assert isinstance(status, DartStatus)
+    assert mgr.is_locked is True
+
+    assert mgr.trigger_throw(now=5.0) is True
+    mgr.step(pre_frame, dt=0.033, now=5.30)
+
+    # RECOVER tamamlanirken dart yapismis post kare ile skor okunmali
+    post_frame = pre_frame.copy()
+    cv2.circle(post_frame, (320, 240), 6, (250, 120, 20), -1)
+    scores = []
+    status_end = mgr.step(post_frame, dt=0.033, now=6.40, on_shot_cb=lambda s, r: scores.append((s, r)))
+    assert status_end.total_score == 50
+    assert scores == [(50, "BULLSEYE")]
+
+
+# -----------------------------------------------------------------------------
+# KATEGORI 5: DART HUD, PRESENTER & KEYMAP
+# -----------------------------------------------------------------------------
+def test_dart_hud_presenter_and_keymap():
+    hud = DartHUD()
+    presenter = DartPresenter(hud)
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+
+    hud.record_shot(50, "BULLSEYE")
+    hud.record_shot(20, "TRIPLE_RING")
+    assert hud.total_shots == 2
+    assert hud.total_bullseyes == 1
+    assert hud.total_score == 70
+
+    status = DartStatus(
+        board_detected=True,
+        bbox=(170, 90, 470, 390),
+        confidence=0.92,
+        distance_m=1.65,
+        err_pan_deg=0.1,
+        err_tilt_deg=-0.1,
+        is_locked=True,
+        firing=False,
+        is_estop=False,
+        lock_ratio=1.0,
+        speed_mps=10.0,
+        tilt_offset_deg=2.5,
+        center_px=(320, 240),
+        last_score=50,
+        total_score=70,
+        last_ring="BULLSEYE",
+    )
+    rendered = presenter.render(frame.copy(), status=status, fps=30.0)
+    assert rendered.shape == frame.shape
+
+    mgr = DartManager(comm=None, detector=DartDetector(model_path=None))
+    assert process_key_event(-1, mgr, hud) is False
+    assert process_key_event(ord("q"), mgr, hud) is True
+    mgr.is_locked = True
+    process_key_event(ord("y"), mgr, hud)
+    assert mgr.engagement.is_active is True
+    process_key_event(ord("n"), mgr, hud)
+    assert mgr.engagement.is_active is False
+    process_key_event(32, mgr, hud)
+    assert mgr.is_estop is True
+    process_key_event(32, mgr, hud)
+    assert mgr.is_estop is False
+
+    # Yeni challenge tuslari: hedef dilim (1-6, T) ve ruzgar (W/X/Z)
+    process_key_event(ord("2"), mgr, hud)
+    assert mgr.target_spec.label == "T20" and mgr.target_spec.expected_points == 60
+    process_key_event(ord("t"), mgr, hud, input_fn=lambda _: "D16")
+    assert mgr.target_spec.label == "D16" and mgr.target_spec.expected_points == 32
+
+    process_key_event(ord("w"), mgr, hud)
+    assert abs(mgr.wind_mps - 0.5) < 1e-6
+    process_key_event(ord("x"), mgr, hud)
+    assert abs(mgr.wind_mps - 0.0) < 1e-6
+    process_key_event(ord("x"), mgr, hud)
+    assert abs(mgr.wind_mps + 0.5) < 1e-6
+    process_key_event(ord("z"), mgr, hud)
+    assert mgr.wind_mps == 0.0
+
+
+def test_dartboard_targets_and_2d_windage():
+    # 1. Hedef puan/dilim ayristirma ve 20-dilim 2B puanlama
+    assert parse_target_spec("BULL").expected_points == 50
+    assert parse_target_spec("60").label == "T20"
+    assert parse_target_spec("32").label == "D16"
+    assert parse_target_spec("18").label == "S18"
+    assert parse_target_spec("INVALID_999") is None
+    assert len(PRESET_TARGETS) == 6
+
+    t20 = parse_target_spec("T20")
+    assert abs(t20.dx_m) < 1e-6 and t20.dz_m > 0.07
+    assert score_board_impact_2d(0.0, 0.0) == (50, "BULLSEYE")
+    assert score_board_impact_2d(t20.dx_m, t20.dz_m) == (60, "T20")
+    d16 = parse_target_spec("D16")
+    assert score_board_impact_2d(d16.dx_m, d16.dz_m) == (32, "D16")
+    assert score_board_impact_2d(0.25, 0.0) == (0, "MISS")
+
+    # T20 yukarida oldugu icin goruntu Y koordinati bullseye merkezinden kucuk olmali
+    aim_px = target_offset_to_pixel((100, 100, 300, 300), (200, 200), t20.dx_m, t20.dz_m)
+    assert aim_px[0] == 200 and aim_px[1] < 170
+
+    # 2. 2B ruzgar + yukseklik geri beslemesi (saga saptiysa pan trim negatif olmali)
+    b = RLBallistics()
+    b.record_shot_feedback(vertical_err_m=0.04, dist_m=1.65, horizontal_err_m=0.06)
+    assert b.feedback_tilt_trim_deg < 0.0
+    assert b.feedback_pan_trim_deg < 0.0

@@ -1,0 +1,141 @@
+"""
+================================================================================
+DART CHALLENGE: GERCEK DONANIM ANA YONETICISI (MAIN)
+================================================================================
+STM32F401RE tareti ve Logitech C270 kamerasini otonom tespit edip baglayarak
+dart tahtasinin merkezine (bullseye) kilitlenen, 2-asamali yapay zeka ile
+atis yapan ve puan okuyan ana uretim betigi.
+================================================================================
+"""
+
+import sys
+import time
+from pathlib import Path
+import cv2
+
+project_root = Path(__file__).resolve().parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
+from turret_dart.config import CONFIG
+from turret_dart.protocol import STATE_TRACKING
+from turret_dart.dart_comm import FCSCommunicator
+from turret_dart.camera_thread import CameraThread
+from turret_dart.yolo.dart_detector import DartDetector
+from turret_dart.rl_tracker import RLTracker
+from turret_dart.rl_ballistics import RLBallistics
+from turret_dart.engagement import DartEngagement
+from turret_dart.dart_manager import DartManager
+from turret_dart.dart_hud import DartHUD
+from turret_dart.presenter import DartPresenter
+from turret_dart.keymap import process_key_event
+
+
+def main():
+    models_dir = Path(__file__).resolve().parent / "rl" / "models"
+
+    comm = FCSCommunicator(port=CONFIG.hardware.manual_port, baudrate=CONFIG.hardware.baudrate)
+    cam = CameraThread(src=CONFIG.camera.device_id, width=CONFIG.camera.width, height=CONFIG.camera.height)
+    detector = DartDetector()
+    tracker = RLTracker(
+        model_path=str(models_dir / "dart_tracker_policy.npz"),
+        params_path=str(models_dir / "dart_tracker_params.json"),
+    )
+    ballistics = RLBallistics(models_dir)
+    engagement = DartEngagement()
+
+    manager = DartManager(
+        comm=comm,
+        detector=detector,
+        tracker=tracker,
+        ballistics=ballistics,
+        engagement=engagement,
+    )
+    hud = DartHUD()
+    presenter = DartPresenter(hud)
+
+    WINDOW_NAME = "Turret Dart"
+    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+
+    hud.log_event("[SYS] TURRET DART ONLINE", hud.C_GREEN)
+    if cam.isOpened():
+        cam_tag = "LOGI C270" if "c270" in cam.cam_name.lower() else cam.cam_name
+        hud.log_event(f"[CAM] {cam_tag} ONLINE (1280x720@30FPS)", hud.C_GREEN)
+    else:
+        hud.log_event("[CAM] CAMERA OFFLINE / NOT FOUND", hud.C_RED)
+
+    if comm.is_port_open:
+        hud.log_event(f"[STM32] {comm.port} CONNECTED (115200 BAUD)", hud.C_GREEN)
+    else:
+        hud.log_event("[STM32] OFFLINE (WAITING AUTO-DETECT)", hud.C_AMBER)
+
+    time.sleep(0.04)
+    if comm.is_luna_online:
+        hud.log_event("[LIDAR] TF-LUNA ONLINE (100 Hz)", hud.C_GREEN)
+    else:
+        hud.log_event("[LIDAR] TF-LUNA STANDBY / WAITING", hud.C_AMBER)
+
+    hud.log_event("[RL] BULLSEYE TRACKER & BALLISTICS READY", hud.C_CYAN)
+
+    prev_stm_open = comm.is_port_open
+    prev_luna_online = comm.is_luna_online
+    prev_time = time.time()
+    fps = 30.0
+
+    try:
+        while True:
+            if comm.is_port_open != prev_stm_open:
+                prev_stm_open = comm.is_port_open
+                if prev_stm_open:
+                    hud.log_event(f"[STM32] {comm.port} CONNECTED (AUTO)", hud.C_GREEN)
+                else:
+                    hud.log_event("[STM32] CONNECTION LOST (OFFLINE)", hud.C_RED)
+
+            curr_luna = comm.is_luna_online
+            if curr_luna != prev_luna_online:
+                prev_luna_online = curr_luna
+                if curr_luna:
+                    hud.log_event("[LIDAR] TF-LUNA ONLINE", hud.C_GREEN)
+                else:
+                    hud.log_event("[LIDAR] TF-LUNA TIMEOUT / OFFLINE", hud.C_RED)
+
+            t_now = time.time()
+            dt = max(1e-4, t_now - prev_time)
+            fps = 0.9 * fps + 0.1 * (1.0 / dt)
+            prev_time = t_now
+
+            grabbed, frame = cam.read(wait_for_new=True)
+            if not grabbed or frame is None:
+                time.sleep(0.01)
+                continue
+
+            status = manager.step(
+                frame=frame,
+                dt=dt,
+                now=t_now,
+                on_event_cb=hud.log_event,
+                on_shot_cb=hud.record_shot,
+            )
+
+            rendered = presenter.render(
+                frame=frame,
+                status=status,
+                fps=fps,
+            )
+
+            cv2.imshow(WINDOW_NAME, rendered)
+            key = cv2.waitKey(1) & 0xFF
+
+            if process_key_event(key_code=key, manager=manager, hud=hud):
+                break
+
+    finally:
+        cam.stop()
+        if comm:
+            comm.send_command(0.0, 0.0, state=STATE_TRACKING)
+            comm.close()
+        cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    main()
