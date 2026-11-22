@@ -83,7 +83,7 @@ void Basket_Comm_RxCallback(UART_HandleTypeDef *huart)
                     {
                         estop_streak++;
                     }
-                    else
+                    if (estop_streak >= PROTO_ESTOP_CONFIRM_FRAMES)
                     {
                         accept_command(p, t, spd, st);
                     }

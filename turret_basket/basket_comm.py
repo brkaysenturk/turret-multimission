@@ -10,6 +10,7 @@ PC ile STM32F401RE arasindaki 100 Hz ikili (binary) iletisim katmani.
 ================================================================================
 """
 
+import math
 import struct
 import threading
 import time
@@ -36,6 +37,8 @@ from turret_basket.protocol import (
 
 
 _ZERO_CMD_EPS = 1e-9
+_INT16_STEP_LIMIT = 32000
+_RX_BUFFER_MAX = 4096
 
 
 class FCSCommunicator:
@@ -68,39 +71,49 @@ class FCSCommunicator:
         self.thread.start()
 
     def _find_port(self):
-        """Windows COM portlarinda ST-Link'i otomatik bulur."""
+        """Windows COM portlarinda ST-Link veya guvenli USB-Serial donanimini 4 katmanli tarar."""
         if not serial:
             return None
-        ports = list(serial.tools.list_ports.comports())
+        try:
+            ports = list(serial.tools.list_ports.comports())
+        except Exception:
+            return None
+        if not ports:
+            return None
+
+        # 1. Kullanici acikca port verdiyse ve mevcutsa onu sec
+        if self.port:
+            for p in ports:
+                if p.device.upper() == self.port.upper():
+                    return p.device
+
+        # 2. STMicroelectronics VID: 0483 veya ST-Link
         for p in ports:
-            # STMicroelectronics VID: 0483 veya STLink
             desc = (p.description or "").lower()
             hwid = (getattr(p, "hwid", "") or "").lower()
-            if getattr(p, "vid", None) == 0x0483 or "0483:" in hwid or "stlink" in desc or "stm" in desc:
+            if getattr(p, "vid", None) == 0x0483 or "0483:" in hwid or "stlink" in desc or "stm" in desc or "stmicroelectronics" in desc:
                 return p.device
-        if ports:
+
+        # 3. Sistemde tek COM portu varsa onu sec
+        if len(ports) == 1:
             return ports[0].device
+
+        # 4. Genel USB-Serial donusturuculer (rastgele COM1/Bluetooth secilmez)
+        for p in ports:
+            desc = (p.description or "").lower()
+            if any(x in desc for x in ["ch340", "cp210", "ftdi", "usb serial", "usb-to-serial"]):
+                return p.device
         return None
 
     def _connect(self):
         if not serial:
             return False
-        now = time.time()
+        now = time.monotonic()
         if now - self.last_reconnect_attempt < self.reconnect_interval:
             return False
         self.last_reconnect_attempt = now
 
-        # Kullanici acikca port verdiyse ve sistemde mevcutsa onu dene; degilse ST-Link'i otonom ara
-        target_port = None
-        try:
-            available = [p.device.upper() for p in serial.tools.list_ports.comports()]
-            if self.port and self.port.upper() in available:
-                target_port = self.port
-        except Exception:
-            pass
-
-        if not target_port:
-            target_port = self._find_port()
+        target_port = self._find_port()
         if not target_port:
             return False
 
@@ -118,7 +131,7 @@ class FCSCommunicator:
 
     def is_connected(self):
         with self._lock:
-            return bool(self.ser and self.ser.is_open and (time.time() - self.last_rx_time < self.stale_timeout))
+            return bool(self.ser and self.ser.is_open and (time.monotonic() - self.last_rx_time < self.stale_timeout))
 
     def send_command(
         self,
@@ -128,34 +141,48 @@ class FCSCommunicator:
         state: int = STATE_TRACKING,
     ):
         """STM32'ye 0.1 derece cozunurlukte goreli hareket, TB6612FNG PWM devri ve ates komutu yollar."""
-        # Artik biriktirici (0.1 derece alti adimlar kaybolmaz, sifir komutta sifirlanir)
-        if abs(float(delta_pan_deg)) < _ZERO_CMD_EPS:
+        pan_val = float(delta_pan_deg)
+        tilt_val = float(delta_tilt_deg)
+        spd_val = float(speed_pwm)
+        if not math.isfinite(pan_val):
+            pan_val = 0.0
+        if not math.isfinite(tilt_val):
+            tilt_val = 0.0
+        if not math.isfinite(spd_val):
+            spd_val = 0.0
+
+        # Sifir komutta artigi her kosulda temizle
+        if abs(pan_val) < _ZERO_CMD_EPS:
             self._accum_pan = 0.0
+        if abs(tilt_val) < _ZERO_CMD_EPS:
+            self._accum_tilt = 0.0
+
+        with self._lock:
+            if not self.ser or not self.ser.is_open:
+                return False
+
+        if abs(pan_val) < _ZERO_CMD_EPS:
             pan_ticks = 0
         else:
-            self._accum_pan += float(delta_pan_deg)
+            self._accum_pan += pan_val
             pan_ticks = int(round(self._accum_pan * ANGLE_SCALE))
             self._accum_pan -= (pan_ticks / ANGLE_SCALE)
+            pan_ticks = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, pan_ticks))
 
-        if abs(float(delta_tilt_deg)) < _ZERO_CMD_EPS:
-            self._accum_tilt = 0.0
+        if abs(tilt_val) < _ZERO_CMD_EPS:
             tilt_ticks = 0
         else:
-            self._accum_tilt += float(delta_tilt_deg)
+            self._accum_tilt += tilt_val
             tilt_ticks = int(round(self._accum_tilt * ANGLE_SCALE))
             self._accum_tilt -= (tilt_ticks / ANGLE_SCALE)
+            tilt_ticks = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, tilt_ticks))
 
-        if not self.ser or not self.ser.is_open:
-            return False
-
-        spd_byte = int(max(0, min(255, round(speed_pwm)))) & 0xFF
-
-        # 8 baytlik komut paketi
-        payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, pan_ticks, tilt_ticks, spd_byte, int(state) & 0xFF)
-        checksum = sum(payload) & 0xFF
-        packet = payload + bytes([checksum])
+        spd_byte = int(max(0, min(255, round(spd_val)))) & 0xFF
 
         try:
+            payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, pan_ticks, tilt_ticks, spd_byte, int(state) & 0xFF)
+            checksum = sum(payload) & 0xFF
+            packet = payload + bytes([checksum])
             with self._lock:
                 if self.ser and self.ser.is_open:
                     self.ser.write(packet)
@@ -178,42 +205,48 @@ class FCSCommunicator:
     def _rx_worker(self):
         """Arka planda telemetri paketlerini (10 bayt) ayrıştıran thread."""
         while self.running:
-            if not self.ser or not self.ser.is_open:
+            with self._lock:
+                port_open = bool(self.ser and self.ser.is_open)
+            if not port_open:
                 self._connect()
                 time.sleep(0.1)
                 continue
 
             try:
-                raw = self.ser.read(64)
+                with self._lock:
+                    if not self.ser or not self.ser.is_open:
+                        raw = b""
+                    else:
+                        waiting = self.ser.in_waiting
+                        raw = self.ser.read(waiting) if waiting > 0 else b""
                 if not raw:
                     time.sleep(0.005)
                     continue
 
-                self._rx_buffer.extend(raw)
-                while len(self._rx_buffer) >= TLM_FRAME_LEN:
-                    # Baslik ara
-                    if self._rx_buffer[0] != STM_TO_PC_HEADER:
-                        self._rx_buffer.pop(0)
-                        continue
+                with self._lock:
+                    self._rx_buffer.extend(raw)
+                    if len(self._rx_buffer) > _RX_BUFFER_MAX:
+                        del self._rx_buffer[:-TLM_FRAME_LEN]
+                    while len(self._rx_buffer) >= TLM_FRAME_LEN:
+                        if self._rx_buffer[0] != STM_TO_PC_HEADER:
+                            self._rx_buffer.pop(0)
+                            continue
 
-                    frame = self._rx_buffer[:TLM_FRAME_LEN]
-                    payload = frame[:-1]
-                    expected_cs = sum(payload) & 0xFF
-                    actual_cs = frame[-1]
+                        frame = self._rx_buffer[:TLM_FRAME_LEN]
+                        payload = frame[:-1]
+                        expected_cs = sum(payload) & 0xFF
+                        actual_cs = frame[-1]
 
-                    if expected_cs == actual_cs:
-                        # Gecerli paket
-                        dist_raw, str_raw, p_raw, t_raw = struct.unpack_from(TLM_FORMAT, payload, 1)
-                        with self._lock:
+                        if expected_cs == actual_cs:
+                            dist_raw, str_raw, p_raw, t_raw = struct.unpack_from(TLM_FORMAT, payload, 1)
                             self.distance = dist_raw
                             self.strength = str_raw
-                            # 0..180 servo acisindan 90 derece merkez ofsetini cikar
                             self.pan_angle = (p_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
                             self.tilt_angle = (t_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
-                            self.last_rx_time = time.time()
-                        del self._rx_buffer[:TLM_FRAME_LEN]
-                    else:
-                        self._rx_buffer.pop(0)
+                            self.last_rx_time = time.monotonic()
+                            del self._rx_buffer[:TLM_FRAME_LEN]
+                        else:
+                            self._rx_buffer.pop(0)
 
             except Exception:
                 with self._lock:

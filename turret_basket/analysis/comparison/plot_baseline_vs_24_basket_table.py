@@ -16,7 +16,6 @@ FIG_DIR = PROJECT_ROOT / "turret_basket" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 OUT_IMG_FIG = FIG_DIR / "python_fig7_baseline_vs_24_table.png"
-OUT_IMG_LEGACY = PROJECT_ROOT / "turret_basket" / "analysis" / "baseline_vs_24_basket_table_comparison.png"
 
 metrics_data = [
     {
@@ -138,6 +137,5 @@ for idx, item in enumerate(metrics_data):
 
 plt.tight_layout(rect=[0, 0.03, 1, 0.96])
 plt.savefig(OUT_IMG_FIG, dpi=300)
-plt.savefig(OUT_IMG_LEGACY, dpi=300)
 plt.close()
-print(f"[TABLO OK] Kaydedildi: {OUT_IMG_FIG} ve {OUT_IMG_LEGACY}")
+print(f"[TABLO OK] Kaydedildi: {OUT_IMG_FIG}")

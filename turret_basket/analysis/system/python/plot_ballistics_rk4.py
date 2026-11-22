@@ -37,20 +37,21 @@ if str(PROJECT_ROOT) not in sys.path:
 FIG_DIR = PROJECT_ROOT / "turret_basket" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
+from turret_basket.config import CONFIG
 from turret_basket.rl_ballistics import RLBallistics
 
-# Fiziksel Geometri Sabitleri (Webots CAD v10 ve CONFIG ile birebir uyumlu)
+# Fiziksel Geometri Sabitleri (CAD v10 ve CONFIG SSOT - 1.2g sunger dart karesel surukleme)
 TABLE_REL_Y = -0.3287   # Masa yuzeyi (0.710m - 1.0387m CAD v10 namlu seviyesi)
 RIM_REL_Y = -0.2222     # Kupa agiz cemberi (0.8165m - 1.0387m)
 BOTTOM_REL_Y = -0.3137  # Kupa ic taban seviyesi (0.725m - 1.0387m)
 CUP_OUTER_R = 0.045     # 9.0 cm dis govde yaricapi
 CUP_INNER_R = 0.038     # 7.6 cm ic agiz yaricapi
-K_DRAG = 0.05           # Webots b=0.05 kati cisim dart lineer sonumleme katsayisi
-GRAVITY = 9.80665       # Yercekimi ivmesi (m/s^2)
+K_DRAG = CONFIG.ballistics.drag_k  # Karesel hava direnci k = (0.5*rho*Cd*A)/m = 0.0404 1/m
+GRAVITY = CONFIG.ballistics.gravity  # Yercekimi ivmesi (m/s^2)
 
 
 def simulate_full_trajectory(dist_m: float, v0: float, theta_launch_deg: float, dt: float = 0.0005):
-    """Dartin namludan cikip hedefe ve masaya ulasmasina kadar tam RK4 yorungesini kaydeder."""
+    """1.2g sunger dartin karesel hava direnci altinda hedefe kadar tam RK4 yorungesini kaydeder."""
     theta_rad = math.radians(theta_launch_deg)
     vx = v0 * math.cos(theta_rad)
     vy = v0 * math.sin(theta_rad)
@@ -62,8 +63,9 @@ def simulate_full_trajectory(dist_m: float, v0: float, theta_launch_deg: float, 
     while t < 2.0:
         step_dt = dt
         def deriv(s_vx, s_vy):
-            ax = -K_DRAG * s_vx
-            ay = -GRAVITY - K_DRAG * s_vy
+            spd = math.hypot(s_vx, s_vy)
+            ax = -K_DRAG * spd * s_vx
+            ay = -GRAVITY - K_DRAG * spd * s_vy
             return s_vx, s_vy, ax, ay
 
         vx1, vy1, ax1, ay1 = deriv(vx, vy)

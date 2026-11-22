@@ -121,10 +121,10 @@ python turret_basket/rl/optimize_cup_tracker_webots.py
 12 denemelik optimizasyon seyrini, maliyet düşüşünü ve kilit kararlılığını gösteren 4 panelli grafik figürünü üretmek için:
 
 ```bash
-python turret_basket/analysis/plot_optuna_results.py
+python turret_basket/analysis/comparison/plot_optuna_trials.py
 ```
 
-Üretilen görsel: `turret_basket/analysis/cup_tracker_trial_comparison.png`.
+Üretilen görsel: `turret_basket/analysis/figures/python/python_fig6_optuna_24trials_convergence.png`.
 
 ---
 

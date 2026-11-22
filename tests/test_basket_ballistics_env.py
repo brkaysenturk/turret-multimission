@@ -34,14 +34,33 @@ def test_basket_rl_ballistics_inference():
     assert abs(super_elev - (params.tilt_offset_deg + ballistics.default_parallax_margin_deg)) < 1e-4
     assert ballistics.compute_super_elevation(28.0) == 28.0
 
-    # 3. Gercek donanim modeliyle 1.45m mesafede RK4 yorungesinin on dudaga carpmadan kupaya girmesi
+    # 3. Gercek donanim modeliyle 1.45m mesafede karesel RK4 yorungesinin on dudaga carpmadan kupaya girmesi
+    assert ballistics.policy_type == "residual_ppo"
     params_145 = ballistics.compute_launch_parameters(dist_m=1.45, delta_z_m=-0.2322)
-    final_y, _, _, _, _, hit_table, hit_lip = solve_rk4_trajectory(
+    final_y, _, _, vy, _, hit_table, hit_lip = solve_rk4_trajectory(
         1.45, params_145.speed_mps, math.radians(params_145.tilt_offset_deg), rim_rel_y=-0.2322, bottom_rel_y=-0.3237
     )
     assert not hit_table
     assert not hit_lip
+    assert vy < -0.30
     assert -0.3237 <= final_y <= -0.2222
+
+    # 4. 50 rastgele test atisinda (domain randomization acik) >= %85 basket basari orani
+    eval_env = BallisticBasketEnv(domain_randomization=True)
+    baskets = 0
+    for ep in range(50):
+        obs, _ = eval_env.reset(seed=200 + ep)
+        act = ballistics.predict_fn(obs)
+        _, _, _, _, info = eval_env.step(act)
+        if info["basket"]:
+            baskets += 1
+    assert baskets >= 43, f"Residual PPO basket rate too low: {baskets}/50"
+
+    # 5. Deterministik (gurultusuz) ortamda %100 basket dogrulamasi
+    det_env = BallisticBasketEnv(domain_randomization=False)
+    obs_det, _ = det_env.reset(seed=0)
+    _, _, _, _, det_info = det_env.step(ballistics.predict_fn(obs_det))
+    assert det_info["basket"] is True
 
 
 def test_basket_ballistics_rk4_trajectory():

@@ -32,8 +32,8 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 /*
- * Fiziksel ates yolu guvenlik ve etik tedbir nedeniyle varsayilan olarak KAPALI (0).
- * Gercek dart atis testinde 1 yapilabilir.
+ * Fiziksel ates yolu gercek donanim denemeleri icin ACIK (1).
+ * Masaustu / kuru testlerde devre disi birakmak icin 0 yapin.
  */
 #ifndef ENABLE_PHYSICAL_FIRE
 #define ENABLE_PHYSICAL_FIRE 1
@@ -162,12 +162,14 @@ int main(void)
       servos_park = true;
     }
 
-    /* 3. PC'den yeni komut alimi ve motor kontrolu */
+    /* 3. PC'den yeni komut alimi ve motor kontrolu
+     * B1 mandali aktifse gelen paket bosaltilir; mandal cozulunce bayat komut calismaz. */
     float d_pan = 0.0f;
     float d_tilt = 0.0f;
     uint8_t speed_pwm = 0;
     uint8_t state = 0;
-    if (!b1_estop_latched && Basket_Comm_GetCommand(&d_pan, &d_tilt, &speed_pwm, &state))
+    bool has_new_cmd = Basket_Comm_GetCommand(&d_pan, &d_tilt, &speed_pwm, &state);
+    if (!b1_estop_latched && has_new_cmd)
     {
       last_pc_cmd_time = HAL_GetTick();
 
@@ -427,10 +429,12 @@ static void MX_GPIO_Init(void)
   */
 void Error_Handler(void)
 {
-  /* Acil guvenlik: Volan ve solenoid pinlerini aninda sifirla */
-  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0 | GPIO_PIN_1, GPIO_PIN_RESET);
-
+  /* Acil guvenlik: TIM1 PWM cikisini (PB0 AF pin) ve solenoidi (PB1) aninda kes */
   __disable_irq();
+  TIM1->CCR2 = 0u;
+  TIM1->BDTR &= ~TIM_BDTR_MOE;
+  HAL_GPIO_WritePin(SOLENOID_GPIO_PORT, SOLENOID_PIN, GPIO_PIN_RESET);
+
   while (1)
   {
   }

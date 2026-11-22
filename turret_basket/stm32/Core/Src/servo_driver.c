@@ -1,13 +1,14 @@
 /*
  * ==============================================================================
- * MODUL: BASKET PAN/TILT SERVO SURUCUSU (MG996R, TIM3 + TIM1)
+ * MODUL: BASKET PAN/TILT SERVO SURUCUSU (MG996R, TIM3)
  * ==============================================================================
- * PB4/PB5 (TIM3_CH1/CH2) uzerinden 50 Hz PWM uretir; PA8 (TIM1_CH1) pan
- * darbesinin D7 aynasidir (Servo_SetPan her zaman iki kanali ayni darbeyle surer).
+ * PB4/PB5 (TIM3_CH1/CH2) uzerinden 50 Hz PWM uretir.
+ * TIM1 yalnizca flywheel_solenoid.c tarafindan 20 kHz volan PWM'i icin kullanilir;
+ * 50 Hz servo ile donanimsal zamanlayici cakismasi olmamasi icin PA8/TIM1 kaldirildi.
  * 0..180 derece, 570..2470 us darbe araligina eslenir.
  *
  * GUVENLIK:
- * - Pan 15..165 derece, tilt 65..115 derece araligina kilitlidir.
+ * - Pan 15..165 derece, tilt 65..135 derece araligina kilitlidir.
  * - Her pakette adim siniri (MAX_STEP_DEG) ve zaman tabanli 45 derece/s
  *   hiz siniri birlikte uygulanir; PC FPS'i artarsa taret kontrolsuz hizlanmaz.
  * - E-stop ve link kaybinda Servo_HomeStep() ile basamaksiz merkeze donulur.
@@ -16,7 +17,6 @@
 #include "servo_driver.h"
 
 static TIM_HandleTypeDef htim3;
-static TIM_HandleTypeDef htim1;
 
 static float current_pan = 90.0f;
 static float current_tilt = 90.0f;
@@ -64,31 +64,6 @@ void Servo_Init(void)
     HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
     HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
 
-    /* 2. TIM1: PA8 (D7) - PAN darbesinin aynasi */
-    __HAL_RCC_TIM1_CLK_ENABLE();
-    __HAL_RCC_GPIOA_CLK_ENABLE();
-    gpio.Pin = GPIO_PIN_8;
-    gpio.Mode = GPIO_MODE_AF_PP;
-    gpio.Pull = GPIO_NOPULL;
-    gpio.Speed = GPIO_SPEED_FREQ_LOW;
-    gpio.Alternate = GPIO_AF1_TIM1;
-    HAL_GPIO_Init(GPIOA, &gpio);
-
-    htim1.Instance = TIM1;
-    htim1.Init.Prescaler = 83;
-    htim1.Init.CounterMode = TIM_COUNTERMODE_UP;
-    htim1.Init.Period = 19999;
-    htim1.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
-    htim1.Init.RepetitionCounter = 0;
-    HAL_TIM_PWM_Init(&htim1);
-
-    TIM_BreakDeadTimeConfigTypeDef bdt = {0};
-    bdt.AutomaticOutput = TIM_AUTOMATICOUTPUT_ENABLE;
-    HAL_TIMEx_ConfigBreakDeadTime(&htim1, &bdt);
-
-    HAL_TIM_PWM_ConfigChannel(&htim1, &oc, TIM_CHANNEL_1);
-    HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
-
     Servo_SetPan(90.0f);
     Servo_SetTilt(90.0f);
 }
@@ -101,7 +76,6 @@ void Servo_SetPan(float angle_deg)
 
     uint32_t pulse = AngleToPulse(current_pan);
     __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, (uint16_t)pulse); /* D5 */
-    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, (uint16_t)pulse); /* D7 */
 }
 
 void Servo_SetTilt(float angle_deg)

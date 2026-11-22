@@ -94,16 +94,23 @@ class BallisticsConfig:
     default_speed_mps: float = 4.4       # Nominal cikis hizi
     min_speed_mps: float = 3.0           # FF-180 dusuk PWM devri (yumusak asirtma: 3.0 m/s)
     max_speed_mps: float = 12.0          # FF-180 tam devir (guclu firlatma: 12.0 m/s)
-    projectile_mass_kg: float = 0.012     # 12 gram sunger dart
+    projectile_mass_kg: float = 0.0012   # 1.2 gram sunger dart (turret_fcs SSOT uyumlu)
     drag_coefficient: float = 0.60       # Silindirik govde surukleme katsayisi
     cross_area_m2: float = 0.000132      # 13 mm cap kesit alani
     air_density: float = 1.225           # kg/m^3
     gravity: float = 9.80665
+    camera_to_muzzle_z_m: float = 0.0570 # CAD v10: Namlu ekseni kameranin 57 mm yukarisindadir
     firing_pulse_s: float = 0.080        # 80 ms solenoid itme darbesi
     spinup_time_s: float = 0.50          # 500 ms devirlenme ve super-elevasyona cikis
     settle_time_s: float = 0.25          # 250 ms mekanik oturma ve stabilizasyon
     recovery_time_s: float = 0.50        # 500 ms geri toplama ve optik kilide inis
     parallax_pitch_margin_deg: float = 0.00  # Model 2 dogrudan mutlak atis acisini cozer (paralaks eklenmez)
+
+    @property
+    def drag_k(self) -> float:
+        """Karesel aerodinamik surukleme katsayisi k = (0.5 * rho * Cd * A) / m (1/m)."""
+        m = max(1e-6, self.projectile_mass_kg)
+        return float((0.5 * self.air_density * self.drag_coefficient * self.cross_area_m2) / m)
 
 
 @dataclass(frozen=True)

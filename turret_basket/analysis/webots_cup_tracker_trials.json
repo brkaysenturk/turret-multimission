@@ -1,1451 +1,844 @@
 {
-  "best_trial": 14,
-  "best_value": 2.9885056538730463,
-  "baseline_value": 3.595333860658138,
-  "improvement_pct": 16.87821577365307,
+  "best_trial": 7,
+  "best_value": 4.3063077030287555,
+  "baseline_value": 6.33311669091075,
   "best_params": {
-    "deadband_pan_deg": 0.16156898385336094,
-    "deadband_tilt_deg": 0.15157152185189127,
-    "taper_pan_deg": 0.11559053912944633,
-    "taper_tilt_deg": 0.1417353887666464,
-    "in_flight_damping": 0.21072977675119114,
-    "reversal_damping": 0.40853770159189334,
-    "aim_mouth_ratio": 0.4971017742336735
+    "deadband_pan_deg": 0.16555899555032788,
+    "deadband_tilt_deg": 0.23359358935485453,
+    "taper_pan_deg": 0.44777900574537455,
+    "taper_tilt_deg": 0.5125682954754186,
+    "in_flight_damping": 0.34748865335606494,
+    "reversal_damping": 0.4114647149961218,
+    "cmd_accel_pan_deg_s2": 259.9238242882135,
+    "cmd_accel_tilt_deg_s2": 145.123767625735,
+    "aim_mouth_ratio": 0.4900581282031753
   },
   "trials": [
     {
       "trial": 0,
-      "cost": 3.595333860658138,
-      "avg_rms": 0.5796666666666667,
-      "avg_lock": 96.01666666666667,
-      "avg_flip": 1.6333333333333335,
+      "cost": 6.33311669091075,
+      "avg_rms": 0.5640000000000001,
+      "avg_over": 0.0,
+      "avg_lock": 97.39999999999999,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.1948,
-        "deadband_tilt_deg": 0.1522,
-        "taper_pan_deg": 0.1844,
-        "taper_tilt_deg": 0.1222,
-        "in_flight_damping": 0.3907,
-        "reversal_damping": 0.3351,
-        "aim_mouth_ratio": 0.3518
+        "deadband_pan_deg": 0.0941,
+        "deadband_tilt_deg": 0.1073,
+        "taper_pan_deg": 2.1759,
+        "taper_tilt_deg": 0.4973,
+        "in_flight_damping": 1.2708,
+        "reversal_damping": 0.6214,
+        "cmd_accel_pan_deg_s2": 182.23,
+        "cmd_accel_tilt_deg_s2": 120.47,
+        "aim_mouth_ratio": 0.4971
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.58,
-          "tail_rms": 0.704,
-          "flip_rate": 6.19,
+          "settling_time": 1.152,
+          "tail_rms": 0.645,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.587
+          "cost": 4.274
         },
         "140cm": {
-          "settling_time": 0.532,
-          "tail_rms": 0.353,
+          "settling_time": 0.896,
+          "tail_rms": 0.524,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.414
+          "cost": 3.46
         },
         "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.507,
+          "settling_time": 1.184,
+          "tail_rms": 0.608,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.647
+          "cost": 4.065
         },
         "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.457,
-          "flip_rate": 0.57,
+          "settling_time": 1.088,
+          "tail_rms": 0.491,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.518
+          "cost": 3.325
         },
         "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.904,
-          "flip_rate": 2.33,
-          "tail_lock_pct": 76.1,
-          "cost": 3.353
+          "settling_time": 1.76,
+          "tail_rms": 0.622,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 84.4,
+          "cost": 4.971
         },
         "300cm": {
-          "settling_time": 0.308,
-          "tail_rms": 0.553,
-          "flip_rate": 0.71,
+          "settling_time": 1.216,
+          "tail_rms": 0.494,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.72
+          "cost": 3.391
         }
       }
     },
     {
       "trial": 1,
-      "cost": 4.07434546767331,
-      "avg_rms": 0.8203333333333332,
-      "avg_lock": 97.64999999999999,
-      "avg_flip": 0.8116666666666665,
+      "cost": 9.599181495078422,
+      "avg_rms": 0.6561666666666667,
+      "avg_over": 0.0,
+      "avg_lock": 85.08333333333333,
+      "avg_flip": 2.7783333333333338,
       "params": {
-        "deadband_pan_deg": 0.21236203565420878,
-        "deadband_tilt_deg": 0.3081714335383799,
-        "taper_pan_deg": 0.2829984854528512,
-        "taper_tilt_deg": 0.19973169683940734,
-        "in_flight_damping": 0.2702083881990964,
-        "reversal_damping": 0.26239780813448105,
-        "aim_mouth_ratio": 0.21742508365045984
+        "deadband_pan_deg": 0.11865342495794612,
+        "deadband_tilt_deg": 0.23965000434608238,
+        "taper_pan_deg": 2.2495830370719343,
+        "taper_tilt_deg": 1.2575181957645176,
+        "in_flight_damping": 0.46381957246455835,
+        "reversal_damping": 0.30139643821853174,
+        "cmd_accel_pan_deg_s2": 140.9101003805518,
+        "cmd_accel_tilt_deg_s2": 287.88227498598445,
+        "aim_mouth_ratio": 0.4103902541101231
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.857,
-          "flip_rate": 0.5,
-          "tail_lock_pct": 100.0,
-          "cost": 2.739
-        },
-        "140cm": {
-          "settling_time": 0.556,
-          "tail_rms": 0.658,
-          "flip_rate": 0.57,
-          "tail_lock_pct": 100.0,
-          "cost": 2.223
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.944,
-          "flip_rate": 1.5,
-          "tail_lock_pct": 93.7,
-          "cost": 2.991
-        },
-        "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.747,
+          "settling_time": 1.056,
+          "tail_rms": 0.726,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.219
+          "cost": 4.723
+        },
+        "140cm": {
+          "settling_time": 0.832,
+          "tail_rms": 0.603,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.907
+        },
+        "180cm": {
+          "settling_time": 1.056,
+          "tail_rms": 0.682,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 4.461
+        },
+        "220cm": {
+          "settling_time": 0.992,
+          "tail_rms": 0.59,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.885
         },
         "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.887,
-          "flip_rate": 1.54,
-          "tail_lock_pct": 92.2,
-          "cost": 2.797
+          "settling_time": 1.664,
+          "tail_rms": 0.759,
+          "overshoot_deg": 0.0,
+          "flip_rate": 16.67,
+          "tail_lock_pct": 13.6,
+          "cost": 9.924
         },
         "300cm": {
-          "settling_time": 0.456,
-          "tail_rms": 0.829,
-          "flip_rate": 0.76,
-          "tail_lock_pct": 100.0,
-          "cost": 2.559
+          "settling_time": 1.632,
+          "tail_rms": 0.577,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 96.9,
+          "cost": 4.16
         }
       }
     },
     {
       "trial": 2,
-      "cost": 4.212905737521069,
-      "avg_rms": 0.8588333333333334,
-      "avg_lock": 97.96666666666665,
-      "avg_flip": 0.4666666666666666,
+      "cost": 9.946427113966719,
+      "avg_rms": 0.7341666666666667,
+      "avg_over": 0.0,
+      "avg_lock": 83.33333333333333,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.3598528437324806,
-        "deadband_tilt_deg": 0.2242676028183701,
-        "taper_pan_deg": 0.27701814444901135,
-        "taper_tilt_deg": 0.08411689885916049,
-        "in_flight_damping": 0.6364594334728975,
-        "reversal_damping": 0.5329770563201687,
-        "aim_mouth_ratio": 0.26370173320348284
+        "deadband_pan_deg": 0.18869524133716956,
+        "deadband_tilt_deg": 0.044322743802118515,
+        "taper_pan_deg": 2.915747586053584,
+        "taper_tilt_deg": 1.6900188854807803,
+        "in_flight_damping": 0.5229560662121899,
+        "reversal_damping": 0.3181862286846154,
+        "cmd_accel_pan_deg_s2": 186.0256235472362,
+        "cmd_accel_tilt_deg_s2": 153.01813831028906,
+        "aim_mouth_ratio": 0.3836647510712833
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.584,
-          "tail_rms": 0.901,
+          "settling_time": 1.248,
+          "tail_rms": 0.813,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.838
+          "cost": 5.318
         },
         "140cm": {
-          "settling_time": 0.532,
-          "tail_rms": 1.033,
-          "flip_rate": 2.15,
-          "tail_lock_pct": 87.8,
-          "cost": 3.566
+          "settling_time": 0.864,
+          "tail_rms": 0.69,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 4.441
         },
         "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.836,
+          "settling_time": 1.408,
+          "tail_rms": 0.795,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.47
+          "cost": 5.261
         },
         "220cm": {
-          "settling_time": 0.364,
-          "tail_rms": 0.761,
-          "flip_rate": 0.65,
+          "settling_time": 1.152,
+          "tail_rms": 0.665,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.292
+          "cost": 4.394
         },
         "260cm": {
-          "settling_time": 0.28,
-          "tail_rms": 0.791,
+          "settling_time": 2.592,
+          "tail_rms": 0.779,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 2.258
+          "tail_lock_pct": 0.0,
+          "cost": 9.579
         },
         "300cm": {
-          "settling_time": 0.32,
-          "tail_rms": 0.831,
+          "settling_time": 1.6,
+          "tail_rms": 0.663,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.398
+          "cost": 4.535
         }
       }
     },
     {
       "trial": 3,
-      "cost": 3.515777753694178,
-      "avg_rms": 0.5623333333333332,
-      "avg_lock": 95.35000000000001,
-      "avg_flip": 2.5900000000000003,
+      "cost": 5.563306295820085,
+      "avg_rms": 0.5201666666666667,
+      "avg_over": 0.0,
+      "avg_lock": 100.0,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.1545474901621302,
-        "deadband_tilt_deg": 0.12401708236482412,
-        "taper_pan_deg": 0.1760605607398844,
-        "taper_tilt_deg": 0.18495128632644758,
-        "in_flight_damping": 0.3943752583889521,
-        "reversal_damping": 0.31649165607921675,
-        "aim_mouth_ratio": 0.38355586841671385
+        "deadband_pan_deg": 0.1307084539148443,
+        "deadband_tilt_deg": 0.1011581194415888,
+        "taper_pan_deg": 1.9131881052226625,
+        "taper_tilt_deg": 0.40806364220627744,
+        "in_flight_damping": 0.6067518809619791,
+        "reversal_damping": 0.4381351981408996,
+        "cmd_accel_pan_deg_s2": 284.185194318133,
+        "cmd_accel_tilt_deg_s2": 268.4422307343233,
+        "aim_mouth_ratio": 0.2698858237554259
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.58,
-          "tail_rms": 0.705,
-          "flip_rate": 9.71,
+          "settling_time": 1.024,
+          "tail_rms": 0.599,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.73
+          "cost": 3.95
         },
         "140cm": {
-          "settling_time": 0.532,
-          "tail_rms": 0.33,
+          "settling_time": 0.8,
+          "tail_rms": 0.457,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.356
+          "cost": 3.025
         },
         "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.438,
+          "settling_time": 0.992,
+          "tail_rms": 0.583,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.475
+          "cost": 3.846
         },
         "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.395,
+          "settling_time": 0.736,
+          "tail_rms": 0.439,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.34
+          "cost": 2.889
         },
         "260cm": {
-          "settling_time": 0.288,
-          "tail_rms": 0.875,
-          "flip_rate": 2.39,
-          "tail_lock_pct": 82.8,
-          "cost": 3.088
+          "settling_time": 1.472,
+          "tail_rms": 0.585,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 4.024
         },
         "300cm": {
-          "settling_time": 0.296,
-          "tail_rms": 0.631,
-          "flip_rate": 3.44,
-          "tail_lock_pct": 89.3,
-          "cost": 2.333
+          "settling_time": 0.832,
+          "tail_rms": 0.458,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.038
         }
       }
     },
     {
       "trial": 4,
-      "cost": 3.199933722139992,
-      "avg_rms": 0.5126666666666667,
-      "avg_lock": 97.96666666666665,
-      "avg_flip": 2.235,
+      "cost": 5.720008107597695,
+      "avg_rms": 0.4581666666666668,
+      "avg_over": 0.0,
+      "avg_lock": 95.83333333333333,
+      "avg_flip": 2.856666666666667,
       "params": {
-        "deadband_pan_deg": 0.14184815819561256,
-        "deadband_tilt_deg": 0.15011471564845236,
-        "taper_pan_deg": 0.1915904608234229,
-        "taper_tilt_deg": 0.1712139968434072,
-        "in_flight_damping": 0.5533291826268562,
-        "reversal_damping": 0.2798695128633439,
-        "aim_mouth_ratio": 0.3542703315240835
+        "deadband_pan_deg": 0.14798923206685843,
+        "deadband_tilt_deg": 0.1644070594610289,
+        "taper_pan_deg": 0.33006115561599364,
+        "taper_tilt_deg": 1.273957976017661,
+        "in_flight_damping": 0.4790503298716561,
+        "reversal_damping": 0.24228353544043169,
+        "cmd_accel_pan_deg_s2": 461.59879341119995,
+        "cmd_accel_tilt_deg_s2": 311.75168793789425,
+        "aim_mouth_ratio": 0.48293907184076146
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.716,
-          "flip_rate": 8.0,
+          "settling_time": 0.96,
+          "tail_rms": 0.563,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.687
+          "cost": 3.715
         },
         "140cm": {
-          "settling_time": 0.54,
-          "tail_rms": 0.344,
-          "flip_rate": 0.5,
+          "settling_time": 0.8,
+          "tail_rms": 0.395,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.419
+          "cost": 2.652
         },
         "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.447,
+          "settling_time": 0.832,
+          "tail_rms": 0.525,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.498
+          "cost": 3.441
         },
         "220cm": {
-          "settling_time": 0.364,
-          "tail_rms": 0.408,
+          "settling_time": 0.832,
+          "tail_rms": 0.386,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.384
+          "cost": 2.605
         },
         "260cm": {
-          "settling_time": 0.28,
-          "tail_rms": 0.607,
-          "flip_rate": 1.83,
-          "tail_lock_pct": 87.8,
-          "cost": 2.236
+          "settling_time": 0.928,
+          "tail_rms": 0.542,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.576
         },
         "300cm": {
-          "settling_time": 0.304,
-          "tail_rms": 0.554,
-          "flip_rate": 3.08,
-          "tail_lock_pct": 100.0,
-          "cost": 1.811
+          "settling_time": 1.856,
+          "tail_rms": 0.338,
+          "overshoot_deg": 0.0,
+          "flip_rate": 17.14,
+          "tail_lock_pct": 75.0,
+          "cost": 5.048
         }
       }
     },
     {
       "trial": 5,
-      "cost": 3.4348917860522197,
-      "avg_rms": 0.6198333333333333,
-      "avg_lock": 97.18333333333334,
-      "avg_flip": 1.0733333333333333,
+      "cost": 5.750868579423404,
+      "avg_rms": 0.5376666666666666,
+      "avg_over": 0.0,
+      "avg_lock": 100.0,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.2777243706586128,
-        "deadband_tilt_deg": 0.09114809905279946,
-        "taper_pan_deg": 0.25188621297535957,
-        "taper_tilt_deg": 0.11410482473745831,
-        "in_flight_damping": 0.2292732168433758,
-        "reversal_damping": 0.5795542149013333,
-        "aim_mouth_ratio": 0.4896896099223678
+        "deadband_pan_deg": 0.10396889152640784,
+        "deadband_tilt_deg": 0.06051114394134061,
+        "taper_pan_deg": 2.1158524742340394,
+        "taper_tilt_deg": 0.9642821134182624,
+        "in_flight_damping": 0.42814014658701777,
+        "reversal_damping": 0.5218649915723256,
+        "cmd_accel_pan_deg_s2": 132.37986760147862,
+        "cmd_accel_tilt_deg_s2": 298.2368964989077,
+        "aim_mouth_ratio": 0.29057299356000593
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.729,
-          "flip_rate": 1.0,
+          "settling_time": 1.024,
+          "tail_rms": 0.624,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.438
+          "cost": 4.102
         },
         "140cm": {
-          "settling_time": 0.524,
-          "tail_rms": 0.401,
+          "settling_time": 0.8,
+          "tail_rms": 0.471,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.526
+          "cost": 3.109
         },
         "180cm": {
-          "settling_time": 0.376,
-          "tail_rms": 0.616,
+          "settling_time": 0.992,
+          "tail_rms": 0.592,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.915
+          "cost": 3.901
         },
         "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.55,
-          "flip_rate": 0.4,
-          "tail_lock_pct": 100.0,
-          "cost": 1.743
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.583,
+          "settling_time": 0.768,
+          "tail_rms": 0.468,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.74
+          "cost": 3.078
+        },
+        "260cm": {
+          "settling_time": 1.568,
+          "tail_rms": 0.595,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 4.12
         },
         "300cm": {
-          "settling_time": 0.32,
-          "tail_rms": 0.84,
-          "flip_rate": 5.04,
-          "tail_lock_pct": 83.1,
-          "cost": 3.128
+          "settling_time": 0.8,
+          "tail_rms": 0.476,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.138
         }
       }
     },
     {
       "trial": 6,
-      "cost": 3.6354880795762776,
-      "avg_rms": 0.7125,
-      "avg_lock": 97.96666666666665,
-      "avg_flip": 0.7066666666666667,
+      "cost": 5.859113382955924,
+      "avg_rms": 0.5536666666666666,
+      "avg_over": 0.0,
+      "avg_lock": 100.0,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.3425192044349384,
-        "deadband_tilt_deg": 0.15310730460160896,
-        "taper_pan_deg": 0.12441802850159597,
-        "taper_tilt_deg": 0.21684660530243138,
-        "in_flight_damping": 0.3980686221828206,
-        "reversal_damping": 0.24881529393791155,
-        "aim_mouth_ratio": 0.34855307303338107
+        "deadband_pan_deg": 0.17912967971433622,
+        "deadband_tilt_deg": 0.1054593259787763,
+        "taper_pan_deg": 1.6561904592978702,
+        "taper_tilt_deg": 1.1614140167850673,
+        "in_flight_damping": 0.4940971783018034,
+        "reversal_damping": 0.8302300080469629,
+        "cmd_accel_pan_deg_s2": 399.04781641000125,
+        "cmd_accel_tilt_deg_s2": 305.4797459754054,
+        "aim_mouth_ratio": 0.5131895726496771
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.584,
-          "tail_rms": 0.786,
+          "settling_time": 0.992,
+          "tail_rms": 0.63,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.549
+          "cost": 4.129
         },
         "140cm": {
-          "settling_time": 0.588,
-          "tail_rms": 0.509,
+          "settling_time": 0.8,
+          "tail_rms": 0.488,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.861
+          "cost": 3.207
         },
         "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.734,
+          "settling_time": 0.928,
+          "tail_rms": 0.614,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.215
+          "cost": 4.006
         },
         "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.629,
-          "flip_rate": 0.5,
+          "settling_time": 0.768,
+          "tail_rms": 0.481,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.944
+          "cost": 3.153
         },
         "260cm": {
-          "settling_time": 0.288,
-          "tail_rms": 0.737,
-          "flip_rate": 1.51,
+          "settling_time": 1.344,
+          "tail_rms": 0.602,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.19
+          "cost": 4.084
         },
         "300cm": {
-          "settling_time": 0.304,
-          "tail_rms": 0.88,
-          "flip_rate": 2.23,
-          "tail_lock_pct": 87.8,
-          "cost": 2.959
+          "settling_time": 1.024,
+          "tail_rms": 0.507,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.398
         }
       }
     },
     {
       "trial": 7,
-      "cost": 3.6611090374667126,
-      "avg_rms": 0.6433333333333334,
+      "cost": 4.3063077030287555,
+      "avg_rms": 0.3693333333333333,
+      "avg_over": 0.026166666666666668,
       "avg_lock": 100.0,
-      "avg_flip": 2.7900000000000005,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.11031655633456552,
-        "deadband_tilt_deg": 0.29823689649890767,
-        "taper_pan_deg": 0.1646949954000042,
-        "taper_tilt_deg": 0.2125044568707964,
-        "in_flight_damping": 0.3402699842402349,
-        "reversal_damping": 0.4080272084711243,
-        "aim_mouth_ratio": 0.3640130838029839
+        "deadband_pan_deg": 0.16555899555032788,
+        "deadband_tilt_deg": 0.23359358935485453,
+        "taper_pan_deg": 0.44777900574537455,
+        "taper_tilt_deg": 0.5125682954754186,
+        "in_flight_damping": 0.34748865335606494,
+        "reversal_damping": 0.4114647149961218,
+        "cmd_accel_pan_deg_s2": 259.9238242882135,
+        "cmd_accel_tilt_deg_s2": 145.123767625735,
+        "aim_mouth_ratio": 0.4900581282031753
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.58,
-          "tail_rms": 0.843,
-          "flip_rate": 9.05,
+          "settling_time": 0.992,
+          "tail_rms": 0.473,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 3.049
+          "cost": 3.185
         },
         "140cm": {
-          "settling_time": 0.528,
-          "tail_rms": 0.61,
+          "settling_time": 0.832,
+          "tail_rms": 0.298,
+          "overshoot_deg": 0.022,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.053
+          "cost": 2.18
         },
         "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.486,
-          "flip_rate": 0.67,
+          "settling_time": 0.864,
+          "tail_rms": 0.434,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.621
+          "cost": 2.905
         },
         "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.63,
+          "settling_time": 0.736,
+          "tail_rms": 0.245,
+          "overshoot_deg": 0.135,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.935
+          "cost": 2.447
         },
         "260cm": {
-          "settling_time": 0.288,
-          "tail_rms": 0.608,
+          "settling_time": 0.768,
+          "tail_rms": 0.44,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.808
+          "cost": 2.912
         },
         "300cm": {
-          "settling_time": 0.34,
-          "tail_rms": 0.683,
-          "flip_rate": 7.02,
+          "settling_time": 0.704,
+          "tail_rms": 0.326,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.329
+          "cost": 2.2
         }
       }
     },
     {
       "trial": 8,
-      "cost": 3.895054001362995,
-      "avg_rms": 0.753,
-      "avg_lock": 98.7,
-      "avg_flip": 1.2633333333333334,
+      "cost": 5.473316532884873,
+      "avg_rms": 0.508,
+      "avg_over": 0.0,
+      "avg_lock": 100.0,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.15545633665765812,
-        "deadband_tilt_deg": 0.3127003106634941,
-        "taper_pan_deg": 0.2937832058402786,
-        "taper_tilt_deg": 0.26789978831283784,
-        "in_flight_damping": 0.6026723076924421,
-        "reversal_damping": 0.4391599915244341,
-        "aim_mouth_ratio": 0.47656227050693506
+        "deadband_pan_deg": 0.11491819860565375,
+        "deadband_tilt_deg": 0.09899624703434995,
+        "taper_pan_deg": 1.7195490328430956,
+        "taper_tilt_deg": 0.41070981620331093,
+        "in_flight_damping": 1.1423068297917416,
+        "reversal_damping": 0.24845791839185105,
+        "cmd_accel_pan_deg_s2": 475.2792971761862,
+        "cmd_accel_tilt_deg_s2": 265.33874463119776,
+        "aim_mouth_ratio": 0.26955048853696034
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.58,
-          "tail_rms": 0.88,
-          "flip_rate": 3.84,
+          "settling_time": 1.024,
+          "tail_rms": 0.592,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.933
+          "cost": 3.913
         },
         "140cm": {
-          "settling_time": 0.56,
-          "tail_rms": 0.661,
+          "settling_time": 0.8,
+          "tail_rms": 0.452,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.212
+          "cost": 2.991
         },
         "180cm": {
-          "settling_time": 0.384,
-          "tail_rms": 0.641,
+          "settling_time": 0.992,
+          "tail_rms": 0.57,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.985
+          "cost": 3.77
         },
         "220cm": {
-          "settling_time": 0.364,
-          "tail_rms": 0.738,
-          "flip_rate": 0.54,
-          "tail_lock_pct": 100.0,
-          "cost": 2.23
-        },
-        "260cm": {
-          "settling_time": 0.288,
-          "tail_rms": 0.626,
+          "settling_time": 0.864,
+          "tail_rms": 0.43,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.852
+          "cost": 2.883
+        },
+        "260cm": {
+          "settling_time": 1.376,
+          "tail_rms": 0.561,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.85
         },
         "300cm": {
-          "settling_time": 0.324,
-          "tail_rms": 0.972,
-          "flip_rate": 3.2,
-          "tail_lock_pct": 92.2,
-          "cost": 3.116
+          "settling_time": 0.928,
+          "tail_rms": 0.443,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 2.981
         }
       }
     },
     {
       "trial": 9,
-      "cost": 3.1796408921010255,
-      "avg_rms": 0.44283333333333336,
-      "avg_lock": 96.05000000000001,
-      "avg_flip": 3.405,
+      "cost": 8.03659736663219,
+      "avg_rms": 0.6551666666666667,
+      "avg_over": 0.0,
+      "avg_lock": 85.93333333333334,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.12654775061557585,
-        "deadband_tilt_deg": 0.12703588698059484,
-        "taper_pan_deg": 0.11130682222763452,
-        "taper_tilt_deg": 0.14506606615265288,
-        "in_flight_damping": 0.3749047803602669,
-        "reversal_damping": 0.3085396127095584,
-        "aim_mouth_ratio": 0.4486212527455788
+        "deadband_pan_deg": 0.0411596445959565,
+        "deadband_tilt_deg": 0.21124689997551518,
+        "taper_pan_deg": 2.1792005627733277,
+        "taper_tilt_deg": 1.4986632608758266,
+        "in_flight_damping": 1.109833864020243,
+        "reversal_damping": 0.24812902362715875,
+        "cmd_accel_pan_deg_s2": 249.04766227593814,
+        "cmd_accel_tilt_deg_s2": 107.80857428603113,
+        "aim_mouth_ratio": 0.5020861990564578
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.584,
-          "tail_rms": 0.709,
-          "flip_rate": 11.9,
-          "tail_lock_pct": 100.0,
-          "cost": 2.834
-        },
-        "140cm": {
-          "settling_time": 0.532,
-          "tail_rms": 0.236,
+          "settling_time": 1.12,
+          "tail_rms": 0.737,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.123
+          "cost": 4.813
+        },
+        "140cm": {
+          "settling_time": 1.024,
+          "tail_rms": 0.63,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 4.136
         },
         "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.376,
-          "flip_rate": 0.38,
+          "settling_time": 1.12,
+          "tail_rms": 0.707,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.334
+          "cost": 4.634
         },
         "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.343,
-          "flip_rate": 0.5,
+          "settling_time": 1.536,
+          "tail_rms": 0.583,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.237
+          "cost": 4.034
         },
         "260cm": {
-          "settling_time": 0.292,
-          "tail_rms": 0.416,
-          "flip_rate": 2.24,
-          "tail_lock_pct": 85.1,
-          "cost": 1.868
+          "settling_time": 1.824,
+          "tail_rms": 0.679,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 78.1,
+          "cost": 5.587
         },
         "300cm": {
-          "settling_time": 0.304,
-          "tail_rms": 0.577,
-          "flip_rate": 5.41,
-          "tail_lock_pct": 91.2,
-          "cost": 2.227
+          "settling_time": 2.24,
+          "tail_rms": 0.595,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 37.5,
+          "cost": 6.855
         }
       }
     },
     {
       "trial": 10,
-      "cost": 3.850485554591974,
-      "avg_rms": 0.6491666666666667,
-      "avg_lock": 95.35000000000001,
-      "avg_flip": 2.3783333333333334,
+      "cost": 7.315286312902588,
+      "avg_rms": 0.6438333333333334,
+      "avg_over": 0.0,
+      "avg_lock": 95.31666666666666,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.16117581732475594,
-        "deadband_tilt_deg": 0.22847009372174867,
-        "taper_pan_deg": 0.22246901359878904,
-        "taper_tilt_deg": 0.15821356398649983,
-        "in_flight_damping": 0.3156442463092598,
-        "reversal_damping": 0.40412639442123016,
-        "aim_mouth_ratio": 0.483540963269116
+        "deadband_pan_deg": 0.15530101546981379,
+        "deadband_tilt_deg": 0.21489966655433634,
+        "taper_pan_deg": 2.6278790660065225,
+        "taper_tilt_deg": 0.684895622107758,
+        "in_flight_damping": 0.5594362946429258,
+        "reversal_damping": 0.2261453265959303,
+        "cmd_accel_pan_deg_s2": 303.7589496837312,
+        "cmd_accel_tilt_deg_s2": 81.26062522768203,
+        "aim_mouth_ratio": 0.3795965736765004
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.58,
-          "tail_rms": 0.753,
-          "flip_rate": 7.32,
+          "settling_time": 1.216,
+          "tail_rms": 0.743,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.755
+          "cost": 4.886
         },
         "140cm": {
-          "settling_time": 0.528,
-          "tail_rms": 0.531,
+          "settling_time": 0.896,
+          "tail_rms": 0.591,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.855
+          "cost": 3.858
         },
         "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.518,
+          "settling_time": 1.28,
+          "tail_rms": 0.711,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.674
+          "cost": 4.715
         },
         "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.56,
+          "settling_time": 0.864,
+          "tail_rms": 0.555,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.752
+          "cost": 3.635
         },
         "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.867,
-          "flip_rate": 3.97,
-          "tail_lock_pct": 75.8,
-          "cost": 3.338
+          "settling_time": 1.888,
+          "tail_rms": 0.678,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 71.9,
+          "cost": 5.856
         },
         "300cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.666,
-          "flip_rate": 2.98,
-          "tail_lock_pct": 96.3,
-          "cost": 2.278
+          "settling_time": 1.216,
+          "tail_rms": 0.585,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.934
         }
       }
     },
     {
       "trial": 11,
-      "cost": 3.536470709500014,
-      "avg_rms": 0.5528333333333334,
-      "avg_lock": 96.05,
-      "avg_flip": 2.4250000000000003,
-      "params": {
-        "deadband_pan_deg": 0.14144704579508438,
-        "deadband_tilt_deg": 0.160609382094244,
-        "taper_pan_deg": 0.22603036602797077,
-        "taper_tilt_deg": 0.11487330142896779,
-        "in_flight_damping": 0.530350751071928,
-        "reversal_damping": 0.3417153290520826,
-        "aim_mouth_ratio": 0.4836253384773215
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.584,
-          "tail_rms": 0.711,
-          "flip_rate": 7.47,
-          "tail_lock_pct": 100.0,
-          "cost": 2.661
-        },
-        "140cm": {
-          "settling_time": 0.532,
-          "tail_rms": 0.343,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.39
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.448,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.499
-        },
-        "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.393,
-          "flip_rate": 0.59,
-          "tail_lock_pct": 100.0,
-          "cost": 1.367
-        },
-        "260cm": {
-          "settling_time": 0.288,
-          "tail_rms": 0.867,
-          "flip_rate": 3.11,
-          "tail_lock_pct": 76.3,
-          "cost": 3.293
-        },
-        "300cm": {
-          "settling_time": 0.296,
-          "tail_rms": 0.555,
-          "flip_rate": 3.38,
-          "tail_lock_pct": 100.0,
-          "cost": 1.819
-        }
-      }
-    },
-    {
-      "trial": 12,
-      "cost": 3.766326639865338,
-      "avg_rms": 0.5579999999999999,
-      "avg_lock": 91.16666666666667,
-      "avg_flip": 2.486666666666667,
-      "params": {
-        "deadband_pan_deg": 0.15894712385218626,
-        "deadband_tilt_deg": 0.09654214806317044,
-        "taper_pan_deg": 0.20546459160165223,
-        "taper_tilt_deg": 0.15999480612239625,
-        "in_flight_damping": 0.5533796327547458,
-        "reversal_damping": 0.3934913182698607,
-        "aim_mouth_ratio": 0.32109018131356376
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.693,
-          "flip_rate": 5.34,
-          "tail_lock_pct": 100.0,
-          "cost": 2.523
-        },
-        "140cm": {
-          "settling_time": 0.54,
-          "tail_rms": 0.306,
-          "flip_rate": 0.47,
-          "tail_lock_pct": 100.0,
-          "cost": 1.323
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.433,
-          "flip_rate": 0.33,
-          "tail_lock_pct": 100.0,
-          "cost": 1.477
-        },
-        "220cm": {
-          "settling_time": 0.364,
-          "tail_rms": 0.395,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.351
-        },
-        "260cm": {
-          "settling_time": 0.28,
-          "tail_rms": 0.829,
-          "flip_rate": 3.86,
-          "tail_lock_pct": 68.8,
-          "cost": 3.442
-        },
-        "300cm": {
-          "settling_time": 0.304,
-          "tail_rms": 0.692,
-          "flip_rate": 4.92,
-          "tail_lock_pct": 78.2,
-          "cost": 2.885
-        }
-      }
-    },
-    {
-      "trial": 13,
-      "cost": 3.3108233335154007,
-      "avg_rms": 0.4948333333333334,
-      "avg_lock": 95.88333333333334,
-      "avg_flip": 2.9916666666666667,
-      "params": {
-        "deadband_pan_deg": 0.16335989163173673,
-        "deadband_tilt_deg": 0.1177773078805767,
-        "taper_pan_deg": 0.12257445905986634,
-        "taper_tilt_deg": 0.16589093558119883,
-        "in_flight_damping": 0.5229630184182363,
-        "reversal_damping": 0.22197209638516702,
-        "aim_mouth_ratio": 0.4142925972864158
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.584,
-          "tail_rms": 0.712,
-          "flip_rate": 11.5,
-          "tail_lock_pct": 100.0,
-          "cost": 2.825
-        },
-        "140cm": {
-          "settling_time": 0.532,
-          "tail_rms": 0.252,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.161
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.436,
-          "flip_rate": 0.45,
-          "tail_lock_pct": 100.0,
-          "cost": 1.489
-        },
-        "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.405,
-          "flip_rate": 0.49,
-          "tail_lock_pct": 100.0,
-          "cost": 1.393
-        },
-        "260cm": {
-          "settling_time": 0.288,
-          "tail_rms": 0.537,
-          "flip_rate": 2.27,
-          "tail_lock_pct": 88.1,
-          "cost": 2.081
-        },
-        "300cm": {
-          "settling_time": 0.308,
-          "tail_rms": 0.627,
-          "flip_rate": 3.24,
-          "tail_lock_pct": 87.2,
-          "cost": 2.391
-        }
-      }
-    },
-    {
-      "trial": 14,
-      "cost": 2.9885056538730463,
-      "avg_rms": 0.45216666666666666,
+      "cost": 4.765379068193004,
+      "avg_rms": 0.4375,
+      "avg_over": 0.0,
       "avg_lock": 100.0,
-      "avg_flip": 2.145,
+      "avg_flip": 0.0,
       "params": {
-        "deadband_pan_deg": 0.16156898385336094,
-        "deadband_tilt_deg": 0.15157152185189127,
-        "taper_pan_deg": 0.11559053912944633,
-        "taper_tilt_deg": 0.1417353887666464,
-        "in_flight_damping": 0.21072977675119114,
-        "reversal_damping": 0.40853770159189334,
-        "aim_mouth_ratio": 0.4971017742336735
+        "deadband_pan_deg": 0.17711236301512817,
+        "deadband_tilt_deg": 0.2158367508823007,
+        "taper_pan_deg": 1.266651799162367,
+        "taper_tilt_deg": 0.23587170129569124,
+        "in_flight_damping": 0.4148125495068066,
+        "reversal_damping": 0.24009389681718118,
+        "cmd_accel_pan_deg_s2": 378.74852613218656,
+        "cmd_accel_tilt_deg_s2": 181.46031800467387,
+        "aim_mouth_ratio": 0.509241336356532
       },
       "metrics": {
         "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.702,
-          "flip_rate": 11.37,
+          "settling_time": 0.96,
+          "tail_rms": 0.529,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 2.787
+          "cost": 3.512
         },
         "140cm": {
-          "settling_time": 0.528,
-          "tail_rms": 0.279,
+          "settling_time": 0.8,
+          "tail_rms": 0.376,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.224
+          "cost": 2.534
         },
         "180cm": {
-          "settling_time": 0.376,
-          "tail_rms": 0.448,
+          "settling_time": 0.864,
+          "tail_rms": 0.492,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.496
+          "cost": 3.254
         },
         "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.395,
+          "settling_time": 0.736,
+          "tail_rms": 0.366,
+          "overshoot_deg": 0.0,
           "flip_rate": 0.0,
           "tail_lock_pct": 100.0,
-          "cost": 1.348
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.349,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.156
-        },
-        "300cm": {
-          "settling_time": 0.324,
-          "tail_rms": 0.54,
-          "flip_rate": 1.5,
-          "tail_lock_pct": 100.0,
-          "cost": 1.735
-        }
-      }
-    },
-    {
-      "trial": 15,
-      "cost": 3.2119999714704615,
-      "avg_rms": 0.4888333333333333,
-      "avg_lock": 95.35000000000001,
-      "avg_flip": 2.623333333333333,
-      "params": {
-        "deadband_pan_deg": 0.1794390560040284,
-        "deadband_tilt_deg": 0.10578241156571178,
-        "taper_pan_deg": 0.11646266336696023,
-        "taper_tilt_deg": 0.121017955777863,
-        "in_flight_damping": 0.28930189870312983,
-        "reversal_damping": 0.28251287343266673,
-        "aim_mouth_ratio": 0.4477826184271719
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.691,
-          "flip_rate": 8.45,
-          "tail_lock_pct": 100.0,
-          "cost": 2.641
-        },
-        "140cm": {
-          "settling_time": 0.54,
-          "tail_rms": 0.244,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.149
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.431,
-          "flip_rate": 0.25,
-          "tail_lock_pct": 100.0,
-          "cost": 1.467
-        },
-        "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.365,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.265
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.564,
-          "flip_rate": 1.68,
-          "tail_lock_pct": 93.7,
-          "cost": 1.951
-        },
-        "300cm": {
-          "settling_time": 0.296,
-          "tail_rms": 0.638,
-          "flip_rate": 5.36,
-          "tail_lock_pct": 78.4,
-          "cost": 2.753
-        }
-      }
-    },
-    {
-      "trial": 16,
-      "cost": 3.373702062446973,
-      "avg_rms": 0.5446666666666667,
-      "avg_lock": 96.18333333333334,
-      "avg_flip": 2.415,
-      "params": {
-        "deadband_pan_deg": 0.16985481417258014,
-        "deadband_tilt_deg": 0.18142563363704567,
-        "taper_pan_deg": 0.17493507234756556,
-        "taper_tilt_deg": 0.15466355134111523,
-        "in_flight_damping": 0.21380953777834905,
-        "reversal_damping": 0.4216753606166648,
-        "aim_mouth_ratio": 0.46912320780884137
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.727,
-          "flip_rate": 9.1,
-          "tail_lock_pct": 100.0,
-          "cost": 2.757
-        },
-        "140cm": {
-          "settling_time": 0.528,
-          "tail_rms": 0.388,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.497
-        },
-        "180cm": {
-          "settling_time": 0.376,
-          "tail_rms": 0.456,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.516
-        },
-        "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.456,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.499
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.488,
-          "flip_rate": 0.98,
-          "tail_lock_pct": 96.7,
-          "cost": 1.643
-        },
-        "300cm": {
-          "settling_time": 0.324,
-          "tail_rms": 0.753,
-          "flip_rate": 4.41,
-          "tail_lock_pct": 80.4,
-          "cost": 2.972
-        }
-      }
-    },
-    {
-      "trial": 17,
-      "cost": 3.806273509527295,
-      "avg_rms": 0.585,
-      "avg_lock": 94.43333333333334,
-      "avg_flip": 2.0516666666666663,
-      "params": {
-        "deadband_pan_deg": 0.22284327246739238,
-        "deadband_tilt_deg": 0.1380027496916001,
-        "taper_pan_deg": 0.10232726164699199,
-        "taper_tilt_deg": 0.12619687394046872,
-        "in_flight_damping": 0.21692802367651703,
-        "reversal_damping": 0.40179361019991433,
-        "aim_mouth_ratio": 0.4946536501207058
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.708,
-          "flip_rate": 6.43,
-          "tail_lock_pct": 100.0,
-          "cost": 2.604
-        },
-        "140cm": {
-          "settling_time": 0.548,
-          "tail_rms": 0.306,
-          "flip_rate": 0.52,
-          "tail_lock_pct": 100.0,
-          "cost": 1.334
-        },
-        "180cm": {
-          "settling_time": 0.376,
-          "tail_rms": 0.518,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.67
-        },
-        "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.463,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.519
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.948,
-          "flip_rate": 3.84,
-          "tail_lock_pct": 71.3,
-          "cost": 3.669
-        },
-        "300cm": {
-          "settling_time": 0.32,
-          "tail_rms": 0.567,
-          "flip_rate": 1.52,
-          "tail_lock_pct": 95.3,
-          "cost": 1.941
-        }
-      }
-    },
-    {
-      "trial": 18,
-      "cost": 3.095488239997155,
-      "avg_rms": 0.4526666666666667,
-      "avg_lock": 98.61666666666667,
-      "avg_flip": 3.0066666666666664,
-      "params": {
-        "deadband_pan_deg": 0.14327316728916004,
-        "deadband_tilt_deg": 0.14790175399241576,
-        "taper_pan_deg": 0.15197809387744904,
-        "taper_tilt_deg": 0.10071058034744196,
-        "in_flight_damping": 0.3285388200082665,
-        "reversal_damping": 0.2833855237252468,
-        "aim_mouth_ratio": 0.43195235229057577
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.58,
-          "tail_rms": 0.706,
-          "flip_rate": 11.63,
-          "tail_lock_pct": 100.0,
-          "cost": 2.811
-        },
-        "140cm": {
-          "settling_time": 0.536,
-          "tail_rms": 0.265,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.198
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.427,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.447
-        },
-        "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.391,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.338
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.335,
-          "flip_rate": 0.58,
-          "tail_lock_pct": 100.0,
-          "cost": 1.144
-        },
-        "300cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.592,
-          "flip_rate": 5.83,
-          "tail_lock_pct": 91.7,
-          "cost": 2.343
-        }
-      }
-    },
-    {
-      "trial": 19,
-      "cost": 3.0353599319462807,
-      "avg_rms": 0.4478333333333333,
-      "avg_lock": 100.0,
-      "avg_flip": 2.97,
-      "params": {
-        "deadband_pan_deg": 0.11092457207172354,
-        "deadband_tilt_deg": 0.1732010464910448,
-        "taper_pan_deg": 0.17520059116582504,
-        "taper_tilt_deg": 0.11311299612987077,
-        "in_flight_damping": 0.24609128033136796,
-        "reversal_damping": 0.41811286504513284,
-        "aim_mouth_ratio": 0.4596001726982844
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.713,
-          "flip_rate": 11.35,
-          "tail_lock_pct": 100.0,
-          "cost": 2.812
-        },
-        "140cm": {
-          "settling_time": 0.528,
-          "tail_rms": 0.278,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.223
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.408,
-          "flip_rate": 0.91,
-          "tail_lock_pct": 100.0,
-          "cost": 1.438
-        },
-        "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.361,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.254
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.383,
-          "flip_rate": 1.27,
-          "tail_lock_pct": 100.0,
-          "cost": 1.291
-        },
-        "300cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.544,
-          "flip_rate": 4.29,
-          "tail_lock_pct": 100.0,
-          "cost": 1.91
-        }
-      }
-    },
-    {
-      "trial": 20,
-      "cost": 3.3497595378444602,
-      "avg_rms": 0.49633333333333335,
-      "avg_lock": 95.18333333333334,
-      "avg_flip": 3.4033333333333338,
-      "params": {
-        "deadband_pan_deg": 0.12736258596043148,
-        "deadband_tilt_deg": 0.14246669928087113,
-        "taper_pan_deg": 0.1415870848327675,
-        "taper_tilt_deg": 0.1371429786898627,
-        "in_flight_damping": 0.2795498746591425,
-        "reversal_damping": 0.426007731004759,
-        "aim_mouth_ratio": 0.4448074621031496
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.703,
-          "flip_rate": 11.77,
-          "tail_lock_pct": 100.0,
-          "cost": 2.805
-        },
-        "140cm": {
-          "settling_time": 0.528,
-          "tail_rms": 0.265,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.19
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.402,
-          "flip_rate": 0.31,
-          "tail_lock_pct": 100.0,
-          "cost": 1.397
-        },
-        "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.377,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.294
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.635,
-          "flip_rate": 3.59,
-          "tail_lock_pct": 78.9,
-          "cost": 2.649
-        },
-        "300cm": {
-          "settling_time": 0.296,
-          "tail_rms": 0.596,
-          "flip_rate": 4.75,
-          "tail_lock_pct": 92.2,
-          "cost": 2.211
-        }
-      }
-    },
-    {
-      "trial": 21,
-      "cost": 3.2332134823089103,
-      "avg_rms": 0.5266666666666667,
-      "avg_lock": 97.60000000000001,
-      "avg_flip": 2.32,
-      "params": {
-        "deadband_pan_deg": 0.1578125390157142,
-        "deadband_tilt_deg": 0.18915304247321865,
-        "taper_pan_deg": 0.19543314969253367,
-        "taper_tilt_deg": 0.0905771110294806,
-        "in_flight_damping": 0.2096428456192052,
-        "reversal_damping": 0.45465257762439837,
-        "aim_mouth_ratio": 0.46584649200189826
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.711,
-          "flip_rate": 6.84,
-          "tail_lock_pct": 100.0,
-          "cost": 2.627
-        },
-        "140cm": {
-          "settling_time": 0.536,
-          "tail_rms": 0.328,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.356
-        },
-        "180cm": {
-          "settling_time": 0.376,
-          "tail_rms": 0.445,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.487
-        },
-        "220cm": {
-          "settling_time": 0.36,
-          "tail_rms": 0.457,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.503
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.675,
-          "flip_rate": 2.43,
-          "tail_lock_pct": 85.6,
-          "cost": 2.499
-        },
-        "300cm": {
-          "settling_time": 0.324,
-          "tail_rms": 0.544,
-          "flip_rate": 4.65,
-          "tail_lock_pct": 100.0,
-          "cost": 1.87
-        }
-      }
-    },
-    {
-      "trial": 22,
-      "cost": 514.869446941469,
-      "avg_rms": 0.5778000000000001,
-      "avg_lock": 95.86,
-      "avg_flip": 3.2600000000000002,
-      "params": {
-        "deadband_pan_deg": 0.17128519873841783,
-        "deadband_tilt_deg": 0.1672533482360905,
-        "taper_pan_deg": 0.13187389463247073,
-        "taper_tilt_deg": 0.10821214544848767,
-        "in_flight_damping": 0.21739009000444065,
-        "reversal_damping": 0.37492683522320874,
-        "aim_mouth_ratio": 0.45027094898992315
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.709,
-          "flip_rate": 10.22,
-          "tail_lock_pct": 100.0,
-          "cost": 2.759
-        },
-        "140cm": {
-          "error": "telemetry_missing"
-        },
-        "180cm": {
-          "settling_time": 0.376,
-          "tail_rms": 0.454,
-          "flip_rate": 0.5,
-          "tail_lock_pct": 100.0,
-          "cost": 1.531
-        },
-        "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.426,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.417
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.75,
-          "flip_rate": 3.15,
-          "tail_lock_pct": 79.3,
-          "cost": 2.905
-        },
-        "300cm": {
-          "settling_time": 0.32,
-          "tail_rms": 0.55,
-          "flip_rate": 2.43,
-          "tail_lock_pct": 100.0,
-          "cost": 1.791
-        }
-      }
-    },
-    {
-      "trial": 23,
-      "cost": 3.344277536423718,
-      "avg_rms": 0.5245,
-      "avg_lock": 98.7,
-      "avg_flip": 3.14,
-      "params": {
-        "deadband_pan_deg": 0.10768409734996975,
-        "deadband_tilt_deg": 0.21493739694672986,
-        "taper_pan_deg": 0.15519177858772054,
-        "taper_tilt_deg": 0.13268850062893178,
-        "in_flight_damping": 0.2903774917765489,
-        "reversal_damping": 0.38903828937943313,
-        "aim_mouth_ratio": 0.4624808571513961
-      },
-      "metrics": {
-        "100cm": {
-          "settling_time": 0.576,
-          "tail_rms": 0.741,
-          "flip_rate": 12.44,
-          "tail_lock_pct": 100.0,
-          "cost": 2.926
-        },
-        "140cm": {
-          "settling_time": 0.54,
-          "tail_rms": 0.408,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.56
-        },
-        "180cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.443,
-          "flip_rate": 0.72,
-          "tail_lock_pct": 100.0,
-          "cost": 1.515
-        },
-        "220cm": {
-          "settling_time": 0.352,
-          "tail_rms": 0.482,
-          "flip_rate": 0.0,
-          "tail_lock_pct": 100.0,
-          "cost": 1.556
-        },
-        "260cm": {
-          "settling_time": 0.284,
-          "tail_rms": 0.416,
-          "flip_rate": 0.75,
-          "tail_lock_pct": 100.0,
-          "cost": 1.354
-        },
-        "300cm": {
-          "settling_time": 0.38,
-          "tail_rms": 0.657,
-          "flip_rate": 4.93,
-          "tail_lock_pct": 92.2,
           "cost": 2.453
+        },
+        "260cm": {
+          "settling_time": 1.056,
+          "tail_rms": 0.45,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 3.07
+        },
+        "300cm": {
+          "settling_time": 0.672,
+          "tail_rms": 0.412,
+          "overshoot_deg": 0.0,
+          "flip_rate": 0.0,
+          "tail_lock_pct": 100.0,
+          "cost": 2.709
         }
       }
     }

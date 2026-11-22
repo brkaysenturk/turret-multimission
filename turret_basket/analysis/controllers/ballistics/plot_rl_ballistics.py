@@ -42,20 +42,20 @@ def plot_fig2_ballistics_policy():
     webots_ai = RLBallistics(model_name="webots_ballistic_policy.npz")
 
     distances = np.linspace(0.8, 3.2, 80)
-    delta_z_nominal = -0.2287  # CAD v10 nominal masa-bardak kotu
+    delta_z_nominal = -0.2222  # CAD v10 nominal masa-bardak kotu
 
     # 3 farkli kot seviyesi icin analiz (Nominal, +10cm yuksek masa, -10cm alcak masa) + Webots 3B Namlu Ucu
     scenarios = [
-        {"ai": ballistics_ai, "dz": delta_z_nominal + 0.10, "label": "Yuksek Kupa (delta_z = -0.13m)", "col": "#2563eb", "ls": "--"},
-        {"ai": ballistics_ai, "dz": delta_z_nominal, "label": "Donanim Modeli Nominal (delta_z = -0.23m)", "col": "#16a34a", "ls": "-"},
-        {"ai": webots_ai, "dz": delta_z_nominal, "label": "Webots 3B Namlu Ucu Modeli (delta_z = -0.23m)", "col": "#9333ea", "ls": ":"},
-        {"ai": ballistics_ai, "dz": delta_z_nominal - 0.10, "label": "Alcak Kupa (delta_z = -0.33m)", "col": "#ea580c", "ls": "-."},
+        {"ai": ballistics_ai, "dz": delta_z_nominal + 0.10, "label": "Yuksek Kupa (delta_z = -0.12m)", "col": "#2563eb", "ls": "--"},
+        {"ai": ballistics_ai, "dz": delta_z_nominal, "label": "Donanim Karesel RK4 + Reziduel PPO (delta_z = -0.22m)", "col": "#16a34a", "ls": "-"},
+        {"ai": webots_ai, "dz": delta_z_nominal, "label": "Webots 3B Namlu Ucu Modeli (delta_z = -0.22m)", "col": "#9333ea", "ls": ":"},
+        {"ai": ballistics_ai, "dz": delta_z_nominal - 0.10, "label": "Alcak Kupa (delta_z = -0.32m)", "col": "#ea580c", "ls": "-."},
     ]
 
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
     fig.patch.set_facecolor("#ffffff")
-    fig.suptitle("Turret Basket: 2. Model RL Balistik Politika Karar Motoru ve Dinamik Kestirim Analizi\n"
-                 "ToF LiDAR Menzili ve Tanjant Kot Farkina Gore Super-elevasyon Acisi & Volan Hiz Optimizasyonu",
+    fig.suptitle("Turret Basket: 2. Model Karesel RK4 + Reziduel PPO Balistik Karar Motoru\n"
+                 "ToF LiDAR Yatay Menzili ve Sin/Cos Kot Farkina Gore Super-elevasyon Acisi & Volan Hiz Optimizasyonu",
                  fontsize=13, fontweight="bold", y=0.98, color="#0f172a")
 
     # 1. Super-elevasyon Aci Egrisi (Sol Ust)

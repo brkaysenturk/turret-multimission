@@ -93,11 +93,13 @@ def test_basket_manager_lifecycle():
     assert manager.toggle_estop() is False
     assert manager.is_estop is False
 
-    # delta_z geometrik isaret dogrulamasi (delta_z_m = dist * tan(tilt) - 0.0634)
+    # delta_z ve egik mesafe (slant range -> sin/cos) geometrik dogrulamasi (CAD v10: 0.0570 m)
     manager.dist_m = 2.0
-    delta_z_camera = manager.dist_m * math.tan(0.0)
-    delta_z_m = delta_z_camera - 0.0634
-    assert math.isclose(delta_z_m, -0.0634, abs_tol=1e-5)
+    tilt_rad = math.radians(-15.0)
+    horiz_dist = manager.dist_m * math.cos(tilt_rad)
+    delta_z_m = manager.dist_m * math.sin(tilt_rad) - CONFIG.ballistics.camera_to_muzzle_z_m
+    assert math.isclose(horiz_dist, 2.0 * math.cos(tilt_rad), abs_tol=1e-5)
+    assert math.isclose(delta_z_m, 2.0 * math.sin(tilt_rad) - 0.0570, abs_tol=1e-5)
 
 
 def test_basket_manager_range_latch_on_lock():

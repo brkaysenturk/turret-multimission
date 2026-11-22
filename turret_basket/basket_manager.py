@@ -8,6 +8,7 @@ ve Atis Angajman Durum Makinesini tek bir merkezde koordine eder.
 ================================================================================
 """
 
+import math
 from dataclasses import dataclass
 from typing import Optional, Tuple, Callable
 import numpy as np
@@ -226,15 +227,14 @@ class BasketManager:
             self.locked_dist_m = None
 
         # 4. Model 2 (RLBallistics) Balistik Cikarim
-        # delta_z: Namlu ekseni ile kupa agzi arasindaki gercek dikey kot farki (trigonometrik)
-        # Namlu Z=1.039m, kamera Z=0.982m seviyesindedir (namlu kameradan 0.0634m yukaridadir).
-        # Bu yuzden hedef kupa agzi namluya gore daha asagidadir: delta_z_m = delta_z_camera - 0.0634.
+        # TF-Luna egik mesafe (slant range) olcer; yatay mesafe = r * cos(tilt),
+        # dikey kot farki = r * sin(tilt) - camera_to_muzzle_z_m (CAD v10: 0.0570 m).
         if not self.engagement.is_active:
-            import math
             tilt_rad = math.radians(current_tilt)
-            delta_z_camera = self.dist_m * math.tan(tilt_rad)
-            delta_z_m = delta_z_camera - 0.0634
-            launch_params = self.ballistics.compute_launch_parameters(self.dist_m, delta_z_m=delta_z_m)
+            horiz_dist_m = max(0.30, self.dist_m * math.cos(tilt_rad))
+            delta_z_camera = self.dist_m * math.sin(tilt_rad)
+            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m
+            launch_params = self.ballistics.compute_launch_parameters(horiz_dist_m, delta_z_m=delta_z_m)
             self.target_tilt_offset = launch_params.tilt_offset_deg
             self.target_speed_mps = launch_params.speed_mps
 

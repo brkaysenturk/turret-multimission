@@ -13,7 +13,6 @@ turret_basket/analysis/
 ├── README.md                           # Modül dokümantasyonu ve kullanım kılavuzu
 ├── run_all_basket_analyses.py          # Tüm figürleri tek adımda üreten master yürütücü
 ├── webots_cup_tracker_trials.json      # Webots 24 Optuna denemesi ham telemetri verisi
-├── baseline_vs_24_basket_table_comparison.png # Doğrudan tablo karşılaştırması
 ├── system/                             # Sistem aerodinamiği ve durum makinesi analizleri
 │   └── python/
 │       ├── plot_ballistics_rk4.py      # RK4 aerodinamik yörünge ve tolerans zarfları (Fig 1 & Fig 3)
@@ -41,15 +40,15 @@ turret_basket/analysis/
 
 ## 📊 Üretilen Akademik Grafikler ve Kapsamları
 
-### 1. [python_fig1_ballistic_trajectories_rk4.png](file:///c:/YTU/turret-fcs/turret_basket/analysis/figures/python/python_fig1_ballistic_trajectories_rk4.png)
-- **Modül:** [plot_ballistics_rk4.py](file:///c:/YTU/turret-fcs/turret_basket/analysis/system/python/plot_ballistics_rk4.py)
-- **İçerik:** 4. Mertebe Runge-Kutta (RK4) sayısal integrasyonu ve aerodinamik hava sürtünmesi (k_drag = 0.05).
-- **Kapsam:** 1.2m, 1.8m, 2.4m ve 3.0m mesafelerdeki seramik kupaya fırlatılan dartların uçuş eğrileri, tepe noktaları (apex), masa yüzeyi çarpışma kotu (-0.329m), kupa ön gövde bariyeri (-0.222m), kupa ağzı dik iniş açısı (>= 30 derece) ve uçuş süresi (200 - 600 ms).
+### 1. [python_fig1_ballistic_trajectories_rk4.png](file:///c:/YTU/turret-multimission/turret_basket/analysis/figures/python/python_fig1_ballistic_trajectories_rk4.png)
+- **Modül:** [plot_ballistics_rk4.py](file:///c:/YTU/turret-multimission/turret_basket/analysis/system/python/plot_ballistics_rk4.py)
+- **İçerik:** 4. Mertebe Runge-Kutta (RK4) sayısal integrasyonu ve 1.2 g sünger dart karesel hava direnci (`k_drag = 0.0404 1/m`).
+- **Kapsam:** 1.2m, 1.8m, 2.4m ve 3.0m mesafelerdeki seramik kupaya fırlatılan dartların uçuş eğrileri, tepe noktaları (apex), masa yüzeyi çarpışma kotu (-0.329m), kupa ön gövde bariyeri (-0.222m), kupa ağzı dik iniş açısı ve uçuş süresi (200 - 600 ms).
 
-### 2. [python_fig2_rl_ballistics_policy_decision.png](file:///c:/YTU/turret-fcs/turret_basket/analysis/figures/python/python_fig2_rl_ballistics_policy_decision.png)
-- **Modül:** [plot_rl_ballistics.py](file:///c:/YTU/turret-fcs/turret_basket/analysis/controllers/ballistics/plot_rl_ballistics.py)
-- **İçerik:** 2. Model Balistik Karar Ajanlarının (`cup_ballistic_policy.npz` ve `webots_ballistic_policy.npz`) 0.8m - 3.2m menzil aralığındaki kestirimleri.
-- **Kapsam:** ToF LiDAR menziline ve masa dikey kot farkına (`delta_z = dist * tan(tilt) - 0.0634`) göre hesaplanan süper-elevasyon açı ofseti (+15.0° - +30.0°), fırlatma volan hızı (2.5 - 9.0 m/s), TB6612FNG PWM duty döngüsü (80 - 255 ticks) ve tepe noktası yükselişi.
+### 2. [python_fig2_rl_ballistics_policy_decision.png](file:///c:/YTU/turret-multimission/turret_basket/analysis/figures/python/python_fig2_rl_ballistics_policy_decision.png)
+- **Modül:** [plot_rl_ballistics.py](file:///c:/YTU/turret-multimission/turret_basket/analysis/controllers/ballistics/plot_rl_ballistics.py)
+- **İçerik:** 2. Model Balistik Karar Ajanlarının (`cup_ballistic_policy.npz` — Karesel RK4 + Rezidüel PPO ve `webots_ballistic_policy.npz`) 0.8m - 3.2m menzil aralığındaki kestirimleri.
+- **Kapsam:** ToF LiDAR eğik menzilinin yatay/dikey ayrıştırması (`horiz = r * cos(tilt)`, `delta_z = r * sin(tilt) - 0.0570`) ile hesaplanan süper-elevasyon açı ofseti, fırlatma volan hızı, TB6612FNG PWM duty döngüsü (80 - 255 ticks) ve tepe noktası yükselişi.
 
 ### 3. [python_fig3_basket_tolerance_heatmap.png](file:///c:/YTU/turret-fcs/turret_basket/analysis/figures/python/python_fig3_basket_tolerance_heatmap.png)
 - **Modül:** [plot_ballistics_rk4.py](file:///c:/YTU/turret-fcs/turret_basket/analysis/system/python/plot_ballistics_rk4.py)

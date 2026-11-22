@@ -1,18 +1,24 @@
 """
 ================================================================================
-BASKET CHALLENGE: 2. MODEL - BALISTIK EGIM VE HIZ MOTORU (RL BALLISTICS)
+BASKET CHALLENGE: 2. MODEL - FIZIK + REZIDUEL PPO BALISTIK MOTORU
 ================================================================================
-ToF LiDAR menziline gore gereken ek super-elevasyon acisini (+21.8 deg - +22.6 deg)
-ve volan motoru hizini (4.4 m/s) anlik kestiren 10.000 yorungeli fizik gudumlu
-RL Balistik Politika motoru.
+Yatay menzile ve dikey kot farkina gore:
+  - Karesel hava direncli (1.2 g sunger dart) RK4 fiziksel taban cozumu
+  - Egitilmis Stable-Baselines3 PPO reziduel duzeltme politikasi (.npz)
+bilesimiyle bardağa yuksek isabetli atis egimini ve volan hizini hesaplar.
 ================================================================================
 """
 
 from pathlib import Path
-from typing import Optional, NamedTuple
+from typing import NamedTuple, Optional
 import numpy as np
 
 from turret_basket.config import CONFIG
+from turret_basket.rl.cup_env import (
+    RESIDUAL_SPEED_SPAN_MPS,
+    RESIDUAL_TILT_SPAN_DEG,
+    solve_basket_baseline,
+)
 
 
 class LaunchParameters(NamedTuple):
@@ -21,13 +27,16 @@ class LaunchParameters(NamedTuple):
 
 
 class RLBallistics:
-    """2. Model: Kupa mesafesine gore atis egimini ve volan hizini kestiren balistik AI motoru."""
+    """2. Model: Karesel RK4 + Reziduel PPO ile atis egimi ve volan hizi hesaplayicisi."""
 
     def __init__(self, models_dir: Optional[Path] = None, model_name: str = "cup_ballistic_policy.npz"):
         if models_dir is None:
             models_dir = Path(__file__).resolve().parent / "rl" / "models"
         self.models_dir = Path(models_dir)
         self.model_name = model_name
+        self.policy_type = "baseline_only"
+        self.res_tilt_span = RESIDUAL_TILT_SPAN_DEG
+        self.res_speed_span = RESIDUAL_SPEED_SPAN_MPS
         self.predict_fn = self._load_model()
 
         self.tilt_min = CONFIG.rl.tilt_offset_min_deg
@@ -37,13 +46,13 @@ class RLBallistics:
         self.default_parallax_margin_deg = CONFIG.ballistics.parallax_pitch_margin_deg
 
     def _load_model(self):
-        """2. Model: Hizli ve bagimsiz NumPy MLP Balistik Politika yukleyicisi."""
+        """Hizli ve bagimsiz NumPy MLP Balistik Politika yukleyicisi."""
         model_npz = self.models_dir / self.model_name
         model_zip = self.models_dir / "cup_ballistic_policy.zip"
 
         if model_npz.exists():
             try:
-                data = np.load(str(model_npz))
+                data = np.load(str(model_npz), allow_pickle=False)
                 w1, b1, w2, b2, w3, b3 = (
                     data["w1"],
                     data["b1"],
@@ -52,6 +61,14 @@ class RLBallistics:
                     data["w3"],
                     data["b3"],
                 )
+                if "policy_type" in data and str(data["policy_type"]) == "residual_ppo":
+                    self.policy_type = "residual_ppo"
+                    if "res_tilt_span" in data:
+                        self.res_tilt_span = float(data["res_tilt_span"])
+                    if "res_speed_span" in data:
+                        self.res_speed_span = float(data["res_speed_span"])
+                else:
+                    self.policy_type = "direct_mlp"
 
                 def predict_npz(obs: np.ndarray) -> np.ndarray:
                     h1 = np.tanh(np.dot(w1, obs) + b1)
@@ -67,25 +84,35 @@ class RLBallistics:
                 from stable_baselines3 import PPO
 
                 sb3_model = PPO.load(str(model_zip), device="cpu")
+                self.policy_type = "residual_ppo"
                 return lambda obs: sb3_model.predict(obs, deterministic=True)[0]
             except Exception:
                 pass
 
-        # Fallback: Nominal analitik yaklasim
-        return lambda obs: np.array([0.75, -0.65], dtype=np.float32)
+        # Fallback: Saf karesel RK4 tabani (sifir reziduel)
+        self.policy_type = "baseline_only"
+        return lambda obs: np.zeros(2, dtype=np.float32)
 
-    def compute_launch_parameters(self, dist_m: float, delta_z_m: float = -0.2287) -> LaunchParameters:
-        """Menzile (metre) ve kupa dikey kot farkina (delta_z) gore gereken balistik egimi ve volan hizini hesaplar."""
-        # Ultra-genisletilmis normalizasyon: [1.0m .. 3.1m] ve [-0.85m .. +0.35m]
+    def compute_launch_parameters(self, dist_m: float, delta_z_m: float = -0.2222) -> LaunchParameters:
+        """Yatay menzile (metre) ve dikey kot farkina (delta_z_m) gore atis acisi ve volan hizini hesaplar."""
         norm_dist = np.clip((dist_m - 2.05) / 1.05, -1.0, 1.0)
         norm_h = np.clip((delta_z_m - (-0.25)) / 0.60, -1.0, 1.0)
         obs = np.array([norm_dist, norm_h], dtype=np.float32)
         act = self.predict_fn(obs)
 
-        # Aci: [5.0° .. 30.0°] -> center 17.5, span 12.5
-        # Hiz: [2.0 m/s .. 12.0 m/s] -> center 7.0, span 5.0
-        target_tilt_offset = float(np.clip(17.5 + act[0] * 12.5, self.tilt_min, self.tilt_max))
-        target_speed_mps = float(np.clip(7.0 + act[1] * 5.0, self.speed_min, self.speed_max))
+        if self.policy_type in ("residual_ppo", "baseline_only"):
+            base_tilt, base_speed = solve_basket_baseline(dist_m=dist_m, delta_z_m=delta_z_m)
+            target_tilt_offset = float(
+                np.clip(base_tilt + float(act[0]) * self.res_tilt_span, self.tilt_min, self.tilt_max)
+            )
+            target_speed_mps = float(
+                np.clip(base_speed + float(act[1]) * self.res_speed_span, self.speed_min, self.speed_max)
+            )
+            return LaunchParameters(target_tilt_offset, target_speed_mps)
+
+        # Geriye donuk dogrudan MLP haritalamasi (orn. legacy / Webots ODE modeli)
+        target_tilt_offset = float(np.clip(17.5 + float(act[0]) * 12.5, self.tilt_min, self.tilt_max))
+        target_speed_mps = float(np.clip(7.0 + float(act[1]) * 5.0, self.speed_min, self.speed_max))
         return LaunchParameters(target_tilt_offset, target_speed_mps)
 
     def compute_super_elevation(
@@ -96,4 +123,3 @@ class RLBallistics:
         """Model 2'nin hesapladigi mutlak atis egim acisini mekanik sinirlarla dondurur."""
         margin = self.default_parallax_margin_deg if parallax_margin_deg is None else parallax_margin_deg
         return float(np.clip(tilt_offset_deg + margin, self.tilt_min, self.tilt_max))
-

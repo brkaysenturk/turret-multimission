@@ -327,7 +327,7 @@ def main():
           boundingObject USE DART_SHAPE
           physics Physics {{
             density -1
-            mass 0.012
+            mass 0.0012
             centerOfMass [
               0 0 0
             ]
@@ -386,11 +386,11 @@ def main():
             hp = kafa_node.getPosition()
             gt_dist = float(math.hypot(cp[0] - hp[0], cp[1] - hp[1]))
 
-        # TF-Luna kafa merkezinden 0.055m onde, kupa on ceperi ise kupa merkezinden 0.045m ondedir.
-        # LiDAR kupanin on yuzeyini olctugunden kupa merkezine olan gercek mesafe: raw_lidar + 0.10m
-        CUP_CENTER_OFFSET_M = 0.10
-        raw_lidar = lidar.getValue() if lidar else (gt_dist - CUP_CENTER_OFFSET_M)
-        lidar_center_dist = raw_lidar + CUP_CENTER_OFFSET_M
+        # TF-Luna egik mesafe olcer; yatay mesafe = (raw_lidar + offset) * cos(tilt)
+        CUP_CENTER_OFFSET_M = CONFIG.cup.cup_center_offset_m
+        cos_tilt = max(0.5, math.cos(math.radians(tilt_sensor_deg)))
+        raw_lidar = lidar.getValue() if lidar else (gt_dist / cos_tilt - CUP_CENTER_OFFSET_M)
+        lidar_center_dist = (raw_lidar + CUP_CENTER_OFFSET_M) * cos_tilt
 
         # LiDAR isini kupaya isabet ediyorsa olcumu kabul et (0.5m .. 3.5m arasi ve gt_dist ile tutarli)
         beam_on_cup = (0.5 <= lidar_center_dist <= 3.5) and (abs(lidar_center_dist - gt_dist) <= 0.25)
@@ -514,7 +514,7 @@ def main():
             # delta_z: Taret namlu seviyesinden kupa agzina olan dikey kot farki (yatay menzil uzerinden tanjant ile)
             # Gercek sistemde harici pozisyon sensoru olmadigindan yalnizca yazilimsal komut acisi (tilt_cmd_deg) kullanilir:
             delta_z_camera = dist_m * math.tan(math.radians(tilt_cmd_deg))
-            delta_z_m = delta_z_camera - 0.0634  # Namlu eksenine gore gercek dikey kot farki
+            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m  # CAD v10: 0.0570 m paralaks
             if model2 is not None:
                 # 2. Model PPO RL Girdisi: [norm_dist, norm_height]
                 # Ultra-genisletilmis calisma zarfi: [1.0m .. 3.1m] ve [-0.85m .. +0.35m]
@@ -532,7 +532,7 @@ def main():
                 target_tilt_offset, target_speed_mps = get_firing_parameters(dist_m, delta_z_m=delta_z_m)
 
         # Atis Firlatma ve Toparlanma Sekansi (Spinup 0.5s -> Settle 0.25s -> Fire -> Recover 0.5s)
-        if shot_in_progress:
+        if shot_in_progress and not is_estop:
             time_since_trigger = sim_t - shot_time
             # 1. Aşama: 0.50s spinup + 0.25s settle sonrasinda (t >= 0.75s) namlu oturmasi denetlenir ve ateslenir
             actual_tilt = math.degrees(tilt_sensor.getValue()) if tilt_sensor else applied_tilt_deg
@@ -677,6 +677,11 @@ def main():
                 if is_estop:
                     print("[SAFETY] Safety stop engaged! Motors halted.")
                     hud.log_event("[SYS] SAFETY STOP ENGAGED", (0, 60, 255))
+                    shot_in_progress = False
+                    dart_spawned = False
+                    lock_counter = 0
+                    is_locked = False
+                    locked_dist_m = None
                     if flywheel_left and flywheel_right:
                         flywheel_left.setVelocity(0.0)
                         flywheel_right.setVelocity(0.0)
@@ -723,9 +728,20 @@ def main():
                         print("[WARN] Cannot fire: Target cup not locked! Wait for lock bar to fill.")
                         hud.log_event("[WARN] CANNOT FIRE - CUP NOT LOCKED", (0, 0, 255))
 
-            elif k in (ord('N'), ord('n')):  # N: Kilidi Birak / Abort Lock
+            elif k in (ord('N'), ord('n')):  # N: Kilidi Birak / Atisi Iptal Et
                 lock_counter = 0
+                is_locked = False
                 locked_dist_m = None
+                if shot_in_progress:
+                    shot_in_progress = False
+                    dart_spawned = False
+                    if flywheel_left and flywheel_right:
+                        flywheel_left.setVelocity(0.0)
+                        flywheel_right.setVelocity(0.0)
+                        is_spinning = False
+                    if tilt_motor:
+                        tilt_motor.setPosition(math.radians(tilt_cmd_deg))
+                    hud.log_event("[ABORT] THROW CANCELLED BY OPERATOR", (0, 60, 255))
 
             elif k in (ord('R'), ord('r')):  # R: Kupayi Yeni Konuma Tasi / Relocate
                 if cup_node:
