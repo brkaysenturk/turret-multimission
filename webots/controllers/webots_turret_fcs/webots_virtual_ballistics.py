@@ -85,7 +85,8 @@ class VirtualBallisticsEvaluator:
             t_flight = dist / self.bullet_speed
             g = CONFIG.ballistics.gravity_accel
             gravity_drop_m = 0.5 * g * (t_flight ** 2)
-        t_delay = CONFIG.ballistics.system_latency_s  # CONFIG SSOT donanim tasiyici gecikmesi
+        # Not: Algilama tasiyici gecikmesi WebotsHardwareInterface.get_observation() tarafindan zaten uygulanir;
+        # burada namlu anlik pozundan ateslendigi icin ucus suresine tekrar system_latency_s eklenmez.
 
         # Namlu merkez konumu ve 3B donus matrisi
         head_pos = self.kafa_node.getPosition() if self.kafa_node else [0.0, 0.0, 1.0131]
@@ -108,8 +109,8 @@ class VirtualBallisticsEvaluator:
 
         shot = {
             "fire_sim_time": sim_time,
-            "impact_sim_time": sim_time + t_flight + t_delay,
-            "flight_time_s": t_flight + t_delay,
+            "impact_sim_time": sim_time + t_flight,
+            "flight_time_s": t_flight,
             "impact_x": impact_x,
             "impact_y": impact_y,
             "impact_z": impact_z,

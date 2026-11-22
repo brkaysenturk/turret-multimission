@@ -142,10 +142,10 @@ def main():
                         jx = jitter_px * (0.65 * math.sin(7.3 * sim_t) + 0.35 * math.sin(17.1 * sim_t))
                         jy = jitter_px * (0.60 * math.sin(9.7 * sim_t + 0.7) + 0.40 * math.sin(21.3 * sim_t))
                         b = list(best_box)
-                        b[0] = max(0.0, b[0] + jx)
-                        b[1] = max(0.0, b[1] + jy)
-                        b[2] = max(b[0] + 2.0, b[2] + jx)
-                        b[3] = max(b[1] + 2.0, b[3] + jy)
+                        b[0] = min(max(0.0, float(hw.w_cam - 2)), max(0.0, b[0] + jx))
+                        b[1] = min(max(0.0, float(hw.h_cam - 2)), max(0.0, b[1] + jy))
+                        b[2] = min(float(hw.w_cam), max(b[0] + 2.0, b[2] + jx))
+                        b[3] = min(float(hw.h_cam), max(b[1] + 2.0, b[3] + jy))
                         best_box = b
                 target_present = (best_box is not None) or (fcs.frames_since_lost < 2)
 
@@ -177,6 +177,11 @@ def main():
                         hud.log_event(
                             f"[FIRE ABORTED] HIT PROB LOW ({fcs.hit_probability:.1f}% < {CONFIG.lock.min_hit_probability_pct:.0f}%)",
                             color=(0, 0, 255),
+                        )
+                        eng_state = engagement.update(
+                            sim_t,
+                            False if is_estop else fcs.is_locked,
+                            target_present=target_present,
                         )
                     else:
                         launcher.trigger()

@@ -94,7 +94,7 @@ Robot {
                 controlPID 30 0 0.3
                 maxVelocity 1.5
                 minPosition -0.4363
-                maxPosition 0.5236
+                maxPosition 0.7854
                 maxTorque 1
               }
             ]

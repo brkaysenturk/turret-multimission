@@ -10,6 +10,7 @@ ekleyerek tam dogrulama (full verification) verisi saglar.
 """
 
 import atexit
+import collections
 import csv
 import os
 from datetime import datetime
@@ -69,15 +70,17 @@ class WebotsTelemetryLogger:
             except Exception:
                 self.balloon_node = None
             try:
-                self.kafa_node = self.supervisor.getFromDef("KAFA")
+                self.kafa_node = self.supervisor.getFromDef("KAFA_BLOGU")
             except Exception:
                 self.kafa_node = None
+
+        self._gt_history = collections.deque(maxlen=16)
 
         atexit.register(self.save)
 
     def log(self, frame_id, sim_t, dt, fps, fcs, hw, best_box, fire_stage=None, fcs_state=None, ballistics=None, tuning=None):
         """Her adimda Schema v2 telemetri satirini tampona ekler."""
-        # 1. Zemin Gercegi (Ground Truth)
+        # 1. Zemin Gercegi (Ground Truth) - gozlem gecikmesiyle ayni zaman damgasina hizalanir
         gt_x, gt_y, gt_z = 0.0, 0.0, 0.0
         gt_dist_m = 0.0
 
@@ -104,6 +107,22 @@ class WebotsTelemetryLogger:
             except Exception:
                 pass
 
+        self._gt_history.append((float(sim_t), gt_x, gt_y, gt_z, gt_dist_m))
+
+        has_aligned_obs = bool(getattr(hw, "has_obs", False))
+        if has_aligned_obs and self._gt_history:
+            obs_t = float(hw.last_obs_sim_t)
+            _, gt_x, gt_y, gt_z, gt_dist_m = min(
+                self._gt_history, key=lambda rec: abs(rec[0] - obs_t)
+            )
+            dist_cm = int(hw.last_obs_dist_cm)
+            strength = int(hw.last_obs_strength)
+            curr_p = float(hw.last_obs_pan_deg)
+            curr_t = float(hw.last_obs_tilt_deg)
+        else:
+            dist_cm, strength = hw.get_distance_and_strength()
+            curr_p, curr_t = hw.get_motor_positions_deg()
+
         # 2. Algoritma Durumlari
         has_target = best_box is not None
         conf = float(getattr(fcs, "target_conf", 0.0)) if has_target else 0.0
@@ -121,9 +140,6 @@ class WebotsTelemetryLogger:
         vy = float(fcs.tracker.x[3, 0]) if hasattr(fcs.tracker, "x") else 0.0
         v_speed = float(np.hypot(vx, vy))
         sigma_a = float(getattr(fcs.tracker, "sigma_a", CONFIG.kalman.sigma_a))
-
-        dist_cm, strength = hw.get_distance_and_strength()
-        curr_p, curr_t = hw.get_motor_positions_deg()
 
         range_valid = 1 if getattr(fcs, "range_valid", False) else 0
         range_stable = 1 if getattr(fcs, "range_stable", False) else 0

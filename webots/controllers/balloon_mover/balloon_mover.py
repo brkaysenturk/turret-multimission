@@ -85,7 +85,9 @@ def _triangle(phase):
 
 def target_offsets(t):
     kind = P["kind"]
-    dist_scale = fixed_y / 2.0 if fixed_y > 0 else 1.0
+    eff_dist = max(0.30, fixed_y - 0.385)
+    ref_dist = 2.0 - 0.385
+    dist_scale = eff_dist / ref_dist if fixed_y > 0 else 1.0
     ax, az, wx, wz = P["ax"] * dist_scale, P["az"] * dist_scale, P["wx"], P["wz"]
     if kind == "static":
         return 0.0, 0.0
@@ -143,13 +145,22 @@ sim_time = 0.0
 
 while robot.step(timestep) != -1:
     sim_time = robot.getTime()
+    if not is_popped and robot.getCustomData() == "POP":
+        is_popped = True
+        pop_time = sim_time
+        robot.setCustomData("")
+        print("\n" + "=" * 65)
+        print(">>> [BALON PATLADI / TARGET POPPED!] <<<")
+        print("=" * 65 + "\n")
+
     dx, dz = target_offsets(sim_time)
     if dx is None or dz is None:
         trans_field.setSFVec3f([0.0, 0.0, -20.0])
         continue
-    # El tutusu / hava akimi kaynakli kucuk, tekrarlanabilir tremor.
-    dx += TREMOR_M * math.sin(5.3 * sim_time)
-    dz += TREMOR_M * math.sin(7.7 * sim_time + 0.4)
+    # Statik profilde (0) gercekten hareketsiz kal; hareketli profillerde kucuk tremor uygula.
+    if P["kind"] != "static":
+        dx += TREMOR_M * math.sin(5.3 * sim_time)
+        dz += TREMOR_M * math.sin(7.7 * sim_time + 0.4)
     new_x = start_x + dx
     new_z = fixed_z + dz
 
@@ -161,11 +172,3 @@ while robot.step(timestep) != -1:
             print("[BALON] Yeni hedef balon belirdi! Takip devam ediyor.")
     else:
         trans_field.setSFVec3f([new_x, fixed_y, new_z])
-        cmd = robot.getCustomData()
-        if cmd == "POP":
-            is_popped = True
-            pop_time = sim_time
-            robot.setCustomData("")
-            print("\n" + "=" * 65)
-            print(">>> [BALON PATLADI / TARGET POPPED!] <<<")
-            print("=" * 65 + "\n")

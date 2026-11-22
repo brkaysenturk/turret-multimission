@@ -18,6 +18,7 @@ stm32/cubeide_workspace/
 */stm32/cubeide_workspace/
 */stm32/*/.settings/
 */stm32/*/*.launch
+webots/controllers/*/runtime.ini
 
 # Compiled Binaries & Executables
 *.exe

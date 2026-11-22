@@ -12,6 +12,7 @@ DART CHALLENGE: WEBOTS TARET KONTROLCUSU (HIYERARSIK 2-ASAMALI MIMARI)
 ================================================================================
 """
 
+import collections
 import sys
 import os
 import math
@@ -23,10 +24,13 @@ from controller import Supervisor
 
 project_root = Path(__file__).resolve().parents[3]
 dart_dir = project_root / "turret_dart"
-for p in [str(project_root), str(dart_dir)]:
+fcs_ctrl_dir = project_root / "webots" / "controllers" / "webots_turret_fcs"
+for p in [str(project_root), str(dart_dir), str(fcs_ctrl_dir)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from actuator_plant import WebotsActuatorPlant, compute_quadratic_drag_force
+from turret_fcs.config import CONFIG as FCS_CONFIG
 from turret_dart.config import CONFIG
 from turret_dart.dartboard_targets import (
     PRESET_TARGETS,
@@ -38,6 +42,12 @@ from turret_dart.yolo.dart_detector import DartDetector
 from turret_dart.dart_tracker import DartTracker
 from turret_dart.rl_ballistics import RLBallistics
 from turret_dart.dart_hud import DartHUD
+
+BOARD_FACE_LOCAL_Y = -0.012  # turret_dart.wbt front texture yuzeyi (-0.011 - 0.001)
+PAN_MIN_DEG = CONFIG.hardware.pan_min_deg - CONFIG.hardware.pan_center_deg
+PAN_MAX_DEG = CONFIG.hardware.pan_max_deg - CONFIG.hardware.pan_center_deg
+TILT_MIN_DEG = CONFIG.hardware.tilt_min_deg - CONFIG.hardware.tilt_center_deg
+TILT_MAX_DEG = CONFIG.hardware.tilt_max_deg - CONFIG.hardware.tilt_center_deg
 
 
 def rot_matrix_to_axis_angle(R):
@@ -71,6 +81,7 @@ def main():
     print(f"[WEBOTS] DARTBOARD BULLSEYE CHALLENGE (2-STAGE RL) | Timestep: {timestep}ms ({1.0/dt:.1f} FPS)")
     print("=" * 65)
 
+    physics_substeps = max(1, round(timestep / basic_step)) if basic_step > 0 else 1
     pan_motor = robot.getDevice("pan_motor")
     tilt_motor = robot.getDevice("tilt_motor")
     pan_sensor = robot.getDevice("pan_sensor")
@@ -145,12 +156,28 @@ def main():
     detector = DartDetector()
     tracker = DartTracker(params_path=tuning_json)
     models_dir = project_root / "turret_dart" / "rl" / "models"
-    webots_npz = models_dir / "webots_dart_ballistic_policy.npz"
-    model2_name = "webots_dart_ballistic_policy.npz" if webots_npz.exists() else "dart_ballistic_policy.npz"
-    ballistics = RLBallistics(models_dir=models_dir, model_name=model2_name)
+    ballistics = RLBallistics(models_dir=models_dir)
     hud = DartHUD()
     hud.log_event("[SYS] DARTBOARD DIGITAL TWIN READY", (0, 255, 128))
-    hud.log_event("[RL] TRACKER + 2D WINDAGE & SECTOR TARGETING ONLINE", (0, 215, 255))
+    hud.log_event("[RL] TRACKER + QUADRATIC DRAG BALLISTICS ONLINE", (0, 215, 255))
+
+    ideal_actuator = os.environ.get("WEBOTS_IDEAL_ACTUATOR", "0").strip() == "1"
+    obs_delay_s = float(os.environ.get("WEBOTS_OBS_DELAY_S", str(3 * dt)))
+    plant = WebotsActuatorPlant(
+        dt=dt,
+        servo_tau=FCS_CONFIG.mount.servo_tau,
+        backlash_deg=FCS_CONFIG.actuator.backlash_deg,
+        quant_step_deg=FCS_CONFIG.actuator.servo_deadband_deg,
+        obs_delay_s=obs_delay_s,
+        ideal=ideal_actuator,
+    )
+
+    def drive_motors(cmd_pan: float, cmd_tilt: float):
+        act_pan, act_tilt = plant.step_command(cmd_pan, cmd_tilt)
+        if pan_motor:
+            pan_motor.setPosition(math.radians(-act_pan))
+        if tilt_motor:
+            tilt_motor.setPosition(math.radians(act_tilt))
 
     # Hedef Dilim & Yan Ruzgar Bozucusu Durumu
     target_spec = parse_target_spec(target_spec_env) if target_spec_env else None
@@ -179,13 +206,18 @@ def main():
     active_fire_tilt = 2.0
     applied_tilt_deg = 0.0
     last_valid_dist_m = CONFIG.board.nominal_distance_m
+    dist_m = last_valid_dist_m
+    lidar_window = collections.deque(maxlen=3)
     locked_dist_m = None
     target_tilt_offset = 2.0
     target_speed_mps = CONFIG.ballistics.default_speed_mps
     is_locked = False
 
     lock_counter = 0
-    LOCK_THRESHOLD_FRAMES = 12
+    LOCK_THRESHOLD_FRAMES = CONFIG.board.lock_threshold_frames
+    t_fire_ready = CONFIG.ballistics.spinup_time_s + CONFIG.ballistics.settle_time_s
+    t_fire_end = t_fire_ready + CONFIG.ballistics.firing_pulse_s
+    t_total_seq = t_fire_end + CONFIG.ballistics.recovery_time_s
     prev_locked = False
     target_lost_counter = 0
 
@@ -241,7 +273,7 @@ def main():
                   }}
                   geometry Cylinder {{
                     height 0.072
-                    radius 0.0065
+                    radius 0.006
                   }}
                 }}
               ]
@@ -252,7 +284,7 @@ def main():
           boundingObject USE DART_SHAPE
           physics Physics {{
             density -1
-            mass 0.00125
+            mass {CONFIG.ballistics.projectile_mass_kg:.5f}
             centerOfMass [
               0 0 0
             ]
@@ -261,7 +293,7 @@ def main():
               0 0 0
             ]
             damping Damping {{
-              linear 0.05
+              linear 0.0
               angular 0.10
             }}
           }}
@@ -291,49 +323,27 @@ def main():
         if dt_wall > 0.001:
             live_fps = 0.90 * live_fps + 0.10 * (1.0 / dt_wall)
 
-        if pan_sensor:
-            _ = -math.degrees(pan_sensor.getValue())
-        tilt_sensor_deg = math.degrees(tilt_sensor.getValue()) if tilt_sensor else tilt_cmd_deg
+        # Ham sensor + kamera verisini oku ve 96 ms gozlem gecikme kuyrugundan cek
+        tilt_raw_deg = math.degrees(tilt_sensor.getValue()) if tilt_sensor else tilt_cmd_deg
+        pan_raw_deg = -math.degrees(pan_sensor.getValue()) if pan_sensor else pan_cmd_deg
+        raw_lidar_val = lidar.getValue() if lidar else None
 
-        # Ground Truth Mesafe (taret ekseninden tahta on yuzune)
-        gt_dist = CONFIG.board.nominal_distance_m
-        if board_node and kafa_node:
-            bp = board_node.getPosition()
-            hp = kafa_node.getPosition()
-            gt_dist = float(math.hypot(bp[0] - hp[0], (bp[1] - 0.016) - hp[1]))
-
-        BOARD_OFFSET_M = CONFIG.board.board_surface_offset_m
-        cos_tilt = max(0.5, math.cos(math.radians(tilt_sensor_deg)))
-        raw_lidar = lidar.getValue() if lidar else (gt_dist / cos_tilt - BOARD_OFFSET_M)
-        lidar_board_dist = (raw_lidar + BOARD_OFFSET_M) * cos_tilt
-
-        beam_on_board = (0.5 <= lidar_board_dist <= 3.5) and (abs(lidar_board_dist - gt_dist) <= 0.25)
-        if beam_on_board:
-            last_valid_dist_m = lidar_board_dist
-            dist_m = lidar_board_dist
-        else:
-            if abs(last_valid_dist_m - gt_dist) <= 0.20:
-                dist_m = last_valid_dist_m
-            else:
-                last_valid_dist_m = gt_dist
-                dist_m = gt_dist
-
-        if (is_locked or shot_in_progress) and locked_dist_m is not None:
-            dist_m = locked_dist_m
-
-        frame_bgr = None
+        frame_raw = None
         if camera:
             cam_data = camera.getImage()
             if cam_data:
                 img_np = np.frombuffer(cam_data, np.uint8).reshape((cam_h, cam_w, 4))
-                frame_bgr = cv2.cvtColor(img_np, cv2.COLOR_BGRA2BGR)
+                frame_raw = cv2.cvtColor(img_np, cv2.COLOR_BGRA2BGR)
+        if frame_raw is None:
+            frame_raw = np.zeros((cam_h, cam_w, 3), dtype=np.uint8)
 
-        if frame_bgr is None:
-            frame_bgr = np.zeros((cam_h, cam_w, 3), dtype=np.uint8)
+        _, (frame_bgr, _, tilt_sensor_deg, obs_lidar_val) = plant.push_and_get_observation(
+            sim_t, (frame_raw, pan_raw_deg, tilt_raw_deg, raw_lidar_val)
+        )
 
+        # Once tahtayi ve secili dilimi tespit et, sonra pan kapili 3-kare medyan LiDAR oku
         detection = detector.detect(frame_bgr, tilt_deg=tilt_sensor_deg)
 
-        # Secilen hedef dilim (BULL, T20, D16 vb.) piksel ve acisal hata hesabi
         aim_px = detection.center_px
         err_pan_deg = float(detection.err_pan_deg)
         err_tilt_deg = float(detection.err_tilt_deg)
@@ -341,8 +351,33 @@ def main():
             abs(target_spec.dx_m) > 1e-5 or abs(target_spec.dz_m) > 1e-5
         ):
             aim_px = target_offset_to_pixel(detection.bbox, detection.center_px, target_spec.dx_m, target_spec.dz_m)
-            err_pan_deg = math.degrees(math.atan((aim_px[0] - cam_w * 0.5) / max(1.0, CONFIG.camera.fx)))
-            err_tilt_deg = math.degrees(math.atan((aim_px[1] - cam_h * 0.5) / max(1.0, CONFIG.camera.fy)))
+            fx_dyn = CONFIG.camera.compute_fx(cam_w)
+            fy_dyn = CONFIG.camera.compute_fy(cam_h)
+            err_pan_deg = math.degrees(math.atan((aim_px[0] - cam_w * 0.5) / max(1.0, fx_dyn)))
+            err_tilt_deg = math.degrees(math.atan(-(aim_px[1] - cam_h * 0.5) / max(1.0, fy_dyn)))
+
+        BOARD_OFFSET_M = CONFIG.board.board_surface_offset_m
+        cos_tilt = max(0.5, math.cos(math.radians(tilt_sensor_deg)))
+        if obs_lidar_val is not None and obs_lidar_val > 0.0:
+            lidar_board_dist = (float(obs_lidar_val) + BOARD_OFFSET_M) * cos_tilt
+        else:
+            lidar_board_dist = 0.0
+
+        beam_on_board = (
+            detection.detected
+            and abs(err_pan_deg) < 2.5
+            and abs(err_tilt_deg) < 2.5
+            and (CONFIG.board.lidar_range_min_m <= lidar_board_dist <= CONFIG.board.lidar_range_max_m)
+        )
+        if beam_on_board:
+            lidar_window.append(lidar_board_dist)
+            dist_m = float(np.median(lidar_window))
+            last_valid_dist_m = dist_m
+        else:
+            dist_m = last_valid_dist_m
+
+        if (is_locked or shot_in_progress) and locked_dist_m is not None:
+            dist_m = locked_dist_m
 
         # 1. ASAMA: Model 1 (DartTracker / RLController) ile Hedef Dilim Merkezleme
         is_locked = False
@@ -360,13 +395,9 @@ def main():
                     distance_m=dist_m,
                     dt=dt,
                 )
-                pan_cmd_deg = float(np.clip(pan_cmd_deg + d_pan, -75.0, 75.0))
-                tilt_cmd_deg = float(np.clip(tilt_cmd_deg + d_tilt, -25.0, 35.0))
-
-                if pan_motor:
-                    pan_motor.setPosition(math.radians(-pan_cmd_deg))
-                if tilt_motor:
-                    tilt_motor.setPosition(math.radians(tilt_cmd_deg))
+                pan_cmd_deg = float(np.clip(pan_cmd_deg + d_pan, PAN_MIN_DEG, PAN_MAX_DEG))
+                tilt_cmd_deg = float(np.clip(tilt_cmd_deg + d_tilt, TILT_MIN_DEG, TILT_MAX_DEG))
+                drive_motors(pan_cmd_deg, tilt_cmd_deg)
 
                 if locked_cand:
                     lock_counter = min(LOCK_THRESHOLD_FRAMES, lock_counter + 1)
@@ -400,45 +431,55 @@ def main():
                         pan_cmd_deg = 0.0
                     if abs(tilt_cmd_deg) < 0.05:
                         tilt_cmd_deg = 0.0
-                    if pan_motor:
-                        pan_motor.setPosition(math.radians(-pan_cmd_deg))
-                    if tilt_motor:
-                        tilt_motor.setPosition(math.radians(tilt_cmd_deg))
+                    drive_motors(pan_cmd_deg, tilt_cmd_deg)
         else:
             lock_counter = 0
             is_locked = False
             locked_dist_m = None
             pan_cmd_deg = 0.0
             tilt_cmd_deg = 0.0
+            drive_motors(0.0, 0.0)
 
         if telemetry_path:
             telemetry_rows.append({
                 "sim_time_sec": f"{sim_t:.3f}",
                 "target_detected": 1 if detection.detected else 0,
-                "err_pan": f"{detection.err_pan_deg:.4f}",
-                "err_tilt": f"{detection.err_tilt_deg:.4f}",
+                "err_pan": f"{err_pan_deg:.4f}",
+                "err_tilt": f"{err_tilt_deg:.4f}",
                 "is_locked": 1 if is_locked else 0,
                 "cmd_pan_deg": f"{pan_cmd_deg:.4f}",
                 "cmd_tilt_deg": f"{tilt_cmd_deg:.4f}",
             })
 
-        # 2. ASAMA: Balistik Parametreleri (RLBallistics)
+        # 2. ASAMA: Balistik Parametreleri (Uretim RLBallistics)
         if not shot_in_progress:
-            delta_z_camera = dist_m * math.tan(math.radians(tilt_cmd_deg))
-            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m
+            tilt_rad = math.radians(tilt_cmd_deg)
+            delta_z_camera = dist_m * math.tan(tilt_rad)
+            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m * math.cos(tilt_rad)
             launch_params = ballistics.compute_launch_parameters(dist_m, delta_z_m=delta_z_m)
             target_tilt_offset = launch_params.tilt_offset_deg
             target_speed_mps = launch_params.speed_mps
 
-        # Atis ve Toparlanma Sekansi
+        # Atis ve Toparlanma Sekansi (CONFIG.ballistics zamanlamalari)
         if shot_in_progress and not is_estop:
             time_since_trigger = sim_t - shot_time
-            actual_pan = -math.degrees(pan_sensor.getValue()) if pan_sensor else applied_pan_deg
-            actual_tilt = math.degrees(tilt_sensor.getValue()) if tilt_sensor else applied_tilt_deg
-            pan_settled = abs(actual_pan - applied_pan_deg) < 0.35
-            tilt_settled = abs(actual_tilt - applied_tilt_deg) < 0.25
+            if not dart_spawned:
+                drive_motors(applied_pan_deg, applied_tilt_deg)
+            elif time_since_trigger >= t_fire_end:
+                drive_motors(pan_cmd_deg, tilt_cmd_deg)
 
-            if ((pan_settled and tilt_settled and time_since_trigger >= 0.75) or (time_since_trigger >= 1.25)) and not dart_spawned:
+            actual_pan = -math.degrees(pan_sensor.getValue()) if pan_sensor else plant.backlash_pan_out
+            actual_tilt = math.degrees(tilt_sensor.getValue()) if tilt_sensor else plant.backlash_tilt_out
+            pan_settled = (
+                abs(plant.servo_lag_pan_deg - applied_pan_deg) < 0.4
+                and abs(actual_pan - plant.backlash_pan_out) < 0.5
+            )
+            tilt_settled = (
+                abs(plant.servo_lag_tilt_deg - applied_tilt_deg) < 0.4
+                and abs(actual_tilt - plant.backlash_tilt_out) < 0.5
+            )
+
+            if ((pan_settled and tilt_settled and time_since_trigger >= t_fire_ready) or (time_since_trigger >= 1.25)) and not dart_spawned:
                 dart_spawned = True
                 spawn_dart(v0_mps=active_fire_speed)
                 hud.log_event(
@@ -446,7 +487,7 @@ def main():
                     (0, 255, 128),
                 )
 
-            if time_since_trigger > 1.38:
+            if time_since_trigger > t_total_seq:
                 shot_in_progress = False
                 dart_spawned = False
                 locked_dist_m = None
@@ -454,43 +495,49 @@ def main():
                     flywheel_left.setVelocity(0.0)
                     flywheel_right.setVelocity(0.0)
                     is_spinning = False
-                if pan_motor:
-                    pan_motor.setPosition(math.radians(-pan_cmd_deg))
-                if tilt_motor:
-                    tilt_motor.setPosition(math.radians(tilt_cmd_deg))
+                drive_motors(pan_cmd_deg, tilt_cmd_deg)
 
-        # Ucus Sirasinda Yan Ruzgar Bozucusu & 20 Alt Adimli 3B Yerel-Tahta CCD
-        if board_node and active_darts:
-            board_pos = np.array(board_node.getPosition(), dtype=np.float64)
-            rot_flat = board_node.getOrientation()
+        # Ucus Sirasinda Karesel Surukleme + Yan Ruzgar Kuvveti & 20 Alt Adimli 3B CCD
+        if active_darts:
+            board_pos = np.array(board_node.getPosition(), dtype=np.float64) if board_node else None
+            rot_flat = board_node.getOrientation() if board_node else None
             board_rot = (
                 np.array(rot_flat, dtype=np.float64).reshape(3, 3)
                 if rot_flat and len(rot_flat) == 9
                 else np.eye(3, dtype=np.float64)
             )
-            board_face_local_y = -0.016
+            board_face_local_y = BOARD_FACE_LOCAL_Y
             # ODE 4ms sekme yarisini onlemek icin 32ms oncesinde yakalama marji (0.036 yariboy + 0.032 marj)
             capture_local_y = board_face_local_y - 0.068
 
             for entry in list(active_darts):
                 dart_node, spawn_t, prev_pos = entry
                 try:
-                    # Yan ruzgar aerodinamik kuvveti (+X yonunde wind_mps)
-                    if abs(wind_mps) > 1e-3:
-                        vel_w = dart_node.getVelocity()
-                        if vel_w and len(vel_w) >= 6:
+                    # Karesel aerodinamik surukleme + yan ruzgar kuvveti (+X yonunde wind_mps)
+                    vel_w = dart_node.getVelocity()
+                    if vel_w and len(vel_w) >= 3:
+                        f_air = compute_quadratic_drag_force(
+                            vel_w[:3],
+                            CONFIG.ballistics.projectile_mass_kg,
+                            CONFIG.ballistics.drag_k,
+                            substeps=physics_substeps,
+                        )
+                        if abs(wind_mps) > 1e-3:
                             v_rel_x = wind_mps - float(vel_w[0])
-                            dv_x = WIND_SIDE_DRAG_K * abs(v_rel_x) * v_rel_x * dt
-                            dart_node.setVelocity([
-                                float(vel_w[0]) + dv_x,
-                                float(vel_w[1]),
-                                float(vel_w[2]),
-                                float(vel_w[3]),
-                                float(vel_w[4]),
-                                float(vel_w[5]),
-                            ])
+                            f_air[0] += (
+                                CONFIG.ballistics.projectile_mass_kg
+                                * WIND_SIDE_DRAG_K
+                                * abs(v_rel_x)
+                                * v_rel_x
+                                * physics_substeps
+                            )
+                        dart_node.addForce(f_air, False)
 
                     dart_pos = np.array(dart_node.getPosition(), dtype=np.float64)
+                    if board_pos is None:
+                        entry[2] = [float(dart_pos[0]), float(dart_pos[1]), float(dart_pos[2])]
+                        continue
+
                     prev_vec = np.array(prev_pos, dtype=np.float64)
                     prev_local = board_rot.T @ (prev_vec - board_pos)
                     curr_local = board_rot.T @ (dart_pos - board_pos)
@@ -532,16 +579,24 @@ def main():
                         err_x_m = impact_lx - target_spec.dx_m
                         err_z_m = impact_lz - target_spec.dz_m
                         tgt_err_m = math.hypot(err_x_m, err_z_m)
-                        ballistics.record_shot_feedback(err_z_m, dist_m, horizontal_err_m=err_x_m)
+                        ballistics.record_shot_feedback(
+                            err_z_m,
+                            dist_m,
+                            horizontal_err_m=err_x_m,
+                            speed_mps=active_fire_speed,
+                        )
                         hud.record_shot(score, ring_name)
                         hud.log_event(
                             f"[SCORE] {ring_name} (+{score}) | tgt {target_spec.label} (err {tgt_err_m*100:.1f} cm)",
                             (0, 255, 128) if score >= 25 else (255, 215, 0),
                         )
+                        pan_trim_disp = ballistics.compute_pan_trim_deg(
+                            dist_m, active_fire_speed, external_wind_mps=wind_mps
+                        )
                         print(
                             f"[IMPACT] {ring_name} (+{score} pts) | Target: {target_spec.label} | "
                             f"dX: {err_x_m*100:+.2f} cm | dZ: {err_z_m*100:+.2f} cm | "
-                            f"2D Trim: pan={ballistics.feedback_pan_trim_deg:+.2f} tilt={ballistics.feedback_tilt_trim_deg:+.2f} deg | "
+                            f"2D Trim: pan={pan_trim_disp:+.2f} tilt={ballistics.feedback_tilt_trim_deg:+.2f} deg | "
                             f"Total: {hud.total_score}"
                         )
                         # Cirt yapismasi: yerel on yuzeye hizala ve fiziksel carpismayi sonlandir
@@ -562,7 +617,6 @@ def main():
                             pass
                         active_darts.remove(entry)
                         stuck_darts.append((dart_node, sim_t))
-                        break
                     elif (sim_t - spawn_t) > 2.2:
                         hud.record_shot(0, "MISS")
                         hud.log_event("[RESULT] SHOT MISSED BOARD (0 PTS)", (0, 60, 255))
@@ -604,7 +658,9 @@ def main():
                 center_px=aim_px,
                 target_label=target_spec.label,
                 wind_mps=wind_mps,
-                pan_trim_deg=ballistics.feedback_pan_trim_deg,
+                pan_trim_deg=ballistics.compute_pan_trim_deg(
+                    dist_m, target_speed_mps, external_wind_mps=wind_mps
+                ),
                 tilt_trim_deg=ballistics.feedback_tilt_trim_deg,
             )
             cv2.imshow(WINDOW_NAME, rendered)
@@ -614,10 +670,6 @@ def main():
             wait_ms = max(1, min(33, rem_ms)) if rem_ms > 0 else 1
             cv_k = cv2.waitKey(wait_ms) & 0xFF
         else:
-            elapsed_step = time.perf_counter() - step_start_wall
-            rem_s = dt - elapsed_step
-            if rem_s > 0.001:
-                time.sleep(rem_s)
             cv_k = 255
 
         keys_pressed = []
@@ -632,6 +684,44 @@ def main():
 
         should_break = False
         for k in keys_pressed:
+            if getattr(hud, "target_input_active", False):
+                if k == 32:
+                    hud.target_input_active = False
+                    hud.target_input_buffer = ""
+                elif k == 27:
+                    hud.target_input_active = False
+                    hud.target_input_buffer = ""
+                    hud.log_event("[TARGET] INPUT CANCELLED", (180, 180, 180))
+                    continue
+                elif k in (10, 13):
+                    raw_t = getattr(hud, "target_input_buffer", "").strip()
+                    hud.target_input_active = False
+                    hud.target_input_buffer = ""
+                    if raw_t:
+                        parsed_t = parse_target_spec(raw_t)
+                        if parsed_t is not None:
+                            target_spec = parsed_t
+                            lock_counter = 0
+                            is_locked = False
+                            locked_dist_m = None
+                            hud.log_event(
+                                f"[TARGET] {parsed_t.label} ({parsed_t.expected_points} PTS)",
+                                (255, 215, 0),
+                            )
+                            print(f"[TARGET] Selected {parsed_t.label} ({parsed_t.expected_points} PTS)")
+                        else:
+                            hud.log_event(f"[WARN] INVALID TARGET: {raw_t}", (0, 60, 255))
+                    continue
+                elif k in (8, 127):
+                    hud.target_input_buffer = getattr(hud, "target_input_buffer", "")[:-1]
+                    continue
+                elif 32 < k < 127 and chr(k).isalnum():
+                    if len(getattr(hud, "target_input_buffer", "")) < 12:
+                        hud.target_input_buffer = getattr(hud, "target_input_buffer", "") + chr(k).upper()
+                    continue
+                else:
+                    continue
+
             if k == 32:
                 is_estop = not is_estop
                 if is_estop:
@@ -645,32 +735,32 @@ def main():
                         flywheel_left.setVelocity(0.0)
                         flywheel_right.setVelocity(0.0)
                         is_spinning = False
-                    if pan_motor:
-                        pan_motor.setPosition(0.0)
-                    if tilt_motor:
-                        tilt_motor.setPosition(0.0)
+                    tracker.reset()
+                    detector.reset()
+                    plant.reset()
+                    lidar_window.clear()
+                    drive_motors(0.0, 0.0)
                 else:
                     hud.log_event("[SYS] SYSTEM RESUMED", (0, 255, 128))
 
             elif k in (ord("Y"), ord("y")):
                 if not is_estop and not shot_in_progress:
                     if is_locked:
-                        if detection.detected and abs(err_pan_deg) < 2.0:
-                            pan_cmd_deg = float(np.clip(pan_cmd_deg + 0.85 * err_pan_deg, -75.0, 75.0))
-                        applied_pan_deg = float(
-                            np.clip(pan_cmd_deg + ballistics.feedback_pan_trim_deg, -75.0, 75.0)
+                        pan_trim_now = ballistics.compute_pan_trim_deg(
+                            dist_m, target_speed_mps, external_wind_mps=wind_mps
                         )
-                        if pan_motor:
-                            pan_motor.setPosition(math.radians(-applied_pan_deg))
+                        if detection.detected and abs(err_pan_deg) < 2.0:
+                            pan_cmd_deg = float(np.clip(pan_cmd_deg + 0.85 * err_pan_deg, PAN_MIN_DEG, PAN_MAX_DEG))
+                        applied_pan_deg = float(np.clip(pan_cmd_deg + pan_trim_now, PAN_MIN_DEG, PAN_MAX_DEG))
 
                         active_fire_speed = target_speed_mps
                         active_fire_tilt = target_tilt_offset
-                        applied_tilt_deg = float(np.clip(active_fire_tilt, -20.0, 32.0))
+                        applied_tilt_deg = float(np.clip(active_fire_tilt, TILT_MIN_DEG, TILT_MAX_DEG))
                         shot_in_progress = True
                         dart_spawned = False
                         shot_time = sim_t
                         hud.log_event(
-                            f"[FIRE] {target_spec.label} | {active_fire_speed:.1f} m/s | tilt {applied_tilt_deg:+.1f} | panTrim {ballistics.feedback_pan_trim_deg:+.1f}",
+                            f"[FIRE] {target_spec.label} | {active_fire_speed:.1f} m/s | tilt {applied_tilt_deg:+.1f} | panTrim {pan_trim_now:+.1f}",
                             (0, 191, 255),
                         )
 
@@ -679,8 +769,7 @@ def main():
                             flywheel_left.setVelocity(wheel_rad_s)
                             flywheel_right.setVelocity(-wheel_rad_s)
                             is_spinning = True
-                        if tilt_motor:
-                            tilt_motor.setPosition(math.radians(applied_tilt_deg))
+                        drive_motors(applied_pan_deg, applied_tilt_deg)
                     else:
                         hud.log_event("[WARN] CANNOT FIRE - BOARD NOT LOCKED", (0, 0, 255))
 
@@ -695,10 +784,7 @@ def main():
                         flywheel_left.setVelocity(0.0)
                         flywheel_right.setVelocity(0.0)
                         is_spinning = False
-                    if pan_motor:
-                        pan_motor.setPosition(math.radians(-pan_cmd_deg))
-                    if tilt_motor:
-                        tilt_motor.setPosition(math.radians(tilt_cmd_deg))
+                    drive_motors(pan_cmd_deg, tilt_cmd_deg)
                     hud.log_event("[ABORT] SHOT CANCELLED BY OPERATOR", (0, 60, 255))
 
             elif ord("1") <= k <= ord("6"):
@@ -715,23 +801,9 @@ def main():
                     print(f"[TARGET] Selected {preset.label} ({preset.expected_points} PTS)")
 
             elif k in (ord("T"), ord("t")):
-                try:
-                    raw_t = input("[TARGET] Hedef puan/dilim girin (orn. BULL, T20, D16, 57, 32): ")
-                    parsed_t = parse_target_spec(raw_t)
-                    if parsed_t is not None:
-                        target_spec = parsed_t
-                        lock_counter = 0
-                        is_locked = False
-                        locked_dist_m = None
-                        hud.log_event(
-                            f"[TARGET] {parsed_t.label} ({parsed_t.expected_points} PTS)",
-                            (255, 215, 0),
-                        )
-                        print(f"[TARGET] Selected {parsed_t.label} ({parsed_t.expected_points} PTS)")
-                    else:
-                        hud.log_event(f"[WARN] INVALID TARGET: {raw_t}", (0, 60, 255))
-                except (EOFError, KeyboardInterrupt):
-                    pass
+                hud.target_input_active = True
+                hud.target_input_buffer = ""
+                hud.log_event("[TARGET] TYPE TARGET (e.g. T20, D16, BULL) + ENTER / ESC", (255, 215, 0))
 
             elif k in (ord("W"), ord("w")):
                 wind_mps = float(np.clip(round(wind_mps + 0.5, 2), -3.0, 3.0))
@@ -781,9 +853,9 @@ def main():
 
                     lock_counter = 0
                     locked_dist_m = None
-                    new_dist = float(math.hypot(rand_x, rand_y - 0.016))
-                    last_valid_dist_m = new_dist
-                    dist_m = new_dist
+                    lidar_window.clear()
+                    last_valid_dist_m = CONFIG.board.nominal_distance_m
+                    dist_m = last_valid_dist_m
                     target_lost_counter = 0
                     is_locked = False
                     prev_locked = False

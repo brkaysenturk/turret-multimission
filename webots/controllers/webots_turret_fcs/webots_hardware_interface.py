@@ -26,6 +26,11 @@ from controller import Supervisor
 
 from turret_fcs.config import CONFIG
 
+try:
+    from .actuator_plant import apply_backlash
+except ImportError:
+    from actuator_plant import apply_backlash
+
 
 class WebotsHardwareInterface:
     """
@@ -45,15 +50,19 @@ class WebotsHardwareInterface:
 
         self.dt = self.timestep / 1000.0
 
-        # Taret gimbal motorlari: 1.5 derece/kare (30 FPS'te 45 derece/s)
+        # Taret gimbal motorlari: pan CONFIG.actuator.max_step_pan_deg, tilt CONFIG.actuator.max_step_tilt_deg
         self.pan_motor = self.robot.getDevice('pan_motor')
         self.tilt_motor = self.robot.getDevice('tilt_motor')
-        self.max_step_deg = CONFIG.control.max_output_deg
-        self.max_velocity = math.radians(self.max_step_deg) / max(1e-6, self.dt)
+        self.max_step_pan_deg = CONFIG.actuator.max_step_pan_deg
+        self.max_step_tilt_deg = CONFIG.actuator.max_step_tilt_deg
+        self.max_step_deg = self.max_step_pan_deg
+        self.max_pan_velocity = math.radians(self.max_step_pan_deg) / max(1e-6, self.dt)
+        self.max_tilt_velocity = math.radians(self.max_step_tilt_deg) / max(1e-6, self.dt)
+        self.max_velocity = self.max_pan_velocity
         if self.pan_motor:
-            self.pan_motor.setVelocity(self.max_velocity)
+            self.pan_motor.setVelocity(self.max_pan_velocity)
         if self.tilt_motor:
-            self.tilt_motor.setVelocity(self.max_velocity)
+            self.tilt_motor.setVelocity(self.max_tilt_velocity)
 
         # Aci sensorleri (Enkoderler)
         self.pan_sensor = self.robot.getDevice('pan_sensor')
@@ -107,6 +116,14 @@ class WebotsHardwareInterface:
         self.pan_invert = CONFIG.mount.pan_invert
         self.tilt_invert = CONFIG.mount.tilt_invert
 
+        # Gecikme-hizali telemetri kaydi icin son donulen gozlem durumu
+        self.last_obs_sim_t = 0.0
+        self.last_obs_pan_deg = 0.0
+        self.last_obs_tilt_deg = 0.0
+        self.last_obs_dist_cm = 0
+        self.last_obs_strength = 0
+        self.has_obs = False
+
     def step(self):
         """Simulasyonu bir adim (32 ms) ilerletir."""
         return self.robot.step(self.timestep)
@@ -151,6 +168,13 @@ class WebotsHardwareInterface:
             if (sim_t - sample[0]) >= (delay_s - tolerance):
                 chosen = sample
                 break
+
+        self.last_obs_sim_t = float(chosen[0])
+        self.last_obs_pan_deg = float(chosen[2])
+        self.last_obs_tilt_deg = float(chosen[3])
+        self.last_obs_dist_cm = int(chosen[4])
+        self.last_obs_strength = int(chosen[5])
+        self.has_obs = True
 
         return chosen[1], chosen[2], chosen[3], chosen[4], chosen[5]
 
@@ -224,17 +248,8 @@ class WebotsHardwareInterface:
             self.tilt_motor.setPosition(math.radians(act_w_tilt))
 
     def _apply_backlash(self, target_angle, last_output, backlash_deg=CONFIG.actuator.backlash_deg):
-        """
-        Dogru mekanik bosluk modeli: cikis, hedefe backlash kadar yakinlasinca
-        bosluk icinde kalir; hedef bosluktan fazla uzaklasirsa aradaki fark
-        korunarak takip eder. Boylece yon degisiminde siçrama olmaz.
-        """
-        delta = float(target_angle) - float(last_output)
-        if delta > backlash_deg:
-            return float(target_angle) - backlash_deg
-        if delta < -backlash_deg:
-            return float(target_angle) + backlash_deg
-        return float(last_output)
+        """Ortak actuator_plant.apply_backlash yardimcisini kullanir."""
+        return apply_backlash(target_angle, last_output, backlash_deg)
 
     def set_neutral(self):
         """Acil durumda veya kapatmada motorlari merkez (0, 0) konumuna ceker."""
