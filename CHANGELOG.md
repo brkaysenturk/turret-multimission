@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.1.0] - 2026-11-22
+
+v3.1 Production Release expands the platform into a full Tri-Mission monorepo (`turret_fcs`, `turret_basket`, `turret_dart`), upgrades both FCS and Basket/Dart trackers to pure 15-D Symmetric PPO (`rl_v2-1_policy.npz`), introduces delay-aligned Type-1 DOB and STM32 100 Hz patrol micro-interpolation, hardens safety and quadratic-drag RK4 physics across all three missions, and adds 20-sector dartboard targeting with 2D windage learning and FFT sub-pixel aligned impact detection.
+
+### Added
+
+- **Dartboard Challenge subsystem (`turret_dart/` & `webots/worlds/turret_dart.wbt`):** Complete third mission featuring hybrid concentric CV + YOLO detection (COCO class `0` / person strictly forbidden), 15-D Symmetric PPO centering, 1.25 g quadratic-drag RK4 ballistics, 1:1 printable 38.0 cm dartboard (`turret_dart/assets/dartboard_38cm_print.pdf`) with matching 1024x1024 Webots `ImageTexture` (`webots/worlds/textures/dartboard_38cm.png`), and 3 academic figures (`turret_dart/analysis/generate_dart_plots.py`).
+- **20-Sector Dart Targeting & 2D Online Windage Feedback (`turret_dart/dartboard_targets.py`, `rl_ballistics.py`, `webots_turret_dart.py`):** Keyboard target selection (`1–6` presets for `BULL`, `T20`, `D20`, `T19`, `T18`, `D16` plus `T` for custom score/sector), adjustable lateral crosswind disturbance (`W/X/Z`, `-3.0..+3.0 m/s`), and sensorless shot-to-shot 2D windage/elevation trim convergence (`pan_trim`, `tilt_trim`).
+- **Sub-Pixel FFT-Aligned `post_frame` Impact Detection (`turret_dart/yolo/dart_detector.py`):** Compensates MG996R servo return backlash and auto-exposure shifts via `cv2.phaseCorrelate` + circular board masking + non-board dart color boost (`<= 3 px` accuracy under 15 px return shift).
+- **Pure 15-D Symmetric PPO (`turret_fcs/rl_controller.py`, `turret_env.py`, `rl_v2-1_policy.npz`):** Upgraded from 9-D to 15-D symmetric observation space with 3-step error/action history, noise-free reward, and 120-trial wrapper Optuna tuning; synced across `turret_basket` and `turret_dart` trackers (Webots Trial #7).
+- **Delay-Aligned Type-1 DOB (`turret_fcs/dob.py`):** Command-delay-aligned disturbance observer with step-jump protection, eliminating static sign-flip limit cycles (`5.77% -> 0.00%`).
+- **STM32 100 Hz Patrol Micro-Interpolator (`turret_fcs/stm32/Core/Src/servo_driver.c`, `main.c`):** Active exclusively during patrol (`state == TRACKING && speed_pwm == 0`) with 0 ms added latency during target tracking, paired with `12.0 s` C1-continuous smoothstep Lissajous scanning (`patrol_generator.py`).
+- **Residual PPO Basket Ballistics (`turret_basket/rl/train_rl.py`, `cup_env.py`):** True 2D cup-mouth plane crossing with 1.2 g quadratic air drag and Stable-Baselines3 Residual PPO (`86.0%` domain-randomized / `100%` deterministic basket rate).
+- **Controller Evolution & Pipeline Latency Plots (`plot_controller_evolution.py`, `plot_pipeline_latency_fig17.py`):** Regenerated all 29 Python figures (19 FCS + 7 Basket + 3 Dart) from current parameters.
+
+### Fixed
+
+- **Safety & Embedded Hardening:** Removed `yolov8n.pt` fallback when `weights/best.pt` is missing; wired immediate `SPACE` (E-STOP) and `N` (abort) shot cancellation in Webots Basket/Dart; fixed STM32 flywheel ramp-down `uint32_t` underflow, `PA8 (TIM1_CH1)` PWM conflict, E-STOP double-packet counter off-by-one, and `Error_Handler()` PWM cutoff; added thread-safe `threading.Lock` and 4096-byte RX cap across all Python UART drivers; added pre-fire target-loss abort in `engagement.py`.
+- **Simulation & Physics Fidelity:** Fixed Webots 30 ms ZOH servo lag discretization (`1 - exp(-dt/tau)`), `turret_fcs.wbt` `basicTimeStep` typo, `balloon_profile.json` syntax, CAD v10 `0.0570 m` parallax SSOT, slant-range `sin/cos` decomposition, and 3D board-local dart sticking CCD in `webots_turret_dart.py`.
+- **FCS Patrol HUD Overflow (`turret_fcs/fcs_hud.py`):** Measured final patrol status and `AIRSPACE SCAN: FIGURE-8 (12.0s)` strings prior to bounding-box width calculation so `PATROL: RTB BORESIGHT` never overflows the telemetry panel.
+
+---
+
 ## [3.0.0] - 2026-11-03
 
 v3.0 Production Release standardizes the dual-subsystem monorepo combining Autonomous Air Defense (`turret_fcs`) and Cup Basket Challenge (`turret_basket`), unifies physical & Webots digital twin engagement timings, restores disturbance observer (DOB) support, and expands the STM32 FCS binary command frame to 8 bytes for dynamic flywheel speed control.

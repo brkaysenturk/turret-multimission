@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Optional
 
 REPO_OWNER = "brkaysenturk"
-REPO_NAME = "turret-fcs"
-DEFAULT_RELEASE_TAG = "v2.0"
+REPO_NAME = "turret-multimission"
+DEFAULT_RELEASE_TAG = "v3.1"
 RELEASE_URL_TEMPLATE = "https://github.com/{owner}/{repo}/releases/download/{tag}/{filename}"
 DEFAULT_TIMEOUT_SEC = 30.0
 

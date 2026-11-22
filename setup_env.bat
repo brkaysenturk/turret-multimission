@@ -73,7 +73,7 @@ if errorlevel 1 goto :deps_failed
 
 echo.
 echo [Dogrulama] Temel importlar kontrol ediliyor...
-"%VENV_PY%" -c "import numpy, cv2, torch, ultralytics, serial, turret_fcs, turret_basket; print('[OK] numpy', numpy.__version__, 'opencv', cv2.__version__, 'torch', torch.__version__)"
+"%VENV_PY%" -c "import numpy, cv2, torch, ultralytics, serial, turret_fcs, turret_basket, turret_dart; print('[OK] numpy', numpy.__version__, 'opencv', cv2.__version__, 'torch', torch.__version__)"
 if errorlevel 1 goto :verify_failed
 
 rem ------------------------------------------------------------------
@@ -83,7 +83,7 @@ echo.
 echo [Webots] Webots kontrolculeri icin runtime.ini yapilandiriliyor...
 set "VENV_ABS_PY=%~dp0venv\Scripts\python.exe"
 set "VENV_ABS_PY=!VENV_ABS_PY:\=/!"
-for %%C in (balloon_mover webots_turret_basket webots_turret_fcs) do (
+for %%C in (balloon_mover webots_turret_basket webots_turret_dart webots_turret_fcs) do (
     if exist "webots\controllers\%%C" (
         (
             echo [python]
@@ -99,7 +99,7 @@ echo [OK] Webots runtime.ini dosyalari hazirlandi (!VENV_ABS_PY!).
 echo.
 echo ==============================================================
 echo  [TAMAMLANDI] Tum kutuphaneler basariyla kuruldu!
-echo  Simdi 'turret_fcs\main.bat' veya 'turret_basket\main.bat' ile sistemi calistirabilirsiniz.
+echo  Simdi 'turret_fcs\main.bat', 'turret_basket\main.bat' veya 'turret_dart\main.bat' ile baslatabilirsiniz.
 echo  Testler icin: venv\Scripts\python.exe -m pytest -q
 echo ==============================================================
 goto :done

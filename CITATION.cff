@@ -1,14 +1,14 @@
 cff-version: 1.2.1
 message: "If you use this software in your research, please cite it as below."
-title: "Turret FCS: Autonomous Air Defense Fire Control System with Dual-Mode P/RL Tracking and Closed-Loop Telemetry"
+title: "Turret Multi-Mission: Modular Autonomous Turret Platform (Air Defense FCS, Cup Basket & Dartboard Challenges)"
 authors:
   - family-names: "Senturk"
     given-names: "Berkay"
     affiliation: "Yildiz Technical University"
-version: 2.1.0
-date-released: 2026-10-25
+version: 3.1.0
+date-released: 2026-11-21
 license: MIT
-repository-code: "https://github.com/brkaysenturk/turret-fcs"
+repository-code: "https://github.com/brkaysenturk/turret-multimission"
 keywords:
   - "fire control system"
   - "reinforcement learning"
@@ -16,3 +16,4 @@ keywords:
   - "embedded systems"
   - "stm32"
   - "air defense"
+  - "ballistics"

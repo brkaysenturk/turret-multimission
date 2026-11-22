@@ -42,7 +42,7 @@ class HardwareConfig:
     """STM32 ve servo mekanik parametreleri."""
     baudrate: int = 115200
     stlink_vcp_keyword: str = "STMicroelectronics STLink Virtual COM Port"
-    manual_port: str = "COM3"
+    manual_port: Optional[str] = None
 
     # Donanimsal Aci Limitleri (Mekanik 0 - 180 derece)
     pan_min_deg: float = 15.0

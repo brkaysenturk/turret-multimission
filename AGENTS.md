@@ -307,7 +307,7 @@
 
 Yeni bir sohbet açıldığında asistan bu dosyayı okur okumaz:
 
-1. Sistemin **v3.0 Production Release** etiketli olduğunu; Hava Savunma (`turret_fcs`) ve Kupa Basketi (`turret_basket`) çift alt-sistemini standart monorepo altında birleştirdiğini; v2.0 sonrası tüm algoritmik iyileştirmeleri (Kalman aday yörünge geri oynatmalı 150 px kapısı, kısa hedef kaybında ego-telafili `predict_only` takip köprüsü, P kontrolcü FPS-bağımsız EMA ve kazanç planlamasının kaldırılması, Optuna TPE optimal 353.1/213.6 derece/s^2 ivme sınırı, `on_target_lost` bellek temizliği, güven ağırlıklı `TargetSelector`, STM32 UART kayan pencere senkronizasyonu ve SSOT/CI sertleştirmeleri) topladığını; ağırlık varlıklarının `v2.0` release'inden indirildiğini (`DEFAULT_RELEASE_TAG = "v2.0"`),
+1. Sistemin **v3.1 Production Release** etiketli olduğunu; Hava Savunma (`turret_fcs`), Kupa Basketi (`turret_basket`) ve Dart Tahtası (`turret_dart`) üç alt-sistemini standart monorepo altında birleştirdiğini; 15-D Simetrik PPO (`rl_v2-1_policy.npz`), gecikme-hizalı DOB, STM32 100 Hz devriye mikro-interpolasyonu, karesel RK4 + Gerçek Rezidüel PPO basket balistiği, 20-dilim dart hedefleme + 2B rüzgar telafisi ve FFT alt-piksel hizalamalı `post_frame` darbe tespiti ile 62/62 testin geçtiğini; ağırlık varlıklarının `v3.1` release'inden indirildiğini (`DEFAULT_RELEASE_TAG = "v3.1"`),
 2. RL politikasının `rl_v2-1.zip` / `rl_v2-1_policy.npz` olduğunu; eski modellerin ve ara denemelerin silindiğini, üretim çıkarımının SB3/torch bağımsız yapıldığını,
 3. Varsayılan ve tek kontrolcünün **P** (tek EMA alpha=0.9306, saf oransal, Kp_pan=0.1953 / Kp_tilt=0.1544, Kv_pan=5.859 s^-1, kazanç planlaması kaldırılmış) olduğunu; eski kontrolcü ve seçicilerin silindiğini, v1.3 davranışı için `v1.3` etiketinin kullanıldığını,
 4. Asla LaTeX / dolar işareti (`$`) kullanmaması gerektiğini,
@@ -322,3 +322,39 @@ Yeni bir sohbet açıldığında asistan bu dosyayı okur okumaz:
     - **RL Kontrolcü (Yeni PPO v2.1):** Medyan Hata: 45.71 px, RMS: 69.28 px, FCS Kilit: %71.23.
     - RL modu, çok eksenli dinamik manevra ve agresif kaçış senaryolarında medyan hatada **%19.5**, RMS hatasında **%14.3** iyileşme ve **1.5 kat daha yüksek kilit oranı** sağlar. Jerk seviyesi (0.025 vs 0.001) P'ye göre daha yüksektir (RL daha çevik ve reaktif adımlar atar).
     - **Hız Gözlemi (Velocity Observation) Notu:** Eğitimde `obs[4:6]` (Kalman hız kestirimi) kapalı çevrim osilasyonunu önlemek için sıfır beslendiği için bu giriş ağırlıkları eğitilmemiştir (dormant/untrained). Politika hata türevi ve Smith Predictor eylem geçmişi ile çalışır; çalışma zamanında hız girişleri mutlak suretle `0.0` kalmalıdır.
+
+
+---
+
+### FAZ 15: v3.1 Kapsamlı Güvenlik, Fizik, Rezidüel PPO ve Repo Hijyeni Denetimi
+
+- **Güvenlik ve Donanım Koruması (`ENABLE_PHYSICAL_FIRE = 1` korundu):**
+  - İnsan kilitlenme riski kaldırıldı: `turret_dart/config.py` içinden COCO `0` (`person`) sınıfı silindi; `turret_fcs/main.py` ve `webots_turret_fcs.py` içinde `weights/best.pt` yoksa `yolov8n.pt` yedeğine düşme iptal edildi (açık `FileNotFoundError`).
+  - Webots Basket ve Dart denetleyicilerinde `SPACE` (E-STOP) ve `N` (İptal) aktif atış sekansını (`shot_in_progress`) anında keser hale getirildi.
+  - STM32 `turret_basket/stm32/Core/Src/servo_driver.c` içindeki hatalı `PA8 (TIM1_CH1)` 20 kHz PWM çakışması kaldırıldı.
+  - Her iki STM32 yazılımında volan ramp-down `uint32_t` taşması (`int32_t` clamp), E-STOP onay sayacı 1-fazla hatası, B1 E-STOP sırasında eski `FIRING` paketlerinin boşaltılması ve `Error_Handler()` içinde donanım PWM (`TIM1->CCR2 = 0`, `BDTR &= ~MOE`) kesimi düzeltildi.
+  - Tüm Python seri port modülleri (`fcs_comm.py`, `basket_comm.py`, `dart_comm.py`) `threading.Lock`, 4096 bayt RX tampon tavanı, `math.isfinite` ve `time.monotonic()` ile güvenli hale getirildi.
+  - `engagement.py` içine atış öncesi (`SPINUP`/`SETTLE`/`FIRING`) hedef kaybı iptali (`target_present=False`) eklendi; `main.py` ve `webots_turret_fcs.py` içinde `EVAL` (1.50 s) sırasında `LockManager`/LiDAR donmasını önlemek için `is_physical_firing` kullanıldı.
+- **Fizik, Kinematik ve Seçenek B (`turret_basket` Karesel RK4 + Gerçek Rezidüel PPO):**
+  - `webots_hardware_interface.py` içindeki ZOH servo lag bug'ı (`dt/tau = 1.07 -> 1.0`) tam ayrıklaştırmayla (`1 - exp(-dt/tau) = 0.656`) düzeltildi; `webots/balloon_profile.json` eksik virgül hatası giderildi.
+  - `turret_basket` ve `turret_dart` kütleleri gerçek `0.0012 kg` / `0.00125 kg` değerlerine çekildi; CAD v10 `0.0570 m` paralaksı SSOT yapıldı; eğik LiDAR okuması `sin/cos` ile yatay ve dikey bileşenlere ayrıştırıldı.
+  - `turret_basket/rl/cup_env.py` içindeki yarım-ağız kontrolü gerçek 2B ağız düzlemi geçişine (`simulate_cup_shot`) ve karesel hava direncine (`k = 0.0404 1/m`) geçirildi; `turret_basket/rl/train_rl.py` gerçek Stable-Baselines3 PPO rezidüel eğitimine yükseltildi (basket oranı %30 -> %86.0 DR / %100 deterministik).
+  - `turret_dart` donanım ortamı 1.25 g karesel sürüklemeye geçirildi (%96.0 bullseye, 49.0/50 ort. puan).
+  - `fcs_manager.py` ilk LiDAR okumasında arka duvar reddi (`wall_rejected`), `dob.py` gerçek Tip-1 DOB (`d_err/dt + prev_u/dt`, ilk kare sıçramasız) ve `turret_fcs/rl/` kırık importları düzeltildi.
+- **Analiz Yolları, Grafikler ve Repo Hijyeni:**
+  - `turret_fcs/analysis/` altındaki 15 betiğin kırık `FIG_DIR` / `LOGS_DIR` yolları düzeltildi, `plot_pipeline_latency_fig17.py` eklendi ve tüm Python + SVG grafikleri güncel kod/verilerden yeniden üretildi.
+  - `.github/workflows/ci.yml` Windows ruff yolu (`turret_fcs turret_basket turret_dart tests webots`), `CITATION.cff`, `pyproject.toml`, `README.md`, çift `\r\r\n` satır sonları ve kopya basket analiz dosyaları temizlendi.
+
+### FAZ 16: v3.1 Kontrolcü Yükseltmesi (15-D Simetrik PPO & Gecikme-Hizalı DOB), Devriye Pürüzsüzleştirme ve Dart Tahtası Challenge Paketi
+
+- **Turret FCS Kontrol & Devriye İyileştirmeleri:**
+  - **Gecikme-Hizalı Tip-1 DOB (`turret_fcs/dob.py`):** 90 ms (3 kare) kamera-servo taşıma gecikmesiyle hizalanmış komut kuyruğu ve basamak sıçrama koruması eklendi; Webots 9-senaryo Optuna Trial #4 (`dob_gain = 0.3480`, `dob_tau_s = 0.2008`) ile statik eksen yön değişimi `%5.77 -> %0.00` seviyesine indirildi.
+  - **Yol A Saf 15-D Simetrik PPO (`turret_fcs/rl_controller.py`, `turret_env.py`, `rl_v2-1_policy.npz`):** `obs_dim = 15, symmetric = True` (3 adımlı hata + eylem geçmişi), gürültüsüz ödül fonksiyonu, 14x120k Optuna + 400k eğitim + 120-denemelik sarmalayıcı Optuna (Trial #114) ile hareketli kilit `%26.4 -> %29.0`, statik RMS `0.38 -> 0.30 derece` seviyesine yükseltildi.
+  - **Devriye Titreme Önleme (Option B) & HUD Taşma Düzeltmesi:** `turret_fcs/stm32/Core/Src/servo_driver.c` & `main.c` içine yalnızca devriye modunda (`state == TRACKING && speed_pwm == 0`) çalışan 100 Hz mikro-interpolatör eklendi (aktif takipte 0 ms ek gecikme); `patrol_generator.py` 12.0 s C1-sürekli smoothstep ve vektörel merkeze dönüşle pürüzsüzleştirildi; `fcs_hud.py` içinde `PATROL: RTB BORESIGHT` kutu genişliği taşması giderildi.
+  - `webots/worlds/turret_fcs.wbt` (`basicTimeStep 4`), `webots/tuning_params.json`, `webots_tuning.py`, `webots_flywheel_launcher.py` ve `webots_telemetry_logger.py` SSOT ile eşitlendi.
+- **Turret Basket & Dart 15-D Takipçi ve Dart Challenge Özellikleri:**
+  - `turret_basket` ve `turret_dart` 1. aşama takipçileri (`rl_tracker.py`) 15-D Simetrik PPO + Webots 6-mesafe Optuna Trial #7 (`RMS 0.369 deg, Lock %100, Flip %0.0`) ile eşitlendi.
+  - **Dart Tahtası 20-Dilim Hedefleme & 1:1 Çizim:** `turret_dart/dartboard_targets.py` ile `1–6` hızlı dilim ve `T` özel puan/dilim girişi eklendi; 1:1 basılabilir 38.0 cm tahta (`turret_dart/assets/dartboard_38cm_print.pdf`, `dartboard_38cm_300dpi.png`) ve birebir Webots dokusu (`webots/worlds/textures/dartboard_38cm.png`, `turret_dart.wbt`) üretildi.
+  - **Yan Rüzgar Bozucusu & 2B Online Rüzgar Telafisi (ILC):** Webots'ta gerçek dart yan yüzey alanı (`k_side = 0.53`) üzerinden ayarlanabilir yan rüzgar (`W/X/Z`, `-3.0..+3.0 m/s`), `rl_ballistics.py` ve `dart_manager.py` içinde 2B atış-arası `pan_trim` + `tilt_trim` öğrenmesi ve Webots 3B yerel-tahta CCD yapışma düzeltmesi tamamlandı.
+  - **FFT Alt-Piksel Hizalamalı `post_frame` Darbe Tespiti:** `turret_dart/yolo/dart_detector.py` içine `cv2.phaseCorrelate` tabanlı alt-piksel geri dönüş kayması (MG996R backlash) hizalaması, dairesel maske, medyan pozlama normalizasyonu ve parlak dart renk desteği eklendi (`<= 3 px` doğruluk).
+  - **Tam Grafik Seti & Doğrulama:** `turret_dart/analysis/generate_dart_plots.py` (3 adet 300 DPI grafik) eklendi; tüm 29 Python figürü (19 FCS + 7 Basket + 3 Dart) güncel değerlerle yeniden çizildi; **62/62 pytest geçti, 0 ruff uyarısı**.

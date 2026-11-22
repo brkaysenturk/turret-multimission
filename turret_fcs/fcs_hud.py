@@ -344,7 +344,15 @@ class TurretHUD:
             fps_color = (0, 255, 0) if fps >= CONFIG.hud.min_healthy_fps else (0, 165, 255)
             cv2.putText(frame, fps_text, (w - fps_w - 18, 26), self.font, 0.50, fps_color, 2, cv2.LINE_AA)
 
-    def draw_mode_banner(self, frame, control_mode, patrol_enabled=False, is_locked=False, firing=False):
+    def draw_mode_banner(
+        self,
+        frame,
+        control_mode,
+        patrol_enabled=False,
+        is_locked=False,
+        firing=False,
+        dob_active=False,
+    ):
         """
         Ust orta kontrol modu ve devriye durumu baslik banneri.
         Atis izni (is_locked=True) ve atis protokolunde (firing=True) otomatik olarak gizlenir.
@@ -359,7 +367,7 @@ class TurretHUD:
             mode_label = "RL CONTROLLER"
             mode_color = (0, 255, 128)
         else:
-            mode_label = "P CONTROLLER"
+            mode_label = "P CONTROLLER (DOB ACTIVE)" if dob_active else "P CONTROLLER"
             mode_color = (0, 255, 255)
 
         if patrol_enabled:

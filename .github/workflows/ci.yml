@@ -36,7 +36,7 @@ jobs:
 
     - name: Lint (ruff)
       run: |
-        python -m ruff check turret_fcs tests webots turret_basket
+        python -m ruff check turret_fcs turret_basket turret_dart tests webots
 
     - name: Run Test Suite
       env:
@@ -71,11 +71,11 @@ jobs:
 
     - name: Lint (ruff)
       shell: cmd
-      run: venv\Scripts\python.exe -m ruff check turret_fcs tests analysis webots
+      run: venv\Scripts\python.exe -m ruff check turret_fcs turret_basket turret_dart tests webots
 
     - name: Verify package imports
       shell: cmd
-      run: venv\Scripts\python.exe -c "import turret_fcs; from turret_fcs.main import main; print('package imports OK')"
+      run: venv\Scripts\python.exe -c "import turret_fcs, turret_basket, turret_dart; from turret_fcs.main import main; print('package imports OK')"
 
     - name: Run Test Suite
       shell: cmd

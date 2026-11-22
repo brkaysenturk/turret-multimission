@@ -135,9 +135,15 @@ class HUDPresenter:
             self.hud.draw_lock_quality(frame, center_x, center_y, getattr(fcs, "lock_quality", 0.0))
 
         # 7. Taktik Banner, Footer ve Olay Gunlugu
+        dob_obj = getattr(fcs, "dob", None)
+        dob_active = bool(getattr(dob_obj, "enabled", False)) if dob_obj is not None else False
         self.hud.draw_mode_banner(
-            frame, fcs.control_mode, getattr(fcs, "patrol_enabled", False),
-            is_locked=fcs.is_locked, firing=hud_firing
+            frame,
+            fcs.control_mode,
+            getattr(fcs, "patrol_enabled", False),
+            is_locked=fcs.is_locked,
+            firing=hud_firing,
+            dob_active=dob_active,
         )
         self.hud.draw_footer(frame, is_locked=fcs.is_locked, firing=hud_firing)
         self.hud.draw_event_log(frame, is_locked=fcs.is_locked, firing=hud_firing)
