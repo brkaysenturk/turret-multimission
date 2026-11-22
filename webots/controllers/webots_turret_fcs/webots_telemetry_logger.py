@@ -60,13 +60,18 @@ class WebotsTelemetryLogger:
         self.csv_path = Path(env_csv) if env_csv else (self.output_dir / f"webots_telemetry_{self.session_id}.csv")
         self.csv_path.parent.mkdir(parents=True, exist_ok=True)
 
-        # Balon dugumunu bagla
+        # Balon ve taret basligi dugumlerini bagla
         self.balloon_node = None
+        self.kafa_node = None
         if self.supervisor is not None:
             try:
                 self.balloon_node = self.supervisor.getFromDef("BALLOON")
             except Exception:
                 self.balloon_node = None
+            try:
+                self.kafa_node = self.supervisor.getFromDef("KAFA")
+            except Exception:
+                self.kafa_node = None
 
         atexit.register(self.save)
 
@@ -84,7 +89,18 @@ class WebotsTelemetryLogger:
                     gt_x = float(pos[0] - 0.033)
                     gt_y = float(pos[1] - 0.385)
                     gt_z = float(pos[2] + 0.255)
-                    gt_dist_m = float(np.sqrt(gt_x**2 + gt_y**2 + gt_z**2))
+                    ref_pos = (
+                        self.kafa_node.getPosition()
+                        if self.kafa_node is not None
+                        else (0.0, 0.0, 1.0131)
+                    )
+                    gt_dist_m = float(
+                        np.sqrt(
+                            (gt_x - float(ref_pos[0])) ** 2
+                            + (gt_y - float(ref_pos[1])) ** 2
+                            + (gt_z - float(ref_pos[2])) ** 2
+                        )
+                    )
             except Exception:
                 pass
 

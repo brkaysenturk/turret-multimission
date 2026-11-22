@@ -59,6 +59,8 @@ class PatrolGenerator:
         self.scan_time = 0.0
         self.current_pan = 0.0
         self.current_tilt = 0.0
+        self._scan_start_pan = 0.0
+        self._scan_start_tilt = 0.0
 
         # Kesintisiz geri donus adimlayici (0.1 deg altindaki kusuratlar FCSCommunicator'da birikir)
         self.accum_pan = 0.0
@@ -115,14 +117,17 @@ class PatrolGenerator:
                 self.accum_tilt = 0.0
                 self.current_pan = curr_p
                 self.current_tilt = curr_t
+                self._scan_start_pan = curr_p
+                self._scan_start_tilt = curr_t
                 return 0.0, 0.0, "BORESIGHT LOCKED -> COMMENCING SCAN"
 
-            step = min(self.return_speed_dps * dt, max_step)
-            dir_pan = float(np.sign(err_pan))
-            dir_tilt = float(np.sign(err_tilt))
+            # Merkeze yaklasirken yumusak yavaslama + vektorel orantili (es zamanli) inis
+            slow_factor = max(0.35, min(1.0, dist_to_center / 2.5))
+            step = min(self.return_speed_dps * slow_factor * dt, max_step)
+            frac = min(1.0, step / max(1e-6, dist_to_center))
 
-            self.accum_pan += dir_pan * min(abs(err_pan), step)
-            self.accum_tilt += dir_tilt * min(abs(err_tilt), step)
+            self.accum_pan += err_pan * frac
+            self.accum_tilt += err_tilt * frac
 
             delta_p = 0.0
             if abs(self.accum_pan) >= self.min_dispatch_deg or abs(err_pan) <= self.min_dispatch_deg:
@@ -142,12 +147,15 @@ class PatrolGenerator:
         elif self.state == "SCANNING":
             self.scan_time += dt
 
-            # 2.0s smooth spiral expansion from center (zero step-jerk)
-            ramp = min(1.0, self.scan_time / 2.0)
+            # 2.5s C1-surekli smoothstep rampa (sifir jerk + baslangic acisi koruyarak gecis)
+            u = min(1.0, self.scan_time / 2.5)
+            ramp = u * u * (3.0 - 2.0 * u)
 
             # 1:2 Figure-8 Lissajous infinity scan (passes through center twice per loop)
-            target_pan = ramp * self.scan_pan_amp * float(np.sin(self.scan_freq * self.scan_time))
-            target_tilt = ramp * self.scan_tilt_amp * float(np.sin(2.0 * self.scan_freq * self.scan_time))
+            fig8_pan = self.scan_pan_amp * float(np.sin(self.scan_freq * self.scan_time))
+            fig8_tilt = self.scan_tilt_amp * float(np.sin(2.0 * self.scan_freq * self.scan_time))
+            target_pan = (1.0 - ramp) * self._scan_start_pan + ramp * fig8_pan
+            target_tilt = (1.0 - ramp) * self._scan_start_tilt + ramp * fig8_tilt
 
             err_pan = target_pan - curr_p
             err_tilt = target_tilt - curr_t
@@ -170,3 +178,5 @@ class PatrolGenerator:
         self.accum_tilt = 0.0
         self.current_pan = 0.0
         self.current_tilt = 0.0
+        self._scan_start_pan = 0.0
+        self._scan_start_tilt = 0.0

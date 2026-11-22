@@ -67,6 +67,17 @@ def test_engagement_manager_transitions():
     assert state.phase is None
     assert state.is_active is False
 
+    # 9. Atis oncesi (SPINUP/SETTLE/FIRING) hedef kaybolursa atis iptal edilmeli
+    ok, _ = em.trigger(now=20.0, is_locked=True, is_range_valid=True, hit_probability=70.0)
+    assert ok
+    s_spin = em.update(now=20.10, is_locked=True, target_present=True)
+    assert s_spin.phase == "SPINUP"
+    s_abort = em.update(now=20.22, is_locked=True, target_present=False)
+    assert s_abort.phase is None
+    assert s_abort.is_active is False
+    assert s_abort.is_physical_firing is False
+    assert em.last_abort_reason == "TARGET LOST BEFORE FIRE"
+
 
 def test_keymap_events_and_entrypoint_contracts():
     """Operator klavye girdilerini, idle cagrilari ve giris noktalari AST sozlesmelerini dogrular."""

@@ -296,11 +296,25 @@ class TurretHUD:
             telemetry_line = f"{dist_str}   |   {sig_str}"
             text_color = (255, 255, 255) if target_detected else (190, 190, 190)
 
-            title_scale = 0.55
-            sub_scale = 0.50
+            # Hedef varken sari, devriyede ayni devriye yesili (0, 255, 0), bostayken gri cerceve
+            is_patrol = status_line.startswith("PATROL")
+            if is_patrol:
+                box_border_color = (0, 255, 0)
+                text_color = (0, 255, 0)
+                angle_color = (0, 255, 0)
+                telemetry_line = f"AIRSPACE SCAN: FIGURE-8 ({CONFIG.patrol.scan_period_sec:.1f}s)"
+            elif target_detected:
+                box_border_color = (0, 191, 255)
+                angle_color = angle_err_color if angle_err_color is not None else (200, 210, 220)
+            else:
+                box_border_color = (90, 90, 90)
+                angle_color = (200, 210, 220)
+
+            title_scale = 0.52 if is_patrol else 0.55
+            sub_scale = 0.48 if is_patrol else 0.50
             thick = 2
 
-            # Metne gore panel genisligi
+            # Metne gore panel genisligi (tum nihai satirlar belirlendikten sonra olculur)
             (w_status, _), _ = cv2.getTextSize(status_line, self.font, title_scale, thick)
             (w_telemetry, _), _ = cv2.getTextSize(telemetry_line, self.font, sub_scale, 1)
             (w_angle, _), _ = cv2.getTextSize(angle_err_text, self.font, sub_scale, 1)
@@ -308,31 +322,14 @@ class TurretHUD:
             max_text_w = max(w_status, w_telemetry, w_angle)
 
             px1, py1 = 15, 46
-            px2 = px1 + max_text_w + 24
-            py2 = py1 + 86
-
-            px2 = min(px2, w)
-            py2 = min(py2, h)
+            px2 = min(26 + max_text_w + 16, w - 10)
+            py2 = min(py1 + 86, h)
 
             # Yari saydam arka plan
             roi = frame[py1:py2, px1:px2]
             if roi.size > 0:
                 black_layer = np.zeros_like(roi)
                 frame[py1:py2, px1:px2] = cv2.addWeighted(roi, 0.35, black_layer, 0.65, 0)
-
-            # Hedef varken sari, devriyede ayni devriye yesili (0, 255, 0), bostayken gri cerceve
-            is_patrol = status_line.startswith("PATROL")
-            if is_patrol:
-                box_border_color = (0, 255, 0)
-                text_color = (0, 255, 0)
-                angle_color = (0, 255, 0)
-                telemetry_line = "AIRSPACE SCAN: WIDE FIGURE-8 (8.0s)"
-            elif target_detected:
-                box_border_color = (0, 191, 255)
-                angle_color = angle_err_color if angle_err_color is not None else (200, 210, 220)
-            else:
-                box_border_color = (90, 90, 90)
-                angle_color = (200, 210, 220)
 
             cv2.rectangle(frame, (px1, py1), (px2, py2), box_border_color, 2)
 

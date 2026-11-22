@@ -42,17 +42,12 @@ def main():
     model_path = project_root / CONFIG.paths.yolo_model
     if not model_path.exists():
         try:
-            model_path = ensure_weight_file(model_path, required=False)
-        except Exception:
-            pass
-    if not model_path.exists():
-        fallback_path = project_root / CONFIG.paths.fallback_yolo_model
-        try:
-            model_path = ensure_weight_file(fallback_path, required=True)
+            model_path = ensure_weight_file(model_path, required=True)
         except FileNotFoundError as err:
             raise FileNotFoundError(
-                f"[FCS HATA] Model agirliklari temin edilemedi: {err}\n"
-                f"Lutfen 'python -m turret_fcs.weights' komutunu calistirarak modelleri indirin."
+                f"[FCS HATA] Ozel hedef modeli bulunamadi: {model_path}\n"
+                f"Guvenlik geregi genel COCO (yolov8n.pt) alternatifi devre disidir.\n"
+                f"Lutfen 'weights/best.pt' dosyasini temin edin veya 'python -m turret_fcs.weights' calistirin."
             ) from err
 
     engine_path = model_path.with_suffix(".engine")
@@ -92,7 +87,7 @@ def main():
     engagement = EngagementManager()
     presenter = HUDPresenter(hud)
 
-    prev_frame_time = time.time()
+    prev_frame_time = time.monotonic()
     prev_target_detected = False
     is_estop = False
     PAN_INVERT = CONFIG.mount.pan_invert
@@ -154,7 +149,7 @@ def main():
                 hud.log_event("[CAM] FRAME TIMEOUT / CAMERA OFFLINE", color=(0, 0, 255))
                 break
 
-            now = time.time()
+            now = time.monotonic()
             dt = min(0.10, max(0.001, now - prev_frame_time))
             fps = int(1.0 / max(0.001, now - prev_frame_time))
             prev_frame_time = now
@@ -175,30 +170,38 @@ def main():
                 eff_hw_tilt = -hw_tilt if TILT_INVERT else hw_tilt
                 fcs.sync_turret_pose(eff_hw_pan, eff_hw_tilt)
 
-            conf_val = fcs.selector.min_conf
-            results = model.track(
-                frame,
-                imgsz=CONFIG.selector.yolo_imgsz,
-                conf=conf_val,
-                persist=True,
-                tracker=CONFIG.selector.tracker_config,
-                verbose=False,
-            )
-            boxes = results[0].boxes if len(results) > 0 else []
-
-            # 1. Angajman durum makinesini guncelle
-            eng_state = engagement.update(now, is_locked=fcs.is_locked)
-
-            # 2. Hedef secimi ve FCS kontrol komut hesabi
-            best_box = fcs.select_best_target(boxes, center_x, center_y, dt=dt)
-            pan_cmd, tilt_cmd = fcs.update(
-                best_box, center_x, center_y, fx, fy, dt,
-                is_firing=eng_state.is_active,
-                dist_cm=dist_cm,
-                slew_factor=eng_state.slew_factor,
-            )
-
-            target_detected = best_box is not None
+            # 1. Hedef secimi, angajman durum makinesi ve FCS kontrol komut hesabi
+            if is_estop:
+                best_box = None
+                pan_cmd, tilt_cmd = 0.0, 0.0
+                target_detected = False
+                eng_state = engagement.update(now, is_locked=False, target_present=False)
+            else:
+                conf_val = fcs.selector.min_conf
+                results = model.track(
+                    frame,
+                    imgsz=CONFIG.selector.yolo_imgsz,
+                    conf=conf_val,
+                    persist=True,
+                    tracker=CONFIG.selector.tracker_config,
+                    verbose=False,
+                )
+                boxes = results[0].boxes if len(results) > 0 else []
+                best_box = fcs.select_best_target(boxes, center_x, center_y, dt=dt)
+                target_present = (best_box is not None) or (fcs.frames_since_lost < 2)
+                eng_state = engagement.update(now, is_locked=fcs.is_locked, target_present=target_present)
+                if engagement.last_abort_reason:
+                    hud.log_event(f"[FIRE ABORTED] {engagement.last_abort_reason}", color=(0, 0, 255))
+                    if telemetry is not None:
+                        telemetry.log_event("SYS", f"[FIRE ABORTED] {engagement.last_abort_reason}")
+                    engagement.last_abort_reason = None
+                pan_cmd, tilt_cmd = fcs.update(
+                    best_box, center_x, center_y, fx, fy, dt,
+                    is_firing=eng_state.is_physical_firing,
+                    dist_cm=dist_cm,
+                    slew_factor=eng_state.slew_factor,
+                )
+                target_detected = best_box is not None
 
             # 3. Motor komutlarini belirle ve STM32'ye ilet
             flywheel_speed = CONFIG.flywheel.duty_pct

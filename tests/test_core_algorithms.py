@@ -89,6 +89,7 @@ def test_uart_communication_rx_and_tx():
     """UART paket ayristirma (gurultu/parcalanma) ve eksen basina kalinti (residue) gonderimini dogrular."""
     # 1. RX paket cozumu ve bozuk veri ayiklama
     comm = object.__new__(FCSCommunicator)
+    comm._lock = threading.Lock()
     comm._rx_buffer = bytearray()
     comm.distance = 0
     comm.strength = 0
@@ -160,10 +161,44 @@ def test_turret_env_backlash_does_not_eat_deadband():
 
     # Disli boslugu asilana kadar hareket cikmamali
     env.step(np.array([1.0, 0.0], dtype=np.float32))
-    assert env.cmd_pan_deg < 1.20
+    assert env.servo_lag_pan_deg < 1.20
     assert env.turret_pan == pytest.approx(0.0)
 
     # Bosluk tukenince gercek donus baslamali
     for _ in range(3):
         env.step(np.array([1.0, 0.0], dtype=np.float32))
     assert env.turret_pan > 0.0
+
+
+def test_dob_type1_physics_and_balloon_profile_json():
+    """DOB'un ilk karede turev sicramasi uretmedigini, sabit hedefte sifir bozucu gordugunu ve balloon_profile.json'un gecerli JSON oldugunu dogrular."""
+    import json
+    from pathlib import Path
+    from turret_fcs.dob import DisturbanceObserver
+
+    # 1. balloon_profile.json gecerli JSON olmali
+    profile_path = Path(__file__).resolve().parents[1] / "webots" / "balloon_profile.json"
+    data = json.loads(profile_path.read_text(encoding="utf-8"))
+    assert "active_profile" in data and len(data["profiles"]) >= 9
+
+    # 2. DOB ilk karede sifir donmeli (derivative kick yok)
+    dob = DisturbanceObserver(
+        enabled=True, gain=1.0, tau_s=0.10, max_speed_deg_s=20.0,
+        delay_frames=1, deadband_low_deg_s=0.0, deadband_high_deg_s=0.1,
+    )
+    assert dob.update(10.0, -5.0, 1.0, -0.5, dt=0.033) == (0.0, 0.0)
+
+    # 3. Sabit hedefte taret +1.0 deg hareket edip hatayi 10.0 -> 9.0 deg dusururse bozucu 0.0 olmali
+    comp_p, comp_t = dob.update(9.0, -4.5, 0.9, -0.45, dt=0.033)
+    assert comp_p == pytest.approx(0.0, abs=1e-6)
+    assert comp_t == pytest.approx(0.0, abs=1e-6)
+
+    # 4. 3-kare gecikme hizalamasi ve yumusak hiz olu bolgesi testi
+    dob3 = DisturbanceObserver(
+        enabled=True, gain=0.5, tau_s=0.20, max_speed_deg_s=15.0,
+        delay_frames=3, deadband_low_deg_s=3.0, deadband_high_deg_s=6.0,
+    )
+    # Kucuk YOLO titremesi (< 3 deg/s) olu bolgede tamamen sifirlanmali
+    dob3.update(0.0, 0.0, 0.0, 0.0, dt=0.032)
+    cp, ct = dob3.update(0.05, -0.05, 0.0, 0.0, dt=0.032)
+    assert cp == 0.0 and ct == 0.0

@@ -64,10 +64,13 @@ class ControlConfig:
     ego_tau_s: float = 0.0300            # Ego icin komut adimi servo zaman sabiti (30 ms fiziksel taret)
     ego_motion_uncertainty_ratio: float = 0.35  # Olculmeyen servo hareketi bagil standart sapmasi
     ego_backlash_uncertainty_ratio: float = 0.25  # Disli boslugu alimi sirasindaki belirsizlik orani
-    dob_enabled: bool = False            # Disturbance Observer (DOB) anahtari (True: acik, False: kapali)
-    dob_gain: float = 1.2233             # DOB kazanci (Optuna TPE optimal)
-    dob_tau_s: float = 0.1710            # DOB Q-filtresi zaman sabiti (saniye)
-    max_dob_speed_deg_s: float = 12.0666 # DOB maksimum kompanzasyon hiz siniri (deg/s)
+    dob_enabled: bool = True             # Gecikme hizalamali + step-jump korumali DOB (Webots Optuna Trial #4)
+    dob_gain: float = 0.3480             # DOB kazanci (Webots 9-senaryo Optuna TPE Trial #4)
+    dob_tau_s: float = 0.2008            # DOB Q-filtresi zaman sabiti (saniye, Webots Optuna Trial #4)
+    max_dob_speed_deg_s: float = 23.9684 # DOB maksimum kompanzasyon hiz siniri (deg/s)
+    dob_delay_frames: int = 3            # Kamera gecikmesine faz hizalamasi (3 kare ~ 96 ms)
+    dob_deadband_low_deg_s: float = 1.8129   # DOB yumusak hiz olu bolgesi alt esigi (deg/s, Webots Optuna Trial #4)
+    dob_deadband_high_deg_s: float = 3.6101  # DOB yumusak hiz olu bolgesi ust esigi (deg/s, Webots Optuna Trial #4)
 
 
 @dataclass(frozen=True)
@@ -126,18 +129,18 @@ class BallisticsConfig:
 
 @dataclass(frozen=True)
 class RLConfig:
-    """RL cikarim ve egitim ortaminin ortak sabitleri (tek kaynak)."""
+    """RL cikarim ve egitim ortaminin ortak sabitleri (tek kaynak - Yol A 15-D Simetrik PPO)."""
     soft_deadband_enabled: bool = True   # Acisal yumusak olu bolge + taper anahtari
-    reversal_damping: float = 0.6637        # Yon degistiren aksiyonun sonum orani (Coklu Mesafe Optuna optimal)
+    reversal_damping: float = 0.9651     # Yon degistiren aksiyonun sonum orani (Optuna TPE Trial #114, Webots 1.'si)
     reversal_hold_frames: int = 3        # Yon degisim sonumunu 3 kare (~90ms, gecikme+backlash) koru
-    taper_pan_deg: float = 0.400           # Soft deadband gecis genisligi (pan - Coklu Mesafe Optuna optimal)
-    taper_tilt_deg: float = 0.469          # Soft deadband gecis genisligi (tilt - Coklu Mesafe Optuna optimal)
-    deadband_pan_deg: float = 0.490      # RL acisal olu bolge (pan)
-    deadband_tilt_deg: float = 0.621     # RL acisal olu bolge (tilt - Coklu Mesafe Optuna optimal)
+    taper_pan_deg: float = 0.4147        # Soft deadband gecis genisligi (pan - Optuna TPE Trial #114)
+    taper_tilt_deg: float = 0.2591       # Soft deadband gecis genisligi (tilt - Optuna TPE Trial #114)
+    deadband_pan_deg: float = 0.3265     # RL acisal olu bolge (pan - Optuna TPE Trial #114)
+    deadband_tilt_deg: float = 0.4559    # RL acisal olu bolge (tilt - Optuna TPE Trial #114)
+    in_flight_damping: float = 0.1871    # RL yoldaki komut sonumleme katsayisi (Optuna TPE Trial #114)
     nominal_dt_s: float = 0.03333        # Egitim kare periyodu (adim limiti olcekleme referansi)
     d_err_scale: float = 0.05            # Hata turevi gozlem olcegi (egitimle ayni)
-    d_err_ema_alpha: float = 0.4675        # Hata turevi EMA katsayisi (Coklu Mesafe Optuna optimal)
-    v_max_px_s: float = 300.0            # Hiz gozlemi Bryson olcegi
+    d_err_ema_alpha: float = 0.5688      # Hata turevi EMA katsayisi (15-D PPO Optuna TPE Trial #6)
     dist_min_m: float = 0.5              # Mesafe gozlemi alt siniri
     dist_max_m: float = 5.0              # Mesafe gozlemi ust siniri
     yolo_noise_std: float = 3.5          # Ortam varsayilan YOLO kutu gurultusu (px)
@@ -146,10 +149,10 @@ class RLConfig:
     servo_tau_min_s: float = 0.025       # Domain randomization servo zaman sabiti (olculen tau=0.030 s etrafinda)
     servo_tau_max_s: float = 0.035
     episode_steps: int = 300             # Egitim bolumu uzunlugu
-    lambda_u: float = 0.0433             # Kontrol eforu ceza katsayisi (Optuna TPE 40x250k Trial #31 optimal)
-    mu_du: float = 0.0338                # Komut degisimi (jerk) ceza katsayisi (Optuna TPE 40x250k Trial #31 optimal)
-    progress_gain: float = 2.0           # Hata azalma ilerleme odulu katsayisi
-    error_gain: float = 0.05             # Kalici karesel hata ceza katsayisi
+    lambda_u: float = 0.0387             # Kontrol eforu ceza katsayisi (15-D PPO Optuna TPE Trial #6)
+    mu_du: float = 0.2998                # Komut degisimi (jerk) ceza katsayisi (15-D PPO Optuna TPE Trial #6)
+    progress_gain: float = 1.9134        # Hata azalma ilerleme odulu katsayisi (15-D PPO Optuna TPE Trial #6)
+    error_gain: float = 0.0368           # Kalici karesel hata ceza katsayisi (15-D PPO Optuna TPE Trial #6)
     bullseye_reward: float = 0.50        # Tam merkez (bullseye) arti odulu
     bullseye_threshold_norm: float = 0.05  # Bullseye normalize hata yaricapi esigi
 
@@ -229,7 +232,7 @@ class PatrolConfig:
     wait_delay_sec: float = 1.5
     scan_pan_amp: float = 45.0
     scan_tilt_amp: float = 16.0
-    scan_period_sec: float = 8.0
+    scan_period_sec: float = 12.0
     return_speed_dps: float = 20.0
     max_slew_per_frame: float = 1.5
     min_dispatch_deg: float = 0.0
@@ -253,7 +256,6 @@ class HUDConfig:
 class PathConfig:
     """Agirlik ve yapay zeka model dosya yollari."""
     yolo_model: str = "weights/best.pt"
-    fallback_yolo_model: str = "weights/yolov8n.pt"
 
 
 @dataclass(frozen=True)

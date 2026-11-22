@@ -125,8 +125,8 @@ void Launcher_Flywheel_Enable(bool enable)
 
 bool Launcher_IsFlywheelActive(void)
 {
-    // Volan donuyor ve en az %75 devire ulasti mi?
-    return (flywheel_enabled && (current_pulse >= (target_pulse * 3u / 4u)));
+    // Volan donuyor ve en az %75 devire ulasti mi? (0 duty aktif sayilmaz)
+    return (flywheel_enabled && (target_pulse > 0u) && (current_pulse >= (target_pulse * 3u / 4u)));
 }
 
 bool Launcher_TriggerFire(void)
@@ -162,8 +162,12 @@ void Launcher_Update(void)
         }
         else
         {
-            current_pulse = ramp_start_pulse +
-                ((target_pulse - ramp_start_pulse) * elapsed) / FLYWHEEL_SOFT_START_MS;
+            int32_t delta = (int32_t)target_pulse - (int32_t)ramp_start_pulse;
+            int32_t next_pulse = (int32_t)ramp_start_pulse +
+                (delta * (int32_t)elapsed) / (int32_t)FLYWHEEL_SOFT_START_MS;
+            if (next_pulse < 0) next_pulse = 0;
+            if (next_pulse > (int32_t)FLYWHEEL_PWM_ARR) next_pulse = (int32_t)FLYWHEEL_PWM_ARR;
+            current_pulse = (uint32_t)next_pulse;
         }
         __HAL_TIM_SET_COMPARE(&htim_flywheel, TIM_CHANNEL_2, (uint16_t)current_pulse);
     }

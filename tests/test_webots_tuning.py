@@ -57,3 +57,27 @@ def test_webots_tuning_application_clamping_and_profiles(tmp_path, monkeypatch, 
     for profile, value in expected.items():
         monkeypatch.setenv("WEBOTS_BALLOON_PROFILE", profile)
         assert load_tuning()["kp_pan"] == pytest.approx(value)
+
+    # 5. DOB parametrelerinin load_tuning() tarafindan korunup apply_tuning() ile aktarilmasi
+    path_dob = _write_tuning(
+        tmp_path,
+        {
+            "dob_enabled": 1.0,
+            "dob_gain": 0.65,
+            "dob_tau_s": 0.18,
+            "max_dob_speed_deg_s": 18.0,
+            "dob_deadband_low_deg_s": 1.5,
+            "dob_deadband_high_deg_s": 3.5,
+        },
+    )
+    monkeypatch.setenv("WEBOTS_TUNING_JSON", str(path_dob))
+    monkeypatch.setenv("WEBOTS_BALLOON_PROFILE", "0")
+    loaded_dob = load_tuning()
+    assert loaded_dob["dob_gain"] == pytest.approx(0.65)
+    assert loaded_dob["dob_deadband_low_deg_s"] == pytest.approx(1.5)
+    assert loaded_dob["dob_deadband_high_deg_s"] == pytest.approx(3.5)
+    apply_tuning(fcs, loaded_dob)
+    assert fcs.dob.enabled is True
+    assert fcs.dob.gain == pytest.approx(0.65)
+    assert fcs.dob.deadband_low_deg_s == pytest.approx(1.5)
+    assert fcs.dob.deadband_high_deg_s == pytest.approx(3.5)

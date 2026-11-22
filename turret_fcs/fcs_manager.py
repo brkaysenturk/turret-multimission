@@ -117,6 +117,9 @@ class FCSManager:
             gain=CONFIG.control.dob_gain,
             tau_s=CONFIG.control.dob_tau_s,
             max_speed_deg_s=CONFIG.control.max_dob_speed_deg_s,
+            delay_frames=CONFIG.control.dob_delay_frames,
+            deadband_low_deg_s=CONFIG.control.dob_deadband_low_deg_s,
+            deadband_high_deg_s=CONFIG.control.dob_deadband_high_deg_s,
         )
 
     def _integrate_command(self, u_pan, u_tilt):
@@ -224,10 +227,21 @@ class FCSManager:
                     return
 
         geom_bad = False
+        geom_far_wall = False
         if self.range_geom_m is not None and self.range_geom_m > 0.3:
             ratio = abs(d_new - self.range_geom_m) / self.range_geom_m
             geom_bad = ratio > L.geometry_tolerance_ratio
+            geom_far_wall = d_new > (self.range_geom_m * (1.0 + L.geometry_tolerance_ratio))
         self.range_geom_mismatch = geom_bad
+
+        # Ilk okumada (henuz referans yokken) lazer hedefi asip arkadaki duvara vurduysa reddet.
+        # Not: Kucuk balon (d_new < range_geom_m) kabul edilir; yalnizca arka duvar (d_new >> range_geom_m) engellenir.
+        if (not self._range_history) and geom_far_wall:
+            self.range_valid = False
+            self.range_stable = False
+            self.range_jump = False
+            self.range_status = "wall_rejected"
+            return
 
         last = float(self.last_valid_target_dist_m)
         jump = bool(self._range_history) and (abs(d_new - last) > L.jump_threshold_m)
@@ -390,8 +404,9 @@ class FCSManager:
         else:
             d_m = self.last_valid_target_dist_m
         effective_dist_cm = float(d_m * 100.0)
+        theta_rk4_deg = None
         if CONFIG.ballistics.drag_enabled:
-            _, t_flight_rk4 = compute_rk4_super_elevation(
+            theta_rk4_deg, t_flight_rk4 = compute_rk4_super_elevation(
                 d_m,
                 v0=self.p_controller.PROJECTILE_SPEED_MPS,
                 g=self.p_controller.GRAVITY_ACCEL,
@@ -439,7 +454,9 @@ class FCSManager:
 
         lead_pan, lead_tilt = self.p_controller.compute_lead_angles(d_lead_x, d_lead_y, fx, fy)
         self.firing_lead_offset = np.array([lead_pan, lead_tilt], dtype=float)
-        self.gravity_comp_deg = self.p_controller.compute_gravity_comp(effective_dist_cm)
+        self.gravity_comp_deg = self.p_controller.compute_gravity_comp(
+            effective_dist_cm, precomputed_theta_deg=theta_rk4_deg
+        )
 
         # 5. Kilit durumu kontrolu (Tam 2B Gauss integrali ve hedef kutu boyutu ile)
         self.lock_mgr.update(
@@ -468,16 +485,8 @@ class FCSManager:
 
         active_pan = float(pan_deg + applied_lead_pan)
         active_tilt = float(tilt_deg + applied_lead_tilt)
-
-        u_p_pan, u_p_tilt = self.p_controller.compute_p(active_pan, active_tilt, dt=dt)
         step_limit_pan = self.p_controller.max_step_for(dt, axis="pan")
         step_limit_tilt = self.p_controller.max_step_for(dt, axis="tilt")
-
-        # Disturbance Observer (DOB) kompanzasyonu
-        dob_pan, dob_tilt = self.dob.update(active_pan, active_tilt, u_p_pan, u_p_tilt, dt)
-
-        u_p_pan = float(np.clip(u_p_pan + delta_slew_pan + dob_pan, -step_limit_pan, step_limit_pan))
-        u_p_tilt = float(np.clip(u_p_tilt + delta_slew_tilt + dob_tilt, -step_limit_tilt, step_limit_tilt))
 
         if self.control_mode == "RL":
             if self.rl_controller is None:
@@ -498,6 +507,14 @@ class FCSManager:
                 u_tilt = float(np.clip(d_tilt_deg + delta_slew_tilt, -step_limit_tilt, step_limit_tilt))
                 return self._integrate_command(u_pan, u_tilt)
 
+        u_p_pan, u_p_tilt = self.p_controller.compute_p(active_pan, active_tilt, dt=dt)
+
+        # Disturbance Observer (DOB) kompanzasyonu
+        dob_pan, dob_tilt = self.dob.update(active_pan, active_tilt, u_p_pan, u_p_tilt, dt)
+
+        u_p_pan = float(np.clip(u_p_pan + delta_slew_pan + dob_pan, -step_limit_pan, step_limit_pan))
+        u_p_tilt = float(np.clip(u_p_tilt + delta_slew_tilt + dob_tilt, -step_limit_tilt, step_limit_tilt))
+
         return self._integrate_command(u_p_pan, u_p_tilt)
 
     def _handle_target_lost(self, dt, fx=None, fy=None):
@@ -512,6 +529,7 @@ class FCSManager:
         self.last_tilt_err_deg = 0.0
         self._reset_lidar_range()
         self.p_controller.on_target_lost()
+        self.dob.reset()
         if self.rl_controller is not None and hasattr(self.rl_controller, "on_target_lost"):
             self.rl_controller.on_target_lost()
         if self.frames_since_lost >= self.max_lost_frames:
@@ -627,6 +645,7 @@ class FCSManager:
         self.tracker.reset()
         self.lock_mgr.reset()
         self.p_controller.reset()
+        self.dob.reset()
         if self.rl_controller is not None:
             self.rl_controller.reset()
         self.patrol.reset()

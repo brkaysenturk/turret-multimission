@@ -40,14 +40,28 @@ def process_key_event(
     # 2. Kontrol Modu Gecisi (M)
     if key_code in (ord("m"), ord("M")):
         if fcs.control_mode == "P":
-            fcs.control_mode = "RL"
             if getattr(fcs, "rl_controller", None) is None:
                 fcs._init_rl()
-            mode_str = "RL CONTROLLER (AGILE PURSUIT)"
+            if getattr(fcs, "rl_controller", None) is not None and fcs.rl_controller.is_loaded:
+                fcs.control_mode = "RL"
+                if hasattr(fcs, "p_controller") and fcs.p_controller is not None:
+                    fcs.p_controller.reset()
+                if hasattr(fcs, "dob") and fcs.dob is not None:
+                    fcs.dob.reset()
+                fcs.rl_controller.reset()
+                log("[MODE] RL CONTROLLER (AGILE PURSUIT)", color=(0, 215, 255))
+            else:
+                fcs.control_mode = "P"
+                log("[MODE] RL MODEL NOT LOADED - STAYING IN P", color=(0, 0, 255))
         else:
             fcs.control_mode = "P"
-            mode_str = "P CONTROLLER (PRECISION LOCK)"
-        log(f"[MODE] {mode_str}", color=(0, 215, 255))
+            if hasattr(fcs, "p_controller") and fcs.p_controller is not None:
+                fcs.p_controller.reset()
+            if hasattr(fcs, "dob") and fcs.dob is not None:
+                fcs.dob.reset()
+            if getattr(fcs, "rl_controller", None) is not None:
+                fcs.rl_controller.reset()
+            log("[MODE] P CONTROLLER (PRECISION LOCK)", color=(0, 215, 255))
 
     # 3. Akilli Devriye Modu (P)
     elif key_code in (ord("p"), ord("P")):
@@ -102,12 +116,6 @@ def process_key_event(
     # 7. Manuel Takipci ve Filtre Bellek Sifirlama (R)
     elif key_code in (ord("r"), ord("R")):
         fcs.reset()
-        if hasattr(fcs, "tracker") and fcs.tracker is not None:
-            fcs.tracker.reset()
-        if hasattr(fcs, "p_controller") and fcs.p_controller is not None:
-            fcs.p_controller.reset()
-        if hasattr(fcs, "rl_controller") and fcs.rl_controller is not None:
-            fcs.rl_controller.reset()
         engagement.abort()
         log("[TRACKER] SYSTEM FILTERS FLUSHED", color=(0, 215, 255))
 

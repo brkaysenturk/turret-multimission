@@ -46,6 +46,12 @@ void Servo_SetPan(float angle_deg);
 void Servo_SetTilt(float angle_deg);
 void Servo_ApplyCorrection(float d_pan, float d_tilt);
 
+// Devriye modu (TRACKING + speed_pwm=0) icin 100 Hz (10 ms) mikro-interpolator:
+// 30 Hz PC adimini 3 esit 10 ms alt-adima bolerek 50 Hz PWM vuruntusunu yok eder.
+// Aktif takip (Servo_ApplyCorrection) ise 0 ms gecikmeyle dogrudan uygulanir.
+void Servo_QueueSmoothCorrection(float d_pan, float d_tilt);
+void Servo_UpdateSmooth(void);
+
 // E-stop ve link kaybi icin: merkeze dogru tek adim atar (hiz sinirli).
 // Merkeze ulastiysa true doner.
 bool Servo_HomeStep(void);

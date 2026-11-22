@@ -6,9 +6,9 @@ Bu modul; Webots robot supervisor, motorlar, enkoderler, C270 kamera ve TF-Luna
 sensorlerini yoneten yuksek sadakatli (High-Fidelity) donanim soyutlama katmanidir (HAL).
 
 v2.0 YUKSEK SADAKATLI (SIM-TO-REAL) FIZIKSEL MODELLER:
-- 64 ms (2 Kare) Tasiyici Gecikmesi: 2 karelik kuyruk (deque) ile C270 sensor pozu + USB + YOLO gecikmesi.
-- 45 ms Servo Dinamigi: MG996R motor zaman sabiti (tau = 0.045 s) 1. derece gecikme modeli.
-- 1.20 Derece Disli Boslugu (Backlash): Yon degisimlerinde mekanik histerezis olu bolgesi.
+- 96 ms (3 Kare) Tasiyici Gecikmesi: 3 karelik kuyruk (deque) ile C270 sensor pozu + USB + YOLO gecikmesi.
+- 30 ms Servo Dinamigi: MG996R motor zaman sabiti (tau = 0.030 s) ZOH 1. derece gecikme modeli (1 - exp(-dt/tau)).
+- 1.61 Derece Disli Boslugu (Backlash): Yon degisimlerinde mekanik histerezis olu bolgesi (CONFIG SSOT).
 - 0.10 Derece STM32 UART Kuantalamasi: Dijital paket cozunurluk benzetimi.
 - Tesis Modeli: Anti-windup inkremental aci integrasyonu (cmd = curr + delta).
 - Hiz Limiti: 1.5 derece/kare (30 FPS'te 45 derece/s, CONFIG.control.max_output_deg).
@@ -201,8 +201,9 @@ class WebotsHardwareInterface:
         else:
             q_pan, q_tilt = self.cmd_pan_deg, self.cmd_tilt_deg
 
-        # 4. 30 ms servo dinamiği (1. derece gecikme)
-        alpha_servo = min(1.0, max(0.01, self.dt / max(0.001, self.servo_tau)))
+        # 4. 30 ms servo dinamiği (Tam ZOH 1. derece gecikme: 1 - exp(-dt / tau))
+        # Not: Eski dt/tau formulu 32ms/30ms = 1.07 -> 1.0 kirpmasiyla lag'i tamamen devre disi birakiyordu.
+        alpha_servo = 1.0 - math.exp(-self.dt / max(1e-4, self.servo_tau))
         self.servo_lag_pan_deg += alpha_servo * (q_pan - self.servo_lag_pan_deg)
         self.servo_lag_tilt_deg += alpha_servo * (q_tilt - self.servo_lag_tilt_deg)
 

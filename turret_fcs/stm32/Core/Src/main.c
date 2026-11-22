@@ -28,8 +28,8 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 /*
- * Fiziksel ates yolu guvenlik nedeniyle varsayilan olarak KAPALI.
- * Laboratuvar/donanim testinde acmak icin 1 yapin.
+ * Fiziksel ates yolu gercek donanim denemeleri icin ACIK (1).
+ * Masaustu / kuru testlerde devre disi birakmak icin 0 yapin.
  */
 #ifndef ENABLE_PHYSICAL_FIRE
 #define ENABLE_PHYSICAL_FIRE 1
@@ -188,11 +188,14 @@ int main(void)
     }
 
     // 3. PC'den yeni aci duzeltme komutu geldiginde motorlari sur (Atomik okuma ile veri yarisi onlendi)
+    //    B1 mandali aktifse gelen paket yine okunup bosaltilir; boylece B1 birakildiginda
+    //    eski/bayat bir FIRING paketi yururluge girmez.
     float d_pan = 0.0f;
     float d_tilt = 0.0f;
     uint8_t speed_pwm = 0u;
     uint8_t state = 0;
-    if (!b1_estop_latched && FCS_Comm_GetCommand(&d_pan, &d_tilt, &speed_pwm, &state))
+    bool has_new_cmd = FCS_Comm_GetCommand(&d_pan, &d_tilt, &speed_pwm, &state);
+    if (!b1_estop_latched && has_new_cmd)
     {
       last_pc_cmd_time = HAL_GetTick();
       if (state == PROTO_STATE_ESTOP)
@@ -212,7 +215,16 @@ int main(void)
       else
       {
         servos_park = false;  // PC kontrolu geri aldi
-        Servo_ApplyCorrection(d_pan, d_tilt);
+        if (state == PROTO_STATE_TRACKING && speed_pwm == 0u)
+        {
+          // Devriye modu: 100 Hz mikro-interpolator (50 Hz PWM'de sifir git-dur vuruntusu)
+          Servo_QueueSmoothCorrection(d_pan, d_tilt);
+        }
+        else
+        {
+          // Aktif hedef takibi / kilit / atis: 0 ms ekstra gecikmeyle dogrudan uygulama
+          Servo_ApplyCorrection(d_pan, d_tilt);
+        }
 
 #if ENABLE_PHYSICAL_FIRE
         /*
@@ -245,7 +257,7 @@ int main(void)
         }
         else
         {
-          if (!Launcher_IsFiring() && Launcher_IsFlywheelActive())
+          if (!Launcher_IsFiring())
           {
             Launcher_Flywheel_Enable(false);
           }
@@ -272,10 +284,14 @@ int main(void)
       servos_park = true;
     }
 
-    // 6. Yumusak merkez donusu (E-stop veya link kaybi): hiz sinirli, basamaksiz.
+    // 6. Yumusak merkez donusu (E-stop veya link kaybi) veya devriye 100 Hz interpolasyonu
     if (servos_park)
     {
       (void)Servo_HomeStep();
+    }
+    else
+    {
+      Servo_UpdateSmooth();
     }
 
     // 7. Sistem Kalp Atisi LED Gostergesi (500 ms periyot - ISR yukunu onler)
@@ -658,8 +674,9 @@ void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
   __disable_irq();
-  // Donanim Guvenligi: Solenoid ve Volan pinlerini aninda sifirla (bobin ve MOSFET korumasi)
-  HAL_GPIO_WritePin(FLYWHEEL_GPIO_PORT, FLYWHEEL_PIN, GPIO_PIN_RESET);
+  // Donanim Guvenligi: TIM1 PWM cikisini (PB0 AF pin) ve solenoidi (PB1) aninda kes
+  TIM1->CCR2 = 0u;
+  TIM1->BDTR &= ~TIM_BDTR_MOE;
   HAL_GPIO_WritePin(SOLENOID_GPIO_PORT, SOLENOID_PIN, GPIO_PIN_RESET);
 
   // Watchdog bilincli olarak BESLENMEZ: IWDG ~800 ms icinde reset atar,

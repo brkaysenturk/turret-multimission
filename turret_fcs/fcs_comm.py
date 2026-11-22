@@ -20,6 +20,7 @@ GELISMIS OZELLIKLER:
 ================================================================================
 """
 
+import math
 import struct
 import threading
 import time
@@ -129,7 +130,7 @@ class FCSCommunicator:
 
     def connect(self):
         """Seri port baglantisini baslatir."""
-        self.last_reconnect_attempt = time.time()
+        self.last_reconnect_attempt = time.monotonic()
         if serial is None:
             self.ser = None
             return False
@@ -148,25 +149,27 @@ class FCSCommunicator:
                     timeout=0.04,
                     write_timeout=0.04,
                 )
+                self._rx_buffer.clear()
             self.port = target_port
-            self._rx_buffer.clear()
             return True
         except (serial.SerialException, OSError):
-            self.ser = None
+            with self._lock:
+                self.ser = None
             return False
 
     @property
     def is_connected(self):
-        return self.ser is not None and self.ser.is_open
+        with self._lock:
+            return self.ser is not None and self.ser.is_open
 
     @property
     def is_luna_online(self):
         """TF-Luna LiDAR'in STM32 uzerinden canli telemetri akitip akitmadigini dondurur."""
-        return (
-            self.is_connected
-            and (time.time() - self.last_valid_time <= self.stale_timeout)
-            and (self.distance > 0 or self.strength > 0)
-        )
+        with self._lock:
+            connected = self.ser is not None and self.ser.is_open
+            fresh = (time.monotonic() - self.last_valid_time) <= self.stale_timeout
+            has_signal = self.distance > 0 or self.strength > 0
+        return connected and fresh and has_signal
 
     def _disconnect_port(self):
         """Seri portu guvenlice sifirlar, worker thread'i calisir durumda tutar."""
@@ -189,28 +192,35 @@ class FCSCommunicator:
             fcs_state: Sistem durumu (TRACKING, LOCKED, FIRING, ESTOP).
             speed_pwm: TB6612FNG PWM duty degeri (0..255). 0 ise STM32 varsayilani (217 = ~%85) kullanilir.
         """
-        now = time.time()
+        now = time.monotonic()
         if not self.is_connected:
             if (now - self.last_reconnect_attempt) > self.reconnect_interval:
                 self.connect()
             if not self.is_connected:
                 return
 
+        pan_val = float(pan_angle)
+        tilt_val = float(tilt_angle)
+        if not math.isfinite(pan_val):
+            pan_val = 0.0
+        if not math.isfinite(tilt_val):
+            tilt_val = 0.0
+
         # Her eksen kendi kuantalama artiklarini tasir; sifir komut o ekseni sifirlar.
-        if abs(float(pan_angle)) < _ZERO_CMD_EPS:
+        if abs(pan_val) < _ZERO_CMD_EPS:
             self.residue_pan = 0.0
             p = 0
         else:
-            total_p = float(pan_angle) * ANGLE_SCALE + self.residue_pan
+            total_p = pan_val * ANGLE_SCALE + self.residue_pan
             p_step = int(round(total_p))
             self.residue_pan = total_p - p_step
             p = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, p_step))
 
-        if abs(float(tilt_angle)) < _ZERO_CMD_EPS:
+        if abs(tilt_val) < _ZERO_CMD_EPS:
             self.residue_tilt = 0.0
             t = 0
         else:
-            total_t = float(tilt_angle) * ANGLE_SCALE + self.residue_tilt
+            total_t = tilt_val * ANGLE_SCALE + self.residue_tilt
             t_step = int(round(total_t))
             self.residue_tilt = total_t - t_step
             t = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, t_step))
@@ -245,19 +255,20 @@ class FCSCommunicator:
                 continue
 
             dist, strength, p_raw, t_raw = struct.unpack(TLM_FORMAT, bytes(packet[1:9]))
-            self.distance = dist
-            self.strength = strength
-            self.servo_pan_deg = (p_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
-            self.servo_tilt_deg = (t_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
-            self.has_servo_telemetry = True
-            self.last_valid_time = time.time()
+            with self._lock:
+                self.distance = dist
+                self.strength = strength
+                self.servo_pan_deg = (p_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
+                self.servo_tilt_deg = (t_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
+                self.has_servo_telemetry = True
+                self.last_valid_time = time.monotonic()
             del self._rx_buffer[:10]
 
     def _binary_reader_worker(self):
         """STM32'den gelen 10 baytlik ikili telemetri paketlerini okur."""
         while self.running:
             if not self.is_connected:
-                now = time.time()
+                now = time.monotonic()
                 if (now - self.last_reconnect_attempt) > self.reconnect_interval:
                     self.connect()
                 time.sleep(0.1)
@@ -285,18 +296,20 @@ class FCSCommunicator:
 
     def get_luna_data(self):
         """(mesafe_cm, sinyal_gucu) dondurur. 0.3 sn veri gelmezse (0, 0) dondurur."""
-        if time.time() - self.last_valid_time > self.stale_timeout:
-            return 0, 0
-        return self.distance, self.strength
+        with self._lock:
+            if time.monotonic() - self.last_valid_time > self.stale_timeout:
+                return 0, 0
+            return self.distance, self.strength
 
     def get_servo_angles(self):
         """
         STM32 mikrodenetleyicisinden donen gercek servo acilarini (bagil derece cinsinden) dondurur.
         Telemetri bagli degilse veya bayatsa (None, None) dondurur.
         """
-        if not self.has_servo_telemetry or (time.time() - self.last_valid_time > self.stale_timeout):
-            return None, None
-        return self.servo_pan_deg, self.servo_tilt_deg
+        with self._lock:
+            if not self.has_servo_telemetry or (time.monotonic() - self.last_valid_time > self.stale_timeout):
+                return None, None
+            return self.servo_pan_deg, self.servo_tilt_deg
 
     def close(self):
         """Seri portu ve okuma thread'ini guvenli kapatir (Sadece ana uygulama cikisinda)."""

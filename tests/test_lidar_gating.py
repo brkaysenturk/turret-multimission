@@ -87,3 +87,10 @@ def test_lidar_off_target_and_geometric_fallback():
     assert fcs_parallax.range_status == "off_target"
     assert fcs_parallax.range_valid is False
     assert fcs_parallax.last_valid_target_dist_m == 1.50
+
+    # Ilk okumada lazer hedefi asip arkadaki duvara (4.5m vs 1.5m geometrik kutu) vurursa reddedilmeli
+    fcs_wall = FCSManager(control_mode="P")
+    fcs_wall._update_lidar_range(450, False, (280, 280), 1411.0, 1411.0)
+    assert fcs_wall.range_status == "wall_rejected"
+    assert fcs_wall.range_valid is False
+    assert fcs_wall.last_valid_target_dist_m == 2.0

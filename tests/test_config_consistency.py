@@ -47,7 +47,6 @@ def test_config_ssot_and_component_defaults():
     assert math.isclose(rl.taper_tilt_deg, CONFIG.rl.taper_tilt_deg, abs_tol=1e-6)
     assert math.isclose(rl.cmd_accel_pan_deg_s2, CONFIG.control.cmd_accel_pan_deg_s2, abs_tol=1e-6)
     assert math.isclose(rl.cmd_accel_tilt_deg_s2, CONFIG.control.cmd_accel_tilt_deg_s2, abs_tol=1e-6)
-    assert math.isclose(rl.v_max_px_s, CONFIG.rl.v_max_px_s, abs_tol=1e-6)
     assert math.isclose(rl.dist_min_m, CONFIG.rl.dist_min_m, abs_tol=1e-6)
     assert math.isclose(rl.dist_max_m, CONFIG.rl.dist_max_m, abs_tol=1e-6)
     assert math.isclose(rl.deadband_pan_deg, CONFIG.rl.deadband_pan_deg, abs_tol=1e-6)
@@ -58,7 +57,6 @@ def test_config_ssot_and_component_defaults():
         assert math.isclose(obj.max_step_tilt_deg, CONFIG.actuator.max_step_tilt_deg, abs_tol=1e-5)
     assert math.isclose(env.d_err_scale, CONFIG.rl.d_err_scale, abs_tol=1e-6)
     assert math.isclose(env.d_err_ema_alpha, CONFIG.rl.d_err_ema_alpha, abs_tol=1e-6)
-    assert math.isclose(env.v_max_px_s, CONFIG.rl.v_max_px_s, abs_tol=1e-6)
     assert math.isclose(env.dist_min_m, CONFIG.rl.dist_min_m, abs_tol=1e-6)
     assert math.isclose(env.dist_max_m, CONFIG.rl.dist_max_m, abs_tol=1e-6)
     assert math.isclose(env.yolo_noise_std, CONFIG.rl.yolo_noise_std, abs_tol=1e-6)
@@ -75,7 +73,6 @@ def test_config_ssot_and_component_defaults():
     assert CONFIG.optics.compute_fy(720) > 1000.0
     assert CONFIG.optics.h_fov_deg > CONFIG.optics.v_fov_deg
     assert CONFIG.paths.yolo_model.endswith(".pt")
-    assert CONFIG.paths.fallback_yolo_model.endswith(".pt")
 
     # 6. Webots Virtual Ballistics SSOT
     import sys

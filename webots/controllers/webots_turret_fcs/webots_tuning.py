@@ -27,10 +27,18 @@ DEFAULTS = {
     # RL spesifik parametreleri
     "rl_deadband_pan_deg": CONFIG.rl.deadband_pan_deg,
     "rl_deadband_tilt_deg": CONFIG.rl.deadband_tilt_deg,
+    "rl_in_flight_damping": CONFIG.rl.in_flight_damping,
     "reversal_damping": CONFIG.rl.reversal_damping,
     "taper_pan_deg": CONFIG.rl.taper_pan_deg,
     "taper_tilt_deg": CONFIG.rl.taper_tilt_deg,
     "d_err_ema_alpha": CONFIG.rl.d_err_ema_alpha,
+    # DOB (Disturbance Observer) parametreleri
+    "dob_enabled": 1.0 if CONFIG.control.dob_enabled else 0.0,
+    "dob_gain": CONFIG.control.dob_gain,
+    "dob_tau_s": CONFIG.control.dob_tau_s,
+    "max_dob_speed_deg_s": CONFIG.control.max_dob_speed_deg_s,
+    "dob_deadband_low_deg_s": CONFIG.control.dob_deadband_low_deg_s,
+    "dob_deadband_high_deg_s": CONFIG.control.dob_deadband_high_deg_s,
 }
 
 LIMITS = {
@@ -45,10 +53,17 @@ LIMITS = {
     "deadband_tilt_deg": (0.20, 1.50),
     "rl_deadband_pan_deg": (0.20, 1.50),
     "rl_deadband_tilt_deg": (0.20, 1.50),
+    "rl_in_flight_damping": (0.0, 1.20),
     "reversal_damping": (0.10, 1.00),
     "taper_pan_deg": (0.10, 3.50),
     "taper_tilt_deg": (0.10, 3.50),
     "d_err_ema_alpha": (0.10, 0.95),
+    "dob_enabled": (0.0, 1.0),
+    "dob_gain": (0.0, 1.0),
+    "dob_tau_s": (0.04, 0.60),
+    "max_dob_speed_deg_s": (2.0, 45.0),
+    "dob_deadband_low_deg_s": (0.0, 8.0),
+    "dob_deadband_high_deg_s": (0.2, 15.0),
 }
 
 PROFILE_LIMITS = {
@@ -143,7 +158,9 @@ def apply_tuning(fcs, tuning):
 
     if fcs.rl_controller is not None:
         rl = fcs.rl_controller
-        if "in_flight_damping" in tuning:
+        if "rl_in_flight_damping" in tuning:
+            rl.in_flight_damping = float(tuning["rl_in_flight_damping"])
+        elif "in_flight_damping" in tuning:
             rl.in_flight_damping = float(tuning["in_flight_damping"])
         if "rl_deadband_pan_deg" in tuning:
             rl.deadband_pan_deg = float(tuning["rl_deadband_pan_deg"])
@@ -177,5 +194,12 @@ def apply_tuning(fcs, tuning):
             fcs.dob.tau_s = float(tuning["dob_tau_s"])
         if "max_dob_speed_deg_s" in tuning:
             fcs.dob.max_speed_deg_s = float(tuning["max_dob_speed_deg_s"])
+        if "dob_deadband_low_deg_s" in tuning:
+            fcs.dob.deadband_low_deg_s = float(tuning["dob_deadband_low_deg_s"])
+        if "dob_deadband_high_deg_s" in tuning:
+            fcs.dob.deadband_high_deg_s = max(
+                fcs.dob.deadband_low_deg_s + 0.1,
+                float(tuning["dob_deadband_high_deg_s"]),
+            )
 
     return tuning

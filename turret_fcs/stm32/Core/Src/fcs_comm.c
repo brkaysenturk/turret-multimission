@@ -83,13 +83,13 @@ void FCS_Comm_RxCallback(UART_HandleTypeDef *huart)
                 }
                 else if (st == PROTO_STATE_ESTOP)
                 {
-                    // E-stop yalnizca ust uste dogrulanirsa kabul edilir; boylece
-                    // tek bir bozulmus paket tareti merkeze firlatmaz.
+                    // E-stop yalnizca ust uste PROTO_ESTOP_CONFIRM_FRAMES (2) pakette kabul edilir;
+                    // boylece tek bir bozulmus paket tareti merkeze firlatmaz.
                     if (estop_streak < PROTO_ESTOP_CONFIRM_FRAMES)
                     {
                         estop_streak++;
                     }
-                    else
+                    if (estop_streak >= PROTO_ESTOP_CONFIRM_FRAMES)
                     {
                         accept_command(p, t, spd, st);
                     }

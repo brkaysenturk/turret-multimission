@@ -56,6 +56,7 @@ class EngagementManager:
         self.fire_start_time = 0.0
         self.is_firing_sequence = False
         self.spinup_duration = self.spinup_time_s
+        self.last_abort_reason: Optional[str] = None
 
     def trigger(
         self,
@@ -77,6 +78,7 @@ class EngagementManager:
         self.spinup_duration = self.spinup_time_s
         self.fire_start_time = float(now)
         self.is_firing_sequence = True
+        self.last_abort_reason = None
         return True, "2-STAGE ENGAGEMENT: SPIN-UP & SLEW ENGAGED"
 
     def abort(self):
@@ -84,7 +86,12 @@ class EngagementManager:
         self.fire_start_time = 0.0
         self.is_firing_sequence = False
 
-    def update(self, now: float, is_locked: bool) -> EngagementState:
+    def update(
+        self,
+        now: float,
+        is_locked: bool,
+        target_present: Optional[bool] = None,
+    ) -> EngagementState:
         """Anlik zamana gore atis durum makinesini gunceller."""
         if not self.is_firing_sequence or self.fire_start_time <= 0:
             default_state = FCSState.TRACKING
@@ -105,6 +112,23 @@ class EngagementManager:
         t_pulse = t_settle + self.firing_pulse_s
         t_recover = t_pulse + self.recovery_time_s
         t_total = t_recover + self.eval_display_time_s
+
+        # Atis oncesi (SPINUP / SETTLE / FIRING) hedef kadrajdan tamamen kaybolursa atisi iptal et.
+        # Not: Balon hareket ederken onleme (lead) ile takipte hedef gorunur kalir; bu kapi yalnizca
+        # hedefin gercekten kacip gorunmez oldugu durumlarda bosluga atesi engeller.
+        if t_fire < t_pulse and target_present is False:
+            self.abort()
+            self.last_abort_reason = "TARGET LOST BEFORE FIRE"
+            return EngagementState(
+                phase=None,
+                slew_factor=0.0,
+                spinup_progress=None,
+                fcs_fire_cmd_state=FCSState.TRACKING,
+                is_physical_firing=False,
+                is_active=False,
+                status_text="STATUS: FIRE ABORTED (TARGET LOST)",
+                status_color=(0, 0, 255),
+            )
 
         if t_fire < t_spinup:
             progress = float(np.clip(t_fire / max(1e-3, t_spinup), 0.0, 1.0))

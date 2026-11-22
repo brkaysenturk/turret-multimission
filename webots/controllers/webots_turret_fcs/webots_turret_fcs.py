@@ -75,14 +75,17 @@ def main():
     ballistics = VirtualBallisticsEvaluator(bullet_speed=CONFIG.ballistics.projectile_speed_mps, supervisor=hw.robot)
     telemetry = WebotsTelemetryLogger(hw.robot) if CONFIG.telemetry_enabled else None
 
-    # 2. YOLO Hedef Tespit Modelini Yukle (CONFIG SSOT yollariyla)
+    # 2. YOLO Hedef Tespit Modelini Yukle (Yalnizca ozel best.pt; genel COCO fallback kapali)
     model_path = project_root / CONFIG.paths.yolo_model
     if not model_path.exists():
-        model_path = project_root / CONFIG.paths.fallback_yolo_model
+        raise FileNotFoundError(
+            f"[WEBOTS FCS HATA] Ozel hedef modeli bulunamadi: {model_path}. "
+            "Guvenlik geregi genel COCO alternatifi devre disidir; lutfen weights/best.pt ekleyin."
+        )
     engine_path = model_path.with_suffix(".engine")
     if engine_path.exists() and engine_path.stat().st_size > 1000:
         model_path = engine_path
-    model = YOLO(str(model_path))
+    model = YOLO(str(model_path), task="detect")
 
     WINDOW_NAME = "Turret FCS - Webots Digital Twin"
     if not headless:
@@ -117,20 +120,45 @@ def main():
             fps = int(round(1.0 / max(0.001, hw.dt)))
             fcs.sync_turret_pose(curr_pan_deg, curr_tilt_deg)
 
-            # YOLO Takip (ByteTrack ile)
-            conf_val = fcs.selector.min_conf
-            results = model.track(
-                frame,
-                imgsz=CONFIG.selector.yolo_imgsz,
-                conf=conf_val,
-                persist=True,
-                tracker=CONFIG.selector.tracker_config,
-                verbose=False,
-            )
-            boxes = results[0].boxes if len(results) > 0 else []
+            # Hedef Secimi ve Algilama Titremesi (E-STOP aktifken atlanir)
+            if is_estop:
+                best_box = None
+                target_present = False
+            else:
+                conf_val = fcs.selector.min_conf
+                results = model.track(
+                    frame,
+                    imgsz=CONFIG.selector.yolo_imgsz,
+                    conf=conf_val,
+                    persist=True,
+                    tracker=CONFIG.selector.tracker_config,
+                    verbose=False,
+                )
+                boxes = results[0].boxes if len(results) > 0 else []
+                best_box = fcs.select_best_target(boxes, center_x, center_y, dt=hw.dt)
+                if best_box is not None:
+                    jitter_px = float(os.environ.get("WEBOTS_BBOX_JITTER", "3.0"))
+                    if jitter_px > 0.0:
+                        jx = jitter_px * (0.65 * math.sin(7.3 * sim_t) + 0.35 * math.sin(17.1 * sim_t))
+                        jy = jitter_px * (0.60 * math.sin(9.7 * sim_t + 0.7) + 0.40 * math.sin(21.3 * sim_t))
+                        b = list(best_box)
+                        b[0] = max(0.0, b[0] + jx)
+                        b[1] = max(0.0, b[1] + jy)
+                        b[2] = max(b[0] + 2.0, b[2] + jx)
+                        b[3] = max(b[1] + 2.0, b[3] + jy)
+                        best_box = b
+                target_present = (best_box is not None) or (fcs.frames_since_lost < 2)
 
             # 2 Asamali Balistik Angajman Yonetimi (SSOT FSM)
-            eng_state = engagement.update(sim_t, fcs.is_locked)
+            eng_state = engagement.update(
+                sim_t,
+                False if is_estop else fcs.is_locked,
+                target_present=target_present,
+            )
+            if engagement.last_abort_reason:
+                launcher.stop_flywheels()
+                hud.log_event(f"[FIRE ABORTED] {engagement.last_abort_reason}", color=(0, 0, 255))
+                engagement.last_abort_reason = None
 
             # Volan ve Solenoid Kenar Tetik Gecisleri
             if prev_phase != eng_state.phase:
@@ -138,8 +166,12 @@ def main():
                     launcher.start_spinup()
                 elif eng_state.phase == "FIRING":
                     # Uretim doktrini ile uyumlu isabet kapisi kontrolu:
-                    # Kilit oturmus ve isabet olasiligi esigi gecilmisse atis tetiklenir.
-                    if not fcs.is_locked or fcs.hit_probability < CONFIG.lock.min_hit_probability_pct:
+                    # Hedef kadrajda, kilit oturmus ve isabet olasiligi esigi gecilmisse atis tetiklenir.
+                    if (
+                        not target_present
+                        or not fcs.is_locked
+                        or fcs.hit_probability < CONFIG.lock.min_hit_probability_pct
+                    ):
                         engagement.abort()
                         launcher.stop_flywheels()
                         hud.log_event(
@@ -157,30 +189,19 @@ def main():
             launcher.update(sim_time=sim_t)
             ballistics.update(sim_time=sim_t)
 
-            # Hedef Secimi ve Algilama Titremesi (Gercek kameraya yakin simulasyon)
-            best_box = fcs.select_best_target(boxes, center_x, center_y, dt=hw.dt)
-            if best_box is not None:
-                jitter_px = float(os.environ.get("WEBOTS_BBOX_JITTER", "3.0"))
-                if jitter_px > 0.0:
-                    jx = jitter_px * (0.65 * math.sin(7.3 * sim_t) + 0.35 * math.sin(17.1 * sim_t))
-                    jy = jitter_px * (0.60 * math.sin(9.7 * sim_t + 0.7) + 0.40 * math.sin(21.3 * sim_t))
-                    b = list(best_box)
-                    b[0] = max(0.0, b[0] + jx)
-                    b[1] = max(0.0, b[1] + jy)
-                    b[2] = max(b[0] + 2.0, b[2] + jx)
-                    b[3] = max(b[1] + 2.0, b[3] + jy)
-                    best_box = b
+            # FCS Karar ve Kontrol Dongusu (EVAL 1.5s boyunca LockManager/LiDAR dondurulmaz)
+            if is_estop:
+                pan_cmd, tilt_cmd = 0.0, 0.0
+            else:
+                pan_cmd, tilt_cmd = fcs.update(
+                    best_box, center_x, center_y, fx, fy, hw.dt,
+                    is_firing=eng_state.is_physical_firing,
+                    dist_cm=dist_cm,
+                    slew_factor=eng_state.slew_factor,
+                )
 
-            # FCS Karar ve Kontrol Dongusu
-            pan_cmd, tilt_cmd = fcs.update(
-                best_box, center_x, center_y, fx, fy, hw.dt,
-                is_firing=eng_state.is_active,
-                dist_cm=dist_cm,
-                slew_factor=eng_state.slew_factor,
-            )
-
-            # Volanlar sadece atis (Y) sekansinda (SPINUP) calisir; bosta kapali tutulur
-            if not eng_state.is_active and launcher.is_spinning:
+            # Volanlar sadece fiziksel atis sekansinda calisir; EVAL ve bosta kapali tutulur
+            if not eng_state.is_physical_firing and launcher.is_spinning:
                 launcher.stop_flywheels()
 
             # FCS Durum Bayragi
