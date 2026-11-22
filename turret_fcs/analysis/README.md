@@ -35,7 +35,7 @@ analysis/
 │   │   └── p_optuna_results.json
 │   └── rl/                    # PPO Pekiştirmeli Öğrenme kontrolcü araçları
 │       ├── optimize_rl_wrapper.py      # RL sarmalayıcı sönümleme ve ölü bölge optimizasyonu
-│       ├── export_rl_policy.py         # PyTorch politikasını hafif 9-64-64-2 NumPy MLP'ye aktarır
+│       ├── export_rl_policy.py         # PyTorch politikasını hafif 15-64-64-2 NumPy MLP'ye aktarır
 │       ├── rl_diagnose.py              # PPO politikasının eylem sürekliliği ve başarım teşhisi
 │       └── best_rl_wrapper_params.json
 ├── kalman/                    # CV Kalman filtresi optimizasyon ve kestirim doğrulaması
@@ -45,16 +45,18 @@ analysis/
 ├── patrol/                    # Otonom devriye ve alan tarama analiz araçları
 │   └── plot_patrol_log.py              # Lissajous devriye tarama yörüngesi ve servo adımları
 ├── comparison/                # Çoklu kontrolcü kıyaslama ve genel sistem analizleri
-│   ├── generate_benchmark_plots.py     # Saf PPO RL vs Tip-1 P TurretEnv karşılaştırması
+│   ├── generate_benchmark_plots.py     # Saf PPO RL vs Tip-1 P TurretEnv karşılaştırması (fig11)
 │   ├── generate_readme_diagrams.py     # Güncel CONFIG SVG mimari şemaları üreticisi
-│   ├── plot_tuned_system.py            # 8 panelli analitik model ve faz portresi
+│   ├── plot_controller_evolution.py    # Eski vs yeni kontrolcü evrimi ve P/P+DOB/RL kıyaslaması (fig19-20)
+│   ├── plot_robustness_monte_carlo.py  # Gecikme ve gürültü Monte Carlo dayanıklılık analizi (fig16)
+│   ├── plot_tuned_system.py            # 8 panelli analitik model ve faz portresi (fig1-fig8)
 │   ├── run_webots_benchmark.py         # Webots simülasyon benchmark yürütücüsü
-│   ├── optimize_ballistics_roc.py      # Atış kapılama ve balistik ROC eğrisi optimizasyonu
-│   ├── optimize_selector_evt.py        # Hedef seçici EVT eşik optimizasyonu
+│   ├── optimize_ballistics_roc.py      # Atış kapılama ve balistik ROC eğrisi optimizasyonu (fig14)
+│   ├── optimize_selector_evt.py        # Hedef seçici EVT eşik optimizasyonu (fig12)
 │   ├── optimal_lock_params.json
 │   └── optimal_selector_params.json
 └── figures/                   # Tüm akademik analiz ve doğrulama grafikleri
-    ├── python/                # Python analiz ve doğrulama figürleri (python_fig1 - python_fig18)
+    ├── python/                # Python analiz ve doğrulama figürleri (python_fig1 - python_fig20)
     └── matlab/                # MATLAB & Simulink kararlılık ve HIL figürleri (matlab_fig1 - matlab_fig6)
 ```
 
@@ -64,45 +66,46 @@ analysis/
 
 ### 1. Sistem Tanılama ve Kararlılık Analizleri
 ```bash
-# MATLAB Sistem Tanılama (FOPDT/SOPDT, 50.1 ms Gecikme, 0.88 deg Dişli Boşluğu)
-matlab -batch "addpath('analysis/system/matlab'); system_id_turret; exit"
+# MATLAB Sistem Tanılama (FOPDT/SOPDT, 90.0 ms Gecikme, 1.61 deg Dişli Boşluğu)
+matlab -batch "addpath('turret_fcs/analysis/system/matlab'); system_id_turret; exit"
 
-# MATLAB Klasik Kontrol Kararlılık Analizi (Bode GM=41.9 dB, PM=89.2 deg, Root Locus, Nyquist)
-matlab -batch "addpath('analysis/system/matlab'); control_stability_analysis; exit"
+# MATLAB Klasik Kontrol Kararlılık Analizi (Bode, Root Locus, Nyquist)
+matlab -batch "addpath('turret_fcs/analysis/system/matlab'); control_stability_analysis; exit"
 
 # Simulink Dijital İkiz Benzetimi (Kapalı Çevrim P Takip)
-matlab -batch "addpath('analysis/system/matlab'); run_turret_simulation; exit"
+matlab -batch "addpath('turret_fcs/analysis/system/matlab'); run_turret_simulation; exit"
 
 # Donanım Döngüde (HIL) Canlı Test (Port: COM1 veya Otomatik Mock Fallback)
-matlab -batch "addpath('analysis/system/matlab'); turret_hil_runner; exit"
+matlab -batch "addpath('turret_fcs/analysis/system/matlab'); turret_hil_runner; exit"
 
 # Python Sistem Tanılama Grafiği
-python analysis/system/python/system_identification.py
+python turret_fcs/analysis/system/python/system_identification.py
 ```
 
 ### 2. Kontrolcü Benchmark ve Optimizasyon
 ```bash
 # Tip-1 P Kontrolcü Optuna TPE Optimizasyonu
-python analysis/controllers/p/optimize_p_controller.py
+python turret_fcs/analysis/controllers/p/optimize_p_controller.py
 
 # P Kontrolcü Farklı Hedef Profili Doğrulaması
-python analysis/controllers/p/p_controller_benchmark.py
+python turret_fcs/analysis/controllers/p/p_controller_benchmark.py
 
-# P vs RL Nihai TurretEnv Benchmark Karşılaştırması (fig11)
-python analysis/comparison/generate_benchmark_plots.py
+# P vs P+DOB vs RL Nihai TurretEnv Benchmark Karşılaştırması (fig11 & fig19-20)
+python turret_fcs/analysis/comparison/generate_benchmark_plots.py
+python turret_fcs/analysis/comparison/plot_controller_evolution.py
 
 # 8 Panelli Taret Dinamik Davranış Figürleri (fig1 - fig8)
-python analysis/comparison/plot_tuned_system.py
+python turret_fcs/analysis/comparison/plot_tuned_system.py
 ```
 
 ### 3. Kalman ve Telemetri İnceleme
 ```bash
 # Kalman Filtresi Hız Kestirim Başarımı (fig10)
-python analysis/kalman/generate_kalman_plots.py
+python turret_fcs/analysis/kalman/generate_kalman_plots.py
 
 # En Son Telemetri Kütüğünün Hızlı İncelenmesi
-python analysis/logs/inspect_logs.py
+python turret_fcs/analysis/logs/inspect_logs.py
 
 # Otonom Devriye (Patrol) Kütüğü Analizi
-python analysis/patrol/plot_patrol_log.py
+python turret_fcs/analysis/patrol/plot_patrol_log.py
 ```

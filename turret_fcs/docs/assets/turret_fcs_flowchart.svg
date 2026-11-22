@@ -37,7 +37,7 @@
 <text x="72" y="519" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">HAYIR: Devriye</text>
 <text x="72" y="544" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1.5 s son konumu koru</text>
 <text x="72" y="561" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Merkeze yumusak donus</text>
-<text x="72" y="578" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 8 s figure-8 tarama</text>
+<text x="72" y="578" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 12 s figure-8 tarama</text>
 <text x="72" y="595" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yeni karede tekrar ara</text>
 <text x="350" y="632" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">patrol_generator.py</text>
 <path d="M 440 540 L 364 540" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
@@ -108,8 +108,8 @@
 <rect x="310" y="1476" width="6" height="116" rx="3" ry="3" fill="#f87171" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="328" y="1503" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">12. Kademeli atis sekansi</text>
 <text x="328" y="1528" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- SPINUP + SLEW: volan devri ve balistik aciya yonelme</text>
-<text x="328" y="1545" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- SETTLE 0.15 s -&gt; FIRING 80 ms -&gt; RECOVER 0.35 s</text>
-<text x="328" y="1562" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- EVAL 1.50 s; ilk 0.75 s kilit muafiyeti</text>
+<text x="328" y="1545" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- SETTLE 0.15 s -&gt; FIRING 80 ms -&gt; RECOVER 0.25 s</text>
+<text x="328" y="1562" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- EVAL 1.50 s; ilk 22 kare kilit muafiyeti</text>
 <path d="M 590 1442 L 590 1476" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
 <rect x="598.0" y="1450" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
 <text x="620" y="1463.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">EVET</text>
@@ -120,5 +120,5 @@
 <path d="M 330 1664 L 280 1664 L 280 340 L 310 340" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-94a3b8)"/>
 <rect x="257.25" y="1540" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#94a3b8" stroke-width="1.1" opacity="1.0"/>
 <text x="280" y="1553.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#94a3b8" font-weight="bold" text-anchor="middle" opacity="1.0">döngü</text>
-<text x="40" y="1818" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Kilit olcutu: 10 kare kararlilik + dinamik esik + histerezis. Atis yalnizca kilitli, menzili dogrulanmis ve sekans bosken tetiklenir.</text>
+<text x="40" y="1818" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Kilit olcutu: 10 kare kararlilik + dinamik esik (1.70-2.95 deg) + histerezis. Atis yalnizca kilitli ve menzili dogrulanmisken tetiklenir.</text>
 </svg>

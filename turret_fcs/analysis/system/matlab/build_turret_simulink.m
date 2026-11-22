@@ -8,7 +8,7 @@
 % BLOK MIMARISI:
 % 1) Referans Hedef Ureteci (Target Trajectory: Basamak, Sinus, Rampa)
 % 2) FCS Kontrolcu (Tip-1 P Kontrolcu, Yumusak Olu Bolge, Hiz/Ivme Limiti)
-% 3) Tasiyici Gecikme (Transport Delay: 80 ms kamera + haberlesme gecikmesi)
+% 3) Tasiyici Gecikme (Transport Delay: 90 ms kamera + haberlesme gecikmesi)
 % 4) Mekanik Tesis (Backlash/Disli Boslugu, Servo Lag, Tip-1 Aci Entegratoru)
 % 5) Optik Sensor (ZOH: 30 FPS YOLOv8 ornekleme gecikmesi ve kuantalama)
 % ==============================================================================
@@ -29,19 +29,18 @@ if bdIsLoaded(model_name)
 end
 
 % Uretim ve Gercek Telemetri Sistem Tanilama Parametreleri (turret_fcs/config.py SSOT)
-% v2.1 Optuna TPE & Canli Telemetri sonuclari:
 K_val = 0.985;              % Aktuator kazanci
 tau_val = 0.0300;           % 30.0 ms servo zaman sabiti (CONFIG.mount.servo_tau)
 theta_val = 0.0900;         % 90.0 ms tasiyici gecikme (3 tam kare @ 30 FPS)
 backlash_val = 1.61;        % 1.61 deg MG996R mekanik disli boslugu (CONFIG.actuator.backlash_deg)
-cmd_accel_val = 353.1;      % 353.1 deg/s^2 Pan ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2)
+cmd_accel_val = 556.58;     % 556.58 deg/s^2 Pan ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2)
 
-Kp_val = 0.1953;            % Optuna TPE optimal kare basi kazanc (deg/kare)
-deadband_val = 0.85;        % Pan yumusak olu bolgesi (deg)
+Kp_val = 0.1921;            % Uretim Pan kare basi kazanc (CONFIG.control.kp_pan)
+deadband_val = 0.766;       % Pan yumusak olu bolgesi (CONFIG.control.deadband_pan_deg)
 
 % FCS Oransal Kazanci (Ayrik 30 FPS komutundan surekli zaman hizina donusum: Kp_cont = Kp_frame * 30)
 fps_val = 30.0;
-Kp_cont = Kp_val * fps_val; % 0.1953 * 30 = 5.859 s^-1
+Kp_cont = Kp_val * fps_val; % 0.1921 * 30 = 5.763 s^-1
 
 fprintf('>>> Model Parametreleri (Uretim CONFIG.py ile %100 Uyumlu):\n');
 fprintf('  * Kp (Ayrik): %.4f deg/kare, Kp (Surekli): %.3f s^-1\n', Kp_val, Kp_cont);
@@ -102,13 +101,13 @@ add_block('simulink/Discontinuities/Saturation', [model_name, '/Velocity_Saturat
     'UpperLimit', '45.0', ...
     'LowerLimit', '-45.0');
 
-% 8. Komut Ivme Sinirlayici (Rate Limiter: +/- 353.1 deg/s^2 Optuna TPE optimal)
+% 8. Komut Ivme Sinirlayici (Rate Limiter: CONFIG.control.cmd_accel_pan_deg_s2)
 add_block('simulink/Discontinuities/Rate Limiter', [model_name, '/Rate_Limiter'], ...
     'Position', [500, 165, 545, 195], ...
-    'RisingSlewLimit', sprintf('%.1f', cmd_accel_val), ...
-    'FallingSlewLimit', sprintf('-%.1f', cmd_accel_val));
+    'RisingSlewLimit', sprintf('%.2f', cmd_accel_val), ...
+    'FallingSlewLimit', sprintf('-%.2f', cmd_accel_val));
 
-% 9. Tasiyici Gecikme (Transport Delay: 50-80 ms kamera + UART)
+% 9. Tasiyici Gecikme (Transport Delay: 90 ms kamera + UART)
 add_block('simulink/Continuous/Transport Delay', [model_name, '/Transport_Delay'], ...
     'Position', [575, 165, 620, 195], ...
     'DelayTime', sprintf('%.4f', theta_val), ...

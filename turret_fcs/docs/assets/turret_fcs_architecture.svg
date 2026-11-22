@@ -25,7 +25,7 @@
 <rect x="532" y="112" width="6" height="146" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="550" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">YOLOv8n + ByteTrack</text>
 <text x="550" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">Hava hedefi tespiti ve kimlik surekliligi</text>
-<text x="550" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Arama esigi conf &gt;= 0.28</text>
+<text x="550" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Arama esigi conf &gt;= 0.30</text>
 <text x="550" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilitli takipte conf &gt;= 0.16</text>
 <text x="550" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Sinir kutusu + track ID + uzamsal kapi</text>
 <text x="1004" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">target_selector.py</text>
@@ -51,7 +51,7 @@
 <text x="66" y="475" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Devriye Ureteci</text>
 <text x="66" y="495" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">PatrolGenerator</text>
 <text x="66" y="516" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1.5 s bekleme, merkeze donus</text>
-<text x="66" y="533" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 8 s Lissajous figure-8 tarama</text>
+<text x="66" y="533" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 12 s Lissajous figure-8 tarama</text>
 <text x="344" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">patrol_generator.py</text>
 <rect x="382" y="330" width="388" height="202" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
 <rect x="382" y="330" width="6" height="202" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
@@ -76,7 +76,7 @@
 <text x="1190" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Kilit Yoneticisi</text>
 <text x="1190" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">LockManager</text>
 <text x="1190" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 10 kare / 0.33 s kararlilik</text>
-<text x="1190" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Dinamik esik 1.60 - 3.00 derece</text>
+<text x="1190" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Dinamik esik 1.70 - 2.95 derece</text>
 <text x="1190" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- +0.60 derece cikis histerezisi</text>
 <text x="1190" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2B Gauss vurus olasiligi (ncx2)</text>
 <text x="1540" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">lock_manager.py</text>
@@ -85,9 +85,9 @@
 <rect x="48" y="604" width="470" height="166" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
 <rect x="48" y="604" width="6" height="166" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="66" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">P Kontrolcu - Hassas Kilit</text>
-<text x="66" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">Tip-1, tek EMA, yumusak olu bolge</text>
-<text x="66" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kp_pan 0.19 | Kp_tilt 0.17</text>
-<text x="66" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Olu bolge 0.77 / 0.53 derece</text>
+<text x="66" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">Tip-1 P (+DOB), tek EMA, yumusak olu bolge</text>
+<text x="66" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kp 0.19/0.17 | Olu bolge 0.77/0.53 deg</text>
+<text x="66" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- DOB: gain 0.35, tau 201 ms (3k)</text>
 <text x="66" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Ivme siniri 557 / 212 derece/s^2</text>
 <text x="66" y="723" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Adim siniri 1.50 / 0.75 derece</text>
 <text x="504" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">p_controller.py</text>
@@ -95,15 +95,15 @@
 <rect x="542" y="604" width="6" height="166" rx="3" ry="3" fill="#94a3b8" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="560" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Operator Mod Secimi</text>
 <text x="560" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="bold" text-anchor="start" opacity="1.0">[M] tusu ile ayrik gecis</text>
-<text x="560" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P: hassas, dusuk titresim</text>
+<text x="560" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P: hassas, dusuk titresim (+DOB opsiyonel)</text>
 <text x="560" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- RL: cevik manevra takibi</text>
 <text x="560" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Geciste kontrolcu durumu sifirlanir</text>
 <text x="850" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">keymap.py</text>
 <rect x="890" y="604" width="664" height="166" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
 <rect x="890" y="604" width="6" height="166" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="908" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">RL Kontrolcu - Cevik Takip</text>
-<text x="908" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">Saf PPO | 11-64-64-2 NumPy MLP</text>
-<text x="908" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 11 boyut: hata, hata turevi, hiz, mesafe, 2 adim eylem</text>
+<text x="908" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">Saf PPO | 15-64-64-2 NumPy MLP (Simetrik)</text>
+<text x="908" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 15 boyut: hata(2), d_err(2), mesafe(1), eylem(t-1..4), disli yonu(2)</text>
 <text x="908" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P harmani yok; politika dogrudan motor adimi uretir</text>
 <text x="908" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Acisal taper, yon degistirme sonumu, ayni ivme siniri</text>
 <text x="1540" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">rl_controller.py</text>
@@ -113,11 +113,11 @@
 <rect x="48" y="854" width="6" height="198" rx="3" ry="3" fill="#22d3ee" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="66" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">STM32F401RE</text>
 <text x="66" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#22d3ee" font-weight="bold" text-anchor="start" opacity="1.0">ARM Cortex-M4 @ 84 MHz | 115200 Baud</text>
-<text x="66" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 7 bayt TX / 10 bayt RX ikili protokol</text>
+<text x="66" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 8 bayt TX / 10 bayt RX ikili protokol</text>
 <text x="66" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 100 Hz servo ve LiDAR telemetrisi</text>
 <text x="66" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 300 ms heartbeat + 800 ms IWDG</text>
 <text x="66" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Zaman tabanli 45 derece/s servo siniri</text>
-<text x="482" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">turret_fcs/stm32/turret_fcs</text>
+<text x="482" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">turret_fcs/stm32</text>
 <rect x="516" y="854" width="476" height="198" rx="12" ry="12" fill="#260c12" stroke="#ef4444" stroke-width="1.6" opacity="1.0"/>
 <rect x="516" y="854" width="6" height="198" rx="3" ry="3" fill="#f87171" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="534" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Eyleyiciler ve Firlatma</text>
@@ -135,7 +135,7 @@
 <text x="1030" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- P / RL mod banneri ve olay gunlugu</text>
 <text x="1030" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 35 kolon CSV + meta.json + events.csv</text>
 <text x="1030" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Oturum ozeti ve KPI analizi</text>
-<text x="1540" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">turret_hud.py / telemetry.py</text>
+<text x="1540" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">fcs_hud.py / telemetry.py</text>
 <path d="M 510 185 L 532 185" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
 <rect x="499.0" y="160" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
 <text x="521" y="173.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">kare</text>
@@ -157,7 +157,7 @@
 <text x="620" y="553.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">aci + lead</text>
 <path d="M 1060 532 L 1060 556 L 1112 556 L 1112 604" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
 <rect x="1101.5" y="564" width="77.0" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="1140" y="577.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">11D gozlem</text>
+<text x="1140" y="577.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">15D gozlem</text>
 <path d="M 542 687 L 518 687" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
 <rect x="508.0" y="663" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
 <text x="530" y="676.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">P</text>

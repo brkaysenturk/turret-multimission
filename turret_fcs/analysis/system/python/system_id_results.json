@@ -1,12 +1,12 @@
 {
   "log_file": "telemetry_test_20261025_054723.csv",
-  "delay_ms": 81.5,
-  "delay_frames": 2.45,
-  "tau_ms": 22.0,
-  "gain_K": 0.985,
+  "delay_ms": 27.76,
+  "delay_frames": 0.83,
+  "tau_ms": 27.02,
+  "gain_K": 0.9827,
   "backlash_deg": 1.613,
   "mean_backlash_deg": 1.7571999999999999,
   "noise_sigma_px": 2.0967130275743506,
   "noise_r_var": 4.39620552,
-  "fopdt_rmse_deg": 0.6009578935983629
+  "fopdt_rmse_deg": 0.20821007004222797
 }

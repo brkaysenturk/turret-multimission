@@ -7,7 +7,7 @@
 % 
 % 1) Otomatik Port Tespiti (STM32 USB VID 0483 veya kullanici portu).
 % 2) Sanal Hedef Yazan Uretec (Virtual Target Generator: Sinus/Basamak).
-% 3) 7 Baytlik Ikili Komut Paketi Gonderimi (0xAA Header + Checksum).
+% 3) 8 Baytlik Ikili Komut Paketi Gonderimi (0xAA Header + speed_pwm + state + Checksum).
 % 4) 10 Baytlik Telemetri Paketi Okuma (0x55 Header + Potansiyometre + Mesafe).
 % 5) Gercek Zamanli Canli Takip Arayuzu (Live Tracking GUI).
 % 6) Donanim takili degilse otomatik "Sanal Donanim (Mock HIL)" moduna gecer!
@@ -28,7 +28,7 @@ while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs'), 'dir')
     curr = parent;
 end
 project_root = curr;
-fig_dir = fullfile(project_root, 'analysis', 'figures', 'matlab');
+fig_dir = fullfile(project_root, 'turret_fcs', 'analysis', 'figures', 'matlab');
 if ~exist(fig_dir, 'dir')
     mkdir(fig_dir);
 end
@@ -92,8 +92,8 @@ dt = 1.0 / fs_loop;
 total_steps = round(duration_sec * fs_loop);
 
 % FCS Kontrol Parametreleri (turret_fcs/config.py)
-Kp_pan = 0.1953;         % Optuna TPE optimal taban kazanci (30 FPS)
-deadband_pan = 0.85;     % Yumusak olu bolge (derece)
+Kp_pan = 0.1921;         % Uretim Pan taban kazanci (CONFIG.control.kp_pan)
+deadband_pan = 0.766;    % Yumusak olu bolge (CONFIG.control.deadband_pan_deg)
 max_step_deg = 1.5;      % Adim siniri (derece/dongu)
 
 % Sanal Donanim Model Parametreleri (Donanim yokken calisan benzetim)
@@ -180,23 +180,24 @@ for k = 1:total_steps
     cmd_step = Kp_pan * eff_err;
     cmd_step = max(-max_step_deg, min(max_step_deg, cmd_step));
     
-    % 4) STM32 Ikili Paket Protokolu (7 Bayt PC -> STM)
-    % [0xAA] [pan_delta*10: int16] [tilt_delta*10: int16] [state: uint8] [checksum: uint8]
+    % 4) STM32 Ikili Paket Protokolu (8 Bayt PC -> STM, turret_fcs/protocol.py <BhhBB uyumlu)
+    % [0xAA] [pan_delta*10: int16] [tilt_delta*10: int16] [speed_pwm: uint8] [state: uint8] [checksum: uint8]
     pan_delta_raw = int16(round(cmd_step * 10.0));
     tilt_delta_raw = int16(0);
-    state_byte = uint8(0); % STATE_TRACKING
-    
+    speed_pwm = uint8(0);         % Varsayilan volan devri (STM32 default = 217)
+    state_byte = uint8(0);        % STATE_TRACKING
+
     % Little-endian bayt ayrilmasi
     pan_bytes = typecast(pan_delta_raw, 'uint8');
     tilt_bytes = typecast(tilt_delta_raw, 'uint8');
-    
-    % Checksum: bayt toplami mod 256
-    csum = mod(double(pan_bytes(1)) + double(pan_bytes(2)) + ...
+
+    % Checksum: ilk 7 bayt toplami mod 256
+    csum = mod(hex2dec('AA') + double(pan_bytes(1)) + double(pan_bytes(2)) + ...
                double(tilt_bytes(1)) + double(tilt_bytes(2)) + ...
-               double(state_byte), 256);
-    
+               double(speed_pwm) + double(state_byte), 256);
+
     cmd_packet = uint8([hex2dec('AA'), pan_bytes(1), pan_bytes(2), ...
-                        tilt_bytes(1), tilt_bytes(2), state_byte, uint8(csum)]);
+                        tilt_bytes(1), tilt_bytes(2), speed_pwm, state_byte, uint8(csum)]);
     
     % 5) Donanim Iletisimi veya Sanal Yanit
     if is_hardware_connected

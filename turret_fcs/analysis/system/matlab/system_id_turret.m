@@ -25,8 +25,8 @@ while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs'), 'dir')
     curr = parent;
 end
 project_root = curr;
-logs_dir = fullfile(project_root, 'logs');
-fig_dir = fullfile(project_root, 'analysis', 'figures', 'matlab');
+logs_dir = fullfile(project_root, 'turret_fcs', 'logs');
+fig_dir = fullfile(project_root, 'turret_fcs', 'analysis', 'figures', 'matlab');
 if ~exist(fig_dir, 'dir')
     mkdir(fig_dir);
 end

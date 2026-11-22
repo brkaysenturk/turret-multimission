@@ -4,37 +4,38 @@
   "control": {
     "kp_pan_frame": 0.1921,
     "kp_tilt_frame": 0.1669,
-    "kv_pan_continuous_1_s": 5.763,
-    "kv_tilt_continuous_1_s": 5.007,
+    "kv_pan_continuous_1_s": 5.763576357635763,
+    "kv_tilt_continuous_1_s": 5.007500750075008,
     "deadband_pan_deg": 0.766,
     "deadband_tilt_deg": 0.53,
     "taper_pan_deg": 0.4147,
     "taper_tilt_deg": 0.2591,
     "max_output_frame_deg": 1.5,
-    "max_slew_velocity_deg_s": 45.0,
+    "max_slew_velocity_deg_s": 45.00450045004501,
     "max_step_tilt_deg": 0.75,
-    "max_slew_velocity_tilt_deg_s": 22.5,
+    "max_slew_velocity_tilt_deg_s": 22.502250225022504,
     "crossover_freq_w_gc_rad_s": 5.68,
-    "phase_margin_pm_deg": 51.0,
-    "phase_crossover_w_pc_rad_s": 13.25,
-    "gain_margin_gm_db": 7.9,
+    "phase_margin_pm_deg": 45.6,
+    "phase_crossover_w_pc_rad_s": 11.59,
+    "gain_margin_gm_db": 6.6,
     "bode_theoretical_exact_model": {
-      "model_description": "Analitik L(s): exact pure delay (90.0 ms) + 1. derece servo lag (tau = 30.0 ms); 1000 yerine 40000 nokta ile cozuldu",
+      "model_description": "Analitik L(s): exact pure delay (90.0 ms) + ZOH yarim-kare (16.7 ms) + 1. derece servo lag (tau = 30.0 ms)",
       "crossover_freq_w_gc_rad_s": 5.68,
-      "phase_margin_pm_deg": 51.0,
-      "phase_crossover_w_pc_rad_s": 13.25,
-      "gain_margin_gm_db": 7.9
+      "phase_margin_pm_deg": 45.6,
+      "phase_crossover_w_pc_rad_s": 11.59,
+      "gain_margin_gm_db": 6.6
     },
-    "settling_time_20deg_s": 0.5,
-    "overshoot_pct": 7.0
+    "settling_time_20deg_s": 0.66,
+    "overshoot_pct": 0.0
   },
   "ballistics": {
     "projectile_speed_v0_mps": 10.0,
     "gravity_mps2": 9.80665,
-    "superelevation_2m_deg": 5.6,
-    "flight_time_2m_ms": 200.0,
-    "superelevation_5m_deg": 13.78,
-    "flight_time_5m_ms": 500.0
+    "drag_constant_k": 0.034637,
+    "superelevation_2m_deg": 5.928,
+    "flight_time_2m_ms": 208.23,
+    "superelevation_5m_deg": 16.801,
+    "flight_time_5m_ms": 571.07
   },
   "hardware_dynamics": {
     "servo_tau_s": 0.03,
@@ -43,10 +44,10 @@
     "sampling_dt_s": 0.03333
   },
   "settling": {
-    "pan_settle_s_20deg": 0.5,
-    "tilt_settle_s_20deg": 0.95,
-    "pan_overshoot_pct_20deg": 7.0,
-    "pan_ss_error_deg": -0.6,
-    "tilt_ss_error_deg": -0.31
+    "pan_settle_s_20deg": 0.66,
+    "tilt_settle_s_20deg": 1.28,
+    "pan_overshoot_pct_20deg": 0.0,
+    "pan_ss_error_deg": 0.61,
+    "tilt_ss_error_deg": 0.52
   }
 }

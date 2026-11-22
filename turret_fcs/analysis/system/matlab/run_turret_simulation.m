@@ -27,7 +27,7 @@ end
 project_root = curr;
 model_name = 'turret_digital_twin';
 slx_file = fullfile(script_dir, [model_name, '.slx']);
-fig_dir = fullfile(project_root, 'analysis', 'figures', 'matlab');
+fig_dir = fullfile(project_root, 'turret_fcs', 'analysis', 'figures', 'matlab');
 if ~exist(fig_dir, 'dir')
     mkdir(fig_dir);
 end
@@ -64,8 +64,8 @@ y_ref = squeeze(sim_out.sim_ref_deg.Data);
 y_act = squeeze(sim_out.sim_actual_deg.Data);
 y_err = squeeze(sim_out.sim_error_deg.Data);
 
-% Deadband esigi
-deadband = 0.85; % Pan toleransi (derece)
+% Deadband esigi (CONFIG.control.deadband_pan_deg)
+deadband = 0.766; % Pan toleransi (derece)
 
 % ------------------------------------------------------------------------------
 % PERFORMANS METRIKLERININ HESAPLANMASI
