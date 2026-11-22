@@ -27,7 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 from turret_fcs.config import CONFIG
 
-FIG_DIR = PROJECT_ROOT / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams["font.sans-serif"] = "DejaVu Sans"

@@ -51,17 +51,14 @@ def safe_float(val, default=0.0):
 def find_latest_log():
     repo_root = Path(__file__).resolve().parents[3]
     patterns = [
+        str(repo_root / "turret_fcs" / "logs" / "**" / "telemetry_test_*.csv"),
+        str(repo_root / "turret_fcs" / "logs" / "telemetry_test_*.csv"),
         str(repo_root / "logs" / "telemetry_test_*.csv"),
-        str(repo_root / "logs" / "*.csv"),
-        "logs/telemetry_test_*.csv",
-        "../logs/telemetry_test_*.csv",
-        "logs/*.csv",
-        "../logs/*.csv",
     ]
     all_files = []
     for p in patterns:
         all_files.extend(
-            f for f in glob.glob(p)
+            f for f in glob.glob(p, recursive=True)
             if not f.endswith("_events.csv") and "consolidated_runs_summary" not in f
         )
     if not all_files:

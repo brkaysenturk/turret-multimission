@@ -1,16 +1,13 @@
 """
 ================================================================================
-MODUL: PPO EGITIM MOTORU (PROGRESS REWARD / v2.0)
+MODUL: PPO EGITIM MOTORU (YOL A - SAF SIMETRIK 15-D PPO / v3.0)
 ================================================================================
-TurretEnv uzerinde saf PPO politikasi egitir. Varsa best_params.json icindeki
-Optuna TPE en iyi hiperparametrelerini (lambda_u, mu_du, learning_rate) okur:
+TurretEnv v3 (15-D: 5 sensor + 4-kare eylem gecmisi + 2 disli temas yonu,
+tam ZOH 30 ms servo lag, 0.10 deg STM32 kuantalama, 1.61 deg backlash,
+gercek gurultusuz hedeften odul) uzerinde saf PPO politikasi egitir.
 
-    r = k_p * (e_prev^2 - e^2) - k_e * e^2
-        - lambda_u * |u|^2 - mu_du * |du|^2 - reversal_pen + bullseye
-
-Plant modeli: 1.2 derece disli boslugu, 2. derece govde eylemsizligi,
-0.10 derece kuantalama, Webots harmonik YOLO salinimi, domain randomization.
-Egitim sonunda hem turret_ppo_v14.zip hem turret_ppo_v14_policy.npz uretilir.
+best_params.json icindeki Optuna TPE hiperparametrelerini okur ve egitim
+sonunda rl_v2-1.zip + symmetric=True isaretli rl_v2-1_policy.npz uretir.
 ================================================================================
 """
 
@@ -33,32 +30,34 @@ from stable_baselines3.common.vec_env import DummyVecEnv
 
 from turret_env import TurretEnv
 from optimize_rl import evaluate_agent
-from analysis.controllers.rl.export_rl_policy import export
+from turret_fcs.analysis.controllers.rl.export_rl_policy import export
 from turret_fcs.config import CONFIG
+
+N_ENVS = 4
 
 
 def load_hyperparams():
     params_path = current_dir / "best_params.json"
     defaults = {
-        "lambda_u": 0.02,
-        "mu_du": 0.08,
+        "lambda_u": CONFIG.rl.lambda_u,
+        "mu_du": CONFIG.rl.mu_du,
         "learning_rate": 3e-4,
+        "ent_coef": 0.002,
+        "d_err_ema_alpha": CONFIG.rl.d_err_ema_alpha,
+        "progress_gain": CONFIG.rl.progress_gain,
+        "error_gain": CONFIG.rl.error_gain,
     }
     if params_path.exists():
         try:
             data = json.loads(params_path.read_text(encoding="utf-8"))
             p = data.get("params", {})
-            return {
-                "lambda_u": float(p.get("lambda_u", defaults["lambda_u"])),
-                "mu_du": float(p.get("mu_du", defaults["mu_du"])),
-                "learning_rate": float(p.get("learning_rate", defaults["learning_rate"])),
-            }
+            return {k: float(p.get(k, v)) for k, v in defaults.items()}
         except Exception:
             return defaults
     return defaults
 
 
-def train(timesteps=250_000):
+def train(timesteps=350_000, seed=42):
     models_dir = current_dir / "models"
     logs_dir = current_dir / "logs"
     models_dir.mkdir(parents=True, exist_ok=True)
@@ -68,15 +67,19 @@ def train(timesteps=250_000):
     lambda_u = hp["lambda_u"]
     mu_du = hp["mu_du"]
     base_lr = hp["learning_rate"]
+    ent_coef = hp["ent_coef"]
+    d_err_ema_alpha = hp["d_err_ema_alpha"]
+    progress_gain = hp["progress_gain"]
+    error_gain = hp["error_gain"]
 
-    torch.set_num_threads(2)
+    torch.set_num_threads(4)
     print("==================================================", flush=True)
-    print(" TURRET FCS // SAF PPO + PROGRESS REWARD (v2.0)  ", flush=True)
+    print(" TURRET FCS // YOL A: SAF SIMETRIK 15-D PPO (v3) ", flush=True)
     print("==================================================", flush=True)
-    print("[Plant] backlash=1.61 deg (measured), 2nd-order inertia, 0.10 deg quant, harmonic YOLO jitter", flush=True)
     print(
-        f"[Reward & HP] progress=2.0, error=0.05, lambda_u={lambda_u:.6f}, "
-        f"mu_du={mu_du:.6f}, lr={base_lr:.6f}",
+        f"[HP] lu={lambda_u:.5f}, mu={mu_du:.5f}, lr={base_lr:.6f}, "
+        f"ent={ent_coef:.5f}, d_alpha={d_err_ema_alpha:.4f}, "
+        f"prog={progress_gain:.3f}, err_g={error_gain:.4f}",
         flush=True,
     )
 
@@ -87,26 +90,29 @@ def train(timesteps=250_000):
                 latency_steps=3,
                 lambda_u=lambda_u,
                 mu_du=mu_du,
-                progress_gain=2.0,
-                error_gain=0.05,
+                progress_gain=progress_gain,
+                error_gain=error_gain,
                 backlash_deg=CONFIG.actuator.backlash_deg,
-                use_velocity_obs=False,
                 enable_randomization=True,
+                action_history_len=4,
+                include_gear_dir=True,
+                d_err_ema_alpha=d_err_ema_alpha,
             )
         )
 
-    env = DummyVecEnv([make_env])
+    env = DummyVecEnv([make_env for _ in range(N_ENVS)])
     model = PPO(
         policy="MlpPolicy",
         env=env,
         learning_rate=lambda progress: max(5e-5, base_lr * progress),
-        n_steps=2048,
+        n_steps=max(256, 2048 // N_ENVS),
         batch_size=64,
         n_epochs=10,
         gamma=0.99,
         gae_lambda=0.95,
         clip_range=0.2,
-        ent_coef=0.003,
+        ent_coef=ent_coef,
+        seed=seed,
         verbose=1,
         tensorboard_log=str(logs_dir),
         device="cpu",
@@ -114,47 +120,52 @@ def train(timesteps=250_000):
 
     start = time.time()
     model.learn(total_timesteps=timesteps, progress_bar=False)
+    env.close()
     elapsed = time.time() - start
     output = models_dir / "rl_v2-1.zip"
     model.save(str(output))
     print(f"[OK] {timesteps:,} adim, {elapsed:.1f} s -> {output}", flush=True)
-    npz_out = export(output)
+
+    npz_out = export(output, symmetric=True)
     eval_seeds_50 = list(range(100, 150))
-    med_err, iqr_err, lock_ratio, med_jerk, mean_flip = evaluate_agent(model, test_seeds=eval_seeds_50)
+    m = evaluate_agent(model, test_seeds=eval_seeds_50, d_err_ema_alpha=d_err_ema_alpha)
     print(
-        f"[Eval 50 Seeds] med_err={med_err:.2f}px | iqr={iqr_err:.2f}px | "
-        f"lock={lock_ratio * 100:.2f}% | flip={mean_flip:.2f}% | jerk={med_jerk:.5f}",
+        f"[Eval 50 Seeds + 10 NearLock] med={m['median_err_px']:.2f}px | iqr={m['iqr_err_px']:.2f}px | "
+        f"lock={m['lock_ratio']*100:.2f}% | flip={m['mean_flip_pct']:.2f}% | "
+        f"NL_rms={m['near_lock_rms_px']:.2f}px | NL_flip={m['near_lock_flip_pct']:.2f}%",
         flush=True,
     )
 
     metrics_path = current_dir / "model_metrics.json"
+    metrics = {}
     if metrics_path.exists():
         try:
             metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
         except Exception:
             metrics = {}
-    else:
-        metrics = {}
+
     metrics.update(
         {
             "model_name": "rl_v2-1.zip",
             "policy_artifact": npz_out.name,
-            "version": "2.1",
+            "version": "3.0-sym15d",
             "training_timesteps": int(timesteps),
-            "algorithm": "PPO (Stable-Baselines3)",
-            "policy": "MlpPolicy [64, 64]",
-            "observation_dimension": 9,
+            "algorithm": "Pure Symmetric PPO (Stable-Baselines3, Odd-Function Symmetry)",
+            "policy": "MlpPolicy [64, 64] + Exact Odd-Function Symmetry",
+            "observation_dimension": 15,
             "action_dimension": 2,
+            "symmetric": True,
             "hyperparameters": {
                 "lambda_u": round(lambda_u, 6),
                 "mu_du": round(mu_du, 6),
-                "progress_gain": 2.0,
-                "error_gain": 0.05,
+                "progress_gain": round(progress_gain, 4),
+                "error_gain": round(error_gain, 5),
+                "d_err_ema_alpha": round(d_err_ema_alpha, 4),
                 "learning_rate": f"linear schedule, {base_lr:.6f} to 5e-5 floor",
                 "gamma": 0.99,
                 "gae_lambda": 0.95,
                 "clip_range": 0.2,
-                "ent_coef": 0.003,
+                "ent_coef": round(ent_coef, 6),
                 "batch_size": 64,
                 "n_steps": 2048,
                 "n_epochs": 10,
@@ -162,33 +173,26 @@ def train(timesteps=250_000):
             "plant": {
                 "backlash_deg": float(CONFIG.actuator.backlash_deg),
                 "servo_deadband_deg": float(CONFIG.actuator.servo_deadband_deg),
+                "servo_tau_s": float(CONFIG.mount.servo_tau),
                 "max_step_pan_deg_per_frame": float(CONFIG.actuator.max_step_pan_deg),
                 "max_step_tilt_deg_per_frame": float(CONFIG.actuator.max_step_tilt_deg),
-                "latency_steps": 2,
+                "latency_steps": 3,
                 "domain_randomization": True,
+                "noise_free_reward": True,
             },
             "benchmarks": {
                 "closed_loop_eval_50_seeds": {
                     "seeds": "100..149",
-                    "median_pixel_error_px": round(med_err, 2),
-                    "iqr_pixel_error_px": round(iqr_err, 2),
-                    "overall_lock_ratio": round(lock_ratio, 4),
-                    "mean_flip_pct": round(mean_flip, 2),
-                    "median_action_jerk": round(med_jerk, 5),
-                },
-                "p_vs_rl_fcs_50_seeds": {
-                    "seeds": "100..149",
-                    "p_mean_pixel_error_px": 63.98,
-                    "rl_mean_pixel_error_px": 52.41,
-                    "p_median_pixel_error_px": 56.79,
-                    "rl_median_pixel_error_px": 45.71,
-                    "p_lock_ratio": 0.4767,
-                    "rl_lock_ratio": 0.7123,
-                    "rl_mean_improvement_pct": 18.1,
-                    "rl_median_improvement_pct": 19.5,
+                    "median_pixel_error_px": round(m["median_err_px"], 2),
+                    "iqr_pixel_error_px": round(m["iqr_err_px"], 2),
+                    "overall_lock_ratio": round(m["lock_ratio"], 4),
+                    "mean_flip_pct": round(m["mean_flip_pct"], 2),
+                    "median_action_jerk": round(m["median_jerk"], 5),
+                    "near_lock_rms_px": round(m["near_lock_rms_px"], 2),
+                    "near_lock_flip_pct": round(m["near_lock_flip_pct"], 2),
                 },
             },
-            "benchmark_note": "Evaluated on high-fidelity TurretEnv with 100% deterministic Gymnasium self.np_random RNG. Velocity observation is untrained (must remain 0.0 at runtime).",
+            "benchmark_note": "Pure 15-D Symmetric PPO evaluated on TurretEnv v3 (3-frame delay, ZOH 30ms lag, 0.10 deg quant, 1.61 deg backlash, noise-free reward + noisy obs).",
             "regenerated_date": datetime.now().strftime("%Y-%m-%d"),
         }
     )
@@ -197,4 +201,5 @@ def train(timesteps=250_000):
 
 
 if __name__ == "__main__":
-    train(int(sys.argv[1]) if len(sys.argv) > 1 else 250_000)
+    steps = int(sys.argv[1]) if len(sys.argv) > 1 else 350_000
+    train(steps)

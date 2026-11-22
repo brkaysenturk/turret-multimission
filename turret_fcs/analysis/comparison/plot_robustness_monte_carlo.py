@@ -32,13 +32,13 @@ from turret_fcs.p_controller import PController
 from turret_fcs.rl_controller import RLController
 from turret_fcs.rl.turret_env import TurretEnv
 
-FIG_DIR = PROJECT_ROOT / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def run_episode(env, controller_type, rl_ctrl=None, p_ctrl=None):
+def run_episode(env, controller_type, rl_ctrl=None, p_ctrl=None, seed=None):
     """Tek bir bolumu (episode) isletir ve performans metriklerini doner."""
-    obs, _ = env.reset()
+    obs, _ = env.reset(seed=seed)
     if controller_type == "P" and p_ctrl is not None:
         p_ctrl.on_target_lost()
     elif controller_type == "RL" and rl_ctrl is not None:
@@ -122,10 +122,8 @@ def run_monte_carlo():
 
     env = TurretEnv()
     for s in seeds:
-        env.reset(seed=s)
-        res_p = run_episode(env, "P", p_ctrl=p_ctrl)
-        env.reset(seed=s)
-        res_rl = run_episode(env, "RL", rl_ctrl=rl_ctrl)
+        res_p = run_episode(env, "P", p_ctrl=p_ctrl, seed=s)
+        res_rl = run_episode(env, "RL", rl_ctrl=rl_ctrl, seed=s)
 
         p_rms_list.append(res_p["rms_err"])
         rl_rms_list.append(res_rl["rms_err"])
@@ -141,21 +139,15 @@ def run_monte_carlo():
     lat_p_lock, lat_rl_lock = [], []
 
     sweep_seeds = [101, 105, 110, 115, 120]
-    from collections import deque
     for delay_frames in [1, 2, 3, 4]:
         sweep_p_rms, sweep_rl_rms = [], []
         sweep_p_lock, sweep_rl_lock = [], []
         for s in sweep_seeds:
             env_lat = TurretEnv(latency_steps=delay_frames, enable_randomization=False)
-            env_lat.reset(seed=s)
-            env_lat.latency_steps = delay_frames
-            env_lat.obs_queue = deque(maxlen=delay_frames + 1)
-            r_p = run_episode(env_lat, "P", p_ctrl=p_ctrl)
+            r_p = run_episode(env_lat, "P", p_ctrl=p_ctrl, seed=s)
 
-            env_lat.reset(seed=s)
-            env_lat.latency_steps = delay_frames
-            env_lat.obs_queue = deque(maxlen=delay_frames + 1)
-            r_rl = run_episode(env_lat, "RL", rl_ctrl=rl_ctrl)
+            env_lat = TurretEnv(latency_steps=delay_frames, enable_randomization=False)
+            r_rl = run_episode(env_lat, "RL", rl_ctrl=rl_ctrl, seed=s)
 
             sweep_p_rms.append(r_p["rms_err"])
             sweep_rl_rms.append(r_rl["rms_err"])

@@ -1,21 +1,22 @@
 {
     "model_name": "rl_v2-1.zip",
-    "version": "2.1",
-    "training_timesteps": 250000,
-    "algorithm": "PPO (Stable-Baselines3)",
-    "policy": "MlpPolicy [64, 64]",
-    "observation_dimension": 9,
+    "version": "3.0-sym15d",
+    "training_timesteps": 400000,
+    "algorithm": "Pure Symmetric PPO (Stable-Baselines3, Odd-Function Symmetry)",
+    "policy": "MlpPolicy [64, 64] + Exact Odd-Function Symmetry",
+    "observation_dimension": 15,
     "action_dimension": 2,
     "hyperparameters": {
-        "lambda_u": 0.010414,
-        "mu_du": 0.00546,
-        "progress_gain": 2.0,
-        "error_gain": 0.05,
-        "learning_rate": "linear schedule, 0.000263 to 5e-5 floor",
+        "lambda_u": 0.038747,
+        "mu_du": 0.299781,
+        "progress_gain": 1.9134,
+        "error_gain": 0.03681,
+        "d_err_ema_alpha": 0.5688,
+        "learning_rate": "linear schedule, 0.000577 to 5e-5 floor",
         "gamma": 0.99,
         "gae_lambda": 0.95,
         "clip_range": 0.2,
-        "ent_coef": 0.003,
+        "ent_coef": 0.003557,
         "batch_size": 64,
         "n_steps": 2048,
         "n_epochs": 10
@@ -23,33 +24,27 @@
     "plant": {
         "backlash_deg": 1.61,
         "servo_deadband_deg": 0.1,
+        "servo_tau_s": 0.03,
         "max_step_pan_deg_per_frame": 1.5,
         "max_step_tilt_deg_per_frame": 0.75,
-        "latency_steps": 2,
-        "domain_randomization": true
+        "latency_steps": 3,
+        "domain_randomization": true,
+        "noise_free_reward": true
     },
     "benchmarks": {
         "closed_loop_eval_50_seeds": {
             "seeds": "100..149",
-            "median_pixel_error_px": 31.34,
-            "iqr_pixel_error_px": 37.9,
-            "overall_lock_ratio": 0.2933,
-            "mean_flip_pct": 4.46,
-            "median_action_jerk": 0.04001
-        },
-        "p_vs_rl_fcs_50_seeds": {
-            "seeds": "100..149",
-            "p_mean_pixel_error_px": 63.98,
-            "rl_mean_pixel_error_px": 52.41,
-            "p_median_pixel_error_px": 56.79,
-            "rl_median_pixel_error_px": 45.71,
-            "p_lock_ratio": 0.4767,
-            "rl_lock_ratio": 0.7123,
-            "rl_mean_improvement_pct": 18.1,
-            "rl_median_improvement_pct": 19.5
+            "median_pixel_error_px": 50.17,
+            "iqr_pixel_error_px": 66.69,
+            "overall_lock_ratio": 0.246,
+            "mean_flip_pct": 3.4,
+            "median_action_jerk": 0.02897,
+            "near_lock_rms_px": 7.42,
+            "near_lock_flip_pct": 9.24
         }
     },
-    "benchmark_note": "Evaluated on high-fidelity TurretEnv with 100% deterministic Gymnasium self.np_random RNG. Velocity observation is untrained (must remain 0.0 at runtime).",
-    "regenerated_date": "2026-10-28",
-    "policy_artifact": "rl_v2-1_policy.npz"
+    "benchmark_note": "Pure 15-D Symmetric PPO evaluated on TurretEnv v3 (3-frame delay, ZOH 30ms lag, 0.10 deg quant, 1.61 deg backlash, noise-free reward + noisy obs).",
+    "regenerated_date": "2026-11-21",
+    "policy_artifact": "rl_v2-1_policy.npz",
+    "symmetric": true
 }

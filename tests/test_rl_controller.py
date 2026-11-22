@@ -1,4 +1,4 @@
-"""Uretim RL kontrolcusu konsolide testleri."""
+"""Uretim RL kontrolcusu konsolide testleri (Yol A: 15-D Saf Simetrik PPO)."""
 import sys
 from pathlib import Path
 
@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 from turret_fcs.config import CONFIG
 from turret_fcs.fcs_manager import FCSManager
-from turret_fcs.rl_controller import RLController, rate_scaled_step_limits
+from turret_fcs.rl_controller import RLController, make_symmetry_sign_mask, rate_scaled_step_limits
 
 
 class _FakeModel:
@@ -24,20 +24,32 @@ class _FakeModel:
 
 
 def test_rl_policy_loading_and_manager_wiring():
-    """FCSManager entegrasyonu, NumPy politika yuklenmesi ve guvenlik limitlerini dogrular."""
+    """FCSManager entegrasyonu, 15-D simetrik NumPy politika yuklenmesi ve guvenlik limitlerini dogrular."""
     # 1. FCSManager wiring
     manager = FCSManager("RL")
     assert isinstance(manager.rl_controller, RLController)
 
-    # 2. Varsayilan NumPy politika modeli
+    # 2. Varsayilan 15-D Saf Simetrik NumPy politika modeli
     rl = RLController()
     assert rl.is_loaded, rl.load_error
     assert rl.policy_format == "numpy"
-    assert (rl.model.obs_dim, rl.model.act_dim) == (9, 2)
-    action, _ = rl.model.predict(np.zeros(9, dtype=np.float32))
-    assert action.shape == (2,)
-    assert np.all(np.isfinite(action))
-    assert np.all(np.abs(action) <= 1.0)
+    assert (rl.model.obs_dim, rl.model.act_dim) == (15, 2)
+    assert rl.model.symmetric is True
+    # Sifir hatada her mesafe icin cikis matematiksel olarak tam 0.0 olmali
+    for dist_norm in (-1.0, 0.0, 1.0):
+        zero_obs = np.zeros(15, dtype=np.float32)
+        zero_obs[4] = dist_norm
+        action, _ = rl.model.predict(zero_obs)
+        assert action.shape == (2,)
+        assert np.allclose(action, 0.0, atol=1e-7)
+    # Tam tek-fonksiyon simetrisi: pi(x * SIGN_MASK) == -pi(x)
+    mask = make_symmetry_sign_mask(15)
+    sample = np.linspace(-0.35, 0.35, 15, dtype=np.float32)
+    a_pos, _ = rl.model.predict(sample)
+    a_neg, _ = rl.model.predict(sample * mask)
+    assert np.allclose(a_pos, -a_neg, atol=1e-6)
+    assert np.all(np.isfinite(a_pos))
+    assert np.all(np.abs(a_pos) <= 1.0)
 
     # 3. Yuklenmemis denetleyici guvenligi ve P-blend yoklugu
     unloaded = RLController(auto_load=False)
@@ -48,7 +60,7 @@ def test_rl_policy_loading_and_manager_wiring():
 
 
 def test_rl_observation_and_action_history():
-    """9-Boyutlu durum gozlem vektoru ve 2-adimli eylem gecmisi akisini dogrular."""
+    """15-Boyutlu durum gozlem vektoru, 4-adimli eylem gecmisi ve disli yonu akisini dogrular."""
     fake = _FakeModel([0.5, -0.25])
     rl = RLController(
         auto_load=False, soft_deadband_enabled=False,
@@ -61,11 +73,12 @@ def test_rl_observation_and_action_history():
         700.0, 360.0, 640.0, 360.0, 1280.0, 720.0,
         0.0, 0.0, 2.0, 0.0, 0.0, 0.03333,
     )
-    assert fake.last_obs.shape == (9,)
+    assert fake.last_obs.shape == (15,)
     assert fake.last_obs[0] == pytest.approx(60.0 / 640.0)
     assert d_pan == pytest.approx(0.5 * CONFIG.actuator.max_step_pan_deg)
     assert d_tilt == pytest.approx(-0.25 * CONFIG.actuator.max_step_tilt_deg)
     assert rl.act_hist_1 == pytest.approx([0.5, -0.25], abs=1e-6)
+    assert len(rl.act_history) == 4
 
 
 def test_rl_deadband_taper_and_reversal_damping():
@@ -127,6 +140,7 @@ def test_rl_reset_and_rate_scaling():
     # Hedef kaybinda gecmis temizlenmeli
     rl.on_target_lost()
     assert np.all(rl.act_hist_1 == 0.0)
+    assert rl.gear_dir_pan == 0.0
     assert rl.has_prev_target is False
 
     # Reset testi
@@ -144,7 +158,6 @@ def test_rl_reset_and_rate_scaling():
     assert slow[1] <= CONFIG.control.max_output_deg
 
 
-
 def test_rl_asymmetric_braking_eliminates_overshoot():
     """Oneri 1: RL kontrolcu tam hizla giderken hedef olu bolgeye girdiginde aninda 0.0 urettigini dogrular."""
     fake = _FakeModel([1.0, 1.0])
@@ -157,8 +170,8 @@ def test_rl_asymmetric_braking_eliminates_overshoot():
         d_pan, _ = rl.predict_angles(800.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 10.0, 0.0, 0.03333)
     assert d_pan == pytest.approx(CONFIG.actuator.max_step_pan_deg, abs=1e-4)
 
-    # Hedef merkeze (0.40 deg <= 0.85 deg deadband) girdigi anda aninda durmali (sifir overshoot)
-    d_stop, _ = rl.predict_angles(642.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 0.40, 0.0, 0.03333)
+    # Hedef merkeze (0.20 deg <= deadband) girdigi anda aninda durmali (sifir overshoot)
+    d_stop, _ = rl.predict_angles(642.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 0.20, 0.0, 0.03333)
     assert d_stop == 0.0
     assert rl.command_speed_pan_deg_s == 0.0
 

@@ -2,7 +2,7 @@ import os, subprocess, time, json, tempfile, csv
 from pathlib import Path
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 WEBOTS = r"C:\Program Files\Webots\msys64\mingw64\bin\webots.exe"
 WORLD = ROOT / "webots" / "worlds" / "turret_fcs.wbt"
 

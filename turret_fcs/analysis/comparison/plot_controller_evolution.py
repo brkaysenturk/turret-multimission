@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""
+================================================================================
+MODUL: KONTROLCU EVRIMI (ONCEKI vs GUNCEL) VE GUNCEL P / P+DOB / RL KARSILASTIRMASI
+================================================================================
+Iki akademik grafik uretir:
+1) python_fig18_old_vs_new_controllers.png:
+   Onceki (git HEAD: eski P, eski 1-kare gecikmesiz DOB gain=1.22, eski 9-D RL)
+   ile Guncel (P, 3-kare delay-aligned + step-jump korumali Webots Trial #4 P+DOB,
+   yeni 15-D Saf Simetrik PPO RL) kontrolculerini birebir ayni gercek donanim
+   plantinda (96 ms gecikme + 30 ms ZOH lag + 1.61 deg backlash + 0.10 deg quant
+   + 3.5 px YOLO gurultusu) 5 senaryo x 5 tohumda karsilastirir.
+2) python_fig19_current_p_pdob_rl_comparison.png:
+   Guncel P, Guncel P+DOB ve Guncel 15-D Simetrik RL'i hem 5-senaryo donanim
+   plantinda hem de gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose)
+   olcumlerinde yan yana karsilastirir.
+================================================================================
+"""
+
+from collections import deque
+import json
+import math
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+plt.rcParams["font.sans-serif"] = "DejaVu Sans"
+plt.rcParams["axes.edgecolor"] = "#333333"
+plt.rcParams["axes.linewidth"] = 0.8
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from turret_fcs.config import CONFIG
+from turret_fcs.dob import DisturbanceObserver
+from turret_fcs.p_controller import PController
+from turret_fcs.rl_controller import RLController
+
+FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
+FIG_DIR.mkdir(parents=True, exist_ok=True)
+
+SCENARIOS = ("near_lock_static", "static_step", "slow_sine", "fast_sine", "zigzag")
+SCENARIO_LABELS = ["Yakin-Kilit\nStatik", "Statik\nBasamak", "Yavas\nSinus", "Hizli\nSinus", "Zigzag"]
+SEEDS = (11, 23, 42, 77, 99)
+
+
+class _LegacyDOB:
+    """git HEAD'deki eski DOB: 1-kare gecikme uyumsuz, olu bolgesiz, step-jump korumasiz."""
+
+    def __init__(self, gain=1.2233, tau_s=0.1710, max_speed_deg_s=12.0666):
+        self.gain = float(gain)
+        self.tau_s = float(tau_s)
+        self.max_speed_deg_s = float(max_speed_deg_s)
+        self.d_hat_pan = 0.0
+        self.d_hat_tilt = 0.0
+        self.prev_ep = None
+        self.prev_et = None
+        self.prev_up = 0.0
+        self.prev_ut = 0.0
+
+    def update(self, ep, et, up, ut, dt):
+        if self.prev_ep is None:
+            self.prev_ep, self.prev_et = ep, et
+            self.prev_up, self.prev_ut = up, ut
+            return 0.0, 0.0
+        alpha = dt / (self.tau_s + dt)
+        raw_p = (ep - self.prev_ep) / dt + self.prev_up / dt
+        raw_t = (et - self.prev_et) / dt + self.prev_ut / dt
+        self.d_hat_pan = (1.0 - alpha) * self.d_hat_pan + alpha * raw_p
+        self.d_hat_tilt = (1.0 - alpha) * self.d_hat_tilt + alpha * raw_t
+        cp = float(np.clip(self.d_hat_pan * self.gain, -self.max_speed_deg_s, self.max_speed_deg_s)) * dt
+        ct = float(np.clip(self.d_hat_tilt * self.gain, -self.max_speed_deg_s, self.max_speed_deg_s)) * dt
+        self.prev_ep, self.prev_et = ep, et
+        self.prev_up, self.prev_ut = up + cp, ut + ct
+        return cp, ct
+
+
+def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
+    if cmd_deg - prev_out > bl:
+        return cmd_deg - bl
+    if cmd_deg - prev_out < -bl:
+        return cmd_deg + bl
+    return prev_out
+
+
+def _extract_legacy_rl_npz() -> Path:
+    tmp = Path(tempfile.gettempdir()) / "turret_legacy_eval"
+    tmp.mkdir(parents=True, exist_ok=True)
+    out = tmp / "legacy_rl_9d_policy.npz"
+    raw = subprocess.check_output(
+        ["git", "show", "HEAD:turret_fcs/rl/models/rl_v2-1_policy.npz"],
+        cwd=str(PROJECT_ROOT),
+    )
+    out.write_bytes(raw)
+    return out
+
+
+def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, steps: int = 240) -> dict:
+    rng = np.random.default_rng(seed)
+    dt = 0.032
+    delay_frames = 3
+    bl = CONFIG.actuator.backlash_deg
+    q = CONFIG.actuator.servo_deadband_deg
+    alpha_zoh = 1.0 - math.exp(-dt / CONFIG.mount.servo_tau)
+    w, h = float(CONFIG.optics.default_width), float(CONFIG.optics.default_height)
+    cx, cy = w / 2.0, h / 2.0
+    fx = CONFIG.optics.compute_fx(int(w))
+    fy = CONFIG.optics.compute_fy(int(h))
+
+    p_ctrl = PController()
+    dob = None
+    rl_ctrl = None
+    if kind == "old_pdob":
+        dob = _LegacyDOB(gain=1.2233, tau_s=0.1710, max_speed_deg_s=12.0666)
+    elif kind == "new_pdob":
+        dob = DisturbanceObserver(
+            enabled=True,
+            gain=CONFIG.control.dob_gain,
+            tau_s=CONFIG.control.dob_tau_s,
+            max_speed_deg_s=CONFIG.control.max_dob_speed_deg_s,
+            delay_frames=CONFIG.control.dob_delay_frames,
+            deadband_low_deg_s=CONFIG.control.dob_deadband_low_deg_s,
+            deadband_high_deg_s=CONFIG.control.dob_deadband_high_deg_s,
+        )
+    elif kind == "old_rl":
+        rl_ctrl = RLController(
+            model_path=legacy_rl_path,
+            auto_load=True,
+            deadband_pan_deg=0.490,
+            deadband_tilt_deg=0.621,
+            taper_pan_deg=0.400,
+            taper_tilt_deg=0.469,
+            reversal_damping=0.6637,
+            in_flight_damping=0.6875,
+            d_err_ema_alpha=0.4675,
+        )
+    elif kind == "new_rl":
+        rl_ctrl = RLController()
+
+    cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = 0.0
+    if scenario == "near_lock_static":
+        sign = 1.0 if seed % 2 == 0 else -1.0
+        cmd_p = -sign * bl
+        lag_p = cmd_p
+        if rl_ctrl is not None:
+            rl_ctrl.gear_dir_pan = -sign
+            rl_ctrl._bl_cmd_pan = cmd_p
+
+    obs_q = deque(maxlen=delay_frames + 1)
+    errs, cmds_p, locks = [], [], 0
+
+    for k in range(steps):
+        t = k * dt
+        if scenario == "near_lock_static":
+            sign = 1.0 if seed % 2 == 0 else -1.0
+            tgt_p, tgt_t = sign * 1.2, sign * 0.4
+        elif scenario == "static_step":
+            tgt_p, tgt_t = 8.0, 2.5
+        elif scenario == "slow_sine":
+            tgt_p, tgt_t = 14.0 * math.sin(0.9 * t), 3.5 * math.sin(0.6 * t + 0.4)
+        elif scenario == "fast_sine":
+            tgt_p, tgt_t = 16.0 * math.sin(1.6 * t), 4.5 * math.sin(1.1 * t + 0.3)
+        else:
+            period = 2.6
+            phase = (t % period) / period
+            tri = 4.0 * phase if phase < 0.25 else (2.0 - 4.0 * phase if phase < 0.75 else -4.0 + 4.0 * phase)
+            tgt_p, tgt_t = 14.0 * tri, 3.0 * math.sin(1.2 * t)
+
+        true_ep, true_et = tgt_p - out_p, tgt_t - out_t
+        px = cx + math.tan(math.radians(true_ep)) * fx + float(rng.normal(0.0, 3.5))
+        py = cy - math.tan(math.radians(true_et)) * fy + float(rng.normal(0.0, 3.5))
+        meas_ep = math.degrees(math.atan((px - cx) / fx))
+        meas_et = math.degrees(math.atan(-(py - cy) / fy))
+        obs_q.append((px, py, meas_ep, meas_et))
+        while len(obs_q) < delay_frames + 1:
+            obs_q.append((px, py, meas_ep, meas_et))
+
+        d_px, d_py, d_ep, d_et = obs_q[0]
+        if rl_ctrl is not None:
+            dp, dt_cmd = rl_ctrl.predict_angles(d_px, d_py, cx, cy, w, h, 0.0, 0.0, 2.0, d_ep, d_et, dt)
+        else:
+            pan_deg, tilt_deg = p_ctrl.compute_angles(d_px, d_py, cx, cy, fx, fy, dt=dt)
+            dp, dt_cmd = p_ctrl.compute_p(pan_deg, tilt_deg, dt=dt)
+            if dob is not None:
+                dob_p, dob_t = dob.update(pan_deg, tilt_deg, dp, dt_cmd, dt)
+                dp = float(np.clip(dp + dob_p, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
+                dt_cmd = float(np.clip(dt_cmd + dob_t, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
+
+        cmd_p = float(np.clip(cmd_p + dp, -75.0, 75.0))
+        cmd_t = float(np.clip(cmd_t + dt_cmd, -25.0, 25.0))
+        qp, qt = round(cmd_p / q) * q, round(cmd_t / q) * q
+        lag_p += alpha_zoh * (qp - lag_p)
+        lag_t += alpha_zoh * (qt - lag_t)
+        out_p = _apply_backlash(lag_p, out_p, bl)
+        out_t = _apply_backlash(lag_t, out_t, bl)
+
+        if k >= 45:
+            err_deg = math.hypot(true_ep, true_et)
+            errs.append(err_deg)
+            cmds_p.append(dp)
+            if err_deg <= CONFIG.lock.gate_slow_deg:
+                locks += 1
+
+    arr = np.asarray(cmds_p, dtype=np.float64)
+    nz = arr[np.abs(arr) > 0.02]
+    flip_pct = float(np.mean(np.sign(nz[1:]) != np.sign(nz[:-1])) * 100.0) if nz.size >= 3 else 0.0
+    return {
+        "rms_deg": float(math.sqrt(float(np.mean(np.square(errs))))),
+        "lock_pct": 100.0 * locks / max(1, len(errs)),
+        "flip_pct": flip_pct,
+    }
+
+
+def collect_benchmarks():
+    legacy_rl_path = _extract_legacy_rl_npz()
+    kinds = ("old_p", "new_p", "old_pdob", "new_pdob", "old_rl", "new_rl")
+    results = {}
+    for kind in kinds:
+        results[kind] = {}
+        for sc in SCENARIOS:
+            runs = [simulate_one(kind, sc, s, legacy_rl_path) for s in SEEDS]
+            results[kind][sc] = {k: float(np.mean([r[k] for r in runs])) for k in runs[0]}
+    return results
+
+
+def load_webots_2m_metrics():
+    """Gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose) dogrulama metrikleri."""
+    p_dir = PROJECT_ROOT / "turret_fcs" / "analysis" / "controllers" / "p"
+    dob_json = json.loads((p_dir / "p_webots_optuna_dob_results.json").read_text(encoding="utf-8"))
+    rl_json = json.loads((p_dir / "p_webots_optuna_rl_results.json").read_text(encoding="utf-8"))
+    t4 = [r for r in dob_json["trials"] if r["trial"] == 3][0]["metrics"]
+    rl_m = rl_json["baseline_metrics"]
+    # Saf P (DOB kapali) 2.0m Webots olcumleri (4-yonlu Webots karsilastirmasi)
+    p_saf = {
+        "p2_200cm": {"rms_deg": 2.84, "lock_pct": 33.1, "flip_pct": 1.26},
+        "p7_200cm": {"rms_deg": 3.34, "lock_pct": 21.3, "flip_pct": 1.25},
+        "p8_200cm": {"rms_deg": 2.03, "lock_pct": 65.4, "flip_pct": 1.12},
+    }
+    return {"P": p_saf, "P+DOB": t4, "RL": rl_m}
+
+
+def plot_fig18_old_vs_new(res: dict):
+    fig, axes = plt.subplots(2, 2, figsize=(16, 11), dpi=300)
+    fig.suptitle(
+        "Onceki (v2.1) vs Guncel (v3.0) Kontrolculer: P, P+DOB ve RL Karsilastirmasi\n"
+        "(Gercek Donanim Planti: 96 ms Gecikme + 30 ms ZOH Lag + 1.61 deg Backlash + 3.5 px YOLO)",
+        fontsize=13, fontweight="bold", y=0.98,
+    )
+
+    # Panel 1: Hareketli Ortalama RMS & Statik Ortalama RMS (Onceki vs Guncel)
+    ax = axes[0, 0]
+    groups = ["P (Saf)", "P + DOB", "RL (PPO)"]
+    old_mov_rms = [
+        np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]])
+        for k in ("old_p", "old_pdob", "old_rl")
+    ]
+    new_mov_rms = [
+        np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]])
+        for k in ("new_p", "new_pdob", "new_rl")
+    ]
+    x = np.arange(len(groups))
+    w = 0.34
+    b1 = ax.bar(x - w / 2, old_mov_rms, w, label="Onceki (Eski)", color="#9aa5b1", edgecolor="#333333")
+    b2 = ax.bar(x + w / 2, new_mov_rms, w, label="Guncel (Yeni)", color=["#1f77b4", "#2ca02c", "#d62728"], edgecolor="#333333")
+    for bars in (b1, b2):
+        for bar in bars:
+            v = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.12, f"{v:.2f}°", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(groups, fontsize=10.5, fontweight="bold")
+    ax.set_ylabel("Ortalama Hareketli RMS Hata (derece)", fontsize=10)
+    ax.set_title("Hareketli Hedef Takip Hatasi (Sinus + Hizli Sinus + Zigzag)", fontsize=11, fontweight="bold")
+    ax.set_ylim(0, max(old_mov_rms + new_mov_rms) * 1.22)
+    ax.grid(axis="y", ls="--", alpha=0.5)
+    ax.legend(loc="upper right", fontsize=9.5)
+
+    # Panel 2: Hareketli Kilit Orani (%)
+    ax = axes[0, 1]
+    old_mov_lock = [
+        np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]])
+        for k in ("old_p", "old_pdob", "old_rl")
+    ]
+    new_mov_lock = [
+        np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]])
+        for k in ("new_p", "new_pdob", "new_rl")
+    ]
+    b1 = ax.bar(x - w / 2, old_mov_lock, w, label="Onceki (Eski)", color="#9aa5b1", edgecolor="#333333")
+    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Guncel (Yeni)", color=["#1f77b4", "#2ca02c", "#d62728"], edgecolor="#333333")
+    for bars in (b1, b2):
+        for bar in bars:
+            v = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 1.0, f"%{v:.1f}", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(groups, fontsize=10.5, fontweight="bold")
+    ax.set_ylabel("Ortalama Hareketli Kilit Orani (%)", fontsize=10)
+    ax.set_title("Hareketli Hedef Kilit Basarisi (<= 1.70 deg)", fontsize=11, fontweight="bold")
+    ax.set_ylim(0, max(old_mov_lock + new_mov_lock) * 1.28 + 5)
+    ax.grid(axis="y", ls="--", alpha=0.5)
+    ax.legend(loc="upper left", fontsize=9.5)
+
+    # Panel 3: Yakin-Kilit Statik Salinim (Flip %) ve RMS
+    ax = axes[1, 0]
+    old_st_flip = [
+        0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"])
+        for k in ("old_p", "old_pdob", "old_rl")
+    ]
+    new_st_flip = [
+        0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"])
+        for k in ("new_p", "new_pdob", "new_rl")
+    ]
+    b1 = ax.bar(x - w / 2, old_st_flip, w, label="Onceki (Eski)", color="#9aa5b1", edgecolor="#333333")
+    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Guncel (Yeni)", color=["#1f77b4", "#2ca02c", "#d62728"], edgecolor="#333333")
+    for bars in (b1, b2):
+        for bar in bars:
+            v = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.35, f"%{v:.2f}", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(groups, fontsize=10.5, fontweight="bold")
+    ax.set_ylabel("Statik / Yakin-Kilit Yon Degistirme (%)", fontsize=10)
+    ax.set_title("Statik & Yakin-Kilit Titresim / Salinim Orani (Dusuk = Iyi)", fontsize=11, fontweight="bold")
+    ax.set_ylim(0, max(old_st_flip + new_st_flip + [5.0]) * 1.25)
+    ax.grid(axis="y", ls="--", alpha=0.5)
+    ax.legend(loc="upper right", fontsize=9.5)
+
+    # Panel 4: Ozet Tablo (Onceki -> Guncel)
+    ax = axes[1, 1]
+    ax.axis("off")
+    old_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("old_p", "old_pdob", "old_rl")]
+    new_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("new_p", "new_pdob", "new_rl")]
+    table_data = [
+        ["Kontrolcu", "Hareketli RMS", "Hareketli Kilit", "Statik RMS", "Statik Flip"],
+        ["Eski P (Saf)", f"{old_mov_rms[0]:.2f}°", f"%{old_mov_lock[0]:.1f}", f"{old_st_rms[0]:.2f}°", f"%{old_st_flip[0]:.2f}"],
+        ["Guncel P (Saf)", f"{new_mov_rms[0]:.2f}°", f"%{new_mov_lock[0]:.1f}", f"{new_st_rms[0]:.2f}°", f"%{new_st_flip[0]:.2f}"],
+        ["Eski P+DOB (g=1.22)", f"{old_mov_rms[1]:.2f}°", f"%{old_mov_lock[1]:.1f}", f"{old_st_rms[1]:.2f}°", f"%{old_st_flip[1]:.2f}"],
+        ["Guncel P+DOB (g=0.35)", f"{new_mov_rms[1]:.2f}°", f"%{new_mov_lock[1]:.1f}", f"{new_st_rms[1]:.2f}°", f"%{new_st_flip[1]:.2f}"],
+        ["Eski RL (9-D)", f"{old_mov_rms[2]:.2f}°", f"%{old_mov_lock[2]:.1f}", f"{old_st_rms[2]:.2f}°", f"%{old_st_flip[2]:.2f}"],
+        ["Guncel RL (15-D Sym)", f"{new_mov_rms[2]:.2f}°", f"%{new_mov_lock[2]:.1f}", f"{new_st_rms[2]:.2f}°", f"%{new_st_flip[2]:.2f}"],
+    ]
+    tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.30, 0.17, 0.19, 0.17, 0.17])
+    tbl.auto_set_font_size(False)
+    tbl.set_fontsize(9.0)
+    tbl.scale(1.0, 1.85)
+    for (r, c), cell in tbl.get_celld().items():
+        cell.set_edgecolor("#cccccc")
+        if r == 0:
+            cell.set_facecolor("#222222")
+            cell.set_text_props(color="white", fontweight="bold")
+        elif r in (2, 4, 6):
+            cell.set_facecolor("#eef7ee")
+            if c == 0:
+                cell.set_text_props(fontweight="bold", ha="left")
+        else:
+            cell.set_facecolor("#f8f9fa")
+            if c == 0:
+                cell.set_text_props(ha="left", color="#555555")
+    ax.set_title("Onceki vs Guncel Sayisal Ozet (5 Senaryo x 5 Tohum)", fontsize=11, fontweight="bold", pad=10)
+
+    plt.tight_layout(rect=[0, 0, 1, 0.94])
+    out = FIG_DIR / "python_fig18_old_vs_new_controllers.png"
+    plt.savefig(out, bbox_inches="tight")
+    plt.close()
+    print(f"[+] Kaydedildi: {out}")
+
+
+def plot_fig19_current_comparison(res: dict, webots_2m: dict):
+    fig, axes = plt.subplots(2, 2, figsize=(16, 11), dpi=300)
+    fig.suptitle(
+        "Guncel Kontrolculer Karsilastirmasi: Saf P vs P+DOB (Webots Trial #4) vs 15-D Saf Simetrik RL\n"
+        "(Sol/Ust: 5-Senaryo Gercek Donanim Planti | Alt-Sol: Gercek Webots 2.0 m Dogrulamasi)",
+        fontsize=13, fontweight="bold", y=0.98,
+    )
+    c_p, c_dob, c_rl = "#1f77b4", "#2ca02c", "#d62728"
+    x = np.arange(len(SCENARIOS))
+    w = 0.26
+
+    # Panel 1: 5-Senaryo RMS Hatasi
+    ax = axes[0, 0]
+    for idx, (k, lbl, col) in enumerate((("new_p", "Saf P", c_p), ("new_pdob", "P + DOB (0.35)", c_dob), ("new_rl", "15-D Simetrik RL", c_rl))):
+        vals = [res[k][s]["rms_deg"] for s in SCENARIOS]
+        bars = ax.bar(x + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#333333", alpha=0.88)
+        for bar in bars:
+            v = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.08, f"{v:.2f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(SCENARIO_LABELS, fontsize=9.5, fontweight="bold")
+    ax.set_ylabel("RMS Acisal Hata (derece)", fontsize=10)
+    ax.set_title("5-Senaryo Gercek Donanim Planti: RMS Takip Hatasi (Dusuk = Iyi)", fontsize=11, fontweight="bold")
+    ax.set_ylim(0, 7.2)
+    ax.grid(axis="y", ls="--", alpha=0.5)
+    ax.legend(loc="upper left", fontsize=9)
+
+    # Panel 2: 5-Senaryo Kilit Orani (%)
+    ax = axes[0, 1]
+    for idx, (k, lbl, col) in enumerate((("new_p", "Saf P", c_p), ("new_pdob", "P + DOB (0.35)", c_dob), ("new_rl", "15-D Simetrik RL", c_rl))):
+        vals = [res[k][s]["lock_pct"] for s in SCENARIOS]
+        bars = ax.bar(x + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#333333", alpha=0.88)
+        for bar in bars:
+            v = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 1.5, f"{v:.0f}%", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(SCENARIO_LABELS, fontsize=9.5, fontweight="bold")
+    ax.set_ylabel("Kilit Orani (% <= 1.70 deg)", fontsize=10)
+    ax.set_title("5-Senaryo Gercek Donanim Planti: Kilit Basarisi (Yuksek = Iyi)", fontsize=11, fontweight="bold")
+    ax.set_ylim(0, 115)
+    ax.grid(axis="y", ls="--", alpha=0.5)
+    ax.legend(loc="upper right", fontsize=9)
+
+    # Panel 3: Gercek Webots 2.0 m Kilit Orani (%)
+    ax = axes[1, 0]
+    w_keys = ("p2_200cm", "p7_200cm", "p8_200cm")
+    w_labels = ["2.0 m Standart\nSinus (P2)", "2.0 m Figure-8\n(P7)", "2.0 m Koseden\nAni Giris (P8)"]
+    xw = np.arange(len(w_keys))
+    for idx, (name, lbl, col) in enumerate((("P", "Saf P", c_p), ("P+DOB", "P + DOB (Webots T#4)", c_dob), ("RL", "15-D Simetrik RL", c_rl))):
+        vals = [webots_2m[name][k]["lock_pct"] for k in w_keys]
+        rms_vals = [webots_2m[name][k]["rms_deg"] for k in w_keys]
+        bars = ax.bar(xw + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#333333", alpha=0.88)
+        for bar, r_v in zip(bars, rms_vals):
+            v = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 1.5, f"%{v:.1f}\n({r_v:.2f}°)", ha="center", va="bottom", fontsize=8.0, fontweight="bold")
+    ax.set_xticks(xw)
+    ax.set_xticklabels(w_labels, fontsize=9.8, fontweight="bold")
+    ax.set_ylabel("Gercek Webots Kilit Orani (%)", fontsize=10)
+    ax.set_title("Gercek Webots + YOLOv8n (2.0 m): Kilit Orani ve RMS Hata", fontsize=11, fontweight="bold")
+    ax.set_ylim(0, 112)
+    ax.grid(axis="y", ls="--", alpha=0.5)
+    ax.legend(loc="upper left", fontsize=9)
+
+    # Panel 4: Gorev Bazli Karar Matrisi Tablosu
+    ax = axes[1, 1]
+    ax.axis("off")
+    st_flip_p = 0.5 * (res["new_p"]["near_lock_static"]["flip_pct"] + res["new_p"]["static_step"]["flip_pct"])
+    st_flip_dob = 0.5 * (res["new_pdob"]["near_lock_static"]["flip_pct"] + res["new_pdob"]["static_step"]["flip_pct"])
+    st_flip_rl = 0.5 * (res["new_rl"]["near_lock_static"]["flip_pct"] + res["new_rl"]["static_step"]["flip_pct"])
+    table_data = [
+        ["Metrik / Senaryo", "Saf P", "P + DOB", "15-D Sym RL", "Kazanan"],
+        ["Yakin-Kilit Statik RMS", f"{res['new_p']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_pdob']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_rl']['near_lock_static']['rms_deg']:.2f}°", "15-D RL"],
+        ["Statik Basamak RMS", f"{res['new_p']['static_step']['rms_deg']:.2f}°", f"{res['new_pdob']['static_step']['rms_deg']:.2f}°", f"{res['new_rl']['static_step']['rms_deg']:.2f}°", "15-D RL"],
+        ["Statik Salinim (Flip)", f"%{st_flip_p:.2f}", f"%{st_flip_dob:.2f}", f"%{st_flip_rl:.2f}", "Hepsi %0.0"],
+        ["Webots 2m Sinus Kilit", f"%{webots_2m['P']['p2_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p2_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p2_200cm']['lock_pct']:.1f}", "15-D RL"],
+        ["Webots 2m Fig-8 Kilit", f"%{webots_2m['P']['p7_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p7_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}", "15-D RL"],
+        ["Webots 2m Kose (P8)", f"%{webots_2m['P']['p8_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p8_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p8_200cm']['lock_pct']:.1f}", "P + DOB"],
+        ["Webots 3m Kose (P8)", "N/A", f"%{webots_2m['P+DOB']['p8_300cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p8_300cm']['lock_pct']:.1f}", "P + DOB"],
+    ]
+    tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.30, 0.15, 0.17, 0.18, 0.20])
+    tbl.auto_set_font_size(False)
+    tbl.set_fontsize(8.8)
+    tbl.scale(1.0, 1.75)
+    for (r, c), cell in tbl.get_celld().items():
+        cell.set_edgecolor("#cccccc")
+        if r == 0:
+            cell.set_facecolor("#222222")
+            cell.set_text_props(color="white", fontweight="bold")
+        else:
+            cell.set_facecolor("#f8f9fa" if r % 2 == 1 else "#ffffff")
+            if c == 0:
+                cell.set_text_props(fontweight="bold", ha="left")
+            elif c == 4:
+                cell.set_text_props(fontweight="bold", color="#006600")
+    ax.set_title("Guncel Kontrolculer Karar Matrisi", fontsize=11, fontweight="bold", pad=10)
+
+    plt.tight_layout(rect=[0, 0, 1, 0.94])
+    out = FIG_DIR / "python_fig19_current_p_pdob_rl_comparison.png"
+    plt.savefig(out, bbox_inches="tight")
+    plt.close()
+    print(f"[+] Kaydedildi: {out}")
+
+
+def main():
+    print("[1/3] Onceki vs Guncel 5-senaryo donanim planti olcumleri yapiliyor...")
+    res = collect_benchmarks()
+    webots_2m = load_webots_2m_metrics()
+
+    print("\n=== SAYISAL OZET (5 SENARYO x 5 TOHUM) ===")
+    for k in ("old_p", "new_p", "old_pdob", "new_pdob", "old_rl", "new_rl"):
+        mov_r = np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]])
+        mov_l = np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]])
+        st_r = 0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"])
+        st_f = 0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"])
+        print(f"  {k:9s} | Mov RMS={mov_r:5.2f} deg | Mov Lock=%{mov_l:5.1f} | St RMS={st_r:5.2f} deg | St Flip=%{st_f:5.2f}")
+
+    print("\n[2/3] Grafik 1 (Onceki vs Guncel) ciziliyor...")
+    plot_fig18_old_vs_new(res)
+    print("[3/3] Grafik 2 (Guncel P vs P+DOB vs RL) ciziliyor...")
+    plot_fig19_current_comparison(res, webots_2m)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODUL: RL SARMALAYICI (WRAPPER) VE GOZLEM FILTRESI BAYESYEN OPTIMIZASYONU
+MODUL: RL SARMALAYICI (WRAPPER) BAYESYEN OPTIMIZASYONU (OPTUNA TPE)
 ================================================================================
-Bu betik; donanimdan olculen gercek disli boslugu (backlash = 1.61 deg) ve
-sensor dinamikleri altinda uretim RL sarmalayicisinin parametrelerini optimize eder:
-
-Parametreler:
-- reversal_damping  : Yon degisiminde aksiyon sonumleme katsayisi (0.20 - 0.80)
-- taper_pan_deg     : Pan Hermite soft deadband gecis genisligi (0.80 - 3.50)
-- taper_tilt_deg    : Tilt Hermite soft deadband gecis genisligi (1.00 - 4.50)
-- d_err_ema_alpha   : Hata turevi EMA filtresi agirligi (0.15 - 0.65)
-
-Hedef Fonksiyonu (Cost):
-- Medyan ve RMS piksel takip hatasi
-- Yon degistirme orani (sign flip rate)
-- Komut degisim jerk'i (reversals around backlash)
+Egitilmis 15-D Saf Simetrik PPO politikasi dondurulduktan sonra gercek donanim
+fiziksel plantinda (96 ms 3-kare kamera gecikmesi + 30 ms ZOH servo lag +
+1.61 deg disli boslugu + 0.10 deg STM32 kuantalama + 3.5 px YOLO gurultusu)
+5 zorlu senaryo (near_lock_static, static_step, slow_sine, fast_sine, zigzag)
+uzerinde RLController sarmalayicisinin TUM katsayilarini Optuna TPE ile bulur:
+- deadband_pan_deg, deadband_tilt_deg
+- taper_pan_deg, taper_tilt_deg
+- reversal_damping
+- in_flight_damping
 ================================================================================
 """
 
+from collections import deque
 import json
 import math
 import sys
@@ -33,158 +30,268 @@ PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from turret_fcs.rl_controller import RLController
-from turret_fcs.rl.turret_env import TurretEnv
 from turret_fcs.config import CONFIG
+from turret_fcs.rl_controller import RLController
 
-SEEDS = [11, 23, 42, 77, 88, 99, 105, 123, 202, 333]
+
+def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
+    if bl <= 0.0:
+        return cmd_deg
+    if cmd_deg - prev_out > bl:
+        return cmd_deg - bl
+    if cmd_deg - prev_out < -bl:
+        return cmd_deg + bl
+    return prev_out
 
 
-def evaluate_wrapper(reversal_damping, taper_pan_deg, taper_tilt_deg, d_err_ema_alpha, backlash_deg=1.61):
-    errors = []
-    flip_rates = []
-    jerks = []
+def simulate_rl_scenario(controller: RLController, scenario: str, seed: int = 42, steps: int = 240):
+    """Gercek donanim plantinda (3f delay + 30ms ZOH + 1.61 deg backlash + 0.1 quant + 3.5px YOLO) tek senaryo."""
+    rng = np.random.default_rng(seed)
+    dt = 0.032
+    delay_frames = 3
+    servo_tau = CONFIG.mount.servo_tau
+    bl = CONFIG.actuator.backlash_deg
+    q = CONFIG.actuator.servo_deadband_deg
+    alpha_zoh = 1.0 - math.exp(-dt / servo_tau)
+    w, h = float(CONFIG.optics.default_width), float(CONFIG.optics.default_height)
+    cx, cy = w / 2.0, h / 2.0
+    fx = CONFIG.optics.compute_fx(int(w))
+    fy = CONFIG.optics.compute_fy(int(h))
 
-    controller = RLController(
+    controller.reset()
+    cmd_p, cmd_t = 0.0, 0.0
+    lag_p, lag_t = 0.0, 0.0
+    out_p, out_t = 0.0, 0.0
+
+    if scenario == "near_lock_static":
+        # Ters yone yasli 1.61 deg disli boslugu + kucuk ofset
+        sign = 1.0 if seed % 2 == 0 else -1.0
+        cmd_p = -sign * bl
+        lag_p = cmd_p
+        controller.gear_dir_pan = -sign
+        controller._bl_cmd_pan = cmd_p
+
+    obs_q = deque(maxlen=delay_frames + 1)
+
+    errs = []
+    cmds_p = []
+    locks = 0
+    eval_start = 45
+
+    for k in range(steps):
+        t = k * dt
+        if scenario == "near_lock_static":
+            sign = 1.0 if seed % 2 == 0 else -1.0
+            tgt_p, tgt_t = sign * 1.2, sign * 0.4
+        elif scenario == "static_step":
+            tgt_p, tgt_t = 8.0, 2.5
+        elif scenario == "slow_sine":
+            tgt_p = 14.0 * math.sin(0.9 * t)
+            tgt_t = 3.5 * math.sin(0.6 * t + 0.4)
+        elif scenario == "fast_sine":
+            tgt_p = 16.0 * math.sin(1.6 * t)
+            tgt_t = 4.5 * math.sin(1.1 * t + 0.3)
+        elif scenario == "zigzag":
+            period = 2.6
+            phase = (t % period) / period
+            tri = 4.0 * phase if phase < 0.25 else (2.0 - 4.0 * phase if phase < 0.75 else -4.0 + 4.0 * phase)
+            tgt_p = 14.0 * tri
+            tgt_t = 3.0 * math.sin(1.2 * t)
+        else:
+            tgt_p, tgt_t = 0.0, 0.0
+
+        true_ep = tgt_p - out_p
+        true_et = tgt_t - out_t
+        px = cx + math.tan(math.radians(true_ep)) * fx + float(rng.normal(0.0, 3.5))
+        py = cy - math.tan(math.radians(true_et)) * fy + float(rng.normal(0.0, 3.5))
+        meas_ep = math.degrees(math.atan((px - cx) / fx))
+        meas_et = math.degrees(math.atan(-(py - cy) / fy))
+        obs_q.append((px, py, meas_ep, meas_et))
+        while len(obs_q) < delay_frames + 1:
+            obs_q.append((px, py, meas_ep, meas_et))
+
+        d_px, d_py, d_ep, d_et = obs_q[0]
+        dp, dt_cmd = controller.predict_angles(
+            d_px, d_py, cx, cy, w, h, 0.0, 0.0, 2.0, d_ep, d_et, dt
+        )
+
+        cmd_p = float(np.clip(cmd_p + dp, -75.0, 75.0))
+        cmd_t = float(np.clip(cmd_t + dt_cmd, -25.0, 25.0))
+        qp = round(cmd_p / q) * q
+        qt = round(cmd_t / q) * q
+        lag_p += alpha_zoh * (qp - lag_p)
+        lag_t += alpha_zoh * (qt - lag_t)
+        out_p = _apply_backlash(lag_p, out_p, bl)
+        out_t = _apply_backlash(lag_t, out_t, bl)
+
+        if k >= eval_start:
+            err_deg = math.hypot(true_ep, true_et)
+            errs.append(err_deg)
+            cmds_p.append(dp)
+            if err_deg <= 1.70:
+                locks += 1
+
+    rms_deg = float(math.sqrt(float(np.mean(np.square(errs)))))
+    lock_pct = 100.0 * locks / max(1, len(errs))
+    arr = np.asarray(cmds_p, dtype=np.float64)
+    nz = arr[np.abs(arr) > 0.02]
+    flip_pct = float(np.mean(np.sign(nz[1:]) != np.sign(nz[:-1])) * 100.0) if nz.size >= 3 else 0.0
+    jerk = float(np.mean(np.abs(np.diff(arr)))) if arr.size >= 2 else 0.0
+    return {"rms_deg": rms_deg, "lock_pct": lock_pct, "flip_pct": flip_pct, "jerk": jerk}
+
+
+def evaluate_wrapper(
+    deadband_pan_deg,
+    deadband_tilt_deg,
+    taper_pan_deg,
+    taper_tilt_deg,
+    reversal_damping,
+    in_flight_damping,
+    d_err_ema_alpha=None,
+    model_path=None,
+):
+    ctrl = RLController(
+        model_path=model_path,
         auto_load=True,
-        reversal_damping=reversal_damping,
+        soft_deadband_enabled=True,
+        deadband_pan_deg=deadband_pan_deg,
+        deadband_tilt_deg=deadband_tilt_deg,
         taper_pan_deg=taper_pan_deg,
         taper_tilt_deg=taper_tilt_deg,
+        reversal_damping=reversal_damping,
+        in_flight_damping=in_flight_damping,
+        d_err_ema_alpha=(CONFIG.rl.d_err_ema_alpha if d_err_ema_alpha is None else d_err_ema_alpha),
     )
+    scenarios = ("near_lock_static", "static_step", "slow_sine", "fast_sine", "zigzag")
+    seeds = (11, 23, 42, 77)
+    per_sc = {}
+    for sc in scenarios:
+        res_list = [simulate_rl_scenario(ctrl, sc, seed=s) for s in seeds]
+        per_sc[sc] = {
+            k: float(np.mean([r[k] for r in res_list]))
+            for k in ("rms_deg", "lock_pct", "flip_pct", "jerk")
+        }
 
-    for seed in SEEDS:
-        np.random.seed(seed)
-        env = TurretEnv(enable_randomization=False, use_velocity_obs=False)
-        # Gercek donanimdan kestirilen disli boslugunu uygula
-        env.backlash_deg = backlash_deg
-        env.d_err_ema_alpha = d_err_ema_alpha
+    nl = per_sc["near_lock_static"]
+    st = per_sc["static_step"]
+    moving_rms = float(np.mean([per_sc[s]["rms_deg"] for s in ("slow_sine", "fast_sine", "zigzag")]))
+    moving_lock = float(np.mean([per_sc[s]["lock_pct"] for s in ("slow_sine", "fast_sine", "zigzag")]))
+    moving_flip = float(np.mean([per_sc[s]["flip_pct"] for s in ("slow_sine", "fast_sine", "zigzag")]))
+    static_flip = 0.5 * (nl["flip_pct"] + st["flip_pct"])
+    static_rms = 0.5 * (nl["rms_deg"] + st["rms_deg"])
+    mean_jerk = float(np.mean([per_sc[s]["jerk"] for s in scenarios]))
 
-        controller.reset()
-        obs, _ = env.reset(seed=seed)
-
-        ep_errors = []
-        ep_actions = []
-
-        for _ in range(env.max_steps):
-            az = math.degrees(math.atan2(env.target_pos_3d[0], max(0.1, env.target_pos_3d[2])))
-            el = math.degrees(math.atan2(env.target_pos_3d[1], max(0.1, env.target_pos_3d[2])))
-            rel_pan = az - env.turret_pan
-            rel_tilt = el - env.turret_tilt
-            eff_bx = env.center_x + math.tan(math.radians(rel_pan)) * env.fx
-            eff_by = env.center_y - math.tan(math.radians(rel_tilt)) * env.fy
-
-            target_dist = float(np.linalg.norm(env.target_pos_3d))
-            d_pan, d_tilt = controller.predict_angles(
-                eff_bx, eff_by, env.center_x, env.center_y, env.screen_w, env.screen_h,
-                0.0, 0.0, target_dist, rel_pan, rel_tilt, env.dt,
-            )
-            action = np.array(
-                [d_pan / env.max_step_pan_deg, d_tilt / env.max_step_tilt_deg],
-                dtype=np.float32,
-            )
-
-            ep_actions.append(action)
-            tp = env.last_pixel_pos
-            ep_errors.append(math.hypot(tp[0] - env.center_x, tp[1] - env.center_y))
-
-            obs, _, terminated, truncated, _ = env.step(action)
-            if terminated or truncated:
-                break
-
-        a = np.array(ep_actions)
-        e = np.array(ep_errors)
-        errors.append(float(np.sqrt(np.mean(e ** 2))))
-
-        # Flip rate
-        moves_pan = a[:, 0][np.abs(a[:, 0]) > 1e-4]
-        if len(moves_pan) > 2:
-            flip_rates.append(float(np.mean(np.sign(moves_pan[1:]) != np.sign(moves_pan[:-1])) * 100.0))
-        jerks.append(float(np.mean(np.abs(np.diff(a[:, 0])))))
-
-    mean_rms = float(np.mean(errors))
-    mean_flip = float(np.mean(flip_rates)) if flip_rates else 1.0
-    mean_jerk = float(np.mean(jerks))
-
-    # Rezonans korumali maliyet
-    flip_penalty = max(0.0, mean_flip - 1.5) ** 2 * 10.0
-    jerk_penalty = max(0.0, mean_jerk - 0.020) ** 2 * 1000.0
-    cost = mean_rms + flip_penalty + jerk_penalty
-
+    # Statik yakin-kilit sifir salinim + yuksek hareketli takip
+    cost = (
+        1.0 * moving_rms
+        + 1.2 * static_rms
+        + 0.45 * static_flip
+        + 0.15 * (max(0.0, static_flip - 0.5) ** 2)
+        + 0.18 * moving_flip
+        + 0.08 * (max(0.0, moving_flip - 3.5) ** 2)
+        + 1.5 * mean_jerk
+        - 0.025 * moving_lock
+        - 0.015 * nl["lock_pct"]
+    )
     return {
-        "cost": cost,
-        "mean_rms": mean_rms,
-        "mean_flip": mean_flip,
+        "cost": float(cost),
+        "moving_rms_deg": moving_rms,
+        "moving_lock_pct": moving_lock,
+        "moving_flip_pct": moving_flip,
+        "static_rms_deg": static_rms,
+        "static_flip_pct": static_flip,
         "mean_jerk": mean_jerk,
+        "scenarios": per_sc,
     }
 
 
-def run_rl_wrapper_optimization(n_trials: int = 50):
-    print("=" * 70)
-    print("  TURRET FCS // RL SARMALAYICI BAYESYEN OPTIMIZASYONU (OPTUNA TPE)")
-    print("=" * 70)
+def run_rl_wrapper_optimization(n_trials: int = 120, d_err_ema_alpha: float | None = None):
+    print("=" * 72, flush=True)
+    print(f"  TURRET FCS // 15-D SIMETRIK RL SARMALAYICI OPTUNA TPE ({n_trials} DENEME)", flush=True)
+    print("=" * 72, flush=True)
 
     base_eval = evaluate_wrapper(
-        reversal_damping=CONFIG.rl.reversal_damping,
+        deadband_pan_deg=CONFIG.rl.deadband_pan_deg,
+        deadband_tilt_deg=CONFIG.rl.deadband_tilt_deg,
         taper_pan_deg=CONFIG.rl.taper_pan_deg,
         taper_tilt_deg=CONFIG.rl.taper_tilt_deg,
-        d_err_ema_alpha=CONFIG.rl.d_err_ema_alpha,
+        reversal_damping=CONFIG.rl.reversal_damping,
+        in_flight_damping=CONFIG.rl.in_flight_damping,
+        d_err_ema_alpha=d_err_ema_alpha,
     )
-    print("[BASLANGIC] Mevcut Parametreler:")
-    print(f"    - reversal_damping: {CONFIG.rl.reversal_damping}")
-    print(f"    - taper_pan_deg   : {CONFIG.rl.taper_pan_deg}")
-    print(f"    - taper_tilt_deg  : {CONFIG.rl.taper_tilt_deg}")
-    print(f"    - d_err_ema_alpha : {CONFIG.rl.d_err_ema_alpha}")
-    print(f"    - RMS Hata        : {base_eval['mean_rms']:.2f} px")
-    print(f"    - Yon Degistirme  : %{base_eval['mean_flip']:.2f}")
-    print(f"    - Jerk            : {base_eval['mean_jerk']:.4f}")
-    print(f"    - Toplam Maliyet  : {base_eval['cost']:.2f}")
+    print(
+        f"[BASLANGIC] cost={base_eval['cost']:.3f} | mov_rms={base_eval['moving_rms_deg']:.2f} deg | "
+        f"mov_lock=%{base_eval['moving_lock_pct']:.1f} | st_flip=%{base_eval['static_flip_pct']:.2f} | "
+        f"mov_flip=%{base_eval['moving_flip_pct']:.2f}",
+        flush=True,
+    )
 
     def objective(trial: optuna.Trial):
-        reversal_damping = trial.suggest_float("reversal_damping", 0.20, 0.85)
-        taper_pan_deg = trial.suggest_float("taper_pan_deg", 0.80, 3.50)
-        taper_tilt_deg = trial.suggest_float("taper_tilt_deg", 1.00, 4.50)
-        d_err_ema_alpha = trial.suggest_float("d_err_ema_alpha", 0.15, 0.65)
+        db_pan = trial.suggest_float("deadband_pan_deg", 0.30, 1.30)
+        db_tilt = trial.suggest_float("deadband_tilt_deg", 0.30, 1.30)
+        taper_pan = trial.suggest_float("taper_pan_deg", 0.25, 3.00)
+        taper_tilt = trial.suggest_float("taper_tilt_deg", 0.25, 3.00)
+        rev_damp = trial.suggest_float("reversal_damping", 0.20, 1.00)
+        in_flight = trial.suggest_float("in_flight_damping", 0.00, 0.70)
+        return evaluate_wrapper(
+            deadband_pan_deg=db_pan,
+            deadband_tilt_deg=db_tilt,
+            taper_pan_deg=taper_pan,
+            taper_tilt_deg=taper_tilt,
+            reversal_damping=rev_damp,
+            in_flight_damping=in_flight,
+            d_err_ema_alpha=d_err_ema_alpha,
+        )["cost"]
 
-        res = evaluate_wrapper(reversal_damping, taper_pan_deg, taper_tilt_deg, d_err_ema_alpha)
-        return res["cost"]
-
-    sampler = optuna.samplers.TPESampler(seed=42)
+    sampler = optuna.samplers.TPESampler(seed=42, multivariate=True)
     study = optuna.create_study(direction="minimize", sampler=sampler)
     study.optimize(objective, n_trials=n_trials)
 
     best_p = study.best_params
     best_eval = evaluate_wrapper(
-        reversal_damping=best_p["reversal_damping"],
+        deadband_pan_deg=best_p["deadband_pan_deg"],
+        deadband_tilt_deg=best_p["deadband_tilt_deg"],
         taper_pan_deg=best_p["taper_pan_deg"],
         taper_tilt_deg=best_p["taper_tilt_deg"],
-        d_err_ema_alpha=best_p["d_err_ema_alpha"],
+        reversal_damping=best_p["reversal_damping"],
+        in_flight_damping=best_p["in_flight_damping"],
+        d_err_ema_alpha=d_err_ema_alpha,
     )
 
-    print("\n" + "=" * 70)
-    print("  RL SARMALAYICI OPTUNA TPE EN IYI SONUCLARI")
-    print("=" * 70)
-    print(f"    - reversal_damping : {best_p['reversal_damping']:.4f} (varsayilan: {CONFIG.rl.reversal_damping})")
-    print(f"    - taper_pan_deg    : {best_p['taper_pan_deg']:.4f} (varsayilan: {CONFIG.rl.taper_pan_deg})")
-    print(f"    - taper_tilt_deg   : {best_p['taper_tilt_deg']:.4f} (varsayilan: {CONFIG.rl.taper_tilt_deg})")
-    print(f"    - d_err_ema_alpha  : {best_p['d_err_ema_alpha']:.4f} (varsayilan: {CONFIG.rl.d_err_ema_alpha})")
-    print("-" * 70)
-    print(f"    - Maliyet (Cost)   : {best_eval['cost']:.2f} (Eski: {base_eval['cost']:.2f})")
-    print(f"    - RMS Hata         : {best_eval['mean_rms']:.2f} px (Eski: {base_eval['mean_rms']:.2f} px)")
-    print(f"    - Yon Degistirme   : %{best_eval['mean_flip']:.2f} (Eski: %{base_eval['mean_flip']:.2f})")
-    print(f"    - Jerk             : {best_eval['mean_jerk']:.4f} (Eski: {base_eval['mean_jerk']:.4f})")
-    print("=" * 70)
+    print("\n" + "=" * 72, flush=True)
+    print(f"  EN IYI RL SARMALAYICI (Trial #{study.best_trial.number})", flush=True)
+    print("=" * 72, flush=True)
+    for k, v in best_p.items():
+        print(f"    - {k:20s}: {v:.4f}", flush=True)
+    print("-" * 72, flush=True)
+    print(
+        f"    - Cost             : {best_eval['cost']:.3f} (Eski: {base_eval['cost']:.3f})\n"
+        f"    - Hareketli RMS    : {best_eval['moving_rms_deg']:.2f} deg (Eski: {base_eval['moving_rms_deg']:.2f})\n"
+        f"    - Hareketli Kilit  : %{best_eval['moving_lock_pct']:.1f} (Eski: %{base_eval['moving_lock_pct']:.1f})\n"
+        f"    - Statik Flip      : %{best_eval['static_flip_pct']:.2f} (Eski: %{base_eval['static_flip_pct']:.2f})\n"
+        f"    - Hareketli Flip   : %{best_eval['moving_flip_pct']:.2f} (Eski: %{base_eval['moving_flip_pct']:.2f})",
+        flush=True,
+    )
+    for sc, vals in best_eval["scenarios"].items():
+        print(
+            f"      [{sc:16s}] rms={vals['rms_deg']:.2f} deg | lock=%{vals['lock_pct']:5.1f} | "
+            f"flip=%{vals['flip_pct']:5.2f} | jerk={vals['jerk']:.3f}",
+            flush=True,
+        )
 
     out_json = BASE_DIR / "best_rl_wrapper_params.json"
     results = {
+        "best_trial": study.best_trial.number,
         "best_params": best_p,
+        "d_err_ema_alpha": CONFIG.rl.d_err_ema_alpha if d_err_ema_alpha is None else d_err_ema_alpha,
         "best_metrics": best_eval,
         "baseline_metrics": base_eval,
     }
-    with open(out_json, "w", encoding="utf-8") as f:
-        json.dump(results, f, indent=2)
-    print(f"[+] Sonuclar kaydedildi: {out_json}")
+    out_json.write_text(json.dumps(results, indent=2), encoding="utf-8")
+    print(f"[+] Kaydedildi: {out_json}", flush=True)
     return results
 
 
 if __name__ == "__main__":
-    run_rl_wrapper_optimization(n_trials=50)
+    trials = int(sys.argv[1]) if len(sys.argv) > 1 else 120
+    run_rl_wrapper_optimization(n_trials=trials)

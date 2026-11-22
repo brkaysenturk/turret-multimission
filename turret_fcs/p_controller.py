@@ -113,18 +113,22 @@ class PController:
         self.actual_tilt = alpha_eff * raw_tilt + (1.0 - alpha_eff) * self.actual_tilt
         return self.actual_pan, self.actual_tilt
 
-    def compute_gravity_comp(self, dist_cm):
+    def compute_gravity_comp(self, dist_cm, precomputed_theta_deg=None):
         """Yercekimi ve aerodinamik surukleme (drag) kompanzasyonu (RK4 veya analitik)."""
         min_dist_cm = CONFIG.lidar.min_distance_m * 100.0
-        target_d_m = (dist_cm / 100.0) if (dist_cm is not None and dist_cm >= min_dist_cm) else self.DEFAULT_DISTANCE_M
+        has_valid_dist = dist_cm is not None and dist_cm >= min_dist_cm
+        target_d_m = (dist_cm / 100.0) if has_valid_dist else self.DEFAULT_DISTANCE_M
         if CONFIG.ballistics.drag_enabled:
-            theta_deg, _ = compute_rk4_super_elevation(
-                target_d_m,
-                v0=self.PROJECTILE_SPEED_MPS,
-                g=self.GRAVITY_ACCEL,
-                k=CONFIG.ballistics.drag_k,
-            )
-            raw_comp = float(theta_deg)
+            if precomputed_theta_deg is not None and has_valid_dist:
+                raw_comp = float(precomputed_theta_deg)
+            else:
+                theta_deg, _ = compute_rk4_super_elevation(
+                    target_d_m,
+                    v0=self.PROJECTILE_SPEED_MPS,
+                    g=self.GRAVITY_ACCEL,
+                    k=CONFIG.ballistics.drag_k,
+                )
+                raw_comp = float(theta_deg)
         else:
             v_sq_2 = 2.0 * (self.PROJECTILE_SPEED_MPS ** 2)
             raw_comp = float(np.degrees(np.arctan((self.GRAVITY_ACCEL * target_d_m) / v_sq_2)))
@@ -148,7 +152,7 @@ class PController:
             return float(min(self.max_output_tilt * rate_scale, CONFIG.actuator.max_step_tilt_deg))
         return float(min(self.max_output * rate_scale, CONFIG.control.max_command_step_deg))
 
-    def _apply_in_flight_damping(self, error_deg, deadband, hist_1, hist_2, hist_3=0.0):
+    def _apply_in_flight_damping(self, error_deg, hist_1, hist_2, hist_3=0.0):
         """
         Oneri 2 (3-Kare Smith Predictor): 90-96 ms (3 kare) kamera gecikmesi
         boyunca yolda olan komutlarin toplam etkisini, taret hedefe yaklasirken
@@ -167,7 +171,7 @@ class PController:
         return error_deg
 
     def _axis_command(self, error_deg, kp_frame, deadband, accel_deg_s2, previous_speed, dt, max_step, hist_1=0.0, hist_2=0.0, hist_3=0.0):
-        pred_error = self._apply_in_flight_damping(error_deg, deadband, hist_1, hist_2, hist_3)
+        pred_error = self._apply_in_flight_damping(error_deg, hist_1, hist_2, hist_3)
         effective = float(np.sign(pred_error)) * max(abs(pred_error) - deadband, 0.0)
         desired_speed = (kp_frame / CONFIG.rl.nominal_dt_s) * effective
         max_speed = max_step / dt

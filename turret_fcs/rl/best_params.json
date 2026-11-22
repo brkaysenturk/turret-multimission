@@ -1,22 +1,28 @@
 {
-    "_comment": "Optuna TPE optimization result (250,000 timesteps per trial, high-fidelity TurretEnv with resonance guard). Automatically consumed by train_rl.py.",
-    "version": "2.1",
-    "study_name": "turret_v23_tau_latency_250k",
-    "timesteps_per_trial": 250000,
-    "best_trial_number": 31,
-    "best_score": 157.4024407917083,
-    "best_model_path": "C:\\YTU\\bitirme_projesi\\turret_fcs\\turret_fcs\\rl\\models\\trials\\trial_031.zip",
+    "_comment": "Optuna TPE optimization result (120,000 timesteps/trial, 15-D symmetric TurretEnv v3 with near-lock stress guard). Automatically consumed by train_rl.py.",
+    "version": "3.0-sym15d",
+    "study_name": "turret_v3_sym15d_ppo",
+    "timesteps_per_trial": 120000,
+    "best_trial_number": 6,
+    "best_score": 281.7276547302023,
+    "best_model_path": "C:\\YTU\\turret-multimission\\turret_fcs\\rl\\models\\trials_v3\\trial_006.zip",
     "params": {
-        "lambda_u": 0.043313373307490195,
-        "mu_du": 0.03381989010197865,
-        "learning_rate": 0.0002154186909186243
+        "lambda_u": 0.0387474968276313,
+        "mu_du": 0.2997808875182704,
+        "learning_rate": 0.0005767721658531479,
+        "ent_coef": 0.003557236666818584,
+        "d_err_ema_alpha": 0.5687788977932464,
+        "progress_gain": 1.9134405864940682,
+        "error_gain": 0.03681251622588421
     },
     "metrics": {
-        "median_err_px": 60.674773868118095,
-        "iqr_err_px": 75.82994505273331,
-        "lock_ratio": 0.22286666666666666,
-        "mean_flip_pct": 1.9412321192084832,
-        "median_jerk": 0.027593656443059444
+        "median_err_px": 70.58489234269986,
+        "iqr_err_px": 81.6025530184496,
+        "lock_ratio": 0.2112,
+        "mean_flip_pct": 2.7005885287995017,
+        "median_jerk": 0.023434696719050407,
+        "near_lock_rms_px": 6.4941487645371465,
+        "near_lock_flip_pct": 3.96987835866382
     },
-    "elapsed_seconds": 5266.5666518211365
+    "elapsed_seconds": 730.4788718223572
 }

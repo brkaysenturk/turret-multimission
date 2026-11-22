@@ -22,7 +22,7 @@ import numpy as np
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-FIG_DIR = PROJECT_ROOT / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams["font.sans-serif"] = "DejaVu Sans"
@@ -70,7 +70,7 @@ def run_selector_optimization(csv_path: Path):
     # Panel 1: Conf Dagilimi ve Esikler
     ax1.hist(confs, bins=45, color="#1565C0", alpha=0.8, edgecolor="white", density=True)
     ax1.axvline(optimal_min_conf, color="#E65100", linestyle="--", lw=2.0,
-                label=f"Me vcut arama esigi (p0.5): {optimal_min_conf:.2f}")
+                label=f"Mevcut arama esigi (p0.5): {optimal_min_conf:.2f}")
     ax1.axvline(np.min(confs), color="#2E7D32", linestyle=":", lw=2.0,
                 label=f"En dusuk gecmis takip guveni: {np.min(confs):.2f}")
     ax1.axvline(track_candidate, color="#2E7D32", linestyle=":", lw=1.0, alpha=0.25)
@@ -115,5 +115,5 @@ def run_selector_optimization(csv_path: Path):
 
 
 if __name__ == "__main__":
-    latest_log = PROJECT_ROOT / "logs" / "telemetry_test_20261026_002136.csv"
+    latest_log = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-26" / "telemetry_test_20261026_002136.csv"
     run_selector_optimization(latest_log)

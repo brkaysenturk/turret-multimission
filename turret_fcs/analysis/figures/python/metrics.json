@@ -1,32 +1,32 @@
 {
   "system": "Turret FCS",
-  "timestamp": "2026-11-03",
+  "timestamp": "2026-11-22",
   "control": {
-    "kp_pan_frame": 0.2372,
-    "kp_tilt_frame": 0.0846,
-    "kv_pan_continuous_1_s": 7.116,
-    "kv_tilt_continuous_1_s": 2.538,
-    "deadband_pan_deg": 0.6158,
-    "deadband_tilt_deg": 0.8482,
-    "taper_pan_deg": 0.6577,
-    "taper_tilt_deg": 0.3193,
+    "kp_pan_frame": 0.1921,
+    "kp_tilt_frame": 0.1669,
+    "kv_pan_continuous_1_s": 5.763,
+    "kv_tilt_continuous_1_s": 5.007,
+    "deadband_pan_deg": 0.766,
+    "deadband_tilt_deg": 0.53,
+    "taper_pan_deg": 0.4147,
+    "taper_tilt_deg": 0.2591,
     "max_output_frame_deg": 1.5,
     "max_slew_velocity_deg_s": 45.0,
     "max_step_tilt_deg": 0.75,
     "max_slew_velocity_tilt_deg_s": 22.5,
-    "crossover_freq_w_gc_rad_s": 6.97,
-    "phase_margin_pm_deg": 42.3,
+    "crossover_freq_w_gc_rad_s": 5.68,
+    "phase_margin_pm_deg": 51.0,
     "phase_crossover_w_pc_rad_s": 13.25,
-    "gain_margin_gm_db": 6.0,
+    "gain_margin_gm_db": 7.9,
     "bode_theoretical_exact_model": {
       "model_description": "Analitik L(s): exact pure delay (90.0 ms) + 1. derece servo lag (tau = 30.0 ms); 1000 yerine 40000 nokta ile cozuldu",
-      "crossover_freq_w_gc_rad_s": 6.97,
-      "phase_margin_pm_deg": 42.3,
+      "crossover_freq_w_gc_rad_s": 5.68,
+      "phase_margin_pm_deg": 51.0,
       "phase_crossover_w_pc_rad_s": 13.25,
-      "gain_margin_gm_db": 6.0
+      "gain_margin_gm_db": 7.9
     },
-    "settling_time_20deg_s": 0.49,
-    "overshoot_pct": 11.1
+    "settling_time_20deg_s": 0.5,
+    "overshoot_pct": 7.0
   },
   "ballistics": {
     "projectile_speed_v0_mps": 10.0,
@@ -43,10 +43,10 @@
     "sampling_dt_s": 0.03333
   },
   "settling": {
-    "pan_settle_s_20deg": 0.49,
-    "tilt_settle_s_20deg": 2.5,
-    "pan_overshoot_pct_20deg": 11.1,
-    "pan_ss_error_deg": 0.07,
-    "tilt_ss_error_deg": 0.85
+    "pan_settle_s_20deg": 0.5,
+    "tilt_settle_s_20deg": 0.95,
+    "pan_overshoot_pct_20deg": 7.0,
+    "pan_ss_error_deg": -0.6,
+    "tilt_ss_error_deg": -0.31
   }
 }

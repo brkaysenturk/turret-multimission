@@ -56,8 +56,10 @@ class TurretEnv(gym.Env):
         progress_gain=CONFIG.rl.progress_gain,
         error_gain=CONFIG.rl.error_gain,
         backlash_deg=CONFIG.actuator.backlash_deg,
-        use_velocity_obs=False,
         enable_randomization=True,
+        action_history_len=4,
+        include_gear_dir=True,
+        d_err_ema_alpha=None,
     ):
         super().__init__()
         self.render_mode = render_mode
@@ -74,7 +76,6 @@ class TurretEnv(gym.Env):
         self.progress_gain = float(progress_gain)
         self.error_gain = float(error_gain)
         self.backlash_deg = max(0.0, float(backlash_deg))
-        self.use_velocity_obs = bool(use_velocity_obs)
         self.lock_streak = 0
 
         # 1. Logitech C270 Gercek Donanim Optik Parametreleri (SSOT)
@@ -96,26 +97,13 @@ class TurretEnv(gym.Env):
 
         # 3. Bryson Kurali ile Normalizasyon Olcekleri (RL cikarimi ile ayni kaynak)
         self.d_err_scale = CONFIG.rl.d_err_scale
-        self.d_err_ema_alpha = CONFIG.rl.d_err_ema_alpha
-        self.v_max_px_s = CONFIG.rl.v_max_px_s
+        self.d_err_ema_alpha = (
+            float(CONFIG.rl.d_err_ema_alpha)
+            if d_err_ema_alpha is None
+            else float(d_err_ema_alpha)
+        )
         self.dist_min_m = CONFIG.rl.dist_min_m
         self.dist_max_m = CONFIG.rl.dist_max_m
-
-        # 4. RL Sarmalayici / Cikis Katmani Parametreleri (SSOT)
-        self.apply_rl_wrapper = False
-        self.soft_deadband_enabled = CONFIG.rl.soft_deadband_enabled
-        self.deadband_pan_deg = CONFIG.control.deadband_pan_deg
-        self.deadband_tilt_deg = CONFIG.control.deadband_tilt_deg
-        self.taper_pan_deg = CONFIG.rl.taper_pan_deg
-        self.taper_tilt_deg = CONFIG.rl.taper_tilt_deg
-        self.reversal_damping = CONFIG.rl.reversal_damping
-        self.reversal_hold_frames = getattr(CONFIG.rl, "reversal_hold_frames", 2)
-        self.cmd_accel_pan_deg_s2 = CONFIG.control.cmd_accel_pan_deg_s2
-        self.cmd_accel_tilt_deg_s2 = CONFIG.control.cmd_accel_tilt_deg_s2
-        self.prev_policy_action = np.zeros(2, dtype=np.float32)
-        self._reversal_timer = np.zeros(2, dtype=int)
-        self.prev_cmd_pan = 0.0
-        self.prev_cmd_tilt = 0.0
 
         # Eylem Uzayı: [-1.0, 1.0] araliginda normalize motor adimi
         self.action_space = spaces.Box(
@@ -124,11 +112,14 @@ class TurretEnv(gym.Env):
             dtype=np.float32,
         )
 
-        # 9 Boyutlu Gozlem Uzayi (Bryson Kuraliyla [-1.0, 1.0] araliginda)
-        # [err_x, err_y, d_err_x, d_err_y, dist, act_pan_t1, act_tilt_t1, act_pan_t2, act_tilt_t2]
+        # 9 Boyutlu (varsayilan, rl_v2-1 uyumlu) veya 15 Boyutlu (v3: 4-kare gecmis + disli yonu)
+        # v3 gozlemi: [err_x, err_y, d_err_x, d_err_y, dist, act_t1..t4 (8), gear_dir_pan, gear_dir_tilt (2)]
+        self.action_history_len = max(2, int(action_history_len))
+        self.include_gear_dir = bool(include_gear_dir)
+        obs_dim = 5 + 2 * self.action_history_len + (2 if self.include_gear_dir else 0)
         self.observation_space = spaces.Box(
-            low=-np.ones(9, dtype=np.float32),
-            high=np.ones(9, dtype=np.float32),
+            low=-np.ones(obs_dim, dtype=np.float32),
+            high=np.ones(obs_dim, dtype=np.float32),
             dtype=np.float32,
         )
 
@@ -138,17 +129,26 @@ class TurretEnv(gym.Env):
         self.actual_tilt_step = 0.0
         self.cmd_pan_deg = 0.0
         self.cmd_tilt_deg = 0.0
+        self.servo_lag_pan_deg = 0.0
+        self.servo_lag_tilt_deg = 0.0
         self.backlash_pan_out = 0.0
         self.backlash_tilt_out = 0.0
+        self.gear_dir_pan = 0.0
+        self.gear_dir_tilt = 0.0
         self.prev_e_sq = None
         self.target_pos_3d = np.zeros(3, dtype=np.float32)
         self.target_vel_3d = np.zeros(3, dtype=np.float32)
         self.last_err = np.zeros(2, dtype=np.float32)
         self.d_err_filt = np.zeros(2, dtype=np.float32)
         self.last_action = np.zeros(2, dtype=np.float32)
+        self.act_history = deque(
+            [np.zeros(2, dtype=np.float32) for _ in range(self.action_history_len)],
+            maxlen=self.action_history_len,
+        )
         self.act_hist_1 = np.zeros(2, dtype=np.float32)
         self.act_hist_2 = np.zeros(2, dtype=np.float32)
         self.last_pixel_pos = (self.center_x, self.center_y)
+        self.true_err_norm = np.zeros(2, dtype=np.float32)
         self.trajectory_type = "linear"
         self.step_count = 0
         self.max_steps = CONFIG.rl.episode_steps
@@ -177,7 +177,12 @@ class TurretEnv(gym.Env):
         py_noisy = py + noise_y
         self.last_pixel_pos = (float(px_noisy), float(py_noisy))
 
-        # 1. Hata (Ekran yaricapina gore Bryson normalizasyonu)
+        # Gercek (gurultusuz) hedef hatasi: odul fonksiyonu YOLO gurultusunu kovalamasin
+        true_err_x = float(np.clip((px - self.center_x) / (self.screen_w / 2.0), -1.5, 1.5))
+        true_err_y = float(np.clip((py - self.center_y) / (self.screen_h / 2.0), -1.5, 1.5))
+        self.true_err_norm = np.array([true_err_x, true_err_y], dtype=np.float32)
+
+        # 1. Hata (Ekran yaricapina gore Bryson normalizasyonu - kamera olcumu)
         err_x_norm = np.clip((px_noisy - self.center_x) / (self.screen_w / 2.0), -1.5, 1.5)
         err_y_norm = np.clip((py_noisy - self.center_y) / (self.screen_h / 2.0), -1.5, 1.5)
 
@@ -207,20 +212,15 @@ class TurretEnv(gym.Env):
 
     def _get_obs(self):
         """
-        9-Boyutlu Durum Gozlemi:
-        Gecikmeli kamera sensor verisi (5 Boyut) + Gecikmesiz guncel eylem gecmisi (4 Boyut).
-        Boylece Smith Predictor mantigina uygun olarak eylemler gecikme kuyruguna girmez,
-        ajanan yoldaki (in-flight) taze komutlari dogru bir sekilde sunulur.
+        Gecikmeli kamera sensor verisi (5D) + Gecikmesiz taze eylem gecmisi (t-1..t-N)
+        + Opsiyonel disli boslugu temas yonu (gear_dir_pan, gear_dir_tilt).
+        4-kare eylem gecmisi 3-4 karelik kamera tasima gecikmesindeki kor noktayi kapatir.
         """
         delayed_sensor = self.obs_queue[0] if (len(self.obs_queue) > 0) else self._get_sensor_obs()
-        return np.concatenate(
-            [
-                delayed_sensor,
-                self.act_hist_1,
-                self.act_hist_2,
-            ],
-            dtype=np.float32,
-        )
+        parts = [delayed_sensor] + list(self.act_history)
+        if self.include_gear_dir:
+            parts.append(np.array([self.gear_dir_pan, self.gear_dir_tilt], dtype=np.float32))
+        return np.concatenate(parts, dtype=np.float32)
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
@@ -232,12 +232,20 @@ class TurretEnv(gym.Env):
         self.actual_tilt_step = 0.0
         self.cmd_pan_deg = 0.0
         self.cmd_tilt_deg = 0.0
+        self.servo_lag_pan_deg = 0.0
+        self.servo_lag_tilt_deg = 0.0
         self.backlash_pan_out = 0.0
         self.backlash_tilt_out = 0.0
+        self.gear_dir_pan = 0.0
+        self.gear_dir_tilt = 0.0
         self.prev_e_sq = None
         self.last_err = np.zeros(2, dtype=np.float32)
         self.d_err_filt = np.zeros(2, dtype=np.float32)
         self.last_action = np.zeros(2, dtype=np.float32)
+        self.act_history = deque(
+            [np.zeros(2, dtype=np.float32) for _ in range(self.action_history_len)],
+            maxlen=self.action_history_len,
+        )
         self.act_hist_1 = np.zeros(2, dtype=np.float32)
         self.act_hist_2 = np.zeros(2, dtype=np.float32)
 
@@ -273,16 +281,28 @@ class TurretEnv(gym.Env):
             self.dt = self.base_dt
             self.yolo_noise_std = 0.0
 
-        scenarios = ["static", "linear", "zigzag", "evasive", "circular"]
-        self.trajectory_type = str(self.np_random.choice(scenarios, p=[0.20, 0.25, 0.25, 0.15, 0.15]))
+        scenarios = ["near_lock", "static", "linear", "zigzag", "evasive", "circular"]
+        self.trajectory_type = str(self.np_random.choice(scenarios, p=[0.15, 0.15, 0.20, 0.22, 0.14, 0.14]))
 
-        start_x = float(self.np_random.uniform(-0.8, 0.8))
-        start_y = float(self.np_random.uniform(-0.3, 0.3))
-        # Yakin mesafe (0.8 m) avlanma bolgesi dahil 0.8 - 3.2 m genisletilmis dagilim
-        start_z = float(self.np_random.uniform(0.8, 3.2))
+        if self.trajectory_type == "near_lock":
+            # Kilit yakini salinimi ve ters-yonlu disli boslugu senaryosu (0.5 - 2.5 deg ofset)
+            start_z = float(self.np_random.uniform(1.0, 3.0))
+            start_x = float(self.np_random.uniform(-0.08, 0.08))
+            start_y = float(self.np_random.uniform(-0.05, 0.05))
+            # Disliyi ters tarafa yasli baslat ki ajan boslugu gercekten hissetsin
+            pre_dir = float(self.np_random.choice([-1.0, 1.0]))
+            self.cmd_pan_deg = pre_dir * self.backlash_deg
+            self.servo_lag_pan_deg = self.cmd_pan_deg
+            self.gear_dir_pan = pre_dir
+            self.target_vel_3d = np.zeros(3, dtype=np.float32)
+        else:
+            start_x = float(self.np_random.uniform(-0.8, 0.8))
+            start_y = float(self.np_random.uniform(-0.3, 0.3))
+            start_z = float(self.np_random.uniform(0.8, 3.2))
+
         self.target_pos_3d = np.array([start_x, start_y, start_z], dtype=np.float32)
 
-        if self.trajectory_type == "static":
+        if self.trajectory_type in ("static", "near_lock"):
             self.target_vel_3d = np.zeros(3, dtype=np.float32)
         elif self.trajectory_type == "linear":
             vx = float(self.np_random.uniform(-0.6, 0.6))
@@ -296,7 +316,7 @@ class TurretEnv(gym.Env):
         sensor_obs = self._get_sensor_obs()
         self.last_err = np.array(sensor_obs[:2], dtype=np.float32)
         self.d_err_filt = np.zeros(2, dtype=np.float32)
-        self.prev_e_sq = float(sensor_obs[0] ** 2 + sensor_obs[1] ** 2)
+        self.prev_e_sq = float(self.true_err_norm[0] ** 2 + self.true_err_norm[1] ** 2)
         self.obs_queue.clear()
         for _ in range(self.latency_steps + 1):
             self.obs_queue.append(sensor_obs.copy())
@@ -324,38 +344,43 @@ class TurretEnv(gym.Env):
         applied_action = action.copy()
 
         # =====================================================================
-        # 2. GERCEK SERVO AKTÜATÖR FİZİĞİ (Deadband + Asimetrik Eylemsizlik + Motor Lag)
+        # 2. GERCEK SERVO AKTUATOR FIZIGI (STM32 0.1 deg Quant + ZOH Lag + Backlash)
         # =====================================================================
-        # A) Servo Olu Bolge Modeli
-        db_half = self.servo_deadband * 0.5
-        eff_pan_step = math.copysign(max(0.0, abs(cmd_pan_step) - db_half), cmd_pan_step) if abs(cmd_pan_step) > 1e-5 else 0.0
-        eff_tilt_step = math.copysign(max(0.0, abs(cmd_tilt_step) - db_half), cmd_tilt_step) if abs(cmd_tilt_step) > 1e-5 else 0.0
+        # A) Inkremental komut biriktirici + mekanik limitler (fcs_comm + STM32 birebir)
+        self.cmd_pan_deg = float(np.clip(self.cmd_pan_deg + cmd_pan_step, -self.max_pan_deg, self.max_pan_deg))
+        self.cmd_tilt_deg = float(np.clip(self.cmd_tilt_deg + cmd_tilt_step, -self.max_tilt_deg, self.max_tilt_deg))
 
-        # B) 1. Derece Viskoz Motor Dinamigi (Lag Filtresi)
-        alpha_m = self.dt / (self.servo_tau + self.dt)
-        self.actual_pan_step = (1.0 - alpha_m) * self.actual_pan_step + alpha_m * eff_pan_step
-        self.actual_tilt_step = (1.0 - alpha_m) * self.actual_tilt_step + alpha_m * eff_tilt_step
+        # B) STM32 0.10 deg UART kuantalama (kalinti biriktirici cmd_pan_deg icinde korunur)
+        if self.servo_deadband > 0.0:
+            q_pan = round(self.cmd_pan_deg / self.servo_deadband) * self.servo_deadband
+            q_tilt = round(self.cmd_tilt_deg / self.servo_deadband) * self.servo_deadband
+        else:
+            q_pan, q_tilt = self.cmd_pan_deg, self.cmd_tilt_deg
 
-        # C) Komut biriktirici, mekanik limitler, disli boslugu ve pozisyon
-        self.cmd_pan_deg += self.actual_pan_step
-        self.cmd_tilt_deg += self.actual_tilt_step
-        self.cmd_pan_deg = float(np.clip(self.cmd_pan_deg, -self.max_pan_deg, self.max_pan_deg))
-        self.cmd_tilt_deg = float(np.clip(self.cmd_tilt_deg, -self.max_tilt_deg, self.max_tilt_deg))
+        # C) Tam ZOH 1. derece servo gecikmesi: 1 - exp(-dt / tau) (webots_hardware_interface ile birebir)
+        alpha_zoh = 1.0 - math.exp(-self.dt / max(1e-4, self.servo_tau))
+        prev_lag_pan = self.servo_lag_pan_deg
+        prev_lag_tilt = self.servo_lag_tilt_deg
+        self.servo_lag_pan_deg += alpha_zoh * (q_pan - self.servo_lag_pan_deg)
+        self.servo_lag_tilt_deg += alpha_zoh * (q_tilt - self.servo_lag_tilt_deg)
+        self.actual_pan_step = self.servo_lag_pan_deg - prev_lag_pan
+        self.actual_tilt_step = self.servo_lag_tilt_deg - prev_lag_tilt
 
-        # Donanim kuantalama ve surekli taret pozisyonu entegrasyonu (gradyan tikanmasini onler)
-        target_pan = self.cmd_pan_deg
-        target_tilt = self.cmd_tilt_deg
-        if self.enable_randomization and self.servo_deadband > 0:
-            q_half = float(self.servo_deadband) * 0.5
-            target_pan += float(self.np_random.uniform(-q_half, q_half))
-            target_tilt += float(self.np_random.uniform(-q_half, q_half))
-
-        self.turret_pan = float(np.clip(self._apply_backlash(target_pan, self.backlash_pan_out), -self.max_pan_deg, self.max_pan_deg))
-        self.turret_tilt = float(np.clip(self._apply_backlash(target_tilt, self.backlash_tilt_out), -self.max_tilt_deg, self.max_tilt_deg))
+        # D) Mekanik disli boslugu (1.61 deg backlash) + gozlemlenebilir temas yonu
+        prev_bl_pan = self.backlash_pan_out
+        prev_bl_tilt = self.backlash_tilt_out
+        self.turret_pan = float(np.clip(self._apply_backlash(self.servo_lag_pan_deg, self.backlash_pan_out), -self.max_pan_deg, self.max_pan_deg))
+        self.turret_tilt = float(np.clip(self._apply_backlash(self.servo_lag_tilt_deg, self.backlash_tilt_out), -self.max_tilt_deg, self.max_tilt_deg))
         self.backlash_pan_out = self.turret_pan
         self.backlash_tilt_out = self.turret_tilt
 
-        # D) Eylem Gecmisi Kaydi (Sahadaki gibi: gercek uygulanan komut saklanir)
+        if abs(self.turret_pan - prev_bl_pan) > 1e-4:
+            self.gear_dir_pan = float(math.copysign(1.0, self.turret_pan - prev_bl_pan))
+        if abs(self.turret_tilt - prev_bl_tilt) > 1e-4:
+            self.gear_dir_tilt = float(math.copysign(1.0, self.turret_tilt - prev_bl_tilt))
+
+        # E) Eylem Gecmisi Kaydi (4-kare taze kuyruk: [t-1, t-2, t-3, t-4])
+        self.act_history.appendleft(applied_action.copy())
         self.act_hist_2 = self.act_hist_1.copy()
         self.act_hist_1 = applied_action.copy()
 
@@ -388,7 +413,9 @@ class TurretEnv(gym.Env):
         self.obs_queue.append(sensor_obs.copy())
         obs = self._get_obs()
 
-        err_x_norm, err_y_norm = float(sensor_obs[0]), float(sensor_obs[1])
+        # Odul daima GERCEK (gurultusuz) hedef hatasindan hesaplanir;
+        # gozlem (obs) YOLO gurultusunu icerir, boylece ajan gurultuyu filtrelemeyi ogrenir.
+        err_x_norm, err_y_norm = float(self.true_err_norm[0]), float(self.true_err_norm[1])
         e_norm_sq = err_x_norm**2 + err_y_norm**2
         current_dist = math.sqrt(e_norm_sq)
 

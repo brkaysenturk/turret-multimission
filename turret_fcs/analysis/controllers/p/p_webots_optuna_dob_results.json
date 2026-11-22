@@ -1,0 +1,1555 @@
+{
+  "mode": "DOB",
+  "accepted": true,
+  "baseline_cost": 219.94191388433842,
+  "best_cost": 175.28198743890414,
+  "best_trial": 10,
+  "baseline_params": {
+    "dob_gain": 0.8249,
+    "dob_tau_s": 0.165,
+    "dob_deadband_low_deg_s": 1.9144,
+    "dob_deadband_high_deg_s": 3.6212
+  },
+  "best_params": {
+    "dob_gain": 0.23047602599889366,
+    "dob_tau_s": 0.17303403023069555,
+    "dob_deadband_low_deg_s": 3.5870351524670556,
+    "dob_deadband_high_deg_s": 5.636184003820637
+  },
+  "baseline_metrics": {
+    "p8_100cm": {
+      "profile": 8,
+      "dist_m": 1.0,
+      "frames": 105,
+      "rms_deg": 6.149,
+      "overshoot_deg": 7.448,
+      "lock_pct": 0.0,
+      "flip_pct": 4.05,
+      "jerk_deg": 0.1387,
+      "cost": 261.124
+    },
+    "p7_100cm": {
+      "profile": 7,
+      "dist_m": 1.0,
+      "frames": 84,
+      "rms_deg": 6.476,
+      "overshoot_deg": 0.0,
+      "lock_pct": 0.0,
+      "flip_pct": 4.31,
+      "jerk_deg": 0.0894,
+      "cost": 124.815
+    },
+    "p2_100cm": {
+      "profile": 2,
+      "dist_m": 1.0,
+      "frames": 59,
+      "rms_deg": 7.32,
+      "overshoot_deg": 0.0,
+      "lock_pct": 0.0,
+      "flip_pct": 2.63,
+      "jerk_deg": 0.0722,
+      "cost": 137.149
+    },
+    "p8_200cm": {
+      "profile": 8,
+      "dist_m": 2.0,
+      "frames": 200,
+      "rms_deg": 3.229,
+      "overshoot_deg": 3.354,
+      "lock_pct": 0.0,
+      "flip_pct": 5.22,
+      "jerk_deg": 0.0742,
+      "cost": 135.56
+    },
+    "p7_200cm": {
+      "profile": 7,
+      "dist_m": 2.0,
+      "frames": 188,
+      "rms_deg": 2.197,
+      "overshoot_deg": 0.0,
+      "lock_pct": 85.64,
+      "flip_pct": 2.98,
+      "jerk_deg": 0.0277,
+      "cost": -23.945
+    },
+    "p2_200cm": {
+      "profile": 2,
+      "dist_m": 2.0,
+      "frames": 157,
+      "rms_deg": 1.965,
+      "overshoot_deg": 0.0,
+      "lock_pct": 71.34,
+      "flip_pct": 2.08,
+      "jerk_deg": 0.0213,
+      "cost": -18.161
+    },
+    "p8_300cm": {
+      "profile": 8,
+      "dist_m": 3.0,
+      "frames": 169,
+      "rms_deg": 2.805,
+      "overshoot_deg": 3.193,
+      "lock_pct": 0.0,
+      "flip_pct": 5.43,
+      "jerk_deg": 0.0605,
+      "cost": 128.254
+    },
+    "p7_300cm": {
+      "profile": 7,
+      "dist_m": 3.0,
+      "frames": 157,
+      "rms_deg": 1.887,
+      "overshoot_deg": 0.0,
+      "lock_pct": 68.15,
+      "flip_pct": 3.09,
+      "jerk_deg": 0.0254,
+      "cost": -15.409
+    },
+    "p2_300cm": {
+      "profile": 2,
+      "dist_m": 3.0,
+      "frames": 157,
+      "rms_deg": 1.619,
+      "overshoot_deg": 0.0,
+      "lock_pct": 74.52,
+      "flip_pct": 3.68,
+      "jerk_deg": 0.0192,
+      "cost": -24.563
+    }
+  },
+  "best_metrics": {
+    "p8_100cm": {
+      "profile": 8,
+      "dist_m": 1.0,
+      "frames": 74,
+      "rms_deg": 6.494,
+      "overshoot_deg": 3.96,
+      "lock_pct": 0.0,
+      "flip_pct": 6.34,
+      "jerk_deg": 0.1331,
+      "cost": 204.997
+    },
+    "p7_100cm": {
+      "profile": 7,
+      "dist_m": 1.0,
+      "frames": 108,
+      "rms_deg": 6.596,
+      "overshoot_deg": 0.0,
+      "lock_pct": 0.0,
+      "flip_pct": 2.0,
+      "jerk_deg": 0.0516,
+      "cost": 122.753
+    },
+    "p2_100cm": {
+      "profile": 2,
+      "dist_m": 1.0,
+      "frames": 68,
+      "rms_deg": 7.165,
+      "overshoot_deg": 0.0,
+      "lock_pct": 0.0,
+      "flip_pct": 2.34,
+      "jerk_deg": 0.0581,
+      "cost": 133.647
+    },
+    "p8_200cm": {
+      "profile": 8,
+      "dist_m": 2.0,
+      "frames": 200,
+      "rms_deg": 1.814,
+      "overshoot_deg": 2.221,
+      "lock_pct": 76.64,
+      "flip_pct": 1.26,
+      "jerk_deg": 0.0118,
+      "cost": 52.377
+    },
+    "p7_200cm": {
+      "profile": 7,
+      "dist_m": 2.0,
+      "frames": 188,
+      "rms_deg": 3.004,
+      "overshoot_deg": 0.0,
+      "lock_pct": 38.83,
+      "flip_pct": 1.29,
+      "jerk_deg": 0.0213,
+      "cost": 25.372
+    },
+    "p2_200cm": {
+      "profile": 2,
+      "dist_m": 2.0,
+      "frames": 157,
+      "rms_deg": 2.604,
+      "overshoot_deg": 0.0,
+      "lock_pct": 57.96,
+      "flip_pct": 2.3,
+      "jerk_deg": 0.0181,
+      "cost": 4.32
+    },
+    "p8_300cm": {
+      "profile": 8,
+      "dist_m": 3.0,
+      "frames": 169,
+      "rms_deg": 1.494,
+      "overshoot_deg": 1.614,
+      "lock_pct": 100.0,
+      "flip_pct": 1.71,
+      "jerk_deg": 0.0087,
+      "cost": 26.5
+    },
+    "p7_300cm": {
+      "profile": 7,
+      "dist_m": 3.0,
+      "frames": 157,
+      "rms_deg": 2.614,
+      "overshoot_deg": 0.0,
+      "lock_pct": 42.68,
+      "flip_pct": 1.26,
+      "jerk_deg": 0.0187,
+      "cost": 15.185
+    },
+    "p2_300cm": {
+      "profile": 2,
+      "dist_m": 3.0,
+      "frames": 157,
+      "rms_deg": 2.319,
+      "overshoot_deg": 0.0,
+      "lock_pct": 52.87,
+      "flip_pct": 0.94,
+      "jerk_deg": 0.0153,
+      "cost": 1.172
+    }
+  },
+  "trials": [
+    {
+      "trial": 0,
+      "cost": 219.94191388433842,
+      "params": {
+        "dob_gain": 0.8249,
+        "dob_tau_s": 0.165,
+        "dob_deadband_low_deg_s": 1.9144,
+        "dob_deadband_high_deg_s": 3.6212
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 105,
+          "rms_deg": 6.149,
+          "overshoot_deg": 7.448,
+          "lock_pct": 0.0,
+          "flip_pct": 4.05,
+          "jerk_deg": 0.1387,
+          "cost": 261.124
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 84,
+          "rms_deg": 6.476,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 4.31,
+          "jerk_deg": 0.0894,
+          "cost": 124.815
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 59,
+          "rms_deg": 7.32,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.63,
+          "jerk_deg": 0.0722,
+          "cost": 137.149
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 3.229,
+          "overshoot_deg": 3.354,
+          "lock_pct": 0.0,
+          "flip_pct": 5.22,
+          "jerk_deg": 0.0742,
+          "cost": 135.56
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.197,
+          "overshoot_deg": 0.0,
+          "lock_pct": 85.64,
+          "flip_pct": 2.98,
+          "jerk_deg": 0.0277,
+          "cost": -23.945
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 1.965,
+          "overshoot_deg": 0.0,
+          "lock_pct": 71.34,
+          "flip_pct": 2.08,
+          "jerk_deg": 0.0213,
+          "cost": -18.161
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 2.805,
+          "overshoot_deg": 3.193,
+          "lock_pct": 0.0,
+          "flip_pct": 5.43,
+          "jerk_deg": 0.0605,
+          "cost": 128.254
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 1.887,
+          "overshoot_deg": 0.0,
+          "lock_pct": 68.15,
+          "flip_pct": 3.09,
+          "jerk_deg": 0.0254,
+          "cost": -15.409
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 1.619,
+          "overshoot_deg": 0.0,
+          "lock_pct": 74.52,
+          "flip_pct": 3.68,
+          "jerk_deg": 0.0192,
+          "cost": -24.563
+        }
+      }
+    },
+    {
+      "trial": 1,
+      "cost": 202.08492457826463,
+      "params": {
+        "dob_gain": 0.4,
+        "dob_tau_s": 0.165,
+        "dob_deadband_low_deg_s": 1.9144,
+        "dob_deadband_high_deg_s": 3.6212
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 86,
+          "rms_deg": 6.588,
+          "overshoot_deg": 6.85,
+          "lock_pct": 0.0,
+          "flip_pct": 4.17,
+          "jerk_deg": 0.118,
+          "cost": 256.792
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 102,
+          "rms_deg": 6.419,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.1,
+          "jerk_deg": 0.0604,
+          "cost": 119.892
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 63,
+          "rms_deg": 7.329,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 4.1,
+          "jerk_deg": 0.0654,
+          "cost": 139.371
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.544,
+          "overshoot_deg": 2.221,
+          "lock_pct": 92.52,
+          "flip_pct": 1.89,
+          "jerk_deg": 0.0138,
+          "cost": 42.646
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.699,
+          "overshoot_deg": 0.0,
+          "lock_pct": 48.4,
+          "flip_pct": 1.24,
+          "jerk_deg": 0.0249,
+          "cost": 12.214
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.39,
+          "overshoot_deg": 0.0,
+          "lock_pct": 62.42,
+          "flip_pct": 2.14,
+          "jerk_deg": 0.0204,
+          "cost": -3.298
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.272,
+          "overshoot_deg": 1.816,
+          "lock_pct": 100.0,
+          "flip_pct": 2.44,
+          "jerk_deg": 0.0108,
+          "cost": 29.458
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.346,
+          "overshoot_deg": 0.0,
+          "lock_pct": 50.32,
+          "flip_pct": 1.26,
+          "jerk_deg": 0.0218,
+          "cost": 4.3
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.084,
+          "overshoot_deg": 0.0,
+          "lock_pct": 63.69,
+          "flip_pct": 0.94,
+          "jerk_deg": 0.0171,
+          "cost": -11.684
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "cost": 213.074830958598,
+      "params": {
+        "dob_gain": 0.442809370749796,
+        "dob_tau_s": 0.3350281898615265,
+        "dob_deadband_low_deg_s": 1.3778450142991305,
+        "dob_deadband_high_deg_s": 4.714764776763561
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 86,
+          "rms_deg": 6.988,
+          "overshoot_deg": 7.249,
+          "lock_pct": 0.0,
+          "flip_pct": 4.35,
+          "jerk_deg": 0.1132,
+          "cost": 269.141
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 104,
+          "rms_deg": 6.412,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 1.98,
+          "jerk_deg": 0.0541,
+          "cost": 119.468
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 64,
+          "rms_deg": 7.297,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 4.09,
+          "jerk_deg": 0.0619,
+          "cost": 138.707
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.734,
+          "overshoot_deg": 2.424,
+          "lock_pct": 71.96,
+          "flip_pct": 2.65,
+          "jerk_deg": 0.0143,
+          "cost": 60.222
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.739,
+          "overshoot_deg": 0.0,
+          "lock_pct": 45.74,
+          "flip_pct": 1.2,
+          "jerk_deg": 0.0217,
+          "cost": 14.936
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.419,
+          "overshoot_deg": 0.0,
+          "lock_pct": 60.51,
+          "flip_pct": 2.11,
+          "jerk_deg": 0.0182,
+          "cost": -1.339
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.381,
+          "overshoot_deg": 1.938,
+          "lock_pct": 100.0,
+          "flip_pct": 2.02,
+          "jerk_deg": 0.0094,
+          "cost": 32.002
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.403,
+          "overshoot_deg": 0.0,
+          "lock_pct": 48.41,
+          "flip_pct": 1.18,
+          "jerk_deg": 0.0195,
+          "cost": 6.689
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.132,
+          "overshoot_deg": 0.0,
+          "lock_pct": 62.42,
+          "flip_pct": 0.86,
+          "jerk_deg": 0.0161,
+          "cost": -9.954
+        }
+      }
+    },
+    {
+      "trial": 3,
+      "cost": 175.67588576864262,
+      "params": {
+        "dob_gain": 0.34802321351071663,
+        "dob_tau_s": 0.20078961074956406,
+        "dob_deadband_low_deg_s": 1.8128986715092616,
+        "dob_deadband_high_deg_s": 3.610062160141088
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 96,
+          "rms_deg": 5.112,
+          "overshoot_deg": 5.85,
+          "lock_pct": 14.29,
+          "flip_pct": 6.25,
+          "jerk_deg": 0.0786,
+          "cost": 214.383
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 109,
+          "rms_deg": 6.146,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 1.94,
+          "jerk_deg": 0.0481,
+          "cost": 114.515
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 64,
+          "rms_deg": 7.227,
+          "overshoot_deg": 0.0,
+          "lock_pct": 1.56,
+          "flip_pct": 2.45,
+          "jerk_deg": 0.0655,
+          "cost": 133.808
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.65,
+          "overshoot_deg": 2.262,
+          "lock_pct": 92.52,
+          "flip_pct": 1.3,
+          "jerk_deg": 0.0139,
+          "cost": 43.541
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.792,
+          "overshoot_deg": 0.0,
+          "lock_pct": 45.74,
+          "flip_pct": 1.23,
+          "jerk_deg": 0.0229,
+          "cost": 15.968
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.441,
+          "overshoot_deg": 0.0,
+          "lock_pct": 61.15,
+          "flip_pct": 2.17,
+          "jerk_deg": 0.0187,
+          "cost": -1.345
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.368,
+          "overshoot_deg": 1.776,
+          "lock_pct": 100.0,
+          "flip_pct": 1.96,
+          "jerk_deg": 0.0106,
+          "cost": 28.774
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.433,
+          "overshoot_deg": 0.0,
+          "lock_pct": 47.77,
+          "flip_pct": 1.22,
+          "jerk_deg": 0.02,
+          "cost": 7.803
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.151,
+          "overshoot_deg": 0.0,
+          "lock_pct": 62.42,
+          "flip_pct": 0.93,
+          "jerk_deg": 0.0158,
+          "cost": -9.506
+        }
+      }
+    },
+    {
+      "trial": 4,
+      "cost": 199.54756203534765,
+      "params": {
+        "dob_gain": 0.42016847923268863,
+        "dob_tau_s": 0.2632123756869524,
+        "dob_deadband_low_deg_s": 1.6597795927506676,
+        "dob_deadband_high_deg_s": 7.6009722952543095
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 88,
+          "rms_deg": 6.191,
+          "overshoot_deg": 6.211,
+          "lock_pct": 0.0,
+          "flip_pct": 8.25,
+          "jerk_deg": 0.1097,
+          "cost": 246.488
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 102,
+          "rms_deg": 6.704,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.03,
+          "jerk_deg": 0.0568,
+          "cost": 124.859
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 64,
+          "rms_deg": 7.306,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 4.09,
+          "jerk_deg": 0.0618,
+          "cost": 138.873
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.743,
+          "overshoot_deg": 2.343,
+          "lock_pct": 81.31,
+          "flip_pct": 1.74,
+          "jerk_deg": 0.0138,
+          "cost": 52.442
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.797,
+          "overshoot_deg": 0.0,
+          "lock_pct": 44.68,
+          "flip_pct": 1.23,
+          "jerk_deg": 0.0235,
+          "cost": 16.917
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.48,
+          "overshoot_deg": 0.0,
+          "lock_pct": 60.51,
+          "flip_pct": 2.13,
+          "jerk_deg": 0.0193,
+          "cost": -0.185
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.403,
+          "overshoot_deg": 1.857,
+          "lock_pct": 100.0,
+          "flip_pct": 2.06,
+          "jerk_deg": 0.0091,
+          "cost": 30.794
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.467,
+          "overshoot_deg": 0.0,
+          "lock_pct": 47.13,
+          "flip_pct": 1.21,
+          "jerk_deg": 0.0209,
+          "cost": 8.922
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.2,
+          "overshoot_deg": 0.0,
+          "lock_pct": 60.51,
+          "flip_pct": 0.93,
+          "jerk_deg": 0.017,
+          "cost": -7.078
+        }
+      }
+    },
+    {
+      "trial": 5,
+      "cost": 205.1688716202434,
+      "params": {
+        "dob_gain": 0.5039933442636634,
+        "dob_tau_s": 0.24506112900614951,
+        "dob_deadband_low_deg_s": 4.3668077091204065,
+        "dob_deadband_high_deg_s": 6.0002212433641136
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 90,
+          "rms_deg": 6.259,
+          "overshoot_deg": 6.93,
+          "lock_pct": 0.0,
+          "flip_pct": 4.17,
+          "jerk_deg": 0.1112,
+          "cost": 253.693
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 105,
+          "rms_deg": 6.223,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.68,
+          "jerk_deg": 0.0533,
+          "cost": 117.1
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 64,
+          "rms_deg": 7.303,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.5,
+          "jerk_deg": 0.0618,
+          "cost": 136.443
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.813,
+          "overshoot_deg": 2.424,
+          "lock_pct": 66.36,
+          "flip_pct": 3.46,
+          "jerk_deg": 0.0151,
+          "cost": 65.302
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.714,
+          "overshoot_deg": 0.0,
+          "lock_pct": 45.74,
+          "flip_pct": 1.36,
+          "jerk_deg": 0.024,
+          "cost": 14.786
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.433,
+          "overshoot_deg": 0.0,
+          "lock_pct": 61.15,
+          "flip_pct": 2.43,
+          "jerk_deg": 0.0215,
+          "cost": -1.055
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.361,
+          "overshoot_deg": 2.019,
+          "lock_pct": 100.0,
+          "flip_pct": 7.26,
+          "jerk_deg": 0.0095,
+          "cost": 42.86
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.406,
+          "overshoot_deg": 0.0,
+          "lock_pct": 47.13,
+          "flip_pct": 1.4,
+          "jerk_deg": 0.0226,
+          "cost": 8.158
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.155,
+          "overshoot_deg": 0.0,
+          "lock_pct": 60.51,
+          "flip_pct": 1.0,
+          "jerk_deg": 0.0187,
+          "cost": -7.748
+        }
+      }
+    },
+    {
+      "trial": 6,
+      "cost": 225.89071329433506,
+      "params": {
+        "dob_gain": 0.1865014984644474,
+        "dob_tau_s": 0.23563565475288148,
+        "dob_deadband_low_deg_s": 2.8577532673180186,
+        "dob_deadband_high_deg_s": 1.8140120148547694
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 77,
+          "rms_deg": 5.972,
+          "overshoot_deg": 8.163,
+          "lock_pct": 0.0,
+          "flip_pct": 6.44,
+          "jerk_deg": 0.0972,
+          "cost": 282.409
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 99,
+          "rms_deg": 7.128,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.19,
+          "jerk_deg": 0.0601,
+          "cost": 132.799
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 64,
+          "rms_deg": 7.411,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.45,
+          "jerk_deg": 0.0619,
+          "cost": 138.298
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.871,
+          "overshoot_deg": 2.343,
+          "lock_pct": 77.57,
+          "flip_pct": 1.23,
+          "jerk_deg": 0.0126,
+          "cost": 54.913
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 3.05,
+          "overshoot_deg": 0.0,
+          "lock_pct": 37.77,
+          "flip_pct": 1.25,
+          "jerk_deg": 0.0198,
+          "cost": 26.96
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.634,
+          "overshoot_deg": 0.0,
+          "lock_pct": 56.05,
+          "flip_pct": 1.26,
+          "jerk_deg": 0.0168,
+          "cost": 4.797
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.539,
+          "overshoot_deg": 1.614,
+          "lock_pct": 93.42,
+          "flip_pct": 1.66,
+          "jerk_deg": 0.0088,
+          "cost": 30.284
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.647,
+          "overshoot_deg": 0.0,
+          "lock_pct": 42.68,
+          "flip_pct": 1.23,
+          "jerk_deg": 0.0172,
+          "cost": 15.696
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.348,
+          "overshoot_deg": 0.0,
+          "lock_pct": 56.05,
+          "flip_pct": 0.94,
+          "jerk_deg": 0.0142,
+          "cost": -0.882
+        }
+      }
+    },
+    {
+      "trial": 7,
+      "cost": 193.54349089519286,
+      "params": {
+        "dob_gain": 0.5962507120953867,
+        "dob_tau_s": 0.11359946567987142,
+        "dob_deadband_low_deg_s": 4.423494219407713,
+        "dob_deadband_high_deg_s": 7.667890715123791
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 102,
+          "rms_deg": 5.414,
+          "overshoot_deg": 6.371,
+          "lock_pct": 0.0,
+          "flip_pct": 4.05,
+          "jerk_deg": 0.1062,
+          "cost": 230.462
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 100,
+          "rms_deg": 6.095,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.69,
+          "jerk_deg": 0.0587,
+          "cost": 114.908
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 64,
+          "rms_deg": 7.209,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.45,
+          "jerk_deg": 0.0649,
+          "cost": 134.731
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 2.0,
+          "overshoot_deg": 2.464,
+          "lock_pct": 28.97,
+          "flip_pct": 2.67,
+          "jerk_deg": 0.0246,
+          "cost": 85.639
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.586,
+          "overshoot_deg": 0.0,
+          "lock_pct": 50.0,
+          "flip_pct": 3.75,
+          "jerk_deg": 0.0305,
+          "cost": 12.785
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.32,
+          "overshoot_deg": 0.0,
+          "lock_pct": 64.33,
+          "flip_pct": 2.62,
+          "jerk_deg": 0.0245,
+          "cost": -5.293
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.453,
+          "overshoot_deg": 2.181,
+          "lock_pct": 57.89,
+          "flip_pct": 2.12,
+          "jerk_deg": 0.0125,
+          "cost": 59.295
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.258,
+          "overshoot_deg": 0.0,
+          "lock_pct": 52.87,
+          "flip_pct": 2.65,
+          "jerk_deg": 0.0264,
+          "cost": 2.852
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.04,
+          "overshoot_deg": 0.0,
+          "lock_pct": 62.42,
+          "flip_pct": 2.34,
+          "jerk_deg": 0.0224,
+          "cost": -9.256
+        }
+      }
+    },
+    {
+      "trial": 8,
+      "cost": 230.0888726701582,
+      "params": {
+        "dob_gain": 0.18763545047030142,
+        "dob_tau_s": 0.31857941432082715,
+        "dob_deadband_low_deg_s": 1.5448606528081152,
+        "dob_deadband_high_deg_s": 6.468405629764513
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 75,
+          "rms_deg": 6.63,
+          "overshoot_deg": 8.163,
+          "lock_pct": 0.0,
+          "flip_pct": 6.17,
+          "jerk_deg": 0.1218,
+          "cost": 289.572
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 110,
+          "rms_deg": 6.648,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 1.87,
+          "jerk_deg": 0.0503,
+          "cost": 123.479
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 65,
+          "rms_deg": 7.35,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 4.02,
+          "jerk_deg": 0.0614,
+          "cost": 139.565
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.9,
+          "overshoot_deg": 2.343,
+          "lock_pct": 70.09,
+          "flip_pct": 1.08,
+          "jerk_deg": 0.0118,
+          "cost": 58.645
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 3.083,
+          "overshoot_deg": 0.0,
+          "lock_pct": 35.64,
+          "flip_pct": 1.22,
+          "jerk_deg": 0.0193,
+          "cost": 29.194
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.662,
+          "overshoot_deg": 0.0,
+          "lock_pct": 55.41,
+          "flip_pct": 1.2,
+          "jerk_deg": 0.0167,
+          "cost": 5.721
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.554,
+          "overshoot_deg": 1.654,
+          "lock_pct": 100.0,
+          "flip_pct": 1.59,
+          "jerk_deg": 0.0086,
+          "cost": 27.798
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.69,
+          "overshoot_deg": 0.0,
+          "lock_pct": 41.4,
+          "flip_pct": 1.21,
+          "jerk_deg": 0.0168,
+          "cost": 17.451
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.386,
+          "overshoot_deg": 0.0,
+          "lock_pct": 53.5,
+          "flip_pct": 0.89,
+          "jerk_deg": 0.0143,
+          "cost": 1.759
+        }
+      }
+    },
+    {
+      "trial": 9,
+      "cost": 206.5686661807241,
+      "params": {
+        "dob_gain": 0.4316142642740227,
+        "dob_tau_s": 0.09138905743071153,
+        "dob_deadband_low_deg_s": 3.809458312354435,
+        "dob_deadband_high_deg_s": 2.583904269000037
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 50,
+          "rms_deg": 15.425,
+          "overshoot_deg": 2.545,
+          "lock_pct": 0.0,
+          "flip_pct": 5.0,
+          "jerk_deg": 0.1084,
+          "cost": 269.321
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 106,
+          "rms_deg": 5.799,
+          "overshoot_deg": 0.0,
+          "lock_pct": 5.66,
+          "flip_pct": 3.04,
+          "jerk_deg": 0.0583,
+          "cost": 105.586
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 63,
+          "rms_deg": 7.205,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.49,
+          "jerk_deg": 0.0648,
+          "cost": 134.719
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.458,
+          "overshoot_deg": 2.1,
+          "lock_pct": 100.0,
+          "flip_pct": 3.94,
+          "jerk_deg": 0.0154,
+          "cost": 39.285
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.684,
+          "overshoot_deg": 0.0,
+          "lock_pct": 48.94,
+          "flip_pct": 2.14,
+          "jerk_deg": 0.0293,
+          "cost": 12.952
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.395,
+          "overshoot_deg": 0.0,
+          "lock_pct": 63.69,
+          "flip_pct": 2.26,
+          "jerk_deg": 0.0238,
+          "cost": -3.97
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.214,
+          "overshoot_deg": 1.776,
+          "lock_pct": 100.0,
+          "flip_pct": 2.91,
+          "jerk_deg": 0.0097,
+          "cost": 28.858
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.33,
+          "overshoot_deg": 0.0,
+          "lock_pct": 50.32,
+          "flip_pct": 1.42,
+          "jerk_deg": 0.0248,
+          "cost": 4.31
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.07,
+          "overshoot_deg": 0.0,
+          "lock_pct": 67.52,
+          "flip_pct": 2.3,
+          "jerk_deg": 0.0193,
+          "cost": -12.904
+        }
+      }
+    },
+    {
+      "trial": 10,
+      "cost": 175.28198743890414,
+      "params": {
+        "dob_gain": 0.23047602599889366,
+        "dob_tau_s": 0.17303403023069555,
+        "dob_deadband_low_deg_s": 3.5870351524670556,
+        "dob_deadband_high_deg_s": 5.636184003820637
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 74,
+          "rms_deg": 6.494,
+          "overshoot_deg": 3.96,
+          "lock_pct": 0.0,
+          "flip_pct": 6.34,
+          "jerk_deg": 0.1331,
+          "cost": 204.997
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 108,
+          "rms_deg": 6.596,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.0,
+          "jerk_deg": 0.0516,
+          "cost": 122.753
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 68,
+          "rms_deg": 7.165,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.34,
+          "jerk_deg": 0.0581,
+          "cost": 133.647
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.814,
+          "overshoot_deg": 2.221,
+          "lock_pct": 76.64,
+          "flip_pct": 1.26,
+          "jerk_deg": 0.0118,
+          "cost": 52.377
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 3.004,
+          "overshoot_deg": 0.0,
+          "lock_pct": 38.83,
+          "flip_pct": 1.29,
+          "jerk_deg": 0.0213,
+          "cost": 25.372
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.604,
+          "overshoot_deg": 0.0,
+          "lock_pct": 57.96,
+          "flip_pct": 2.3,
+          "jerk_deg": 0.0181,
+          "cost": 4.32
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.494,
+          "overshoot_deg": 1.614,
+          "lock_pct": 100.0,
+          "flip_pct": 1.71,
+          "jerk_deg": 0.0087,
+          "cost": 26.5
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.614,
+          "overshoot_deg": 0.0,
+          "lock_pct": 42.68,
+          "flip_pct": 1.26,
+          "jerk_deg": 0.0187,
+          "cost": 15.185
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.319,
+          "overshoot_deg": 0.0,
+          "lock_pct": 52.87,
+          "flip_pct": 0.94,
+          "jerk_deg": 0.0153,
+          "cost": 1.172
+        }
+      }
+    },
+    {
+      "trial": 11,
+      "cost": 182.4430545073557,
+      "params": {
+        "dob_gain": 0.3387635711309015,
+        "dob_tau_s": 0.2060879362379307,
+        "dob_deadband_low_deg_s": 2.5433029751402034,
+        "dob_deadband_high_deg_s": 5.639507300756209
+      },
+      "metrics": {
+        "p8_100cm": {
+          "profile": 8,
+          "dist_m": 1.0,
+          "frames": 94,
+          "rms_deg": 5.32,
+          "overshoot_deg": 5.97,
+          "lock_pct": 0.0,
+          "flip_pct": 3.12,
+          "jerk_deg": 0.0842,
+          "cost": 221.072
+        },
+        "p7_100cm": {
+          "profile": 7,
+          "dist_m": 1.0,
+          "frames": 99,
+          "rms_deg": 6.829,
+          "overshoot_deg": 0.0,
+          "lock_pct": 1.01,
+          "flip_pct": 2.19,
+          "jerk_deg": 0.0626,
+          "cost": 126.664
+        },
+        "p2_100cm": {
+          "profile": 2,
+          "dist_m": 1.0,
+          "frames": 65,
+          "rms_deg": 7.314,
+          "overshoot_deg": 0.0,
+          "lock_pct": 0.0,
+          "flip_pct": 2.46,
+          "jerk_deg": 0.061,
+          "cost": 136.56
+        },
+        "p8_200cm": {
+          "profile": 8,
+          "dist_m": 2.0,
+          "frames": 200,
+          "rms_deg": 1.737,
+          "overshoot_deg": 2.262,
+          "lock_pct": 100.0,
+          "flip_pct": 1.28,
+          "jerk_deg": 0.0129,
+          "cost": 40.67
+        },
+        "p7_200cm": {
+          "profile": 7,
+          "dist_m": 2.0,
+          "frames": 188,
+          "rms_deg": 2.854,
+          "overshoot_deg": 0.0,
+          "lock_pct": 43.62,
+          "flip_pct": 1.26,
+          "jerk_deg": 0.0227,
+          "cost": 18.821
+        },
+        "p2_200cm": {
+          "profile": 2,
+          "dist_m": 2.0,
+          "frames": 157,
+          "rms_deg": 2.493,
+          "overshoot_deg": 0.0,
+          "lock_pct": 61.15,
+          "flip_pct": 2.3,
+          "jerk_deg": 0.0187,
+          "cost": -0.226
+        },
+        "p8_300cm": {
+          "profile": 8,
+          "dist_m": 3.0,
+          "frames": 169,
+          "rms_deg": 1.424,
+          "overshoot_deg": 1.776,
+          "lock_pct": 100.0,
+          "flip_pct": 1.85,
+          "jerk_deg": 0.0092,
+          "cost": 29.162
+        },
+        "p7_300cm": {
+          "profile": 7,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.486,
+          "overshoot_deg": 0.0,
+          "lock_pct": 46.5,
+          "flip_pct": 1.29,
+          "jerk_deg": 0.0201,
+          "cost": 9.897
+        },
+        "p2_300cm": {
+          "profile": 2,
+          "dist_m": 3.0,
+          "frames": 157,
+          "rms_deg": 2.221,
+          "overshoot_deg": 0.0,
+          "lock_pct": 60.51,
+          "flip_pct": 0.95,
+          "jerk_deg": 0.0166,
+          "cost": -6.661
+        }
+      }
+    }
+  ]
+}

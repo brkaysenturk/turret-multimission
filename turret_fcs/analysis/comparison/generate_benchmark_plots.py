@@ -32,7 +32,7 @@ from turret_fcs.p_controller import PController
 from turret_fcs.rl_controller import RLController
 from turret_fcs.rl.turret_env import TurretEnv
 
-FIG_DIR = PROJECT_ROOT / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 

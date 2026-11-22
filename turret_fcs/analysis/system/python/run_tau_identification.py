@@ -42,9 +42,9 @@ if str(PROJECT_ROOT) not in sys.path:
 from turret_fcs.config import CONFIG, FCSState
 from turret_fcs.fcs_comm import FCSCommunicator
 
-FIG_DIR = PROJECT_ROOT / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
-LOG_DIR = PROJECT_ROOT / "logs"
+LOG_DIR = PROJECT_ROOT / "turret_fcs" / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -642,7 +642,7 @@ def main():
         "bode_tau_ms": bode_res["tau_bode_ms"],
         "config_servo_tau_ms": CONFIG.mount.servo_tau * 1000.0,
     }
-    out_json = PROJECT_ROOT / "analysis" / "system" / "python" / "tau_comparison_results.json"
+    out_json = PROJECT_ROOT / "turret_fcs" / "analysis" / "system" / "python" / "tau_comparison_results.json"
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
 
@@ -651,8 +651,8 @@ def main():
 
 def replot_from_latest_logs():
     """Mevcut log CSV'lerini okuyarak grafikleri COM portuna baglanmadan yeniden cizer."""
-    step_files = sorted(list(LOG_DIR.glob("telemetry_tau_step_*.csv")))
-    bode_files = sorted(list(LOG_DIR.glob("telemetry_tau_bode_*.csv")))
+    step_files = sorted(list(LOG_DIR.rglob("telemetry_tau_step_*.csv")))
+    bode_files = sorted(list(LOG_DIR.rglob("telemetry_tau_bode_*.csv")))
     if not step_files or not bode_files:
         print("[HATA] Log CSV dosyalari bulunamadi!")
         return

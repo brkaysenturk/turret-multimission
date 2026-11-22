@@ -125,7 +125,7 @@ def evaluate_kalman_replay(frames, sigma_a, r_var, deadband_low, deadband_high, 
 
 
 def run_kalman_optimization(n_trials: int = 60):
-    log_path = PROJECT_ROOT / "logs" / "telemetry_test_20261025_054723.csv"
+    log_path = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
     print(f"[*] Telemetri verisi yukleniyor: {log_path.name}")
     frames = load_telemetry_frames(log_path)
     print(f"[*] Toplam analiz edilecek hedefli kare sayisi: {len(frames)}")

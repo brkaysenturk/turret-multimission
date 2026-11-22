@@ -24,7 +24,7 @@ if str(ROOT) not in sys.path:
 
 from turret_fcs.config import CONFIG  # noqa: E402
 
-ASSETS = ROOT / "docs" / "assets"
+ASSETS = ROOT / "turret_fcs" / "docs" / "assets"
 FONT = "Segoe UI, Arial, sans-serif"
 
 INK = "#f8fafc"

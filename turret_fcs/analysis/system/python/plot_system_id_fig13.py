@@ -20,9 +20,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
-FIG_DIR = PROJECT_ROOT / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
-LOG_FILE = PROJECT_ROOT / "logs" / "telemetry_test_20261025_054723.csv"
+LOG_FILE = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
 
 plt.rcParams["font.sans-serif"] = "DejaVu Sans"
 plt.rcParams["axes.edgecolor"] = "#333333"
@@ -243,7 +243,7 @@ def generate_fig13():
         "noise_r_var": r_var_x,
         "fopdt_rmse_deg": rmse,
     }
-    out_json = PROJECT_ROOT / "analysis" / "system" / "python" / "system_id_results.json"
+    out_json = PROJECT_ROOT / "turret_fcs" / "analysis" / "system" / "python" / "system_id_results.json"
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     print(f"[OK] system_id_results.json kaydedildi: {out_json}")

@@ -1,11 +1,138 @@
 {
-  "best_trial": 23,
-  "cost": 247.42228205245962,
-  "params": {
-    "kp_pan": 0.2959122587852907,
-    "kp_tilt": 0.2113437174210664,
-    "alpha_filter": 0.8428303271537285,
-    "cmd_accel_pan_deg_s2": 518.7416938705449,
-    "cmd_accel_tilt_deg_s2": 331.3888442376269
+  "timestamp": "2026-11-21 16:42:16",
+  "dob_enabled": true,
+  "plant": {
+    "backlash_deg": 1.61,
+    "latency_frames": 3,
+    "latency_ms": 96.0,
+    "servo_tau_s": 0.03
+  },
+  "n_trials": 120,
+  "best_trial_number": 109,
+  "baseline_cost": 102.01632781034438,
+  "best_cost": 94.34473801456122,
+  "baseline_params": {
+    "kp_pan": 0.1921,
+    "kp_tilt": 0.1669,
+    "deadband_pan_deg": 0.766,
+    "deadband_tilt_deg": 0.53,
+    "alpha_filter": 0.9475,
+    "cmd_accel_pan_deg_s2": 556.58,
+    "cmd_accel_tilt_deg_s2": 211.81,
+    "in_flight_damping": 0.6875
+  },
+  "best_params": {
+    "kp_pan": 0.14780345110762086,
+    "kp_tilt": 0.09571359259888601,
+    "deadband_pan_deg": 0.4859009919999522,
+    "deadband_tilt_deg": 0.2870882910051098,
+    "alpha_filter": 0.7705988136893671,
+    "cmd_accel_pan_deg_s2": 587.800317800526,
+    "cmd_accel_tilt_deg_s2": 394.6630387458934,
+    "in_flight_damping": 0.7101868947499298
+  },
+  "metrics_comparison": {
+    "baseline": {
+      "env_rms_px": 121.20074577331543,
+      "env_med_px": 80.61657133102418,
+      "env_lock_pct": 26.616666666666667,
+      "env_pan_flip_pct": 2.9471093704939526,
+      "env_tilt_flip_pct": 4.328206247685809,
+      "env_pan_jerk_deg": 0.07086742478422821,
+      "static_rms_deg": 0.5715885362148221,
+      "static_flip_pct": 0.34722222222222215,
+      "step_overshoot_deg": 1.0185045360944525,
+      "moving_rms_deg": 2.972835415783743,
+      "moving_lock_pct": 46.609686609686605,
+      "moving_flip_pct": 1.8842634374968796,
+      "scenarios": {
+        "near_lock_static": {
+          "rms_deg": 0.6511050201162459,
+          "lock_pct": 100.0,
+          "flip_pct": 0.0,
+          "jerk_deg": 0.002057359424337921,
+          "overshoot_deg": 0.0
+        },
+        "static_step": {
+          "rms_deg": 0.4920720523133981,
+          "lock_pct": 100.0,
+          "flip_pct": 0.6944444444444443,
+          "jerk_deg": 0.00456843293417606,
+          "overshoot_deg": 1.0185045360944525
+        },
+        "slow_sine": {
+          "rms_deg": 1.584519143932839,
+          "lock_pct": 74.52991452991454,
+          "flip_pct": 1.5004601982062973,
+          "jerk_deg": 0.04653071781636686,
+          "overshoot_deg": 0.0
+        },
+        "fast_sine": {
+          "rms_deg": 2.7869557707183628,
+          "lock_pct": 32.82051282051282,
+          "flip_pct": 1.5571588419757638,
+          "jerk_deg": 0.06601176220057699,
+          "overshoot_deg": 0.0
+        },
+        "zigzag": {
+          "rms_deg": 4.547031332700025,
+          "lock_pct": 32.47863247863248,
+          "flip_pct": 2.595171272308578,
+          "jerk_deg": 0.09786349513180732,
+          "overshoot_deg": 0.0
+        }
+      }
+    },
+    "optimized": {
+      "env_rms_px": 125.36453437805176,
+      "env_med_px": 84.76235556602478,
+      "env_lock_pct": 27.73333333333333,
+      "env_pan_flip_pct": 2.73076493908088,
+      "env_tilt_flip_pct": 2.5441297569026107,
+      "env_pan_jerk_deg": 0.06234075403772295,
+      "static_rms_deg": 0.3777132858742843,
+      "static_flip_pct": 0.0,
+      "step_overshoot_deg": 0.779100369660816,
+      "moving_rms_deg": 3.1405046346606578,
+      "moving_lock_pct": 44.957264957264954,
+      "moving_flip_pct": 1.8558638041737365,
+      "scenarios": {
+        "near_lock_static": {
+          "rms_deg": 0.4170726779679143,
+          "lock_pct": 100.0,
+          "flip_pct": 0.0,
+          "jerk_deg": 0.0003404340179587557,
+          "overshoot_deg": 0.0
+        },
+        "static_step": {
+          "rms_deg": 0.33835389378065434,
+          "lock_pct": 100.0,
+          "flip_pct": 0.0,
+          "jerk_deg": 0.0025412362534975377,
+          "overshoot_deg": 0.779100369660816
+        },
+        "slow_sine": {
+          "rms_deg": 1.5308596601785098,
+          "lock_pct": 76.41025641025641,
+          "flip_pct": 1.4168069126116418,
+          "jerk_deg": 0.034805515537614504,
+          "overshoot_deg": 0.0
+        },
+        "fast_sine": {
+          "rms_deg": 2.9934038661380438,
+          "lock_pct": 25.128205128205128,
+          "flip_pct": 1.5734649122807018,
+          "jerk_deg": 0.052523521689844595,
+          "overshoot_deg": 0.0
+        },
+        "zigzag": {
+          "rms_deg": 4.8972503776654195,
+          "lock_pct": 33.333333333333336,
+          "flip_pct": 2.5773195876288657,
+          "jerk_deg": 0.08890412635998184,
+          "overshoot_deg": 0.0
+        }
+      }
+    }
   }
 }
