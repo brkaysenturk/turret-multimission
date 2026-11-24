@@ -1,20 +1,21 @@
 """
 ================================================================================
-TURRET DART: AKADEMIK ANALIZ VE GRAFIK URETIM MOTORU (3 FIGUR)
+TURRET DART: THESIS ANALYSIS AND PLOT GENERATOR (3 FIGURES)
 ================================================================================
-3. Gorev (Turret Dart) icin 300 DPI akademik grafik setini uretir:
-- Fig 1: 20-Dilim Dart Tahtasi 2B Ruzgar Telafisi (ILC) Yakinsama Analizi
-- Fig 2: RL Balistik Karar Yuzeyi ve Sabit ~10 m/s Hizin Fiziksel Gerekcesi
-- Fig 3: MG996R Backlash Altinda Alt-Piksel FFT Hizalamali post_frame Darbe Tespiti
+Generates 300 DPI thesis-grade figures for Mission 3 (Turret Dart):
+- Fig 1: 20-Sector Dartboard 2D Windage Compensation (ILC) Convergence
+- Fig 2: Direct Quadratic RK4 Ballistic Surface & Physical Basis for ~10 m/s Speed
+- Fig 3: Sub-Pixel FFT-Aligned post_frame Impact Detection Under MG996R Backlash
 ================================================================================
 """
 
 import math
 import sys
 from pathlib import Path
+
 import cv2
-import numpy as np
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -24,7 +25,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from turret_dart.dartboard_targets import (
+from turret_dart.dartboard_targets import (  # noqa: E402
     DARTBOARD_NUMBERS,
     R_BOARD_M,
     R_DOUBLE_IN_M,
@@ -35,53 +36,50 @@ from turret_dart.dartboard_targets import (
     R_TRIPLE_OUT_M,
     parse_target_spec,
 )
-from turret_dart.rl_ballistics import RLBallistics
-from turret_dart.rl.dart_env import solve_rk4_dart_trajectory
-from turret_dart.yolo.dart_detector import DartDetector
+from turret_dart.rl.dart_env import solve_rk4_dart_trajectory  # noqa: E402
+from turret_dart.rl_ballistics import RLBallistics  # noqa: E402
+from turret_dart.yolo.dart_detector import DartDetector  # noqa: E402
+from analysis.thesis_style import (  # noqa: E402
+    PALETTE,
+    apply_thesis_style,
+    safe_savefig,
+    style_axes,
+)
+
+apply_thesis_style()
 
 OUT_DIR = Path(__file__).resolve().parent / "figures" / "python"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-plt.rcParams.update({
-    "font.family": "DejaVu Sans",
-    "font.size": 10,
-    "axes.titlesize": 11.5,
-    "axes.titleweight": "bold",
-    "axes.labelsize": 10,
-    "axes.grid": True,
-    "grid.alpha": 0.25,
-    "figure.facecolor": "white",
-    "axes.facecolor": "#fafafa",
-})
-
 
 def _draw_dartboard_bg(ax):
-    """38 cm dart tahtasini metre cinsinden (cm olcekli) arka plan olarak cizer."""
-    ax.add_patch(Circle((0, 0), R_BOARD_M * 100, facecolor="#18181b", edgecolor="#3f3f46", lw=1.2, zorder=0))
+    """Draw a scaled 38 cm dartboard (in cm) as background."""
+    ax.add_patch(Circle((0, 0), R_BOARD_M * 100, facecolor="#18181B", edgecolor="#3F3F46", lw=1.2, zorder=0))
     for i, num in enumerate(DARTBOARD_NUMBERS):
         ang_c = 90.0 - i * 18.0
         a1, a2 = ang_c - 9.0, ang_c + 9.0
-        even = (i % 2 == 0)
-        c_single = "#1f1f23" if even else "#f5eedc"
-        c_ring = "#c82333" if even else "#198754"
-        ax.add_patch(Wedge((0, 0), R_DOUBLE_OUT_M * 100, a1, a2, facecolor=c_ring, edgecolor="#71717a", lw=0.4, zorder=1))
-        ax.add_patch(Wedge((0, 0), R_DOUBLE_IN_M * 100, a1, a2, facecolor=c_single, edgecolor="#71717a", lw=0.4, zorder=2))
-        ax.add_patch(Wedge((0, 0), R_TRIPLE_OUT_M * 100, a1, a2, facecolor=c_ring, edgecolor="#71717a", lw=0.4, zorder=3))
-        ax.add_patch(Wedge((0, 0), R_TRIPLE_IN_M * 100, a1, a2, facecolor=c_single, edgecolor="#71717a", lw=0.4, zorder=4))
+        even = i % 2 == 0
+        c_single = "#1F1F23" if even else "#F5EEDC"
+        c_ring = "#C82333" if even else "#198754"
+        ax.add_patch(Wedge((0, 0), R_DOUBLE_OUT_M * 100, a1, a2, facecolor=c_ring, edgecolor="#71717A", lw=0.4, zorder=1))
+        ax.add_patch(Wedge((0, 0), R_DOUBLE_IN_M * 100, a1, a2, facecolor=c_single, edgecolor="#71717A", lw=0.4, zorder=2))
+        ax.add_patch(Wedge((0, 0), R_TRIPLE_OUT_M * 100, a1, a2, facecolor=c_ring, edgecolor="#71717A", lw=0.4, zorder=3))
+        ax.add_patch(Wedge((0, 0), R_TRIPLE_IN_M * 100, a1, a2, facecolor=c_single, edgecolor="#71717A", lw=0.4, zorder=4))
         rad = math.radians(ang_c)
         tx, ty = 16.5 * math.cos(rad), 16.5 * math.sin(rad)
-        ax.text(tx, ty, str(num), color="#f4f4f5", fontsize=7.5, fontweight="bold", ha="center", va="center", zorder=6)
-    ax.add_patch(Circle((0, 0), R_OUTER_BULL_M * 100, facecolor="#198754", edgecolor="#e4e4e7", lw=0.6, zorder=5))
-    ax.add_patch(Circle((0, 0), R_INNER_BULL_M * 100, facecolor="#c82333", edgecolor="#e4e4e7", lw=0.6, zorder=6))
+        ax.text(tx, ty, str(num), color="#F4F4F5", fontsize=7.5, fontweight="bold", ha="center", va="center", zorder=6)
+    ax.add_patch(Circle((0, 0), R_OUTER_BULL_M * 100, facecolor="#198754", edgecolor="#E4E4E7", lw=0.6, zorder=5))
+    ax.add_patch(Circle((0, 0), R_INNER_BULL_M * 100, facecolor="#C82333", edgecolor="#E4E4E7", lw=0.6, zorder=6))
     ax.set_xlim(-20.5, 20.5)
     ax.set_ylim(-20.5, 20.5)
     ax.set_aspect("equal")
-    ax.set_xlabel("Yatay Konum X (cm)")
-    ax.set_ylabel("Dikey Konum Z (cm)")
+    ax.set_xlabel("Horizontal Position X (cm)")
+    ax.set_ylabel("Vertical Position Z (cm)")
+    style_axes(ax, keep_box=True, grid=False)
 
 
 def _simulate_wind_shot_2d(dist_m: float, v0: float, wind_mps: float, pan_trim_deg: float, tilt_err_m: float = 0.0):
-    """Yanal aerodinamik ruzgar (k_side=0.53) altinda tahta duzlemindeki 2B sapmayi hesaplar."""
+    """Compute 2D dartboard-plane impact drift under lateral aerodynamic drag (k_side = 0.53)."""
     k_side = 0.53
     t_f = dist_m / max(1.0, v0 * 0.96)
     vx = v0 * math.sin(math.radians(pan_trim_deg))
@@ -97,22 +95,21 @@ def _simulate_wind_shot_2d(dist_m: float, v0: float, wind_mps: float, pan_trim_d
 
 
 def generate_fig1_windage_ilc():
-    """Fig 1: 20-Dilim Hedefleme ve 2B Ruzgar Telafisi (ILC) Yakinsama Analizi."""
+    """Fig 1: 20-Sector Targeting and 2D Windage Compensation (ILC) Convergence."""
     scenarios = [
-        ("BULL", +2.5, 2.00, "#38bdf8", "BULL (+2.5 m/s Ruzgar, 2.0 m)"),
-        ("T20", -2.5, 1.85, "#facc15", "T20 (-2.5 m/s Ruzgar, 1.85 m)"),
-        ("D16", +2.0, 1.75, "#fb7185", "D16 (+2.0 m/s Ruzgar, 1.75 m)"),
+        ("BULL", +2.5, 2.00, "#38BDF8", "BULL (+2.5 m/s Crosswind, 2.00 m)"),
+        ("T20", -2.5, 1.85, "#FACC15", "T20 (-2.5 m/s Crosswind, 1.85 m)"),
+        ("D16", +2.0, 1.75, "#FB7185", "D16 (+2.0 m/s Crosswind, 1.75 m)"),
     ]
 
-    fig, (ax_b, ax_c) = plt.subplots(1, 2, figsize=(13.2, 5.8), gridspec_kw={"width_ratios": [1.15, 1.0]})
+    fig, (ax_b, ax_c) = plt.subplots(1, 2, figsize=(13.4, 5.9), gridspec_kw={"width_ratios": [1.15, 1.0]}, dpi=300)
     _draw_dartboard_bg(ax_b)
-    ax_b.set_title("20-Dilim Hedefleme & 2B Ruzgar Telafisi Vurus Izi")
+    ax_b.set_title("20-Sector Targeting & 2D Windage ILC Shot Progression")
 
     shots = np.arange(1, 6)
     for tgt_name, wind_mps, dist_m, color, label in scenarios:
         tgt = parse_target_spec(tgt_name)
         b = RLBallistics()
-        # Kucuk sistematik baslangic dikey ofseti (+2.2 cm) ekleyerek 2B ogrenmeyi goster
         init_z_bias = 0.022
         xs_cm, zs_cm, errs_cm = [], [], []
         for _ in shots:
@@ -138,74 +135,78 @@ def generate_fig1_windage_ilc():
             errs_cm.append(math.hypot(dx_drift, dz_drift) * 100.0)
             b.record_shot_feedback(dz_drift, dist_m, horizontal_err_m=dx_drift, speed_mps=lp.speed_mps)
 
-        ax_b.plot(xs_cm, zs_cm, "-o", color=color, lw=2.0, ms=6.5, label=label, zorder=10)
+        ax_b.plot(xs_cm, zs_cm, "-o", color=color, lw=2.0, ms=6.2, label=label, zorder=10)
         ax_b.scatter([tgt.dx_m * 100.0], [tgt.dz_m * 100.0], marker="*", s=160, color="white", edgecolor="black", zorder=12)
         for idx, (px, pz) in enumerate(zip(xs_cm[:3], zs_cm[:3], strict=False), start=1):
             ax_b.annotate(f"#{idx}", (px, pz), textcoords="offset points", xytext=(5, 4), color=color, fontsize=8, fontweight="bold", zorder=13)
 
-        ax_c.plot(shots, errs_cm, "-o", color=color, lw=2.3, ms=7, label=label)
+        ax_c.plot(shots, errs_cm, "-o", color=color, lw=2.2, ms=6.8, label=label)
 
-    ax_b.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=1, fontsize=8.3, framealpha=0.95)
-    ax_c.axhline(R_INNER_BULL_M * 100.0, color="#16a34a", ls="--", lw=1.6, label="Bullseye Yaricapi (1.5 cm)")
-    ax_c.set_title("Atis-Arasi Kapali Cevrim Hata Yakinsamasi (2B ILC)")
-    ax_c.set_xlabel("Atis Numarasi")
-    ax_c.set_ylabel("Hedef Merkezinden Radyal Sapma (cm)")
+    ax_b.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=1, fontsize=8.4)
+    ax_c.axhline(R_INNER_BULL_M * 100.0, color=PALETTE["teal"], ls="--", lw=1.6, label="Bullseye Radius (1.5 cm)")
+    ax_c.set_title("Shot-to-Shot Closed-Loop Error Convergence (2D ILC)")
+    ax_c.set_xlabel("Shot Number")
+    ax_c.set_ylabel("Radial Miss Distance from Target (cm)")
     ax_c.set_xticks(shots)
     ax_c.set_ylim(0, max(9.5, ax_c.get_ylim()[1]))
-    ax_c.legend(loc="upper right", fontsize=8.5, framealpha=0.95)
+    ax_c.legend(loc="upper right", fontsize=8.5)
+    style_axes(ax_c)
 
-    fig.suptitle("Turret Dart — 20-Dilim Geometrik Nisan & Sensörsüz 2B Rüzgar Öğrenmesi", fontsize=13, fontweight="bold", y=0.98)
-    plt.tight_layout(rect=[0, 0.12, 1, 0.94])
+    fig.suptitle("Turret Dart — 20-Sector Geometric Aiming & Sensorless 2D Windage Learning", fontsize=13.0, fontweight="bold", y=0.98)
+    fig.tight_layout(rect=[0, 0.12, 1, 0.94])
     out = OUT_DIR / "python_fig1_dart_windage_ilc_convergence.png"
-    fig.savefig(out, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    safe_savefig(fig, out)
     print(f"[FIG 1 OK] {out}")
 
 
 def generate_fig2_ballistics_and_speed():
-    """Fig 2: RL Balistik Karar Yuzeyi & Sabit ~10 m/s Hizin Fiziksel Gerekcesi."""
+    """Fig 2: Direct Quadratic RK4 Ballistic Surface & Physical Advantage of ~10 m/s Speed."""
     b_hw = RLBallistics()
     dists = np.linspace(1.0, 3.0, 41)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.2))
-    colors = {-0.25: "#2563eb", 0.0: "#16a34a", 0.25: "#dc2626"}
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 5.3), dpi=300)
+    colors = {-0.25: PALETTE["navy"], 0.0: PALETTE["teal"], 0.25: PALETTE["crimson"]}
     for dz, col in colors.items():
         tilts = [b_hw.compute_launch_parameters(float(d), dz).tilt_offset_deg for d in dists]
-        ax1.plot(dists, tilts, color=col, lw=2.2, label=f"Egim Acisi (dz = {dz:+.2f} m)")
+        ax1.plot(dists, tilts, color=col, lw=2.1, label=f"Elevation Angle (Δz = {dz:+.2f} m)")
     ax1_r = ax1.twinx()
     spds_nom = [b_hw.compute_launch_parameters(float(d), 0.0).speed_mps for d in dists]
-    ax1_r.plot(dists, spds_nom, color="#f59e0b", ls="--", lw=2.2, label="RL Cikis Hizi (m/s)")
+    ax1_r.plot(dists, spds_nom, color=PALETTE["amber"], ls="--", lw=2.1, label="RK4 Launch Speed (m/s)")
     ax1_r.set_ylim(4.0, 12.5)
-    ax1_r.set_ylabel("Volan Cikis Hizi (m/s)", color="#b45309")
-    ax1.set_title("Model 2 (RLBallistics): Menzil-Kot Karar Egrisi")
-    ax1.set_xlabel("Yatay Menzil (m)")
-    ax1.set_ylabel("Atis Egim Acisi (derece)")
+    ax1_r.set_ylabel("Flywheel Launch Speed (m/s)", color=PALETTE["amber"])
+    ax1.set_title("Stage 2 (Direct Quadratic RK4 Solver): Range-Elevation Policy")
+    ax1.set_xlabel("Horizontal Range (m)")
+    ax1.set_ylabel("Launch Elevation Angle (°)")
     h1, l1 = ax1.get_legend_handles_labels()
     h2, l2 = ax1_r.get_legend_handles_labels()
-    ax1.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=8.5, framealpha=0.95)
+    ax1.legend(h1 + h2, l1 + l2, loc="lower right", fontsize=8.4)
+    style_axes(ax1)
+    ax1_r.spines["top"].set_visible(False)
+    ax1_r.spines["right"].set_visible(True)
+    ax1_r.spines["right"].set_color(PALETTE["amber"])
+    ax1_r.grid(False)
 
-    # Sag panel: 2.0 m menzilde hiza gore yercekimi dususu ve 2.0 m/s ruzgar sapmasi
     speeds = np.linspace(5.0, 12.0, 29)
     drops_cm, wind_drifts_cm = [], []
     for v0 in speeds:
-        y_end, t_fl, _, _, _, _ = solve_rk4_dart_trajectory(dist_m=2.0, v0=float(v0), theta_launch_rad=0.0, target_rel_y=0.0)
+        y_end, _, _, _, _, _ = solve_rk4_dart_trajectory(dist_m=2.0, v0=float(v0), theta_launch_rad=0.0, target_rel_y=0.0)
         drops_cm.append(abs(y_end) * 100.0)
         dx_w, _ = _simulate_wind_shot_2d(dist_m=2.0, v0=float(v0), wind_mps=2.0, pan_trim_deg=0.0)
         wind_drifts_cm.append(abs(dx_w) * 100.0)
 
-    ax2.plot(speeds, drops_cm, "-o", color="#2563eb", lw=2.2, ms=4.5, label="Yercekimi Dususu (2.0 m menzil)")
-    ax2.plot(speeds, wind_drifts_cm, "-s", color="#dc2626", lw=2.2, ms=4.5, label="Yan Ruzgar Sapmasi (+2.0 m/s)")
-    ax2.axvspan(9.5, 10.5, color="#16a34a", alpha=0.16, label="RL Secilen Sabit Hiz Bandi (~10 m/s)")
-    ax2.set_title("Sabit ~10 m/s Hizin Fiziksel Avantaji (d = 2.0 m)")
-    ax2.set_xlabel("Firlatma Hizi v0 (m/s)")
-    ax2.set_ylabel("Sapma / Dusus Miktari (cm)")
-    ax2.legend(loc="upper right", fontsize=8.5, framealpha=0.95)
+    ax2.plot(speeds, drops_cm, "-o", color=PALETTE["navy"], lw=2.1, ms=4.5, label="Gravity Drop (2.0 m range)")
+    ax2.plot(speeds, wind_drifts_cm, "-s", color=PALETTE["crimson"], lw=2.1, ms=4.5, label="Crosswind Drift (+2.0 m/s)")
+    ax2.axvspan(9.5, 10.5, color=PALETTE["teal"], alpha=0.16, label="RK4 Nominal Speed Band (~10 m/s)")
+    ax2.set_title("Physical Advantage of Fixed ~10 m/s Launch Speed (d = 2.0 m)")
+    ax2.set_xlabel("Launch Speed v₀ (m/s)")
+    ax2.set_ylabel("Drift / Drop Magnitude (cm)")
+    ax2.legend(loc="upper right", fontsize=8.5)
+    style_axes(ax2)
 
-    fig.suptitle("Turret Dart — Balistik Politika ve Sabit Yüksek Hız Seçiminin Fiziksel Analizi", fontsize=13, fontweight="bold", y=0.98)
-    plt.tight_layout(rect=[0, 0, 1, 0.94])
+    fig.suptitle("Turret Dart — Direct Quadratic RK4 Ballistic Solver & High-Speed Stability Analysis", fontsize=12.8, fontweight="bold", y=0.98)
+    fig.tight_layout(rect=[0, 0, 1, 0.94])
     out = OUT_DIR / "python_fig2_dart_ballistics_policy_and_speed.png"
-    fig.savefig(out, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    safe_savefig(fig, out)
     print(f"[FIG 2 OK] {out}")
 
 
@@ -222,7 +223,7 @@ def _make_board_img(w=640, h=480, cx=320, cy=240, r=150):
 
 
 def generate_fig3_post_frame_alignment():
-    """Fig 3: Sentetik Servo Backlash Altinda Hizalamasiz vs FFT Hizalamali post_frame Darbe Tespiti."""
+    """Fig 3: Unaligned vs FFT-Aligned post_frame Impact Detection Under Servo Backlash."""
     rng = np.random.default_rng(42)
     det = DartDetector(model_path=None)
     pre = _make_board_img()
@@ -231,9 +232,8 @@ def generate_fig3_post_frame_alignment():
     true_dart = (bx + 42, by - 18)
 
     post_base = pre.copy()
-    cv2.circle(post_base, true_dart, 7, (245, 130, 15), -1)  # Mavi sunger dart
+    cv2.circle(post_base, true_dart, 7, (245, 130, 15), -1)
 
-    # 12 px saga, 9 px yukari servo geri donus kaymasi + pozlama farki + hafif sensor gurultusu (std=3.0)
     M = np.array([[1.0, 0.0, 12.0], [0.0, 1.0, -9.0]], dtype=np.float32)
     post_shifted = cv2.warpAffine(post_base, M, (640, 480), borderMode=cv2.BORDER_REPLICATE)
     noise_main = rng.normal(0.0, 3.0, size=post_shifted.shape)
@@ -248,14 +248,12 @@ def generate_fig3_post_frame_alignment():
     aligned_diff = np.max(cv2.absdiff(pre[y1:y2, x1:x2], post_aligned[y1:y2, x1:x2]), axis=2)
     impact = det.detect_impact(pre, post_shifted, res.bbox, bullseye_px=(bx, by))
 
-    # Kayma genligine gore piksel hata taramasi (0 .. 24 px)
     shifts = [0, 3, 6, 9, 12, 16, 20, 24]
     err_unaligned, err_aligned = [], []
     for sh in shifts:
         Ms = np.array([[1.0, 0.0, float(sh)], [0.0, 1.0, -0.75 * float(sh)]], dtype=np.float32)
         ps = cv2.warpAffine(post_base, Ms, (640, 480), borderMode=cv2.BORDER_REPLICATE)
         ps = np.clip(ps.astype(np.float32) + rng.normal(0.0, 3.0, size=ps.shape), 0, 255).astype(np.uint8)
-        # Hizalamasiz en buyuk kontur hatasi
         d_raw = np.max(cv2.absdiff(pre[y1:y2, x1:x2], ps[y1:y2, x1:x2]), axis=2)
         _, th_r = cv2.threshold(d_raw, 38, 255, cv2.THRESH_BINARY)
         cnts_r, _ = cv2.findContours(th_r, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -274,29 +272,29 @@ def generate_fig3_post_frame_alignment():
         else:
             err_aligned.append(120.0)
 
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14.0, 4.6))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14.2, 4.7), dpi=300)
     ax1.imshow(raw_diff, cmap="inferno", vmin=0, vmax=180)
-    ax1.set_title("Hizalamasiz Fark (+12, -9 px Kayma)\nTahta Halkalari Sahte Gurultu Uretir")
+    ax1.set_title("Unaligned Diff (+12, -9 px Shift)\nBoard Rings Induce Spurious Noise")
     ax1.axis("off")
 
     ax2.imshow(aligned_diff, cmap="inferno", vmin=0, vmax=180)
     if impact.impact_px is not None:
-        ax2.scatter([impact.impact_px[0] - x1], [impact.impact_px[1] - y1], s=140, facecolors="none", edgecolors="#00ff88", lw=2.2)
-    ax2.set_title(f"FFT Hizalamali Fark (Kestirim: {sx:+.1f}, {sy:+.1f} px)\nSadece Yeni Saplanan Dart Kalir")
+        ax2.scatter([impact.impact_px[0] - x1], [impact.impact_px[1] - y1], s=140, facecolors="none", edgecolors="#00FF88", lw=2.2)
+    ax2.set_title(f"FFT-Aligned Diff (Est: {sx:+.1f}, {sy:+.1f} px)\nOnly Newly Embedded Dart Remains")
     ax2.axis("off")
 
-    ax3.plot(shifts, err_unaligned, "-s", color="#dc2626", lw=2.2, ms=6, label="Hizalamasiz Kare Farki")
-    ax3.plot(shifts, err_aligned, "-o", color="#16a34a", lw=2.4, ms=6, label="FFT Hizalamali post_frame")
-    ax3.set_title("Servo Backlash Kaymasina Gore Vurus Hatasi")
-    ax3.set_xlabel("Servo Geri Donus Kaymasi (piksel)")
-    ax3.set_ylabel("Darbe Konum Hatasi (piksel)")
+    ax3.plot(shifts, err_unaligned, "-s", color=PALETTE["crimson"], lw=2.1, ms=6, label="Unaligned Frame Diff")
+    ax3.plot(shifts, err_aligned, "-o", color=PALETTE["teal"], lw=2.2, ms=6, label="FFT-Aligned post_frame")
+    ax3.set_title("Impact Localization Error vs Servo Backlash Shift")
+    ax3.set_xlabel("Servo Return-to-Center Shift (px)")
+    ax3.set_ylabel("Impact Localization Error (px)")
     ax3.legend(loc="upper left", fontsize=8.5)
+    style_axes(ax3)
 
-    fig.suptitle("Turret Dart — Sentetik Test Goruntusunde post_frame Alt-Piksel Hizalama Dogrulamasi", fontsize=12.5, fontweight="bold", y=0.97)
-    plt.tight_layout(rect=[0, 0, 1, 0.92])
+    fig.suptitle("Turret Dart — Sub-Pixel post_frame Alignment Validation on Synthetic Test Image", fontsize=12.5, fontweight="bold", y=0.97)
+    fig.tight_layout(rect=[0, 0, 1, 0.92])
     out = OUT_DIR / "python_fig3_post_frame_alignment_backlash.png"
-    fig.savefig(out, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    safe_savefig(fig, out)
     print(f"[FIG 3 OK] {out}")
 
 
@@ -304,4 +302,4 @@ if __name__ == "__main__":
     generate_fig1_windage_ilc()
     generate_fig2_ballistics_and_speed()
     generate_fig3_post_frame_alignment()
-    print("Tum Turret Dart grafikleri basariyla uretildi.")
+    print("All Turret Dart figures regenerated successfully.")

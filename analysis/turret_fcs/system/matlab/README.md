@@ -1,4 +1,4 @@
-# Turret FCS — MATLAB & Simulink Kontrol ve Kararlılık Paketi
+# Turret FCS — MATLAB ve Simulink Kontrol Paketi (`analysis/turret_fcs/system/matlab/`)
 
 Bu dizin, Turret FCS (Yangın Kontrol Sistemi) projesinin akademik seviyede sistem tanımlama, klasik kontrol teorisi kararlılık analizi, Simulink dijital ikizi ve Hardware-in-the-Loop (HIL) doğrulama altyapısını içerir.
 
@@ -7,7 +7,7 @@ Tüm analiz betikleri gerçek saha telemetri verileriyle (`logs/telemetry_*.csv`
 > **Figürlerin tekrar üretilebilirliği:** Bu dizindeki figürler MATLAB R2025b ile
 > gerçekten çalıştırılarak üretilmiştir. PowerShell:
 > ```powershell
-> & 'C:\Program Files\MATLAB\R2025b\bin\matlab.exe' -batch "clear all; rehash; addpath('analysis/system/matlab'); control_stability_analysis"
+> & 'C:\Program Files\MATLAB\R2025b\bin\matlab.exe' -batch "clear all; rehash; addpath('analysis/turret_fcs/system/matlab'); control_stability_analysis"
 > ```
 > Tek kaynak `.m` dosyaları ve Simulink modelidir; ayrı bir Python portu yoktur.
 
@@ -36,7 +36,7 @@ Tüm analiz betikleri gerçek saha telemetri verileriyle (`logs/telemetry_*.csv`
 | `identified_model.mat` | `system_id_turret.m` tarafından üretilen ve diğer betiklerin doğrudan okuduğu doğrulanmış model parametreleri. | Çıktı |
 | `hil_test_result.mat` | `turret_hil_runner.m` çıktısı: log dizileri, RMS, kilit oranı ve gerçek/mock paket sayaçları. | Çıktı |
 | `turret_digital_twin.slx` | `build_turret_simulink.m` tarafından üretilen Simulink modeli. | Çıktı |
-| `analysis/figures/matlab/` | Tez ve makale için 300 DPI çözünürlükte kaydedilen yayın kalitesindeki MATLAB grafikleri (`matlab_fig1`–`matlab_fig6`). | Rapor |
+| `analysis/turret_fcs/figures/matlab/` | Tez ve makale için 300 DPI çözünürlükte kaydedilen yayın kalitesindeki MATLAB grafikleri (`matlab_fig1`–`matlab_fig6`). | Rapor |
 
 ---
 
@@ -57,7 +57,7 @@ Tüm analiz betikleri gerçek saha telemetri verileriyle (`logs/telemetry_*.csv`
 ### Kritik Gözlenebilirlik Notu (tezde mutlaka belirtin)
 
 `servo_pan_fb` gerçek bir potansiyometre okuması **değildir**. Firmware `Servo_GetPan()`
-yalnızca yazılan hedef açıyı döndürür (`turret_fcs/stm32/turret_fcs/Core/Src/servo_driver.c`) ve bu
+yalnızca yazılan hedef açıyı döndürür (`stm32/Core/Src/servo_driver.c`) ve bu
 açı STM32'de adım/hız yasalarıyla ideal olarak entegre edilir. Telemetride
 `corr(servo_pan_fb, turret_pan) = -0.999` olması bunun kanıtıdır.
 
@@ -67,10 +67,10 @@ gözlenebilirlik kanıtını, servo adım kuantalamasını ve komut↔servo geci
 
 **Çalıştırma:**
 ```matlab
-cd('analysis/system/matlab');
+cd('analysis/turret_fcs/system/matlab');
 system_id_turret;
 ```
-**Çıktı Grafiği:** `analysis/figures/matlab/matlab_fig1_system_id_result.png` (Gözlenebilirlik denetimi, servo adım histogramı, komut↔servo gecikmesi).
+**Çıktı Grafiği:** `analysis/turret_fcs/figures/matlab/matlab_fig1_system_id_result.png` (Gözlenebilirlik denetimi, servo adım histogramı, komut↔servo gecikmesi).
 
 ---
 
@@ -105,13 +105,13 @@ kök-yer eğrisi çizimi için kullanılır. (Geçmişteki çelişkili `GM = 41.
 ifadeleri bu duyarlılığın yan ürünüdür.)
 
 ### Analiz Kapsamı
-1. **Kök-Yer Eğrisi (`analysis/figures/matlab/matlab_fig2_stability_root_locus.png`):** P vs PI kök dalları, çalışma noktası kutupları ve Padé derecesi duyarlılık paneli.
-2. **Bode ve Nyquist (`analysis/figures/matlab/matlab_fig3_stability_bode_nyquist.png`):** exact delay ile GM/PM, `(-1, j0)` kritik noktasına en yakın yaklaşım (`0.548`, `1/GM = 0.340` ile uyumlu).
-3. **Zaman Cevabı (`analysis/figures/matlab/matlab_fig4_stability_step_response.png`):** P vs PI basamak tepkisi ve yumuşak ölü bölgenin (`+/- 0.85 derece`) avlanmayı sıfırlaması (yön değişimi `2964 -> 0`).
+1. **Kök-Yer Eğrisi (`analysis/turret_fcs/figures/matlab/matlab_fig2_stability_root_locus.png`):** P vs PI kök dalları, çalışma noktası kutupları ve Padé derecesi duyarlılık paneli.
+2. **Bode ve Nyquist (`analysis/turret_fcs/figures/matlab/matlab_fig3_stability_bode_nyquist.png`):** exact delay ile GM/PM, `(-1, j0)` kritik noktasına en yakın yaklaşım (`0.548`, `1/GM = 0.340` ile uyumlu).
+3. **Zaman Cevabı (`analysis/turret_fcs/figures/matlab/matlab_fig4_stability_step_response.png`):** P vs PI basamak tepkisi ve yumuşak ölü bölgenin (`+/- 0.85 derece`) avlanmayı sıfırlaması (yön değişimi `2964 -> 0`).
 
 **Çalıştırma:**
 ```matlab
-cd('analysis/system/matlab');
+cd('analysis/turret_fcs/system/matlab');
 control_stability_analysis;
 ```
 
@@ -129,11 +129,11 @@ Model, fiziksel sistemin tüm dinamik ve lineer olmayan bileşenlerini içerir:
 
 **Modeli İnşa Etme ve Çalıştırma:**
 ```matlab
-cd('analysis/system/matlab');
+cd('analysis/turret_fcs/system/matlab');
 build_turret_simulink;   % turret_digital_twin.slx dosyasını üretir
 run_turret_simulation;    % Benzetimi koşar ve performans metriklerini döker
 ```
-**Çıktı Grafiği:** `analysis/figures/matlab/matlab_fig5_simulink_simulation_result.png`
+**Çıktı Grafiği:** `analysis/turret_fcs/figures/matlab/matlab_fig5_simulink_simulation_result.png`
 (blok şeması + kapalı çevrim; `t >= 1.5 s` için RMS = `1.905 derece`, kilit = `%21.3`).
 
 ### B) Hardware-in-the-Loop (HIL) Canlı Testi (`turret_hil_runner.m`)
@@ -150,10 +150,10 @@ run_turret_simulation;    % Benzetimi koşar ve performans metriklerini döker
 
 **Çalıştırma:**
 ```matlab
-cd('analysis/system/matlab');
+cd('analysis/turret_fcs/system/matlab');
 turret_hil_runner;
 ```
-**Çıktı Grafiği:** `analysis/figures/matlab/matlab_fig6_hil_test_result.png` ve `hil_test_result.mat`.
+**Çıktı Grafiği:** `analysis/turret_fcs/figures/matlab/matlab_fig6_hil_test_result.png` ve `hil_test_result.mat`.
 
 ---
 

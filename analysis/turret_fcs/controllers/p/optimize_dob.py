@@ -8,8 +8,8 @@ Observer (DOB) katsayilarini (dob_gain, dob_tau_s, max_dob_speed_deg_s,
 dob_deadband_low_deg_s, dob_deadband_high_deg_s) Optuna TPE ile optimize eder.
 
 KULLANIM:
-  python turret_fcs/analysis/controllers/p/optimize_dob.py --sim --trials 120
-  python turret_fcs/analysis/controllers/p/optimize_dob.py --webots --trials 24
+  python analysis/turret_fcs/controllers/p/optimize_dob.py --sim --trials 120
+  python analysis/turret_fcs/controllers/p/optimize_dob.py --webots --trials 24
 ================================================================================
 """
 
@@ -41,7 +41,7 @@ from turret_fcs.p_controller import PController
 
 WEBOTS = r"C:\Program Files\Webots\msys64\mingw64\bin\webots.exe"
 WORLD = ROOT / "webots" / "worlds" / "turret_fcs.wbt"
-OUT_JSON = ROOT / "turret_fcs" / "analysis" / "controllers" / "p" / "dob_optuna_results.json"
+OUT_JSON = ROOT / "analysis" / "turret_fcs" / "controllers" / "p" / "dob_optuna_results.json"
 
 
 def simulate_plant_scenario(

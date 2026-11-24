@@ -26,12 +26,12 @@ while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs'), 'dir')
 end
 project_root = curr;
 logs_dir = fullfile(project_root, 'turret_fcs', 'logs');
-fig_dir = fullfile(project_root, 'turret_fcs', 'analysis', 'figures', 'matlab');
+fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
 if ~exist(fig_dir, 'dir')
     mkdir(fig_dir);
 end
 
-% MATLAB R2025b Koyu Tema Uyusmazligini Engelleyen Keskin Beyaz/Siyah Akademik Tema
+% Publication-grade white/serif academic theme
 set(groot, 'defaultFigureColor', [1 1 1]);
 set(groot, 'defaultAxesColor', [1 1 1]);
 set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
@@ -39,25 +39,31 @@ set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
 set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
 set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
 set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.7 0.7 0.7]);
-set(groot, 'defaultAxesGridColor', [0.8 0.8 0.8]);
-set(groot, 'defaultAxesGridAlpha', 0.6);
+set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
+set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
+set(groot, 'defaultAxesGridAlpha', 0.75);
+set(groot, 'defaultAxesFontName', 'Times New Roman');
+set(groot, 'defaultTextFontName', 'Times New Roman');
+set(groot, 'defaultLegendFontName', 'Times New Roman');
 
 % ------------------------------------------------------------------------------
-% 1. TELEMETRI CSV DOSYASININ YUKLENMESI
+% 1. LOAD TELEMETRY CSV LOG
 % ------------------------------------------------------------------------------
-% Tercih edilen veya en buyuk gecerli log dosyasini bul
-preferred_log = fullfile(logs_dir, 'telemetry_test_20261025_054723.csv');
+preferred_log = fullfile(logs_dir, '2026-10-25', 'telemetry_test_20261025_054723.csv');
+if ~exist(preferred_log, 'file')
+    preferred_log = fullfile(logs_dir, 'telemetry_test_20261025_054723.csv');
+end
 
 if exist(preferred_log, 'file')
     csv_file = preferred_log;
 else
-    csv_files = dir(fullfile(logs_dir, 'telemetry_test_*.csv'));
+    csv_files = dir(fullfile(logs_dir, '**', 'telemetry_test_*.csv'));
+    csv_files = csv_files(~endsWith({csv_files.name}, '_events.csv'));
     if isempty(csv_files)
-        error('[HATA] logs/ dizininde telemetri CSV dosyasi bulunamadi!');
+        error('[ERROR] No telemetry CSV file found in logs/!');
     end
     [~, max_idx] = max([csv_files.bytes]);
-    csv_file = fullfile(logs_dir, csv_files(max_idx).name);
+    csv_file = fullfile(csv_files(max_idx).folder, csv_files(max_idx).name);
 end
 
 [~, csv_name, csv_ext] = fileparts(csv_file);
@@ -228,75 +234,73 @@ fprintf('3) 2. Derece Eyleyici Modeli (SOPDT):\n');
 disp(G_sopdt);
 
 % ------------------------------------------------------------------------------
-% 5. AKADEMIK 4 PANELLI SISTEM TANILAMA GRAFIGI
+% 5. THESIS-GRADE 4-PANEL SYSTEM IDENTIFICATION FIGURE
 % ------------------------------------------------------------------------------
-fig = figure('Name', 'Turret FCS - Sistem Tanimlama Analizi', ...
-    'Units', 'pixels', 'Position', [100, 100, 1100, 800], 'Color', [1 1 1]);
+fig = figure('Name', 'Turret FCS - System Identification Analysis', ...
+    'Units', 'pixels', 'Position', [100, 100, 1140, 820], 'Color', [1 1 1]);
 
-% Renk Paleti
-c_meas = [0.12, 0.47, 0.71]; % Mavi
-c_model = [0.84, 0.15, 0.16]; % Kirmizi
-c_cmd = [0.17, 0.63, 0.17];   % Yesil
-c_err = [0.49, 0.18, 0.56];   % Mor
+c_meas = [0.106, 0.310, 0.447];  % Navy
+c_model = [0.663, 0.196, 0.149]; % Crimson
+c_cmd = [0.067, 0.478, 0.396];   % Teal
+c_err = [0.424, 0.204, 0.514];   % Purple
 
-% Panel 1: Komut, Olculen ve Modellenen Taret Hareketi
+% Panel 1: Command, Measured Servo & Model Response
 ax1 = subplot(2, 2, 1);
-set(ax1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.8 0.8 0.8]);
-plot(t, cmd, 'Color', c_cmd, 'LineWidth', 1.0, 'LineStyle', '--'); hold on;
-plot(t, servo, 'Color', c_meas, 'LineWidth', 1.5);
-plot(t, servo_model, 'Color', c_model, 'LineWidth', 1.5);
+set(ax1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
+plot(t, cmd, 'Color', c_cmd, 'LineWidth', 1.2, 'LineStyle', '--'); hold on;
+plot(t, servo, 'Color', c_meas, 'LineWidth', 1.7);
+plot(t, servo_model, 'Color', c_model, 'LineWidth', 1.7);
 grid on; box on;
-xlabel('Zaman (saniye)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Aci (derece)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title('Panel 1: Komut, Gercek Servo ve Model Tepkisi', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-leg1 = legend({'Gonderilen Komut', 'Olculen Servo (Donanim)', sprintf('Tip-1 Model (Fit: %.1f%%)', fit_percent)}, ...
-    'Location', 'best', 'FontSize', 8);
-set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.7 0.7 0.7]);
+xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Angle (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title('Panel 1: Command, Measured Servo and Model Response', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+leg1 = legend({'Issued Command', 'Measured Servo (Hardware)', sprintf('Type-1 Model (Fit: %.1f%%)', fit_percent)}, ...
+    'Location', 'best', 'FontSize', 8.5);
+set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
-% Panel 2: Model Hata Artigi (Residuals)
+% Panel 2: Model Residuals
 ax2 = subplot(2, 2, 2);
-set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.8 0.8 0.8]);
-plot(t, err_fit, 'Color', c_err, 'LineWidth', 1.0); hold on;
-yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.8);
-yline(rmse_deg, 'Color', [0.8 0.1 0.1], 'LineStyle', ':', 'LineWidth', 1.2, ...
-    'Label', sprintf('+1 RMSE (%.3f deg)', rmse_deg), 'LabelColor', [0.8 0.1 0.1]);
-yline(-rmse_deg, 'Color', [0.8 0.1 0.1], 'LineStyle', ':', 'LineWidth', 1.2, ...
-    'Label', sprintf('-1 RMSE (%.3f deg)', rmse_deg), 'LabelColor', [0.8 0.1 0.1]);
+set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
+plot(t, err_fit, 'Color', c_err, 'LineWidth', 1.2); hold on;
+yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9);
+yline(rmse_deg, 'Color', c_model, 'LineStyle', ':', 'LineWidth', 1.4, ...
+    'Label', sprintf('+1 RMSE (%.3f°)', rmse_deg), 'LabelColor', c_model);
+yline(-rmse_deg, 'Color', c_model, 'LineStyle', ':', 'LineWidth', 1.4, ...
+    'Label', sprintf('-1 RMSE (%.3f°)', rmse_deg), 'LabelColor', c_model);
 grid on; box on;
-xlabel('Zaman (saniye)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Hata (derece)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Panel 2: Model Artik Hatasi (RMSE = %.3f deg)', rmse_deg), 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Residual Error (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title(sprintf('Panel 2: Model Fit Residuals (RMSE = %.3f°)', rmse_deg), 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 ylim([-max(abs(err_fit))*1.3, max(abs(err_fit))*1.3]);
 
-% Panel 3: Yon Degisimi Histerezisi ve Mekanik Disli Boslugu
+% Panel 3: Reversal Hysteresis & Gear Backlash
 ax3 = subplot(2, 2, 3);
-set(ax3, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.8 0.8 0.8]);
+set(ax3, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
 if length(reversal_lags) >= 5
-    histogram(backlash_vals, 8, 'FaceColor', [0.2 0.6 0.8], 'EdgeColor', 'k');
-    xlabel('Yutulan Komut Acisi (derece)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-    ylabel('Olay Sayisi', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-    title(sprintf('Panel 3: Disli Boslugu Dagilimi (Medyan = %.2f deg)', backlash_deg), ...
+    histogram(backlash_vals, 8, 'FaceColor', c_meas, 'EdgeColor', [0.1 0.1 0.1], 'FaceAlpha', 0.82);
+    xlabel('Absorbed Command Angle (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+    ylabel('Event Count', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+    title(sprintf('Panel 3: Gear Backlash Distribution (Median = %.2f°)', backlash_deg), ...
         'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 else
-    % Komut adimi ile gercek servo adimi iliskisi (Histerezis ve Disli Boslugu Karakteristigi)
     d_servo = [0; diff(servo)];
     idx_plot = 1:min(500, length(cmd));
-    scatter(cmd(idx_plot), d_servo(idx_plot), 18, [0.12 0.47 0.71], 'filled', 'MarkerFaceAlpha', 0.6); hold on;
-    xline(0, 'k--', 'LineWidth', 0.8);
-    yline(0, 'k--', 'LineWidth', 0.8);
-    xline(backlash_deg / 2, 'r:', 'LineWidth', 1.2);
-    xline(-backlash_deg / 2, 'r:', 'LineWidth', 1.2);
-    xlabel('Gonderilen Adim Komutu (deg/kare)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-    ylabel('Gercek Servo Hareketi (deg/kare)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-    title(sprintf('Panel 3: Mekanik Histerezis (Disli Boslugu = %.2f deg)', backlash_deg), ...
+    scatter(cmd(idx_plot), d_servo(idx_plot), 20, c_meas, 'filled', 'MarkerFaceAlpha', 0.65); hold on;
+    xline(0, 'k--', 'LineWidth', 0.9);
+    yline(0, 'k--', 'LineWidth', 0.9);
+    xline(backlash_deg / 2, 'Color', c_model, 'LineStyle', ':', 'LineWidth', 1.4);
+    xline(-backlash_deg / 2, 'Color', c_model, 'LineStyle', ':', 'LineWidth', 1.4);
+    xlabel('Commanded Step (°/frame)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+    ylabel('Measured Servo Motion (°/frame)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+    title(sprintf('Panel 3: Mechanical Hysteresis (Backlash = %.2f°)', backlash_deg), ...
         'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
     xlim([-1.6, 1.6]); ylim([-1.6, 1.6]);
 end
 grid on; box on;
 
-% Panel 4: Birim Basamak Tepkisi Karsilastirmasi
+% Panel 4: Unit Step Response Comparison (FOPDT vs SOPDT)
 ax4 = subplot(2, 2, 4);
-set(ax4, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.8 0.8 0.8]);
+set(ax4, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
 t_step = linspace(0, 0.35, 500);
 
 G_fopdt_delay = tf(K_fopdt, [tau_fopdt, 1], 'InputDelay', theta_fopdt);
@@ -307,23 +311,23 @@ G_sopdt_delay = tf(K_fopdt * wn^2, [1, 2*zeta*wn, wn^2], 'InputDelay', theta_fop
 y_fopdt = squeeze(y_fopdt);
 y_sopdt = squeeze(y_sopdt);
 
-plot(t_out, y_fopdt, 'Color', c_model, 'LineWidth', 1.8); hold on;
-plot(t_out, y_sopdt, 'Color', c_meas, 'LineWidth', 1.5, 'LineStyle', '--');
-xline(theta_fopdt, 'Color', [0.2 0.2 0.2], 'LineStyle', '--', ...
-    'Label', sprintf('Olu Zaman (%.1f ms)', theta_fopdt * 1000), 'LabelColor', [0.1 0.1 0.1], 'LabelVerticalAlignment', 'bottom');
-yline(K_fopdt, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
+plot(t_out, y_fopdt, 'Color', c_model, 'LineWidth', 2.0); hold on;
+plot(t_out, y_sopdt, 'Color', c_meas, 'LineWidth', 1.7, 'LineStyle', '--');
+xline(theta_fopdt, 'Color', [0.25 0.25 0.25], 'LineStyle', '--', ...
+    'Label', sprintf('Dead Time (%.1f ms)', theta_fopdt * 1000), 'LabelColor', [0.1 0.1 0.1], ...
+    'LabelOrientation', 'horizontal', 'LabelVerticalAlignment', 'top', 'LabelHorizontalAlignment', 'right');
+yline(K_fopdt, 'Color', [0.35 0.35 0.35], 'LineStyle', ':');
 grid on; box on;
-xlabel('Zaman (saniye)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Genlik', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title('Panel 4: FOPDT ve SOPDT Birim Basamak Tepkisi', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Amplitude', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title('Panel 4: FOPDT and SOPDT Unit Step Responses', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 ylim([-0.05, max(K_fopdt, 1.0) * 1.25]);
 xlim([0, 0.35]);
-leg4 = legend({'1. Derece Gecikmeli (FOPDT)', '2. Derece Gecikmeli (SOPDT)'}, 'Location', 'southeast', 'FontSize', 8);
-set(leg4, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.7 0.7 0.7]);
+leg4 = legend({'1st-Order Plus Dead Time (FOPDT)', '2nd-Order Plus Dead Time (SOPDT)'}, 'Location', 'southeast', 'FontSize', 8.5);
+set(leg4, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
-% Genel Baslik
-sgtitle(sprintf('Turret FCS // Sistem Tanimlama ve Dinamik Model Uydurma\n[K = %.3f, tau = %.1f ms, theta = %.1f ms, Disli Boslugu = %.2f deg]', ...
-    K_fopdt, tau_fopdt * 1000, theta_fopdt * 1000, backlash_deg), 'FontSize', 12, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+sgtitle(sprintf('Turret FCS — System Identification and Dynamic Model Fitting\n[K = %.3f, τ = %.1f ms, θ = %.1f ms, Backlash = %.2f°]', ...
+    K_fopdt, tau_fopdt * 1000, theta_fopdt * 1000, backlash_deg), 'FontSize', 12.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 % Grafigi kaydet
 fig_path = fullfile(fig_dir, 'matlab_fig1_system_id_result.png');

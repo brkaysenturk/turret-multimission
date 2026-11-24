@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODUL: GERCEK DONANIM SISTEM TANILAMA FIGUR 13 CIZICI
+MODULE: REAL HARDWARE SYSTEM IDENTIFICATION FIGURE 13 PLOTTER
 ================================================================================
-Bu betik; gercek donanim saha telemetrisini (telemetry_test_20261025_054723.csv)
-ve dogrulanmis tesis parametrelerini kullanarak:
-  1. Gercek Donanim vs FOPDT Model Yaniti (Gecikme = 81.5 ms, tau = 22.0 ms)
-  2. Model Uydurma Kalintilari (Residuals / RMSE = 0.352 derece)
-  3. Yon Degisimlerinde Olculen Disli Boslugu (Medyan Backlash = 1.61 derece)
-  4. Gercek Donanim Sistem Tanilama Ozeti Tablosu (81.5 ms, 20.6/22.0 ms tau, 1.61°)
-icerikli 4 panelli akademik 300 DPI python_fig13_system_id_real_hardware.png figurunu cizer.
+Uses real hardware field telemetry (telemetry_test_20261025_054723.csv) to plot:
+  1. Real Hardware vs Fitted FOPDT Model Response
+  2. Model Fitting Residuals & RMSE
+  3. Measured Gear Backlash Across Reversal Events
+  4. Real Hardware System Identification Summary Table
 ================================================================================
 """
 
@@ -17,6 +15,7 @@ import csv
 import json
 import sys
 from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -24,25 +23,27 @@ PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from analysis.thesis_style import (  # noqa: E402
+    PALETTE,
+    apply_thesis_style,
+    safe_savefig,
+    style_axes,
+    style_table,
+)
 from turret_fcs.config import CONFIG  # noqa: E402
 
-FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
 
-plt.rcParams["font.sans-serif"] = "DejaVu Sans"
-plt.rcParams["axes.edgecolor"] = "#333333"
-plt.rcParams["axes.linewidth"] = 0.8
-plt.rcParams["grid.color"] = "#E0E0E0"
-plt.rcParams["grid.linestyle"] = "--"
-plt.rcParams["grid.alpha"] = 0.7
+apply_thesis_style()
 
 
 def load_telemetry_data():
     with open(LOG_FILE, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
-    data = {
+    return {
         "time_sec": np.array([float(r["time_sec"]) for r in rows]),
         "dt": np.array([float(r["dt"]) for r in rows]),
         "cmd_pan": np.array([float(r["cmd_pan"]) for r in rows]),
@@ -51,7 +52,6 @@ def load_telemetry_data():
         "box_cy": np.array([float(r["box_cy"]) for r in rows]),
         "target_detected": np.array([int(r["target_detected"]) for r in rows]),
     }
-    return data
 
 
 def compute_reversals(data):
@@ -75,11 +75,13 @@ def compute_reversals(data):
                 lag = k - f_idx
                 lags.append(lag)
                 backlashes.append(cum_cmd)
-                events.append({
-                    "time_sec": float(t[f_idx]),
-                    "lag_frames": int(lag),
-                    "backlash_deg": float(cum_cmd),
-                })
+                events.append(
+                    {
+                        "time_sec": float(t[f_idx]),
+                        "lag_frames": int(lag),
+                        "backlash_deg": float(cum_cmd),
+                    }
+                )
                 break
 
     return {
@@ -93,7 +95,7 @@ def compute_yolo_noise(data):
     det_mask = data["target_detected"] == 1
     diff_x = np.diff(data["box_cx"][det_mask])
     sigma_x = float(1.4826 * np.median(np.abs(diff_x - np.median(diff_x))) / np.sqrt(2.0))
-    return sigma_x, sigma_x ** 2
+    return sigma_x, sigma_x**2
 
 
 def generate_fig13():
@@ -101,7 +103,6 @@ def generate_fig13():
     reversals = compute_reversals(data)
     sigma_x, r_var_x = compute_yolo_noise(data)
 
-    # 1. En uzun kesintisiz takip segmentini bul
     det = data["target_detected"]
     diff_det = np.diff(np.pad(det, (1, 1), "constant"))
     starts = np.where(diff_det == 1)[0]
@@ -110,14 +111,12 @@ def generate_fig13():
     longest_idx = np.argmax(lens)
     s, _e = starts[longest_idx], ends[longest_idx]
 
-    # Ilk 10 saniye (300 ornek) uzerinde FOPDT analizi
     N = 300
-    t_win = (data["time_sec"][s:s+N] - data["time_sec"][s])
-    dt_win = data["dt"][s:s+N]
-    cmd_win = data["cmd_pan"][s:s+N]
-    sp_win = data["servo_pan_fb"][s:s+N]
+    t_win = data["time_sec"][s : s + N] - data["time_sec"][s]
+    dt_win = data["dt"][s : s + N]
+    cmd_win = data["cmd_pan"][s : s + N]
+    sp_win = data["servo_pan_fb"][s : s + N]
 
-    # Sayisal Optimizasyon ile FOPDT Model Uydurma (theta, tau, K)
     from scipy.optimize import minimize
 
     cum_cmd = np.cumsum(cmd_win)
@@ -148,107 +147,132 @@ def generate_fig13():
     delay_frames = dead_time_ms / max(1e-3, mean_dt * 1000.0)
     sim_fopdt = _sim_fopdt((dead_time_ms, tau_ms, gain_K))
 
-    # Model kalintilari ve RMSE
     residuals = sp_win - sim_fopdt
-    rmse = float(np.sqrt(np.mean(residuals ** 2)))
+    rmse = float(np.sqrt(np.mean(residuals**2)))
 
-    # 4 Panelli Akademik Cizim
     fig, axs = plt.subplots(2, 2, figsize=(14.5, 9.8), dpi=300)
-    fig.patch.set_facecolor("#FFFFFF")
 
-    # PANEL 1: Gercek Donanim vs FOPDT Model Yaniti
+    # PANEL 1: Real Hardware vs FOPDT Model
     ax1 = axs[0, 0]
-    ax1.plot(t_win, sp_win, color="#0D47A1", lw=2.2, label="Gercek Servo Telemetrisi (sp)")
-    ax1.plot(t_win, sim_fopdt, color="#D32F2F", lw=2.0, ls="--",
-             label=f"FOPDT Model (tau={tau_ms:.1f} ms, theta={dead_time_ms:.1f} ms)")
-    ax1.set_title("1. Gercek Donanim vs FOPDT Model Yaniti", fontsize=11.5, fontweight="bold", pad=9)
-    ax1.set_xlabel("Zaman (s)", fontsize=10.5)
-    ax1.set_ylabel("Pan Pozisyonu (derece)", fontsize=10.5)
+    ax1.plot(t_win, sp_win, color=PALETTE["navy"], lw=2.1, label="Measured Servo Telemetry (sp)")
+    ax1.plot(
+        t_win,
+        sim_fopdt,
+        color=PALETTE["crimson"],
+        lw=2.0,
+        ls="--",
+        label=f"FOPDT Model (τ={tau_ms:.1f} ms, θ={dead_time_ms:.1f} ms)",
+    )
+    ax1.set_title("1. Real Hardware vs FOPDT Model Response", pad=9)
+    ax1.set_xlabel("Time (s)")
+    ax1.set_ylabel("Pan Position (°)")
     ax1.set_xlim(0, 10.0)
-    ax1.grid(True)
-    ax1.legend(loc="upper left", framealpha=0.92, fontsize=9.2)
+    ax1.legend(loc="upper left", fontsize=9.0)
+    style_axes(ax1)
 
-    # PANEL 2: Model Uydurma Kalintilari (Residuals)
+    # PANEL 2: Residuals
     ax2 = axs[0, 1]
-    ax2.plot(t_win, residuals, color="#2E7D32", lw=1.6, label=f"Model Kalintisi (RMSE = {rmse:.3f}°)")
-    ax2.axhline(0, color="k", linestyle=":", lw=1.0)
-    ax2.fill_between(t_win, -rmse, rmse, color="#4CAF50", alpha=0.15, label=f"±1 RMSE Bandi (±{rmse:.3f}°)")
-    ax2.set_title(f"2. Model Uydurma Kalintilari (RMSE = {rmse:.3f} derece)", fontsize=11.5, fontweight="bold", pad=9)
-    ax2.set_xlabel("Zaman (s)", fontsize=10.5)
-    ax2.set_ylabel("Hata (derece)", fontsize=10.5)
+    ax2.plot(t_win, residuals, color=PALETTE["teal"], lw=1.6, label=f"Model Residual (RMSE = {rmse:.3f}°)")
+    ax2.axhline(0, color="#334155", linestyle=":", lw=1.0)
+    ax2.fill_between(t_win, -rmse, rmse, color=PALETTE["teal"], alpha=0.14, label=f"±1 RMSE Band (±{rmse:.3f}°)")
+    ax2.set_title(f"2. Model Fitting Residuals (RMSE = {rmse:.3f}°)", pad=9)
+    ax2.set_xlabel("Time (s)")
+    ax2.set_ylabel("Error (°)")
     ax2.set_xlim(0, 10.0)
     res_lim = max(0.25, float(np.max(np.abs(residuals))) * 1.25)
     ax2.set_ylim(-res_lim, res_lim)
-    ax2.grid(True)
-    ax2.legend(loc="upper right", framealpha=0.92, fontsize=9.0)
+    ax2.legend(loc="upper right", fontsize=9.0)
+    style_axes(ax2)
 
-    # PANEL 3: Yon Degisimlerinde Olculen Disli Boslugu (Backlash)
+    # PANEL 3: Measured Gear Backlash
     ax3 = axs[1, 0]
     events = reversals["events"]
     b_vals = [e["backlash_deg"] for e in events]
     labels = [f"t={e['time_sec']:.1f}s" for e in events]
 
-    bars = ax3.bar(range(len(b_vals)), b_vals, color="#E65100", alpha=0.85, width=0.52,
-                   label="Olay Bazli Yutulan Komut (Mekanik Bosluk)")
+    bars = ax3.bar(
+        range(len(b_vals)),
+        b_vals,
+        color=PALETTE["amber"],
+        alpha=0.85,
+        width=0.52,
+        label="Absorbed Command per Reversal (Gear Play)",
+    )
     for b in bars:
         yval = b.get_height()
-        ax3.text(b.get_x() + b.get_width() / 2.0, yval + 0.06, f"{yval:.2f}°", ha="center", va="bottom", fontsize=8.8, fontweight="bold")
+        ax3.text(
+            b.get_x() + b.get_width() / 2.0,
+            yval + 0.06,
+            f"{yval:.2f}°",
+            ha="center",
+            va="bottom",
+            fontsize=8.6,
+            fontweight="bold",
+        )
 
-    ax3.axhline(reversals["mean_backlash"], color="#1565C0", linestyle="--", lw=1.8,
-                label=f"Ortalama Disli Boslugu: {reversals['mean_backlash']:.2f} derece")
-    ax3.axhline(reversals["median_backlash"], color="#B71C1C", linestyle="-.", lw=2.0,
-                label=f"Medyan Disli Boslugu: {reversals['median_backlash']:.2f} derece (n={len(b_vals)})")
-    ax3.axhline(CONFIG.actuator.backlash_deg, color="#555555", linestyle=":", lw=1.6,
-                label=f"CONFIG.actuator.backlash_deg = {CONFIG.actuator.backlash_deg:.2f} deg")
+    ax3.axhline(
+        reversals["mean_backlash"],
+        color=PALETTE["navy"],
+        linestyle="--",
+        lw=1.8,
+        label=f"Mean Backlash: {reversals['mean_backlash']:.2f}°",
+    )
+    ax3.axhline(
+        reversals["median_backlash"],
+        color=PALETTE["crimson"],
+        linestyle="-.",
+        lw=2.0,
+        label=f"Median Backlash: {reversals['median_backlash']:.2f}° (n={len(b_vals)})",
+    )
+    ax3.axhline(
+        CONFIG.actuator.backlash_deg,
+        color=PALETTE["slate"],
+        linestyle=":",
+        lw=1.6,
+        label=f"CONFIG.actuator.backlash_deg = {CONFIG.actuator.backlash_deg:.2f}°",
+    )
     ax3.set_xticks(range(len(b_vals)))
-    ax3.set_xticklabels(labels, fontsize=9.5)
-    ax3.set_title("3. Yon Degisimlerinde Olculen Disli Boslugu (Backlash)", fontsize=11.5, fontweight="bold", pad=9)
-    ax3.set_xlabel("Yon Degisimi Olayi (Reversal Event)", fontsize=10.5)
-    ax3.set_ylabel("Yutulan Komut (derece)", fontsize=10.5)
-    ax3.set_ylim(0, max(5.0, max(b_vals) * 1.25 if b_vals else 5.0))
-    ax3.grid(True, axis="y")
-    ax3.legend(loc="upper left", framealpha=0.92, fontsize=8.4)
+    ax3.set_xticklabels(labels, fontsize=9.0)
+    ax3.set_title("3. Measured Gear Backlash Across Reversal Events", pad=9)
+    ax3.set_xlabel("Reversal Event")
+    ax3.set_ylabel("Absorbed Command (°)")
+    ax3.set_ylim(0, max(5.0, max(b_vals) * 1.28 if b_vals else 5.0))
+    ax3.legend(loc="upper left", fontsize=8.4)
+    style_axes(ax3, grid_axis="y")
 
-    # PANEL 4: Gercek Donanim Sistem Tanilama Ozeti Tablosu
+    # PANEL 4: Summary Table
     ax4 = axs[1, 1]
     ax4.axis("off")
     nom_lat_ms = CONFIG.ballistics.system_latency_s * 1000.0
     nom_tau_ms = CONFIG.mount.servo_tau * 1000.0
-    nom_r_var = CONFIG.rl.yolo_noise_std ** 2
+    nom_r_var = CONFIG.rl.yolo_noise_std**2
     table_data = [
-        ["Fiziksel Parametre", "Nominal / CONFIG", "Olculen / Uydurulan", "Birim"],
-        ["Tasiyici Gecikme (theta)", f"{nom_lat_ms:.1f} ms ({nom_lat_ms/33.33:.1f} kare)", f"{dead_time_ms:.1f} ms ({delay_frames:.2f} kare)", "ms"],
-        ["Zaman Sabiti (tau)", f"{nom_tau_ms:.1f} ms", f"{tau_ms:.1f} ms (FOPDT Optimize)", "ms"],
-        ["Mekanik Disli Boslugu", f"{CONFIG.actuator.backlash_deg:.2f} derece", f"{reversals['median_backlash']:.2f} derece (Medyan)", "derece"],
-        ["Aktuator Kazanci (K)", "1.000", f"{gain_K:.3f}", "birimsiz"],
-        ["YOLO Gurultusu (std_x)", f"{CONFIG.rl.yolo_noise_std:.2f} px", f"{sigma_x:.2f} px (Optik Akis)", "piksel"],
-        ["YOLO Varyansi (R / KF)", f"{nom_r_var:.1f} / {CONFIG.kalman.r_var:.1f}", f"{r_var_x:.2f}", "px^2"],
-        ["Model Uydurma RMSE", "-", f"{rmse:.3f} derece", "derece"],
+        ["Physical Parameter", "Nominal / CONFIG", "Measured / Fitted", "Unit"],
+        ["Transport Delay (θ)", f"{nom_lat_ms:.1f} ms ({nom_lat_ms/33.33:.1f} f)", f"{dead_time_ms:.1f} ms ({delay_frames:.2f} f)", "ms"],
+        ["Time Constant (τ)", f"{nom_tau_ms:.1f} ms", f"{tau_ms:.1f} ms (FOPDT Fit)", "ms"],
+        ["Mechanical Backlash", f"{CONFIG.actuator.backlash_deg:.2f}°", f"{reversals['median_backlash']:.2f}° (Median)", "deg"],
+        ["Actuator Gain (K)", "1.000", f"{gain_K:.3f}", "-"],
+        ["YOLO Noise (σ_x)", f"{CONFIG.rl.yolo_noise_std:.2f} px", f"{sigma_x:.2f} px (Optical)", "px"],
+        ["YOLO Variance (R / KF)", f"{nom_r_var:.1f} / {CONFIG.kalman.r_var:.1f}", f"{r_var_x:.2f}", "px²"],
+        ["Model Fit RMSE", "—", f"{rmse:.3f}°", "deg"],
     ]
-    col_widths = [0.32, 0.23, 0.35, 0.10]
+    col_widths = [0.32, 0.23, 0.34, 0.11]
     tab = ax4.table(cellText=table_data, colWidths=col_widths, loc="center", cellLoc="center")
-    tab.auto_set_font_size(False)
-    tab.set_fontsize(9.2)
     tab.scale(1.05, 1.70)
+    style_table(tab, font_size=9.0)
+    for (row, col), cell in tab.get_celld().items():
+        if row == 0:
+            cell.set_text_props(color="#FFFFFF", fontweight="bold")
+        elif col == 0:
+            cell.set_text_props(fontweight="bold", ha="left")
 
-    # Baslik ve Hucre Stilleri
-    for col in range(4):
-        tab[(0, col)].set_facecolor("#1A237E")
-        tab[(0, col)].set_text_props(color="white", weight="bold")
-    for row in range(1, len(table_data)):
-        bg = "#FFFFFF" if row % 2 == 1 else "#F5F7FA"
-        for col in range(4):
-            tab[(row, col)].set_facecolor(bg)
+    ax4.set_title("4. Real Hardware System Identification Summary", pad=12)
 
-    ax4.set_title("4. Gercek Donanim Sistem Tanilama Ozeti", fontsize=11.5, fontweight="bold", pad=12)
-
-    plt.tight_layout()
+    fig.tight_layout()
     out_png = FIG_DIR / "python_fig13_system_id_real_hardware.png"
-    plt.savefig(out_png, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"[OK] python_fig13_system_id_real_hardware.png basariyla olusturuldu: {out_png}")
+    safe_savefig(fig, out_png)
+    print(f"[OK] Saved python_fig13_system_id_real_hardware.png: {out_png}")
 
-    # JSON Ozetini de guncelle
     summary = {
         "log_file": LOG_FILE.name,
         "delay_ms": round(dead_time_ms, 2),
@@ -261,10 +285,10 @@ def generate_fig13():
         "noise_r_var": r_var_x,
         "fopdt_rmse_deg": rmse,
     }
-    out_json = PROJECT_ROOT / "turret_fcs" / "analysis" / "system" / "python" / "system_id_results.json"
+    out_json = PROJECT_ROOT / "analysis" / "turret_fcs" / "system" / "python" / "system_id_results.json"
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
-    print(f"[OK] system_id_results.json kaydedildi: {out_json}")
+    print(f"[OK] Saved system_id_results.json: {out_json}")
 
 
 if __name__ == "__main__":

@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODUL: KALMAN FILTRESI KESTIRIM VE IZLEME BASARIMI GRAFIK MOTORU
+MODULE: CV KALMAN FILTER TRACKING & VELOCITY ESTIMATION PERFORMANCE PLOTTER
 ================================================================================
-Bu betik; sabit hizli (CV) ve ego-hareket telafili Kalman filtresinin basarimini
-sentetik zemin gercegi (ground truth) ve optik YOLOv8 gurultu modeli altinda
-analitik olarak test eder ve akademik tez kalitesinde (300 DPI) cizer:
-
-1) Zemin Gercegi vs Gurultulu YOLO Olcumu vs Kalman Durum Kestirimi (cx)
-2) Gercek Hedef Hizi vs Kalman Kestirilen Hiz (vx, px/s)
-3) Inovasyon Kalintilari (Residual) Beyaz Gurultu Dagilimi ve Gauss Uyumu
-4) Kalman Filtresi Performans Parametreleri ve Sayisal Sonuclar Tablosu
+Evaluates the Constant-Velocity (CV), ego-motion-compensated Kalman filter under
+synthetic ground-truth maneuvers and YOLOv8 optical jitter, producing a 4-panel
+300 DPI thesis figure:
+1) Ground Truth vs Noisy YOLO Measurement vs CV Kalman Position Estimate (cx)
+2) True Target Velocity vs Kalman Estimated Velocity (vx, px/s)
+3) Post-Update Residual Distribution and Gaussian Fit
+4) Kalman Filter Performance Parameters and Validation Summary Table
 ================================================================================
 """
 
 import sys
 import time
 from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -25,40 +25,40 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from turret_fcs.config import CONFIG
-from turret_fcs.kalman_filter import KalmanFilter
+from analysis.thesis_style import (  # noqa: E402
+    PALETTE,
+    apply_thesis_style,
+    safe_savefig,
+    style_axes,
+    style_table,
+)
+from turret_fcs.config import CONFIG  # noqa: E402
+from turret_fcs.kalman_filter import KalmanFilter  # noqa: E402
 
-FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
-plt.rcParams["font.sans-serif"] = "DejaVu Sans"
-plt.rcParams["axes.edgecolor"] = "#333333"
-plt.rcParams["axes.linewidth"] = 0.8
+apply_thesis_style()
 
 
 def generate_kalman_plots():
-    print("[*] Kalman algoritma basarim analizi baslatiliyor (Sentetik Benzetim)...")
+    print("[*] Starting CV Kalman filter performance evaluation (synthetic simulation)...")
 
     np.random.seed(42)
     dt = 0.03333333333333333  # 30 FPS
     t_vec = np.arange(0, 20.0, dt)
     N = len(t_vec)
 
-    # 1. Zemin Gercegi Yorusnesi (Ground Truth Target Trajectory)
-    # Cift frekansli manevra yapan hava hedefi: v(t) = 280*sin(0.4*pi*t) + 60*cos(0.9*pi*t)
     true_vx = 280.0 * np.sin(0.4 * np.pi * t_vec) + 60.0 * np.cos(0.9 * np.pi * t_vec)
     true_cx = 640.0 + np.cumsum(true_vx * dt)
 
-    # 2. Optik Olcum Gurultusu (YOLO Kutu Titremesi - std ~ 5.5 piksel)
     measurement_noise = np.random.normal(0, 5.5, size=N)
-    # Bazi karelerde kucuk aykiri optik atlamalar
     outlier_idx = np.random.choice(N, size=int(N * 0.03), replace=False)
     measurement_noise[outlier_idx] += np.random.choice([-18.0, 18.0], size=len(outlier_idx))
 
     measured_cx = true_cx + measurement_noise
     measured_cy = np.full(N, 360.0) + np.random.normal(0, 3.0, size=N)
 
-    # 3. CV Kalman Filtresi Durum Guncellemesi (Zamanlama dahil)
     kf = KalmanFilter()
     filtered_cx = []
     est_vx = []
@@ -72,7 +72,6 @@ def generate_kalman_plots():
         residuals_x.append(measured_cx[i] - state[0])
     cpu_ms_per_frame = ((time.perf_counter() - t_cpu0) / N) * 1000.0
 
-    # 3b. Ego-Hareket Telafisi Dogrulamasi (taret donerken dunya hizini koruma)
     kf_ego = KalmanFilter()
     ego_vx_turret = 180.0 * np.cos(0.5 * np.pi * t_vec)
     ego_shift = np.cumsum(ego_vx_turret * dt)
@@ -89,125 +88,119 @@ def generate_kalman_plots():
     est_vx = np.array(est_vx)
     residuals_x = np.array(residuals_x)
 
-    # Istatistikler (Zemin gercegine gore konum hatasi jitter'i — hedef hareketi dislanir)
     corr = float(np.corrcoef(est_vx[15:], true_vx[15:])[0, 1])
     high_mask = np.abs(true_vx[15:]) > 120.0
-    sign_high = float(np.mean(np.sign(est_vx[15:][high_mask]) == np.sign(true_vx[15:][high_mask]))) * 100.0 if high_mask.any() else 95.0
+    sign_high = (
+        float(np.mean(np.sign(est_vx[15:][high_mask]) == np.sign(true_vx[15:][high_mask]))) * 100.0
+        if high_mask.any()
+        else 95.0
+    )
     rmse_pos = float(np.sqrt(np.mean((filtered_cx[15:] - true_cx[15:]) ** 2)))
     rmse_vel = float(np.sqrt(np.mean((est_vx[15:] - true_vx[15:]) ** 2)))
     jitter_raw = float(np.median(np.abs(measured_cx[15:] - true_cx[15:])))
     jitter_kf = float(np.median(np.abs(filtered_cx[15:] - true_cx[15:])))
 
-    print(f"    - Hiz Korelasyonu         : {corr:.3f} (Ego telafili: {ego_corr:.3f})")
-    print(f"    - Hiz Isaret Uyumu (>120) : %{sign_high:.1f}")
-    print(f"    - Konum Kestirim RMSE     : {rmse_pos:.2f} px")
-    print(f"    - Hiz Kestirim RMSE       : {rmse_vel:.2f} px/s")
-    print(f"    - Ortalama CPU Suresi     : {cpu_ms_per_frame:.4f} ms/kare")
+    print(f"    - Velocity Correlation    : {corr:.3f} (Ego-compensated: {ego_corr:.3f})")
+    print(f"    - Sign Agreement (>120)   : {sign_high:.1f}%")
+    print(f"    - Position RMSE           : {rmse_pos:.2f} px")
+    print(f"    - Velocity RMSE           : {rmse_vel:.2f} px/s")
+    print(f"    - Mean CPU Runtime        : {cpu_ms_per_frame:.4f} ms/frame")
 
-    # 4 Panelli Akademik Grafik Cizimi
-    fig = plt.figure(figsize=(15, 10.5), dpi=300)
-    gs = fig.add_gridspec(2, 2, hspace=0.32, wspace=0.26)
+    fig = plt.figure(figsize=(15.0, 10.2), dpi=300)
+    gs = fig.add_gridspec(2, 2, hspace=0.34, wspace=0.25)
 
-    # PANEL 1: Zemin Gercegi vs Ham YOLO vs Kalman Filtrelenmis Kestirim
+    # PANEL 1: Position tracking
     ax1 = fig.add_subplot(gs[0, 0])
-    # Temsili 10 saniyelik pencere (t = 2.0 ile 12.0 saniye arasi)
     mask_win = (t_vec >= 2.0) & (t_vec <= 12.0)
     t_win = t_vec[mask_win]
 
-    ax1.plot(t_win, true_cx[mask_win], "k--", lw=1.6, label="Zemin Gercegi (Ground Truth cx)")
-    ax1.plot(t_win, measured_cx[mask_win], color="#95A5A6", lw=1.1, alpha=0.75, label="Gurultulu YOLO Olcumu")
-    ax1.plot(t_win, filtered_cx[mask_win], color="#0055A5", lw=2.2, label="Kalman Durum Kestirimi (x_hat)")
-    ax1.set_title("Hedef Konumu: Zemin Gercegi vs Optik Olcum vs CV Kalman", fontsize=11, fontweight="bold")
-    ax1.set_xlabel("Zaman (saniye)", fontsize=10)
-    ax1.set_ylabel("Goruntu Koordinati (piksel)", fontsize=10)
-    ax1.grid(True, linestyle="--", alpha=0.5)
-    ax1.legend(loc="upper right", framealpha=0.9, fontsize=9)
+    ax1.plot(t_win, true_cx[mask_win], "k--", lw=1.6, label="Ground Truth Position (cx)")
+    ax1.plot(t_win, measured_cx[mask_win], color=PALETTE["light_gray"], lw=1.1, alpha=0.85, label="Noisy YOLO Measurement")
+    ax1.plot(t_win, filtered_cx[mask_win], color=PALETTE["navy"], lw=2.1, label="Kalman Position Estimate (x̂)")
+    ax1.set_title("Target Position: Ground Truth vs Optical Measurement vs CV Kalman")
+    ax1.set_xlabel("Time (s)")
+    ax1.set_ylabel("Image X-Coordinate (px)")
+    ax1.legend(loc="upper right", fontsize=8.8)
+    style_axes(ax1)
 
-    # PANEL 2: Gercek Hedef Hizi vs Kalman Kestirilen Hiz
+    # PANEL 2: Velocity estimation
     ax2 = fig.add_subplot(gs[0, 1])
-    ax2.plot(t_win, true_vx[mask_win], color="#27AE60", lw=2.0, label="Gercek Hedef Hizi (Zemin Gercegi vx)")
-    ax2.plot(t_win, est_vx[mask_win], color="#E74C3C", lw=1.8, linestyle="--", label="Kalman Kestirilen Hiz (vx)")
-    ax2.axhline(0, color="k", lw=0.8, alpha=0.5)
-    ax2.set_title("Dinamik Hedef Hizi Kestirimi ve Yakinsama", fontsize=11, fontweight="bold")
-    ax2.set_xlabel("Zaman (saniye)", fontsize=10)
-    ax2.set_ylabel("Hedef Hizi (px/s)", fontsize=10)
-    ax2.grid(True, linestyle="--", alpha=0.5)
-    ax2.legend(loc="upper right", framealpha=0.9, fontsize=9)
+    ax2.plot(t_win, true_vx[mask_win], color=PALETTE["teal"], lw=2.0, label="True Target Velocity (vx)")
+    ax2.plot(t_win, est_vx[mask_win], color=PALETTE["crimson"], lw=1.8, linestyle="--", label="Kalman Estimated Velocity (v̂x)")
+    ax2.axhline(0, color="#334155", lw=0.8, alpha=0.5)
+    ax2.set_title("Dynamic Target Velocity Estimation and Convergence")
+    ax2.set_xlabel("Time (s)")
+    ax2.set_ylabel("Target Velocity (px/s)")
+    ax2.legend(loc="upper right", fontsize=8.8)
+    style_axes(ax2)
 
-    # PANEL 3: Inovasyon Kalintilari (Residual) Dagilimi
+    # PANEL 3: Post-update residual distribution
     ax3 = fig.add_subplot(gs[1, 0])
     res_clean = residuals_x[15:]
     res_clean = res_clean[np.abs(res_clean) < 35.0]
     mu_res = np.mean(res_clean)
     std_res = np.std(res_clean)
 
-    # z - x_hat(post-update) = (1 - K) * inovasyon oldugu icin asilmis (sismis)
-    # bir buyukluk degil, yalnizca dagilim uyumunu gosteren bir kalintidir.
-    ax3.hist(res_clean, bins=35, density=True, color="#3498DB", alpha=0.6, edgecolor="#2980B9",
-             label="Post-update residual (z - x_hat)")
+    ax3.hist(
+        res_clean,
+        bins=35,
+        density=True,
+        color=PALETTE["sky"],
+        alpha=0.55,
+        edgecolor=PALETTE["navy"],
+        label="Post-Update Residual (z - x̂)",
+    )
     x_g = np.linspace(-30, 30, 200)
     y_g = (1.0 / (std_res * np.sqrt(2 * np.pi))) * np.exp(-0.5 * ((x_g - mu_res) / std_res) ** 2)
-    ax3.plot(x_g, y_g, color="#E67E22", lw=2.2, label=f"Gauss Fit (Ort: {mu_res:.2f} px, Std: {std_res:.2f} px)")
-    ax3.axvline(0, color="k", ls="--", lw=1.0)
+    ax3.plot(x_g, y_g, color=PALETTE["amber"], lw=2.2, label=f"Gaussian Fit (μ={mu_res:.2f} px, σ={std_res:.2f} px)")
+    ax3.axvline(0, color="#1E293B", ls="--", lw=1.0)
 
-    ax3.set_title("Post-Update Kalinti Dagilimi (Normalizasyon Kontrolu)", fontsize=11, fontweight="bold")
-    ax3.set_xlabel("Kalinti: z(k) - x_hat(k | k) (piksel)", fontsize=10)  # noqa: E501
-    ax3.set_ylabel("Olasilik Yogunlugu", fontsize=10)
-    ax3.grid(True, linestyle="--", alpha=0.5)
-    ax3.legend(loc="upper right", framealpha=0.9, fontsize=8.8)
+    ax3.set_title("Post-Update Residual Distribution (Normality Check)")
+    ax3.set_xlabel("Residual: z(k) - x̂(k|k) (px)")
+    ax3.set_ylabel("Probability Density")
+    ax3.legend(loc="upper right", fontsize=8.6)
+    style_axes(ax3)
 
-    # PANEL 4: Performans Parametreleri ve Metrik Tablosu
+    # PANEL 4: Summary table
     ax4 = fig.add_subplot(gs[1, 1])
     ax4.axis("off")
-    ax4.set_title("Kalman Performans Parametreleri ve Dogrulama", fontsize=11, fontweight="bold", pad=12)
+    ax4.set_title("Kalman Filter Parameters and Validation Summary", pad=12)
 
+    jitter_red_pct = ((jitter_raw - jitter_kf) / max(1e-6, jitter_raw)) * 100.0
     table_data = [
-        ["  Parametre / Metrik", "Sistem Degeri", "Hedef Kriter", "Degerlendirme"],
-        ["  Kinematik Model", "CV + Joseph Kovaryans", "Fiziksel Model", "Kararli"],
-        ["  Olcum Gurultusu (R)", f"{CONFIG.kalman.r_var:.1f} px^2 (std {CONFIG.kalman.r_var ** 0.5:.1f} px)", "Optik Gurultu", "Optimal"],
-        ["  Surec Gurultusu (Q)", f"{CONFIG.kalman.sigma_a:.1f} px/s^2", "Manevra Limiti", "Cevik Takip"],
-        ["  Hiz Yon Uyumu", f"%{sign_high:.1f} (>120 px/s)", "> %70.0", "Yuksek Guven"],
-        ["  Hiz / Ego Korelasyon", f"+{corr:.3f} / +{ego_corr:.3f}", "> +0.70", "Guclu Takip"],
-        ["  Medyan Hata Azalimi", f"%{((jitter_raw - jitter_kf) / max(1e-6, jitter_raw)) * 100:.1f} Azalma", "> %15.0", "Yumusatilmis"],
-        ["  Cevrim Suresi (CPU)", f"{cpu_ms_per_frame:.4f} ms / kare", "< 1.0 ms", "30 FPS Uyumlu"],
+        ["Parameter / Metric", "System Value", "Target Criterion", "Assessment"],
+        ["Kinematic Model", "CV + Joseph Covariance", "Physical Model", "Stable"],
+        ["Measurement Noise (R)", f"{CONFIG.kalman.r_var:.1f} px² (σ={CONFIG.kalman.r_var ** 0.5:.1f} px)", "Optical Noise", "Optimal"],
+        ["Process Noise (Q)", f"{CONFIG.kalman.sigma_a:.1f} px/s²", "Maneuver Limit", "Agile Tracking"],
+        ["Velocity Sign Agreement", f"{sign_high:.1f}% (>120 px/s)", "> 70.0%", "High Confidence"],
+        ["Vel / Ego Correlation", f"+{corr:.3f} / +{ego_corr:.3f}", "> +0.70", "Strong Tracking"],
+        ["Median Error Reduction", f"{jitter_red_pct:.1f}% Reduction", "> 15.0%", "Smoothed"],
+        ["CPU Runtime per Frame", f"{cpu_ms_per_frame:.4f} ms / frame", "< 1.0 ms", "30 FPS Compliant"],
     ]
 
-    col_widths = [0.36, 0.25, 0.17, 0.22]
+    col_widths = [0.34, 0.27, 0.17, 0.22]
     tbl = ax4.table(
         cellText=table_data,
         colWidths=col_widths,
         loc="center",
-        cellLoc="center"
+        cellLoc="center",
     )
-    tbl.auto_set_font_size(False)
-    tbl.set_fontsize(8.2)
     tbl.scale(1.0, 1.55)
-
+    style_table(tbl, font_size=8.4)
     for (row, col), cell in tbl.get_celld().items():
-        cell.set_edgecolor("#cccccc")
-        cell.set_linewidth(0.8)
         if row == 0:
-            cell.set_facecolor("#222222")
-            if col == 0:
-                cell.set_text_props(color="white", fontweight="bold", fontsize=8.8, ha="left")
-            else:
-                cell.set_text_props(color="white", fontweight="bold", fontsize=8.8, ha="center")
+            cell.set_text_props(color="#FFFFFF", fontweight="bold", ha="left" if col == 0 else "center")
         else:
             if col == 0:
                 cell.set_text_props(fontweight="bold", ha="left")
             elif col == 3:
-                cell.set_text_props(fontweight="bold", color="#006600", ha="center")
+                cell.set_text_props(fontweight="bold", color=PALETTE["teal"], ha="center")
             else:
                 cell.set_text_props(ha="center")
-            if row % 2 == 1:
-                cell.set_facecolor("#f8f9fa")
-            else:
-                cell.set_facecolor("#ffffff")
 
     out_file = FIG_DIR / "python_fig10_kalman_tracking_performance.png"
-    plt.savefig(out_file, bbox_inches="tight")
-    plt.close()
-    print(f"[+] Kalman basarim grafigi olusturuldu: {out_file}")
+    safe_savefig(fig, out_file)
+    print(f"[OK] Saved Kalman performance figure: {out_file}")
 
 
 if __name__ == "__main__":

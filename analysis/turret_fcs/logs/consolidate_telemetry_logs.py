@@ -19,7 +19,7 @@ import numpy as np
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 LOGS_DIR = PROJECT_ROOT / "turret_fcs" / "logs"
-FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
+FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 

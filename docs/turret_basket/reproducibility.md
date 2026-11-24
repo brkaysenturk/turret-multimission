@@ -31,13 +31,13 @@ Sistem, donanıma (kamera veya fiziksel STM32) ihtiyaç duymadan mock sürücül
 ### Basket Challenge Özel Testleri (15 Test)
 
 ```bash
-pytest tests/test_basket_*.py -v
+pytest tests/basket/ -v
 ```
 
 Bu test paketi şu kritik işlevleri doğrular:
 
 1. **`test_basket_config_ssot`:** Kamera parametreleri (1280x720, 30 FPS, odak uzaklığı), donanım mekanik açı sınırları, hedef kupa boyutları (8.0 cm iç ağız çapı, 8.2 cm dış çap, 9.6 cm yükseklik) ve atış zamanlamalarının (500 ms devirlenme, 250 ms settle, 80 ms darbe, 500 ms geri çekilme) tüm modüllerde tutarlı okunduğunu denetler.
-2. **`test_basket_protocol_constants`:** [protocol.py](file:///c:/YTU/turret-multimission/turret_basket/protocol.py) ile [protocol.h](file:///c:/YTU/turret-multimission/turret_basket/stm32/Core/Inc/protocol.h) arasındaki bayt uzunlukları, başlıklar (`0xAA`, `0x55`, `0x59`) ve açı ölçekleme (0.1 derece) sabitlerinin birebir eşleştiğini doğrular.
+2. **`test_basket_protocol_constants`:** [protocol.py](../../turret_basket/protocol.py) ile [protocol.h](../../stm32/Core/Inc/protocol.h) arasındaki bayt uzunlukları, başlıklar (`0xAA`, `0x55`, `0x59`) ve açı ölçekleme (0.1 derece) sabitlerinin birebir eşleştiğini doğrular.
 3. **`test_basket_comm_packet_serialization_and_checksum`:** 8 baytlık komut paketi serileştirmesini, 10 baytlık parçalara bölünmüş telemetri ayrıştırmasını ve 8-bit checksum algoritmasını doğrular.
 4. **`test_basket_rl_tracker_inference`:** 1. Modelin (CupTracker) 15-64-64-2 Simetrik NumPy MLP mimarisinde doğru eylem ürettiğini ve yumuşak ölü bölge (soft deadband) sönümlemesini doğrular.
 5. **`test_basket_rl_ballistics_inference`:** 2. Modelin (RLBallistics) ToF LiDAR mesafesine ve kot farkına göre karesel RK4 + Rezidüel PPO ile dinamik süper-elevasyon ve volan fırlatma hızı ürettiğini doğrular.
@@ -122,10 +122,10 @@ python turret_basket/rl/optimize_cup_tracker_webots.py
 12 denemelik optimizasyon seyrini, maliyet düşüşünü ve kilit kararlılığını gösteren 4 panelli grafik figürünü üretmek için:
 
 ```bash
-python turret_basket/analysis/comparison/plot_optuna_trials.py
+python analysis/turret_basket/comparison/plot_optuna_trials.py
 ```
 
-Üretilen görsel: `turret_basket/analysis/figures/python/python_fig6_optuna_24trials_convergence.png`.
+Üretilen görsel: `analysis/turret_basket/figures/python/python_fig6_optuna_24trials_convergence.png`.
 
 ---
 

@@ -343,7 +343,7 @@ def optimize_controller(
     _, fig8_base = run_webots_eval(mode, baseline, f"{mode.lower()}_fig8_base", profiles=(7,), sim_time_sec=12.0, port=port)
     _, fig8_best = run_webots_eval(mode, best_rec["params"], f"{mode.lower()}_fig8_best", profiles=(7,), sim_time_sec=12.0, port=port)
 
-    out_dir = ROOT / "turret_fcs" / "analysis" / "comparison"
+    out_dir = ROOT / "analysis" / "turret_fcs" / "comparison"
     out_path = out_dir / f"webots_optuna_{mode.lower()}_results.json"
     summary = {
         "mode": mode,

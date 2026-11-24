@@ -1,155 +1,155 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" style="background: #121212; background-color: #121212; color-scheme: dark;" width="1600" height="1120" viewBox="0 0 1600 1120" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" style="background: #FFFFFF; background-color: #FFFFFF; color-scheme: light;" width="1600" height="1120" viewBox="0 0 1600 1120" role="img">
 <defs>
-<marker id="arrow-a78bfa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#a78bfa"/></marker>
-<marker id="arrow-60a5fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#60a5fa"/></marker>
-<marker id="arrow-fbbf24" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#fbbf24"/></marker>
-<marker id="arrow-34d399" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#34d399"/></marker>
-<marker id="arrow-f87171" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#f87171"/></marker>
-<marker id="arrow-22d3ee" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#22d3ee"/></marker>
+<marker id="arrow-5B21B6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5B21B6"/></marker>
+<marker id="arrow-1B4F72" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1B4F72"/></marker>
+<marker id="arrow-B45309" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B45309"/></marker>
+<marker id="arrow-0F766E" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0F766E"/></marker>
+<marker id="arrow-B91C1C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B91C1C"/></marker>
+<marker id="arrow-0E7490" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0E7490"/></marker>
 </defs>
-<rect width="1600" height="1120" fill="#121212"/>
-<text x="40" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="21" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Turret Dart Challenge - Sistem Mimarisi</text>
-<text x="40" y="57" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">C270 + LiDAR -&gt; Hibrit CV/YOLO + 20-Dilim -&gt; 15-D PPO + 1.25g RK4 MLP + 2B Online ILC -&gt; FFT Puanlama</text>
-<rect x="28" y="78" width="1544" height="198" rx="16" ry="16" fill="#141022" stroke="#8b5cf6" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="105" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">1. ALGILAMA, 20-DILIM HEDEFLEME VE DARBE TESPITI</text>
-<rect x="48" y="112" width="462" height="146" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="112" width="6" height="146" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Logitech C270 + Pre/Post Frame</text>
-<text x="66" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">1280x720 @ 30 FPS | FOV 48.8 x 28.6 deg</text>
-<text x="66" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- camera_thread.py: ayri thread, 350 ms bayat kare korumasi</text>
-<text x="66" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Piksel -&gt; aci (fx 1410.9, fy 1412.3)</text>
-<text x="66" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Atis oncesi pre_frame / donuste post_frame kaydi</text>
-<text x="496" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">camera_thread.py</text>
-<rect x="532" y="112" width="486" height="146" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="532" y="112" width="6" height="146" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="550" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">DartDetector (Hibrit CV + YOLO &amp; FFT)</text>
-<text x="550" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">Sinif [32, 74] (0=person yasakli) | 38 cm tahta</text>
-<text x="550" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- EMA alpha = 0.80 ile sabit tahta kutu kararliligi</text>
-<text x="550" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- cv2.phaseCorrelate FFT alt-piksel geri donus hizalamasi (&lt;=3 px)</text>
-<text x="550" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Parlak dart ucu fark tespiti ve 2B puan okuma</text>
-<text x="1004" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">yolo/dart_detector.py</text>
-<rect x="1040" y="112" width="514" height="146" rx="12" ry="12" fill="#0c182c" stroke="#3b82f6" stroke-width="1.6" opacity="1.0"/>
-<rect x="1040" y="112" width="6" height="146" rx="3" ry="3" fill="#60a5fa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1058" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">TF-Luna ToF LiDAR</text>
-<text x="1058" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#60a5fa" font-weight="bold" text-anchor="start" opacity="1.0">850 nm | 0.50 - 3.50 m | 100 Hz UART</text>
-<text x="1058" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2-eksen kapilama: |err_pan| &lt; 2.5 ve |err_tilt| &lt; 2.5 deg</text>
-<text x="1058" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Nominal test kurulumu: 1.65 m sabit mesafe</text>
-<text x="1058" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Egik sin/cos yatay mesafe ve kot farki ayristirmasi</text>
-<text x="1540" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">dart_manager.py</text>
-<rect x="28" y="296" width="1544" height="254" rx="16" ry="16" fill="#071b18" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="323" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">2. 20-DILIM HEDEFLEME, TAKIP VE 2B ILC BALISTIK</text>
-<rect x="48" y="330" width="480" height="202" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="330" width="6" height="202" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">1. Asama: Sektor Merkezi Kilidi (RLTracker)</text>
-<text x="66" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">15-64-64-2 Simetrik PPO | dart_tracker_policy.npz</text>
-<text x="66" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 20-dilim polar ofseti (BULL, T20, D16...) ile merkezleme</text>
-<text x="66" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Optuna #1: DB 0.095/0.090 deg, taper 1.35/0.60 deg</text>
-<text x="66" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yoldaki in-flight 1.08 (tau 145 ms), reversal 0.45</text>
-<text x="66" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1-6 hizli sektorler ve [T] konsol ozel dilim/puan girisi</text>
-<text x="514" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">rl_tracker.py / dartboard_targets.py</text>
-<rect x="548" y="330" width="440" height="202" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="548" y="330" width="6" height="202" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="566" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Kilit ve 2B Puanlama Yoneticisi</text>
-<text x="566" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">DartManager | 15 Kare Kararlilik</text>
-<text x="566" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilitleme: |err_pan| &lt; 1.10, |err_tilt| &lt; 1.10 deg</text>
-<text x="566" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Bullseye r=1.5 cm, 3x=9.0 cm, dis=19.0 cm</text>
-<text x="566" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Her atista skor (0..60) + (dx_m, dz_m) sapma olcumu</text>
-<text x="566" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Atislar arasi online 2B windage/elevation guncellemesi</text>
-<text x="974" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">dart_manager.py</text>
-<rect x="1008" y="330" width="546" height="202" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="1008" y="330" width="6" height="202" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1026" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">2. Asama: Balistik MLP + 2B Online ILC</text>
-<text x="1026" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">1.25 g RK4 (k=0.03325 1/m) | %100 Bullseye</text>
-<text x="1026" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Super-elevasyon (-20..+28 deg) + hiz (4.0-12.0 m/s)</text>
-<text x="1026" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 5.7 cm CAD v10 dikey paralaks telafisi</text>
-<text x="1026" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2B Online ILC (lr=0.65): effective_wind, pan_trim, tilt_trim</text>
-<text x="1026" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yan ruzgarda 2-3 atista hedef dilime otomatik yakinsama</text>
-<text x="1540" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">rl_ballistics.py / dart_env.py</text>
-<rect x="28" y="568" width="1544" height="230" rx="16" ry="16" fill="#1a1408" stroke="#d97706" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="595" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">3. ANGAJMAN VE 4-ASAMALI ATIS DURUM MAKINESI (ENGAGEMENT FSM)</text>
-<rect x="48" y="604" width="970" height="166" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="604" width="6" height="166" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">DartEngagement: Pre/Post Frame Senkronlu Atis Sekansi</text>
-<text x="66" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">SPINUP_ELEVATE (0.50 s) -&gt; SETTLE (0.25 s) -&gt; FIRING (0.08 s) -&gt; RECOVER (0.50 s)</text>
-<text x="66" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1. SPINUP_ELEVATE (0.50 s): pre_frame alinir, pan_trim + elevasyona kalkilir</text>
-<text x="66" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2. SETTLE (0.25 s): nisan acisi sabitlenir; servo mekanik salinimi sonumlenir</text>
-<text x="66" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 3. FIRING (80 ms): STM32 12 V solenoid darbesi (STATE_FIRING)</text>
-<text x="66" y="723" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 4. RECOVER (0.50 s): optik merkeze donus + post_frame FFT skor + 2B ILC (toplam 1.33 s)</text>
-<text x="1004" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">engagement.py</text>
-<rect x="1038" y="604" width="516" height="166" rx="12" ry="12" fill="#141c28" stroke="#475569" stroke-width="1.6" opacity="1.0"/>
-<rect x="1038" y="604" width="6" height="166" rx="3" ry="3" fill="#94a3b8" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1056" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Operator Kontrolleri ve Bozucu Testi</text>
-<text x="1056" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="bold" text-anchor="start" opacity="1.0">20-Dilim Secimi, Ruzgar ve Guvenlik</text>
-<text x="1056" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [1-6] hizli dilim | [T] ozel dilim/puan (or. T17, D16)</text>
-<text x="1056" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [Y] / [F Webots] atis | [N] iptal | [SPACE]/[E] E-Stop</text>
-<text x="1056" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [W] / [X] / [Z] Webots yan ruzgar (-3.0..+3.0 m/s)</text>
-<text x="1056" y="723" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [R] takipci + 2B ruzgar/elevasyon trim hafizasini sifirla</text>
-<text x="1540" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">keymap.py</text>
-<rect x="28" y="818" width="1544" height="260" rx="16" ry="16" fill="#061b24" stroke="#0891b2" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="845" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#22d3ee" font-weight="bold" text-anchor="start" opacity="1.0">4. ORTAK GOMULU DENETLEYICI, EYLEME VE DART HUD</text>
-<rect x="48" y="854" width="460" height="198" rx="12" ry="12" fill="#071e2c" stroke="#0891b2" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="854" width="6" height="198" rx="3" ry="3" fill="#22d3ee" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">STM32F401RE (turret_basket.bin)</text>
-<text x="66" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#22d3ee" font-weight="bold" text-anchor="start" opacity="1.0">ARM Cortex-M4 @ 84 MHz | 115200 Baud UART</text>
-<text x="66" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- turret_basket ile %100 ortak 8B TX / 10B RX protokol</text>
-<text x="66" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Tilt 65 - 135 deg, Pan 15 - 165 deg</text>
-<text x="66" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- TIM1_CH2N 20 kHz dinamik volan + HardFault acil kesme</text>
-<text x="66" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 250 ms atomik LiDAR zaman asimi + 300 ms PC WDG</text>
-<text x="494" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">dart_comm.py / turret_basket/stm32</text>
-<rect x="528" y="854" width="470" height="198" rx="12" ry="12" fill="#260c12" stroke="#ef4444" stroke-width="1.6" opacity="1.0"/>
-<rect x="528" y="854" width="6" height="198" rx="3" ry="3" fill="#f87171" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="546" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Eyleyiciler, Dart Tahtasi ve Dijital Ikiz</text>
-<text x="546" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#f87171" font-weight="bold" text-anchor="start" opacity="1.0">MG996R + FF-180 + 38 cm Dartboard (1:1)</text>
-<text x="546" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Cirt uclu 1.25 g dart, 12 mm cap</text>
-<text x="546" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1:1 baski sablonu (dartboard_38cm_print.pdf) &amp; 1.65 m Webots</text>
-<text x="546" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Webots 3B yerel-tahta 20 alt-adim CCD yapismasi</text>
-<text x="546" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Webots yan surukleme (k_side = 0.53) + 96 ms/30 ms/1.61 deg plant</text>
-<text x="984" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">webots/turret_dart.wbt</text>
-<rect x="1018" y="854" width="536" height="198" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="1018" y="854" width="6" height="198" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1036" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">DartHUD ve Skor Arayuzu</text>
-<text x="1036" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">Sektor Retikulu, Ruzgar ve 2B ILC Izleme</text>
-<text x="1036" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Aktif hedef dilim (or. T20=60, BULL=50) ve toplam oturum skoru</text>
-<text x="1036" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Canli etkin ruzgar kestirimi, pan_trim ve tilt_trim gostergesi</text>
-<text x="1036" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilit Bari (% Lock Ratio), ToF Mesafe (cm), FPS</text>
-<text x="1036" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- FFT hizalama ofseti (px) ve atis sonu vurus halkasi</text>
-<text x="1540" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">dart_hud.py / presenter.py</text>
-<path d="M 510 185 L 532 185" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="499.0" y="160" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="521" y="173.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">kare</text>
-<path d="M 775 258 L 775 282 L 288 282 L 288 330" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="489.35" y="266" width="83.3" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="531" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">tahta + FFT</text>
-<path d="M 850 258 L 850 282 L 768 282 L 768 330" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="779.95" y="266" width="58.1" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="809" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">dx / dz</text>
-<path d="M 1297 258 L 1297 282 L 1281 282 L 1281 330" fill="none" stroke="#60a5fa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-60a5fa)"/>
-<rect x="1239.35" y="266" width="83.3" height="20" rx="5" ry="5" fill="#111827" stroke="#60a5fa" stroke-width="1.1" opacity="1.0"/>
-<text x="1281" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#60a5fa" font-weight="bold" text-anchor="middle" opacity="1.0">egik menzil</text>
-<path d="M 988 431 L 1008 431" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="953.2" y="407" width="89.6" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="998" y="420.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">kilit + trim</text>
-<path d="M 1281 532 L 1281 556 L 533 556 L 533 604" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="837.0" y="542" width="140.0" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="907" y="555.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">pan_trim, tilt &amp; hiz</text>
-<path d="M 1038 687 L 1018 687" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="983.2" y="663" width="89.6" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="1028" y="676.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">dilim / atis</text>
-<path d="M 288 532 L 288 854" fill="none" stroke="#34d399" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-34d399)"/>
-<rect x="246.35" y="784" width="83.3" height="20" rx="5" ry="5" fill="#111827" stroke="#34d399" stroke-width="1.1" opacity="1.0"/>
-<text x="288" y="797.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#34d399" font-weight="bold" text-anchor="middle" opacity="1.0">takip adimi</text>
-<path d="M 533 770 L 533 796 L 380 796 L 380 854" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="418.5" y="784" width="77.0" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="457" y="797.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">atis adimi</text>
-<path d="M 508 953 L 528 953" fill="none" stroke="#f87171" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-f87171)"/>
-<rect x="496.0" y="928" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#f87171" stroke-width="1.1" opacity="1.0"/>
-<text x="518" y="941.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#f87171" font-weight="bold" text-anchor="middle" opacity="1.0">PWM</text>
-<path d="M 460 854 L 460 814 L 1050 814 L 1050 854" fill="none" stroke="#22d3ee" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-22d3ee)"/>
-<rect x="711.9" y="794" width="102.2" height="20" rx="5" ry="5" fill="#111827" stroke="#22d3ee" stroke-width="1.1" opacity="1.0"/>
-<text x="763" y="807.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#22d3ee" font-weight="bold" text-anchor="middle" opacity="1.0">UART telemetri</text>
-<path d="M 768 532 L 768 836 L 1286 836 L 1286 854" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="994.05" y="824" width="95.89999999999999" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="1042" y="837.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">skor &amp; 2B ILC</text>
-<text x="40" y="1104" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Not: Tum sayisal degerler turret_dart/config.py (CONFIG) ile ayni kaynaktan gelir; ortak STM32 firmware turret_basket.bin kullanilir.</text>
+<rect width="1600" height="1120" fill="#FFFFFF"/>
+<text x="40" y="34" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="21" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Turret Dart Challenge - System Architecture</text>
+<text x="40" y="57" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="12" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">C270 + LiDAR -&gt; Hybrid CV/YOLO + 20-Sector -&gt; 15-D PPO + 1.25g Direct RK4 + 2D Online ILC -&gt; FFT Scoring</text>
+<rect x="28" y="78" width="1544" height="198" rx="14" ry="14" fill="#F5F3FF" stroke="#A78BFA" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="104" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">1. PERCEPTION, 20-SECTOR TARGETING AND IMPACT DETECTION</text>
+<rect x="48" y="112" width="462" height="146" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="112" width="5" height="146" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="138" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Logitech C270 + Pre/Post Frame</text>
+<text x="64" y="158" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">1280x720 @ 30 FPS | FOV 48.8 x 28.6 deg</text>
+<text x="64" y="179" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- camera_thread.py: dedicated thread, 350 ms stale guard</text>
+<text x="64" y="196" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Pixel -&gt; angle transform (fx 1410.9, fy 1412.3)</text>
+<text x="64" y="213" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Pre-shot pre_frame / post-recovery post_frame capture</text>
+<text x="496" y="248" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">camera_thread.py</text>
+<rect x="532" y="112" width="486" height="146" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="532" y="112" width="5" height="146" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="548" y="138" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">DartDetector (Hybrid CV + YOLO &amp; FFT)</text>
+<text x="548" y="158" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">Classes [32, 74] (0=person banned) | 38 cm board</text>
+<text x="548" y="179" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- EMA alpha = 0.80 for steady board bounding box</text>
+<text x="548" y="196" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- cv2.phaseCorrelate FFT sub-pixel alignment (&lt;= 3 px)</text>
+<text x="548" y="213" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Bright dart-tip diffing &amp; 2D polar score readout</text>
+<text x="1004" y="248" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">yolo/dart_detector.py</text>
+<rect x="1040" y="112" width="514" height="146" rx="10" ry="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.3" opacity="1.0"/>
+<rect x="1040" y="112" width="5" height="146" rx="2.5" ry="2.5" fill="#1B4F72" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1056" y="138" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">TF-Luna ToF LiDAR</text>
+<text x="1056" y="158" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#1B4F72" font-weight="bold" text-anchor="start" opacity="1.0">850 nm | 0.50 - 3.50 m | 100 Hz UART</text>
+<text x="1056" y="179" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2-axis gating: |err_pan| &lt; 2.5 and |err_tilt| &lt; 2.5 deg</text>
+<text x="1056" y="196" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Nominal test setup: 1.65 m range</text>
+<text x="1056" y="213" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Slant sin/cos horizontal range and height decomposition</text>
+<text x="1540" y="248" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">dart_manager.py</text>
+<rect x="28" y="296" width="1544" height="254" rx="14" ry="14" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="322" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">2. 20-SECTOR TARGETING, TRACKING AND 2D ILC BALLISTICS</text>
+<rect x="48" y="330" width="480" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Stage 1: Sector Center Lock (RLTracker)</text>
+<text x="64" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">15-64-64-2 Symmetric PPO | dart_tracker_policy.npz</text>
+<text x="64" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 20-sector polar offset centering (BULL, T20, D16...)</text>
+<text x="64" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Optuna #1: DB 0.095/0.090 deg, taper 1.35/0.60 deg</text>
+<text x="64" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- In-flight 1.08 (tau 145 ms), reversal 0.45</text>
+<text x="64" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1-6 quick sectors &amp; [T] console custom sector/score input</text>
+<text x="514" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">rl_tracker.py / dartboard_targets.py</text>
+<rect x="548" y="330" width="440" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="548" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="564" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Lock &amp; 2D Scoring Manager</text>
+<text x="564" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">DartManager | 15-Frame Stability</text>
+<text x="564" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Lock gate: |err_pan| &lt; 1.10, |err_tilt| &lt; 1.10 deg</text>
+<text x="564" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Bullseye r=1.5 cm, 3x=9.0 cm, outer=19.0 cm</text>
+<text x="564" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Per-shot score (0..60) + (dx_m, dz_m) miss vector</text>
+<text x="564" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Online 2D windage/elevation update between shots</text>
+<text x="974" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">dart_manager.py</text>
+<rect x="1008" y="330" width="546" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="1008" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1024" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Stage 2: Direct RK4 Ballistics + 2D Online ILC</text>
+<text x="1024" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">1.25 g Direct RK4 (k=0.03325 1/m) | &lt;0.02 mm Error</text>
+<text x="1024" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Superelevation (-20..+28 deg) + speed (4.0-12.0 m/s)</text>
+<text x="1024" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 5.7 cm CAD v10 vertical parallax + 1 mm floor cache</text>
+<text x="1024" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2D Online ILC (gain=0.60/0.75): effective_wind, pan/tilt_trim</text>
+<text x="1024" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Automatic sector convergence within 2-3 shots under crosswind</text>
+<text x="1540" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">rl_ballistics.py / dart_env.py</text>
+<rect x="28" y="568" width="1544" height="230" rx="14" ry="14" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="594" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">3. ENGAGEMENT AND 4-STAGE LAUNCH STATE MACHINE (FSM)</text>
+<rect x="48" y="604" width="970" height="166" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">DartEngagement: Pre/Post-Frame Synced Shot Sequence</text>
+<text x="64" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">SPINUP_ELEVATE (0.50 s) -&gt; SETTLE (0.25 s) -&gt; FIRING (0.08 s) -&gt; RECOVER (0.50 s)</text>
+<text x="64" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1. SPINUP_ELEVATE (0.50 s): capture pre_frame, slew to pan_trim + elevation</text>
+<text x="64" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2. SETTLE (0.25 s): hold aiming angle; damp mechanical servo oscillation</text>
+<text x="64" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 3. FIRING (80 ms): STM32 12 V solenoid pulse (STATE_FIRING)</text>
+<text x="64" y="722" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 4. RECOVER (0.50 s): return to center + post_frame FFT score + 2D ILC (1.33 s)</text>
+<text x="1004" y="760" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">engagement.py</text>
+<rect x="1038" y="604" width="516" height="166" rx="10" ry="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3" opacity="1.0"/>
+<rect x="1038" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#475569" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1054" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Operator Controls &amp; Disturbance Test</text>
+<text x="1054" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#475569" font-weight="bold" text-anchor="start" opacity="1.0">20-Sector Selection, Crosswind &amp; Safety</text>
+<text x="1054" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [1-6] quick sectors | [T] custom sector/score (e.g. T17, D16)</text>
+<text x="1054" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [Y] / [F Webots] fire | [N] abort | [SPACE]/[E] E-Stop</text>
+<text x="1054" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [W] / [X] / [Z] Webots crosswind (-3.0..+3.0 m/s)</text>
+<text x="1054" y="722" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [R] reset tracker + 2D windage/elevation trim memory</text>
+<text x="1540" y="760" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">keymap.py</text>
+<rect x="28" y="818" width="1544" height="260" rx="14" ry="14" fill="#ECFEFF" stroke="#67E8F9" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="844" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#0E7490" font-weight="bold" text-anchor="start" opacity="1.0">4. SHARED EMBEDDED CONTROLLER, ACTUATION AND DART HUD</text>
+<rect x="48" y="854" width="460" height="198" rx="10" ry="10" fill="#FFFFFF" stroke="#67E8F9" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="854" width="5" height="198" rx="2.5" ry="2.5" fill="#0E7490" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="880" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">STM32F401RE (turret_basket.bin)</text>
+<text x="64" y="900" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#0E7490" font-weight="bold" text-anchor="start" opacity="1.0">ARM Cortex-M4 @ 84 MHz | 115200 Baud UART</text>
+<text x="64" y="921" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 100% shared 8B TX / 10B RX protocol with turret_basket</text>
+<text x="64" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Tilt 65 - 135 deg, Pan 15 - 165 deg</text>
+<text x="64" y="955" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- TIM1_CH2N 20 kHz dynamic flywheel + HardFault cutoff</text>
+<text x="64" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 250 ms atomic LiDAR timeout + 300 ms PC WDG</text>
+<text x="494" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">dart_comm.py / turret_basket/stm32</text>
+<rect x="528" y="854" width="470" height="198" rx="10" ry="10" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.3" opacity="1.0"/>
+<rect x="528" y="854" width="5" height="198" rx="2.5" ry="2.5" fill="#B91C1C" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="544" y="880" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Actuators, Dartboard &amp; Digital Twin</text>
+<text x="544" y="900" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B91C1C" font-weight="bold" text-anchor="start" opacity="1.0">MG996R + FF-180 + 38 cm Dartboard (1:1)</text>
+<text x="544" y="921" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Velcro-tip 1.25 g dart, 12 mm diameter</text>
+<text x="544" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1:1 print template (dartboard_38cm_print.pdf) &amp; 1.65 m Webots</text>
+<text x="544" y="955" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Webots 3D local-board 20-substep CCD sticking physics</text>
+<text x="544" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Webots lateral drag (k_side = 0.53) + 96 ms/30 ms/1.61 deg plant</text>
+<text x="984" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">webots/turret_dart.wbt</text>
+<rect x="1018" y="854" width="536" height="198" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="1018" y="854" width="5" height="198" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1034" y="880" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">DartHUD &amp; Scoring Interface</text>
+<text x="1034" y="900" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">Sector Reticle, Wind &amp; 2D ILC Telemetry</text>
+<text x="1034" y="921" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Active target sector (e.g., T20=60, BULL=50) &amp; session score</text>
+<text x="1034" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Live effective wind estimate, pan_trim &amp; tilt_trim readout</text>
+<text x="1034" y="955" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Lock Bar (Lock Ratio %), ToF Range (cm), FPS</text>
+<text x="1034" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- FFT alignment offset (px) &amp; post-shot impact ring</text>
+<text x="1540" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">dart_hud.py / presenter.py</text>
+<path d="M 510 185 L 532 185" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="496.0" y="160" width="50.0" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="521" y="173.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">frame</text>
+<path d="M 775 258 L 775 282 L 288 282 L 288 330" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="485.6" y="266" width="90.8" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="531" y="279.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">board + FFT</text>
+<path d="M 850 258 L 850 282 L 768 282 L 768 330" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="777.2" y="266" width="63.6" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="809" y="279.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">dx / dz</text>
+<path d="M 1297 258 L 1297 282 L 1281 282 L 1281 330" fill="none" stroke="#1B4F72" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1B4F72)"/>
+<rect x="1235.6" y="266" width="90.8" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#1B4F72" stroke-width="1.1" opacity="1.0"/>
+<text x="1281" y="279.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#1B4F72" font-weight="bold" text-anchor="middle" opacity="1.0">slant range</text>
+<path d="M 988 431 L 1008 431" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="952.6" y="407" width="90.8" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="998" y="420.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">lock + trim</text>
+<path d="M 1281 532 L 1281 556 L 533 556 L 533 604" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="824.2" y="542" width="165.6" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="907" y="555.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">pan_trim, tilt &amp; speed</text>
+<path d="M 1038 687 L 1018 687" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="975.8" y="663" width="104.39999999999999" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="1028" y="676.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">sector / fire</text>
+<path d="M 288 532 L 288 854" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0F766E)"/>
+<rect x="246.0" y="784" width="84.0" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.1" opacity="1.0"/>
+<text x="288" y="797.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#0F766E" font-weight="bold" text-anchor="middle" opacity="1.0">track step</text>
+<path d="M 533 770 L 533 796 L 380 796 L 380 854" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="418.4" y="784" width="77.19999999999999" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="457" y="797.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">fire step</text>
+<path d="M 508 953 L 528 953" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B91C1C)"/>
+<rect x="494.0" y="928" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.1" opacity="1.0"/>
+<text x="518" y="941.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B91C1C" font-weight="bold" text-anchor="middle" opacity="1.0">PWM</text>
+<path d="M 460 854 L 460 814 L 1050 814 L 1050 854" fill="none" stroke="#0E7490" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0E7490)"/>
+<rect x="707.4" y="794" width="111.2" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#0E7490" stroke-width="1.1" opacity="1.0"/>
+<text x="763" y="807.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#0E7490" font-weight="bold" text-anchor="middle" opacity="1.0">UART telemetry</text>
+<path d="M 768 532 L 768 836 L 1286 836 L 1286 854" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="986.4" y="824" width="111.2" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="1042" y="837.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">score &amp; 2D ILC</text>
+<text x="40" y="1104" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Note: All numerical values are sourced from turret_dart/config.py (CONFIG); shares STM32 firmware turret_basket.bin.</text>
 </svg>

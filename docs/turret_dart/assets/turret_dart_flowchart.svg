@@ -1,126 +1,126 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" style="background: #121212; background-color: #121212; color-scheme: dark;" width="1180" height="1860" viewBox="0 0 1180 1860" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" style="background: #FFFFFF; background-color: #FFFFFF; color-scheme: light;" width="1180" height="1860" viewBox="0 0 1180 1860" role="img">
 <defs>
-<marker id="arrow-38bdf8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8"/></marker>
-<marker id="arrow-a78bfa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#a78bfa"/></marker>
-<marker id="arrow-fbbf24" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#fbbf24"/></marker>
-<marker id="arrow-34d399" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#34d399"/></marker>
-<marker id="arrow-94a3b8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/></marker>
-<marker id="arrow-f87171" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#f87171"/></marker>
+<marker id="arrow-0369A1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0369A1"/></marker>
+<marker id="arrow-5B21B6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5B21B6"/></marker>
+<marker id="arrow-B45309" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B45309"/></marker>
+<marker id="arrow-0F766E" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0F766E"/></marker>
+<marker id="arrow-475569" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker>
+<marker id="arrow-B91C1C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B91C1C"/></marker>
 </defs>
-<rect width="1180" height="1860" fill="#121212"/>
-<text x="40" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="21" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Turret Dart Challenge - Calisma Akisi</text>
-<text x="40" y="58" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">20-dilim hedefleme, 15-D PPO merkezleme, RK4 balistik, FFT darbe tespiti ve 2B online ILC dongusu</text>
-<rect x="370" y="84" width="440" height="52" rx="26" ry="26" fill="#062e24" stroke="#059669" stroke-width="1.6" opacity="1.0"/>
-<text x="590" y="116" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#6ee7b7" font-weight="bold" text-anchor="middle" opacity="1.0">BASLANGIC: sistem, 20-dilim haritasi ve modeller yuklenir</text>
-<rect x="310" y="166" width="560" height="86" rx="12" ry="12" fill="#071e2c" stroke="#0284c7" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="166" width="6" height="86" rx="3" ry="3" fill="#38bdf8" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="193" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">1. Donanim ve model baslatma</text>
-<text x="328" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- C270 kamera, STM32 (115200 Baud, turret_basket.bin) ve TF-Luna baslatilir</text>
-<text x="328" y="235" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- DartDetector (person=0 yasakli), 15-D RLTracker ve 1.25 g RLBallistics yuklenir</text>
-<rect x="310" y="282" width="560" height="74" rx="12" ry="12" fill="#071e2c" stroke="#0284c7" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="282" width="6" height="74" rx="3" ry="3" fill="#38bdf8" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="309" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">2. Kare yakalama ve dilim secimi</text>
-<text x="328" y="334" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1280x720 kare alinir; operator [1-6] veya [T] ile hedef dilimi secer</text>
-<rect x="310" y="386" width="560" height="84" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="386" width="6" height="84" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="413" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">3. Hibrit CV + YOLO Tahta Tespiti</text>
-<text x="328" y="438" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 38 cm dart tahtasi cember/renk + sinif [32, 74] ile bulunur</text>
-<text x="328" y="455" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- EMA filtresi (alpha = 0.80) ile kutu titresimi bastirilir</text>
-<polygon points="590,498.0 740.0,550 590,602.0 440.0,550" fill="#1c142c" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="590" y="541" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#f8fafc" font-weight="bold" text-anchor="middle"><tspan x="590" dy="0">4. Dart tahtasi</tspan><tspan x="590" dy="18">tespit edildi mi?</tspan></text>
-<path d="M 590 252 L 590 282" fill="none" stroke="#38bdf8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-38bdf8)"/>
-<path d="M 590 356 L 590 386" fill="none" stroke="#38bdf8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-38bdf8)"/>
-<path d="M 590 470 L 590 498" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="54" y="492" width="310" height="136" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="54" y="492" width="6" height="136" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="72" y="519" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">HAYIR: Arama Beklemesi</text>
-<text x="72" y="544" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- RLTracker.on_target_lost() cagrilir</text>
-<text x="72" y="561" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- STM32&#x27;ye sifir adim iletilir (0.0, 0.0)</text>
-<text x="72" y="578" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilit sayaci azaltilir (lock - 2)</text>
-<text x="72" y="595" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yeni karede dart tahtasi aranir</text>
-<path d="M 440 550 L 364 550" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="379.25" y="526" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="402" y="539.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">HAYIR</text>
-<path d="M 209 492 L 209 310 L 310 310" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-fbbf24)"/>
-<rect x="186.25" y="390" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="209" y="403.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">dongu</text>
-<rect x="310" y="630" width="560" height="84" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="630" width="6" height="84" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="657" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">5. 20-Dilim polar ofset -&gt; piksel hedefi</text>
-<text x="328" y="682" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Secilen dilim (BULL, T20, D16 vb.) r_norm ve theta_rad koordinatina cevrilir</text>
-<text x="328" y="699" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Tahta kutusu uzerinde hedef nokta (aim_x, aim_y) ve nisan hatasi hesaplanir</text>
-<rect x="310" y="744" width="560" height="84" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="744" width="6" height="84" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="771" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">6. 2-Eksenli LiDAR Kapilama + Egik Menzil</text>
-<text x="328" y="796" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- |err_pan| &lt; 2.5 ve |err_tilt| &lt; 2.5 deg iken 0.50-3.50 m okunur</text>
-<text x="328" y="813" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Egik mesafe sin/cos ile yatay menzil ve kot farkina ayrilir</text>
-<rect x="310" y="858" width="560" height="86" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="858" width="6" height="86" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="885" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">7. 1. Model: Dilim merkezleme (RLTracker)</text>
-<text x="328" y="910" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 15-D Simetrik PPO 15-64-64-2 NumPy MLP (dart_tracker_policy.npz)</text>
-<text x="328" y="927" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Optuna #1 wrapper ile d_pan/d_tilt uretilir (sifir asimli kilitleme)</text>
-<path d="M 590 576 L 590 630" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="598.0" y="596" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="620" y="609.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">EVET</text>
-<path d="M 590 714 L 590 744" fill="none" stroke="#34d399" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-34d399)"/>
-<path d="M 590 828 L 590 858" fill="none" stroke="#34d399" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-34d399)"/>
-<polygon points="590,974.0 750.0,1026 590,1078.0 430.0,1026" fill="#251708" stroke="#fbbf24" stroke-width="1.5"/>
-<text x="590" y="1017" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#f8fafc" font-weight="bold" text-anchor="middle"><tspan x="590" dy="0">8. Kilit kriteri</tspan><tspan x="590" dy="18">saglandi mi?</tspan></text>
-<path d="M 590 944 L 590 974" fill="none" stroke="#34d399" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-34d399)"/>
-<path d="M 430 1026 L 355 1026" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="369.25" y="1002" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="392" y="1015.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">HAYIR</text>
-<rect x="44" y="978" width="310" height="106" rx="12" ry="12" fill="#141c28" stroke="#475569" stroke-width="1.6" opacity="1.0"/>
-<rect x="44" y="978" width="6" height="106" rx="3" ry="3" fill="#94a3b8" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="62" y="1005" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Takibe devam</text>
-<text x="62" y="1030" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilit sayaci azaltilir</text>
-<text x="62" y="1047" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- STM32&#x27;ye takip adimi iletilir (STATE_TRACKING)</text>
-<text x="62" y="1064" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Hedef dilime yaklasilir</text>
-<path d="M 199 978 L 199 325 L 310 325" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-94a3b8)"/>
-<rect x="176.25" y="730" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#94a3b8" stroke-width="1.1" opacity="1.0"/>
-<text x="199" y="743.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#94a3b8" font-weight="bold" text-anchor="middle" opacity="1.0">dongu</text>
-<rect x="310" y="1104" width="560" height="84" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="1104" width="6" height="84" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="1131" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">9. Kilit kararliligi ve sayaci (15 Kare)</text>
-<text x="328" y="1156" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- |err_pan| &lt; 1.10 deg ve |err_tilt| &lt; 1.10 deg kosulu</text>
-<text x="328" y="1173" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 15 kare saglandiginda STATE_LOCKED verilir</text>
-<rect x="310" y="1218" width="560" height="86" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="1218" width="6" height="86" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="1245" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">10. 2. Model: Balistik MLP + 2B ILC Trim Ekleme</text>
-<text x="328" y="1270" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1.25 g RK4 Balistik MLP (%100 Bullseye) + 5.7 cm paralaks + 4-12 m/s</text>
-<text x="328" y="1287" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Onceki atislardan ogrenilen pan_trim ve tilt_trim nişana eklenir</text>
-<polygon points="590,1334.0 740.0,1386 590,1438.0 440.0,1386" fill="#251708" stroke="#fbbf24" stroke-width="1.5"/>
-<text x="590" y="1377" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#f8fafc" font-weight="bold" text-anchor="middle"><tspan x="590" dy="0">11. [Y] / [F Webots]</tspan><tspan x="590" dy="18">atis onayi?</tspan></text>
-<path d="M 590 1078 L 590 1104" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="598.0" y="1082" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="620" y="1095.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">EVET</text>
-<path d="M 590 1188 L 590 1218" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<path d="M 590 1304 L 590 1334" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<path d="M 440 1386 L 360 1386" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-94a3b8)"/>
-<rect x="377.25" y="1362" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#94a3b8" stroke-width="1.1" opacity="1.0"/>
-<text x="400" y="1375.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#94a3b8" font-weight="bold" text-anchor="middle" opacity="1.0">HAYIR</text>
-<rect x="48" y="1338" width="300" height="96" rx="12" ry="12" fill="#141c28" stroke="#475569" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="1338" width="6" height="96" rx="3" ry="3" fill="#94a3b8" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="1365" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Kilitli beklemede kal</text>
-<text x="66" y="1390" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Atis baslatilmaz</text>
-<text x="66" y="1407" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Dilim kilidi ve trim degerleri korunur</text>
-<rect x="310" y="1468" width="560" height="120" rx="12" ry="12" fill="#260c12" stroke="#ef4444" stroke-width="1.6" opacity="1.0"/>
-<rect x="310" y="1468" width="6" height="120" rx="3" ry="3" fill="#f87171" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="328" y="1495" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">12. Atis, FFT Darbe Tespiti ve 2B ILC Ogrenme</text>
-<text x="328" y="1520" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- SPINUP_ELEVATE 0.50 s (pre_frame) -&gt; SETTLE 0.25 s -&gt; FIRING 80 ms</text>
-<text x="328" y="1537" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- RECOVER 0.50 s (toplam 1.33 s): taret optik kilide geri doner ve post_frame alinir</text>
-<text x="328" y="1554" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- cv2.phaseCorrelate FFT alt-piksel hizalama ile gercek sapma (dx_m, dz_m) olculur</text>
-<text x="328" y="1571" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- update_from_impact(lr=0.65): pan_trim, tilt_trim ve ruzgar guncellenir -&gt; 2-3. atista isabet</text>
-<path d="M 590 1438 L 590 1468" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="598.0" y="1442" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="620" y="1455.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">EVET</text>
-<path d="M 590 1588 L 590 1628" fill="none" stroke="#f87171" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-f87171)"/>
-<rect x="330" y="1628" width="520" height="64" rx="16" ry="16" fill="#151e2e" stroke="#475569" stroke-width="1.4" opacity="1.0"/>
-<text x="590" y="1656" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#f8fafc" font-weight="bold" text-anchor="middle" opacity="1.0">Skor &amp; 2B ILC guncellendi / Siradaki atis: 2. adima don</text>
-<text x="590" y="1676" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#f87171" font-weight="bold" text-anchor="middle" opacity="1.0">[W/X/Z] ruzgar testi | [R] trim sifirla | [SPACE] / [E] E-STOP</text>
-<path d="M 330 1660 L 260 1660 L 260 340 L 310 340" fill="none" stroke="#94a3b8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-94a3b8)"/>
-<rect x="237.25" y="1520" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#94a3b8" stroke-width="1.1" opacity="1.0"/>
-<text x="260" y="1533.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#94a3b8" font-weight="bold" text-anchor="middle" opacity="1.0">dongu</text>
-<text x="40" y="1818" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Not: 38.0 cm tahta (1.65 m Webots/test); 2B Online ILC yan ruzgar veya paralaks hatasini 2-3 atis icinde otomatik olarak sifirlar.</text>
+<rect width="1180" height="1860" fill="#FFFFFF"/>
+<text x="40" y="36" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="21" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Turret Dart Challenge - Algorithmic Flowchart</text>
+<text x="40" y="58" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="12" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">20-sector targeting, 15-D PPO centering, RK4 ballistics, FFT impact detection, and 2D online ILC loop</text>
+<rect x="370" y="84" width="440" height="52" rx="26" ry="26" fill="#ECFDF5" stroke="#15803D" stroke-width="1.6" opacity="1.0"/>
+<text x="590" y="116" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#065F46" font-weight="bold" text-anchor="middle" opacity="1.0">START: Load system, 20-sector map &amp; models</text>
+<rect x="310" y="166" width="560" height="86" rx="10" ry="10" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="166" width="5" height="86" rx="2.5" ry="2.5" fill="#0369A1" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="192" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">1. Hardware initialization</text>
+<text x="326" y="217" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Initialize C270 camera, STM32 (115200 Baud, turret_basket.bin), and TF-Luna</text>
+<text x="326" y="234" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Load DartDetector (person=0 banned), 15-D RLTracker, and Direct RK4 RLBallistics</text>
+<rect x="310" y="282" width="560" height="74" rx="10" ry="10" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="282" width="5" height="74" rx="2.5" ry="2.5" fill="#0369A1" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="308" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">2. Frame capture &amp; sector selection</text>
+<text x="326" y="333" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Grab 1280x720 frame; operator selects target sector via [1-6] or [T]</text>
+<rect x="310" y="386" width="560" height="84" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="386" width="5" height="84" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="412" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">3. Hybrid CV + YOLO Board Detection</text>
+<text x="326" y="437" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Locate 38 cm dartboard via circle/color + YOLO classes [32, 74]</text>
+<text x="326" y="454" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Apply EMA filter (alpha = 0.80) to suppress bounding-box jitter</text>
+<polygon points="590,498.0 740.0,550 590,602.0 440.0,550" fill="#F5F3FF" stroke="#5B21B6" stroke-width="1.6"/>
+<text x="590" y="541" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11.5" fill="#0F172A" font-weight="bold" text-anchor="middle"><tspan x="590" dy="0">4. Dartboard</tspan><tspan x="590" dy="18">detected?</tspan></text>
+<path d="M 590 252 L 590 282" fill="none" stroke="#0369A1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0369A1)"/>
+<path d="M 590 356 L 590 386" fill="none" stroke="#0369A1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0369A1)"/>
+<path d="M 590 470 L 590 498" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="54" y="492" width="310" height="136" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="54" y="492" width="5" height="136" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="70" y="518" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">NO: Search Standby</text>
+<text x="70" y="543" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Call RLTracker.on_target_lost()</text>
+<text x="70" y="560" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Send zero step to STM32 (0.0, 0.0)</text>
+<text x="70" y="577" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Decrement lock counter (lock - 2)</text>
+<text x="70" y="594" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Search for dartboard on next frame</text>
+<path d="M 440 550 L 364 550" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="378.0" y="526" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="402" y="539.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">NO</text>
+<path d="M 209 492 L 209 310 L 310 310" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-B45309)"/>
+<rect x="185.0" y="390" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="209" y="403.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">loop</text>
+<rect x="310" y="630" width="560" height="84" rx="10" ry="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="630" width="5" height="84" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="656" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">5. 20-Sector polar offset -&gt; pixel target</text>
+<text x="326" y="681" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Convert selected sector (BULL, T20, D16, etc.) to r_norm &amp; theta_rad</text>
+<text x="326" y="698" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Compute pixel target (aim_x, aim_y) and aiming error on board box</text>
+<rect x="310" y="744" width="560" height="84" rx="10" ry="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="744" width="5" height="84" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="770" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">6. 2-Axis LiDAR Gating + Slant Range</text>
+<text x="326" y="795" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Read 0.50-3.50 m when |err_pan| &lt; 2.5 and |err_tilt| &lt; 2.5 deg</text>
+<text x="326" y="812" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Decompose slant range into horizontal distance and height via sin/cos</text>
+<rect x="310" y="858" width="560" height="86" rx="10" ry="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="858" width="5" height="86" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="884" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">7. Stage 1: Sector centering (RLTracker)</text>
+<text x="326" y="909" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 15-D Symmetric PPO 15-64-64-2 NumPy MLP (dart_tracker_policy.npz)</text>
+<text x="326" y="926" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Generate d_pan/d_tilt via Optuna #1 wrapper (zero-overshoot lock)</text>
+<path d="M 590 576 L 590 630" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="596.0" y="596" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="620" y="609.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">YES</text>
+<path d="M 590 714 L 590 744" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0F766E)"/>
+<path d="M 590 828 L 590 858" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0F766E)"/>
+<polygon points="590,974.0 750.0,1026 590,1078.0 430.0,1026" fill="#FFFBEB" stroke="#B45309" stroke-width="1.6"/>
+<text x="590" y="1017" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11.5" fill="#0F172A" font-weight="bold" text-anchor="middle"><tspan x="590" dy="0">8. Lock criteria</tspan><tspan x="590" dy="18">satisfied?</tspan></text>
+<path d="M 590 944 L 590 974" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0F766E)"/>
+<path d="M 430 1026 L 355 1026" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="368.0" y="1002" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="392" y="1015.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">NO</text>
+<rect x="44" y="978" width="310" height="106" rx="10" ry="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3" opacity="1.0"/>
+<rect x="44" y="978" width="5" height="106" rx="2.5" ry="2.5" fill="#475569" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="60" y="1004" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Continue tracking</text>
+<text x="60" y="1029" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Decrement lock counter</text>
+<text x="60" y="1046" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Send tracking step to STM32 (STATE_TRACKING)</text>
+<text x="60" y="1063" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Converge toward target sector</text>
+<path d="M 199 978 L 199 325 L 310 325" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-475569)"/>
+<rect x="175.0" y="730" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1" opacity="1.0"/>
+<text x="199" y="743.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#475569" font-weight="bold" text-anchor="middle" opacity="1.0">loop</text>
+<rect x="310" y="1104" width="560" height="84" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="1104" width="5" height="84" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="1130" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">9. Lock stability counter (15 Frames)</text>
+<text x="326" y="1155" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Condition: |err_pan| &lt; 1.10 deg and |err_tilt| &lt; 1.10 deg</text>
+<text x="326" y="1172" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- STATE_LOCKED granted after 15 consecutive frames</text>
+<rect x="310" y="1218" width="560" height="86" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="1218" width="5" height="86" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="1244" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">10. Stage 2: Direct RK4 Ballistics + 2D ILC Trim</text>
+<text x="326" y="1269" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1.25 g Direct RK4 Solver (&lt;0.02 mm, 1 mm cache) + 5.7 cm parallax + 4-12 m/s</text>
+<text x="326" y="1286" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Apply learned pan_trim and tilt_trim from prior shots to aim point</text>
+<polygon points="590,1334.0 740.0,1386 590,1438.0 440.0,1386" fill="#FFFBEB" stroke="#B45309" stroke-width="1.6"/>
+<text x="590" y="1377" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11.5" fill="#0F172A" font-weight="bold" text-anchor="middle"><tspan x="590" dy="0">11. [Y] / [F Webots]</tspan><tspan x="590" dy="18">launch auth?</tspan></text>
+<path d="M 590 1078 L 590 1104" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="596.0" y="1082" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="620" y="1095.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">YES</text>
+<path d="M 590 1188 L 590 1218" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<path d="M 590 1304 L 590 1334" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<path d="M 440 1386 L 360 1386" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-475569)"/>
+<rect x="376.0" y="1362" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1" opacity="1.0"/>
+<text x="400" y="1375.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#475569" font-weight="bold" text-anchor="middle" opacity="1.0">NO</text>
+<rect x="48" y="1338" width="300" height="96" rx="10" ry="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="1338" width="5" height="96" rx="2.5" ry="2.5" fill="#475569" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="1364" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Hold in locked standby</text>
+<text x="64" y="1389" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Launch not triggered</text>
+<text x="64" y="1406" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Sector lock &amp; trim values retained</text>
+<rect x="310" y="1468" width="560" height="120" rx="10" ry="10" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.3" opacity="1.0"/>
+<rect x="310" y="1468" width="5" height="120" rx="2.5" ry="2.5" fill="#B91C1C" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="326" y="1494" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">12. Launch, FFT Impact Detection &amp; 2D ILC Learning</text>
+<text x="326" y="1519" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- SPINUP_ELEVATE 0.50 s (pre_frame) -&gt; SETTLE 0.25 s -&gt; FIRING 80 ms</text>
+<text x="326" y="1536" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- RECOVER 0.50 s (total 1.33 s): return to optical lock &amp; capture post_frame</text>
+<text x="326" y="1553" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Measure real impact offset (dx_m, dz_m) via cv2.phaseCorrelate FFT sub-pixel alignment</text>
+<text x="326" y="1570" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- update_from_impact(lr=0.65): update pan_trim, tilt_trim &amp; wind -&gt; hit on shot 2-3</text>
+<path d="M 590 1438 L 590 1468" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="596.0" y="1442" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="620" y="1455.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">YES</text>
+<path d="M 590 1588 L 590 1628" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B91C1C)"/>
+<rect x="330" y="1628" width="520" height="64" rx="14" ry="14" fill="#F8FAFC" stroke="#475569" stroke-width="1.4" opacity="1.0"/>
+<text x="590" y="1656" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#0F172A" font-weight="bold" text-anchor="middle" opacity="1.0">Score &amp; 2D ILC updated / Next shot: return to Step 2</text>
+<text x="590" y="1676" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#B91C1C" font-weight="bold" text-anchor="middle" opacity="1.0">[W/X/Z] crosswind test | [R] reset trim | [SPACE] / [E] E-STOP</text>
+<path d="M 330 1660 L 260 1660 L 260 340 L 310 340" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-475569)"/>
+<rect x="236.0" y="1520" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1" opacity="1.0"/>
+<text x="260" y="1533.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#475569" font-weight="bold" text-anchor="middle" opacity="1.0">loop</text>
+<text x="40" y="1818" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Note: 38.0 cm board (1.65 m Webots/test); 2D Online ILC rejects crosswind or parallax error within 2-3 shots.</text>
 </svg>

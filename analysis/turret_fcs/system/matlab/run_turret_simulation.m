@@ -27,12 +27,12 @@ end
 project_root = curr;
 model_name = 'turret_digital_twin';
 slx_file = fullfile(script_dir, [model_name, '.slx']);
-fig_dir = fullfile(project_root, 'turret_fcs', 'analysis', 'figures', 'matlab');
+fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
 if ~exist(fig_dir, 'dir')
     mkdir(fig_dir);
 end
 
-% MATLAB R2025b Koyu Tema Uyusmazligini Engelleyen Keskin Beyaz/Siyah Akademik Tema
+% Publication-grade white/serif academic theme
 set(groot, 'defaultFigureColor', [1 1 1]);
 set(groot, 'defaultAxesColor', [1 1 1]);
 set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
@@ -40,9 +40,12 @@ set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
 set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
 set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
 set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.7 0.7 0.7]);
-set(groot, 'defaultAxesGridColor', [0.8 0.8 0.8]);
-set(groot, 'defaultAxesGridAlpha', 0.6);
+set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
+set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
+set(groot, 'defaultAxesGridAlpha', 0.75);
+set(groot, 'defaultAxesFontName', 'Times New Roman');
+set(groot, 'defaultTextFontName', 'Times New Roman');
+set(groot, 'defaultLegendFontName', 'Times New Roman');
 
 % Model yoksa otomatik insa et
 if ~exist(slx_file, 'file')
@@ -102,66 +105,64 @@ else
 end
 
 % ------------------------------------------------------------------------------
-% AKADEMIK GRAFIK URETIMI
+% THESIS-GRADE FIGURE EXPORT
 % ------------------------------------------------------------------------------
-fig = figure('Name', 'Turret FCS - Simulink Dijital Ikiz Takip Dogrulamasi', ...
-    'Units', 'pixels', 'Position', [100, 100, 1100, 750], 'Color', [1 1 1]);
+fig = figure('Name', 'Turret FCS - Simulink Digital Twin Tracking Validation', ...
+    'Units', 'pixels', 'Position', [100, 100, 1140, 780], 'Color', [1 1 1]);
 
-% Renkler
 c_ref = [0.15, 0.15, 0.15];
-c_act = [0.12, 0.47, 0.71];
-c_err = [0.84, 0.15, 0.16];
-c_db = [0.17, 0.63, 0.17];
+c_act = [0.106, 0.310, 0.447];
+c_err = [0.663, 0.196, 0.149];
+c_db = [0.067, 0.478, 0.396];
 
-% Panel 1: Referans ve Gercek Aci Takibi
+% Panel 1: Reference vs Actual Angle
 ax1 = subplot(3, 1, 1);
-set(ax1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.8 0.8 0.8]);
-plot(t_sim, y_ref, 'Color', [0.2 0.2 0.2], 'LineWidth', 1.5, 'LineStyle', '--'); hold on;
-plot(t_sim, y_act, 'Color', [0.0 0.45 0.85], 'LineWidth', 1.8);
+set(ax1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
+plot(t_sim, y_ref, 'Color', c_ref, 'LineWidth', 1.6, 'LineStyle', '--'); hold on;
+plot(t_sim, y_act, 'Color', c_act, 'LineWidth', 2.0);
 grid on; box on;
-xlabel('Zaman (saniye)', 'FontSize', 9, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Aci (derece)', 'FontSize', 9, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title('Panel 1: Hedef Aci Referansi ve Simulink Taret Aci Cevabi', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-leg1 = legend({'Hedef Referans Acisi', 'Taret Aci Konumu (Dijital Ikiz)'}, 'Location', 'northeast', 'FontSize', 8);
-set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.7 0.7 0.7]);
+xlabel('Time (s)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Angle (°)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title('Panel 1: Target Angle Reference and Simulink Turret Response', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+leg1 = legend({'Target Reference Angle', 'Turret Angle (Digital Twin)'}, 'Location', 'northeast', 'FontSize', 8.5);
+set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 xlim([0, t_sim(end)]);
 
-% Panel 2: Takip Hatasi ve Olu Bolge Sinirlari
+% Panel 2: Tracking Error & Deadband Limits
 ax2 = subplot(3, 1, 2);
-set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.8 0.8 0.8]);
-plot(t_sim, y_err, 'Color', [0.85 0.15 0.15], 'LineWidth', 1.4); hold on;
-yline(deadband, 'Color', [0.1 0.55 0.1], 'LineStyle', ':', 'LineWidth', 1.4, ...
-    'Label', sprintf('+ Olu Bolge (%.2f deg)', deadband), 'LabelColor', [0.05 0.45 0.05]);
-yline(-deadband, 'Color', [0.1 0.55 0.1], 'LineStyle', ':', 'LineWidth', 1.4, ...
-    'Label', sprintf('- Olu Bolge (%.2f deg)', deadband), 'LabelColor', [0.05 0.45 0.05]);
-yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.8);
+set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
+plot(t_sim, y_err, 'Color', c_err, 'LineWidth', 1.6, 'DisplayName', 'Tracking Error'); hold on;
+yline(deadband, 'Color', c_db, 'LineStyle', ':', 'LineWidth', 1.5, 'DisplayName', sprintf('Lock Band (±%.2f°)', deadband));
+yline(-deadband, 'Color', c_db, 'LineStyle', ':', 'LineWidth', 1.5, 'HandleVisibility', 'off');
+yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9, 'HandleVisibility', 'off');
 grid on; box on;
-xlabel('Zaman (saniye)', 'FontSize', 9, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Takip Hatasi (deg)', 'FontSize', 9, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Panel 2: Takip Hatasi ve Kilit Bandi (RMS = %.3f deg, Kilit = %.1f%%)', rmse_ss, lock_ratio), ...
-    'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+xlabel('Time (s)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Tracking Error (°)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title(sprintf('Panel 2: Tracking Error and Lock Band (SS RMS = %.3f°, Lock = %.1f%%)', rmse_ss, lock_ratio), ...
+    'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 xlim([0, t_sim(end)]);
-ylim([-max(abs(y_err))*1.2, max(abs(y_err))*1.2]);
+ylim([-max(abs(y_err))*1.25, max(abs(y_err))*1.55]);
+leg2 = legend('Location', 'northeast', 'Orientation', 'horizontal', 'FontSize', 8.5);
+set(leg2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
-% Panel 3: Hata Dagilimi Histogrami
+% Panel 3: Error Distribution Histogram
 ax3 = subplot(3, 1, 3);
-set(ax3, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.8 0.8 0.8]);
-histogram(err_ss, 30, 'FaceColor', [0.2 0.6 0.8], 'EdgeColor', 'k', 'Normalization', 'pdf'); hold on;
-xline(deadband, 'Color', [0.1 0.55 0.1], 'LineWidth', 1.5, 'LineStyle', '--');
-xline(-deadband, 'Color', [0.1 0.55 0.1], 'LineWidth', 1.5, 'LineStyle', '--');
+set(ax3, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
+histogram(err_ss, 30, 'FaceColor', c_act, 'EdgeColor', [0.1 0.1 0.1], 'FaceAlpha', 0.80, 'Normalization', 'pdf'); hold on;
+xline(deadband, 'Color', c_db, 'LineWidth', 1.6, 'LineStyle', '--');
+xline(-deadband, 'Color', c_db, 'LineWidth', 1.6, 'LineStyle', '--');
 grid on; box on;
-xlabel('Kararli Durum Hatasi (derece)', 'FontSize', 9, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Olasilik Yogunlugu', 'FontSize', 9, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title('Panel 3: Hata Olasilik Dagilimi (Kilit Odagi ve Sifir-Avlanma)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+xlabel('Steady-State Error (°)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Probability Density', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title('Panel 3: Steady-State Error Distribution (Zero-Chattering Lock Focus)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
-sgtitle('Turret FCS // Simulink Dijital Ikiz Kapali Cevrim Takip Dogrulamasi', ...
-    'FontSize', 12, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+sgtitle('Turret FCS — Simulink Digital Twin Closed-Loop Tracking Validation', ...
+    'FontSize', 12.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
-% Grafigi kaydet
 fig_path = fullfile(fig_dir, 'matlab_fig5_simulink_simulation_result.png');
 exportgraphics(fig, fig_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig);
-fprintf('>>> 300 DPI Simulink Dogrulama Grafigi Kaydedildi: %s\n\n', fig_path);
+fprintf('>>> Saved 300 DPI Simulink Validation Figure: %s\n\n', fig_path);
 
 close_system(model_name, 0);
 

@@ -1,154 +1,153 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" style="background: #121212; background-color: #121212; color-scheme: dark;" width="1460" height="900" viewBox="0 0 1460 900" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" style="background: #FFFFFF; background-color: #FFFFFF; color-scheme: light;" width="1460" height="900" viewBox="0 0 1460 900" role="img">
 <defs>
-<marker id="arrow-fdba74" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#fdba74"/></marker>
-<marker id="arrow-fb923c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#fb923c"/></marker>
-<marker id="arrow-60a5fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#60a5fa"/></marker>
-<marker id="arrow-22d3ee" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#22d3ee"/></marker>
-<marker id="arrow-a78bfa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#a78bfa"/></marker>
-<marker id="arrow-4ade80" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4ade80"/></marker>
-<marker id="arrow-f87171" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#f87171"/></marker>
-<marker id="arrow-fbbf24" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#fbbf24"/></marker>
+<marker id="arrow-C2410C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#C2410C"/></marker>
+<marker id="arrow-1B4F72" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1B4F72"/></marker>
+<marker id="arrow-0E7490" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0E7490"/></marker>
+<marker id="arrow-5B21B6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5B21B6"/></marker>
+<marker id="arrow-15803D" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803D"/></marker>
+<marker id="arrow-B91C1C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B91C1C"/></marker>
+<marker id="arrow-B45309" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B45309"/></marker>
 </defs>
-<rect width="1460" height="900" fill="#121212"/>
-<text x="40" y="38" font-family="Segoe UI, Arial, sans-serif" font-size="21" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Turret FCS - Guc, Haberlesme ve Eyleme Mimarisi</text>
-<text x="40" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">12 V ana hat, 6 V motor hatti, izole solenoid surucusu ve STM32 cevre birimleri</text>
-<rect x="28" y="84" width="660" height="264" rx="16" ry="16" fill="#1f1208" stroke="#c2410c" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#fdba74" font-weight="bold" text-anchor="start" opacity="1.0">GUC DAGITIMI</text>
-<rect x="48" y="128" width="236" height="88" rx="12" ry="12" fill="#261306" stroke="#ea580c" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="128" width="6" height="88" rx="3" ry="3" fill="#fdba74" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="155" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">12 V DC Adaptor</text>
-<text x="66" y="175" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fdba74" font-weight="bold" text-anchor="start" opacity="1.0">Ana guc girisi</text>
-<text x="66" y="196" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- KLD022 / 12 V hatti</text>
-<rect x="320" y="128" width="300" height="88" rx="12" ry="12" fill="#261306" stroke="#ea580c" stroke-width="1.6" opacity="1.0"/>
-<rect x="320" y="128" width="6" height="88" rx="3" ry="3" fill="#fb923c" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="338" y="155" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">XL4015 DC-DC</text>
-<text x="338" y="175" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fb923c" font-weight="bold" text-anchor="start" opacity="1.0">12 V -&gt; 6 V buck</text>
-<text x="338" y="196" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1000 uF dusuk ESR filtre</text>
-<rect x="48" y="236" width="572" height="96" rx="12" ry="12" fill="#261306" stroke="#ea580c" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="236" width="6" height="96" rx="3" ry="3" fill="#fb923c" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="263" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">6 V motor hatti</text>
-<text x="66" y="283" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fb923c" font-weight="bold" text-anchor="start" opacity="1.0">Servolar ve volan motorlari</text>
-<text x="66" y="304" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Pan / tilt servolar + TB6612FNG cift FF-180 volan</text>
-<text x="66" y="321" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Ortak ground yildiz noktasinda birlestirilir</text>
-<rect x="710" y="84" width="340" height="252" rx="12" ry="12" fill="#260c12" stroke="#ef4444" stroke-width="1.6" opacity="1.0"/>
-<rect x="710" y="84" width="6" height="252" rx="3" ry="3" fill="#f87171" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="728" y="111" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Solenoid Surucu</text>
-<text x="728" y="131" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#f87171" font-weight="bold" text-anchor="start" opacity="1.0">12 V darbe kolu</text>
-<text x="728" y="152" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- IRLZ44N logic-level N-MOSFET</text>
-<text x="728" y="169" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1N4007 ters EMK diyodu</text>
-<text x="728" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Optokuplor ile tetik izolasyonu</text>
-<text x="728" y="203" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 80 ms darbe + 150 ms reload</text>
-<text x="1036" y="326" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">flywheel_solenoid.c</text>
-<rect x="1080" y="84" width="332" height="252" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
-<rect x="1080" y="84" width="6" height="252" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1098" y="111" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Guvenlik ve Topraklama</text>
-<text x="1098" y="131" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">Donanim ve hata korumalari</text>
-<text x="1098" y="152" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Tum moduller ortak GND</text>
-<text x="1098" y="169" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- TIM1-&gt;CCER ve PB0/PB1 pull-down 0 V</text>
-<text x="1098" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- HardFault/BusFault/UsageFault acil kesme</text>
-<text x="1098" y="203" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 12 V ve 6 V hatlari ayri sigortali</text>
-<rect x="28" y="360" width="1384" height="192" rx="16" ry="16" fill="#091428" stroke="#1d4ed8" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="386" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#93c5fd" font-weight="bold" text-anchor="start" opacity="1.0">HABERLESME VE ISLEM</text>
-<rect x="48" y="404" width="350" height="122" rx="12" ry="12" fill="#0c182c" stroke="#3b82f6" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="404" width="6" height="122" rx="3" ry="3" fill="#60a5fa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="431" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">PC / Host</text>
-<text x="66" y="451" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#60a5fa" font-weight="bold" text-anchor="start" opacity="1.0">Python 3.10-3.12</text>
-<text x="66" y="472" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- YOLOv8n + ByteTrack (best.pt)</text>
-<text x="66" y="489" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kalman, Karesel RK4, P(+DOB) / RL</text>
-<text x="66" y="506" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- MIL-STD HUD ve telemetri 2.1</text>
-<rect x="430" y="404" width="360" height="122" rx="12" ry="12" fill="#0c182c" stroke="#3b82f6" stroke-width="1.6" opacity="1.0"/>
-<rect x="430" y="404" width="6" height="122" rx="3" ry="3" fill="#60a5fa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="448" y="431" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">STM32F401RE</text>
-<text x="448" y="451" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#60a5fa" font-weight="bold" text-anchor="start" opacity="1.0">ARM Cortex-M4 @ 84 MHz</text>
-<text x="448" y="472" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 115200 Baud (8B TX / 10B RX) + ring lock</text>
-<text x="448" y="489" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 100 Hz telemetri + devriye mikro-interpolatoru</text>
-<text x="448" y="506" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 300 ms heartbeat / 800 ms IWDG / Fault kesme</text>
-<rect x="822" y="404" width="350" height="122" rx="12" ry="12" fill="#071e2c" stroke="#0891b2" stroke-width="1.6" opacity="1.0"/>
-<rect x="822" y="404" width="6" height="122" rx="3" ry="3" fill="#22d3ee" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="840" y="431" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">TF-Luna LiDAR</text>
-<text x="840" y="451" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#22d3ee" font-weight="bold" text-anchor="start" opacity="1.0">USART1 | 100 Hz</text>
-<text x="840" y="472" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 0.2 - 8.0 m ToF mesafe</text>
-<text x="840" y="489" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Atomik double-buffer + 250 ms timeout</text>
-<text x="840" y="506" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 3.3 cm paralaks ve duvar reddi girdisi</text>
-<rect x="1204" y="404" width="190" height="122" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="1204" y="404" width="6" height="122" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1222" y="431" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Kamera</text>
-<text x="1222" y="451" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">USB video</text>
-<text x="1222" y="472" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- C270 1280x720</text>
-<text x="1222" y="489" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 30 FPS MJPG</text>
-<rect x="28" y="584" width="1384" height="246" rx="16" ry="16" fill="#071e14" stroke="#15803d" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="610" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#86efac" font-weight="bold" text-anchor="start" opacity="1.0">EYLEME</text>
-<rect x="48" y="630" width="330" height="174" rx="12" ry="12" fill="#072118" stroke="#16a34a" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="630" width="6" height="174" rx="3" ry="3" fill="#4ade80" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="657" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Pan / Tilt Servolar</text>
-<text x="66" y="677" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4ade80" font-weight="bold" text-anchor="start" opacity="1.0">MG996R / DS3218</text>
-<text x="66" y="698" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 50 Hz PWM (TIM3 CH1 / CH2)</text>
-<text x="66" y="715" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Pan -75/+75 deg, Tilt -25/+25 deg (+45 Basket)</text>
-<text x="66" y="732" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Pan 45 / Tilt 22.5 deg/s hiz siniri</text>
-<text x="66" y="749" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 0.1 deg cozunurluk + devriye mikro-interpol.</text>
-<rect x="408" y="630" width="330" height="174" rx="12" ry="12" fill="#072118" stroke="#16a34a" stroke-width="1.6" opacity="1.0"/>
-<rect x="408" y="630" width="6" height="174" rx="3" ry="3" fill="#4ade80" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="426" y="657" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Cift Volan</text>
-<text x="426" y="677" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4ade80" font-weight="bold" text-anchor="start" opacity="1.0">FF-180 x 2 + TB6612FNG</text>
-<text x="426" y="698" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 23.500 RPM nominal atis devri</text>
-<text x="426" y="715" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- PB0 TIM1_CH2N 20 kHz PWM</text>
-<text x="426" y="732" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 150 ms inrush-korumali soft-start</text>
-<text x="426" y="749" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Atistan sonra kontrollu stop</text>
-<rect x="768" y="630" width="300" height="174" rx="12" ry="12" fill="#072118" stroke="#16a34a" stroke-width="1.6" opacity="1.0"/>
-<rect x="768" y="630" width="6" height="174" rx="3" ry="3" fill="#4ade80" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="786" y="657" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Solenoid</text>
-<text x="786" y="677" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4ade80" font-weight="bold" text-anchor="start" opacity="1.0">JF-0530B</text>
-<text x="786" y="698" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 12 V darbe ile dart itisi</text>
-<text x="786" y="715" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 80 ms enerjilenme</text>
-<text x="786" y="732" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 150 ms mekanik reload</text>
-<text x="786" y="749" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Cift tetikleme kilidi</text>
-<rect x="1098" y="630" width="296" height="174" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="1098" y="630" width="6" height="174" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1116" y="657" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Operator Arayuzu</text>
-<text x="1116" y="677" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">HUD + klavye</text>
-<text x="1116" y="698" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Nisangah, kilit bari, LEAD, p_hit</text>
-<text x="1116" y="715" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [M] P/RL, [O] Webots DOB, [P] devriye</text>
-<text x="1116" y="732" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [Y] atis, [N] birak, [Space] E-stop</text>
-<text x="1116" y="749" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 35 kolon CSV + meta.json + _events.csv</text>
-<path d="M 284 172 L 320 172" fill="none" stroke="#fdba74" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fdba74)"/>
-<rect x="280.0" y="148" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#fdba74" stroke-width="1.1" opacity="1.0"/>
-<text x="302" y="161.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fdba74" font-weight="bold" text-anchor="middle" opacity="1.0">12 V</text>
-<path d="M 470 216 L 470 236" fill="none" stroke="#fb923c" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fb923c)"/>
-<rect x="464.0" y="216" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#fb923c" stroke-width="1.1" opacity="1.0"/>
-<text x="486" y="229.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fb923c" font-weight="bold" text-anchor="middle" opacity="1.0">6 V</text>
-<path d="M 284 140 L 710 140" fill="none" stroke="#fdba74" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fdba74)"/>
-<rect x="475.0" y="116" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#fdba74" stroke-width="1.1" opacity="1.0"/>
-<text x="497" y="129.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fdba74" font-weight="bold" text-anchor="middle" opacity="1.0">12 V</text>
-<path d="M 213 332 L 213 630" fill="none" stroke="#fb923c" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fb923c)"/>
-<rect x="177.65" y="355" width="70.69999999999999" height="20" rx="5" ry="5" fill="#111827" stroke="#fb923c" stroke-width="1.1" opacity="1.0"/>
-<text x="213" y="368.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fb923c" font-weight="bold" text-anchor="middle" opacity="1.0">6 V servo</text>
-<path d="M 573 332 L 573 630" fill="none" stroke="#fb923c" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fb923c)"/>
-<rect x="537.65" y="355" width="70.69999999999999" height="20" rx="5" ry="5" fill="#111827" stroke="#fb923c" stroke-width="1.1" opacity="1.0"/>
-<text x="573" y="368.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fb923c" font-weight="bold" text-anchor="middle" opacity="1.0">6 V volan</text>
-<path d="M 398 465 L 430 465" fill="none" stroke="#60a5fa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-60a5fa)"/>
-<rect x="381.8" y="440" width="64.4" height="20" rx="5" ry="5" fill="#111827" stroke="#60a5fa" stroke-width="1.1" opacity="1.0"/>
-<text x="414" y="453.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#60a5fa" font-weight="bold" text-anchor="middle" opacity="1.0">USB UART</text>
-<path d="M 822 465 L 790 465" fill="none" stroke="#22d3ee" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-22d3ee)"/>
-<rect x="780.1" y="440" width="51.8" height="20" rx="5" ry="5" fill="#111827" stroke="#22d3ee" stroke-width="1.1" opacity="1.0"/>
-<text x="806" y="453.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#22d3ee" font-weight="bold" text-anchor="middle" opacity="1.0">USART1</text>
-<path d="M 1204 465 L 1190 465 L 1190 385 L 223 385 L 223 404" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-a78bfa)"/>
-<rect x="671.65" y="362" width="70.69999999999999" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="707" y="375.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">USB video</text>
-<path d="M 490 526 L 490 580 L 250 580 L 250 630" fill="none" stroke="#60a5fa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-60a5fa)"/>
-<rect x="334.65" y="558" width="70.69999999999999" height="20" rx="5" ry="5" fill="#111827" stroke="#60a5fa" stroke-width="1.1" opacity="1.0"/>
-<text x="370" y="571.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#60a5fa" font-weight="bold" text-anchor="middle" opacity="1.0">50 Hz PWM</text>
-<path d="M 610 526 L 610 630" fill="none" stroke="#4ade80" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-4ade80)"/>
-<rect x="571.5" y="570" width="77.0" height="20" rx="5" ry="5" fill="#111827" stroke="#4ade80" stroke-width="1.1" opacity="1.0"/>
-<text x="610" y="583.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#4ade80" font-weight="bold" text-anchor="middle" opacity="1.0">20 kHz PWM</text>
-<path d="M 730 404 L 730 210 L 710 210" fill="none" stroke="#f87171" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-f87171)"/>
-<rect x="722.25" y="297" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#f87171" stroke-width="1.1" opacity="1.0"/>
-<text x="745" y="310.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#f87171" font-weight="bold" text-anchor="middle" opacity="1.0">tetik</text>
-<path d="M 880 336 L 880 630" fill="none" stroke="#f87171" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-f87171)"/>
-<rect x="841.5" y="570" width="77.0" height="20" rx="5" ry="5" fill="#111827" stroke="#f87171" stroke-width="1.1" opacity="1.0"/>
-<text x="880" y="583.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#f87171" font-weight="bold" text-anchor="middle" opacity="1.0">12 V darbe</text>
-<path d="M 1246 630 L 1246 545 L 350 545 L 350 526" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-fbbf24)"/>
-<rect x="762.65" y="522" width="70.69999999999999" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="798" y="535.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">HUD / Tus</text>
-<text x="40" y="872" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Not: Sinyal hatlari ile guc hatlari ayri tutulur; solenoid ve volan donuslerinde ortak ground tek noktada toplanir.</text>
+<rect width="1460" height="900" fill="#FFFFFF"/>
+<text x="40" y="38" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="21" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Turret FCS - Power, Communication and Actuation Architecture</text>
+<text x="40" y="60" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="12" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">12 V main bus, 6 V motor rail, isolated solenoid driver, and STM32 peripherals</text>
+<rect x="28" y="84" width="660" height="264" rx="14" ry="14" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="110" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#C2410C" font-weight="bold" text-anchor="start" opacity="1.0">POWER DISTRIBUTION</text>
+<rect x="48" y="128" width="236" height="88" rx="10" ry="10" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="128" width="5" height="88" rx="2.5" ry="2.5" fill="#C2410C" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="154" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">12 V DC Adapter</text>
+<text x="64" y="174" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#C2410C" font-weight="bold" text-anchor="start" opacity="1.0">Main power input</text>
+<text x="64" y="195" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- KLD022 / 12 V main rail</text>
+<rect x="320" y="128" width="300" height="88" rx="10" ry="10" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.3" opacity="1.0"/>
+<rect x="320" y="128" width="5" height="88" rx="2.5" ry="2.5" fill="#C2410C" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="336" y="154" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">XL4015 DC-DC</text>
+<text x="336" y="174" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#C2410C" font-weight="bold" text-anchor="start" opacity="1.0">12 V -&gt; 6 V buck</text>
+<text x="336" y="195" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1000 uF low-ESR filter cap</text>
+<rect x="48" y="236" width="572" height="96" rx="10" ry="10" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="236" width="5" height="96" rx="2.5" ry="2.5" fill="#C2410C" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="262" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">6 V Motor Rail</text>
+<text x="64" y="282" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#C2410C" font-weight="bold" text-anchor="start" opacity="1.0">Servos and flywheel motors</text>
+<text x="64" y="303" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Pan / tilt servos + TB6612FNG dual FF-180 flywheels</text>
+<text x="64" y="320" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Common ground bonded at star ground point</text>
+<rect x="710" y="84" width="340" height="252" rx="10" ry="10" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.3" opacity="1.0"/>
+<rect x="710" y="84" width="5" height="252" rx="2.5" ry="2.5" fill="#B91C1C" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="726" y="110" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Solenoid Driver</text>
+<text x="726" y="130" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B91C1C" font-weight="bold" text-anchor="start" opacity="1.0">12 V pulsed branch</text>
+<text x="726" y="151" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- IRLZ44N logic-level N-MOSFET</text>
+<text x="726" y="168" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1N4007 flyback diode</text>
+<text x="726" y="185" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Optocoupler trigger isolation</text>
+<text x="726" y="202" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 80 ms pulse + 150 ms reload</text>
+<text x="1036" y="326" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">flywheel_solenoid.c</text>
+<rect x="1080" y="84" width="332" height="252" rx="10" ry="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3" opacity="1.0"/>
+<rect x="1080" y="84" width="5" height="252" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1096" y="110" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Safety &amp; Grounding</text>
+<text x="1096" y="130" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">Hardware &amp; fault protection</text>
+<text x="1096" y="151" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- All modules share common GND</text>
+<text x="1096" y="168" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- TIM1-&gt;CCER &amp; PB0/PB1 pull-down 0 V</text>
+<text x="1096" y="185" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- HardFault/BusFault/UsageFault cutoff</text>
+<text x="1096" y="202" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Separate fuses on 12 V and 6 V rails</text>
+<rect x="28" y="360" width="1384" height="192" rx="14" ry="14" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="386" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#1B4F72" font-weight="bold" text-anchor="start" opacity="1.0">COMMUNICATION AND COMPUTING</text>
+<rect x="48" y="404" width="350" height="122" rx="10" ry="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="404" width="5" height="122" rx="2.5" ry="2.5" fill="#1B4F72" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="430" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">PC / Host</text>
+<text x="64" y="450" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#1B4F72" font-weight="bold" text-anchor="start" opacity="1.0">Python 3.10-3.12</text>
+<text x="64" y="471" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- YOLOv8n + ByteTrack (best.pt)</text>
+<text x="64" y="488" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Kalman, Quadratic RK4, P(+DOB) / RL</text>
+<text x="64" y="505" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- MIL-STD HUD and telemetry schema 2.1</text>
+<rect x="430" y="404" width="360" height="122" rx="10" ry="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.3" opacity="1.0"/>
+<rect x="430" y="404" width="5" height="122" rx="2.5" ry="2.5" fill="#1B4F72" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="446" y="430" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">STM32F401RE</text>
+<text x="446" y="450" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#1B4F72" font-weight="bold" text-anchor="start" opacity="1.0">ARM Cortex-M4 @ 84 MHz</text>
+<text x="446" y="471" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 115200 Baud (8B TX / 10B RX) + ring lock</text>
+<text x="446" y="488" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 100 Hz telemetry + patrol micro-interpolator</text>
+<text x="446" y="505" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 300 ms heartbeat / 800 ms IWDG / Fault ISR</text>
+<rect x="822" y="404" width="350" height="122" rx="10" ry="10" fill="#FFFFFF" stroke="#67E8F9" stroke-width="1.3" opacity="1.0"/>
+<rect x="822" y="404" width="5" height="122" rx="2.5" ry="2.5" fill="#0E7490" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="838" y="430" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">TF-Luna LiDAR</text>
+<text x="838" y="450" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#0E7490" font-weight="bold" text-anchor="start" opacity="1.0">USART1 | 100 Hz</text>
+<text x="838" y="471" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 0.2 - 8.0 m ToF range measurement</text>
+<text x="838" y="488" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Atomic double-buffer + 250 ms timeout</text>
+<text x="838" y="505" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 3.3 cm parallax &amp; wall rejection input</text>
+<rect x="1204" y="404" width="190" height="122" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="1204" y="404" width="5" height="122" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1220" y="430" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Camera</text>
+<text x="1220" y="450" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">USB UVC video</text>
+<text x="1220" y="471" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- C270 1280x720</text>
+<text x="1220" y="488" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 30 FPS MJPG</text>
+<rect x="28" y="584" width="1384" height="246" rx="14" ry="14" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="610" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#15803D" font-weight="bold" text-anchor="start" opacity="1.0">ACTUATION AND OPERATOR INTERFACE</text>
+<rect x="48" y="630" width="330" height="174" rx="10" ry="10" fill="#FFFFFF" stroke="#86EFAC" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="630" width="5" height="174" rx="2.5" ry="2.5" fill="#15803D" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="656" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Pan / Tilt Servos</text>
+<text x="64" y="676" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#15803D" font-weight="bold" text-anchor="start" opacity="1.0">MG996R</text>
+<text x="64" y="697" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 50 Hz PWM (TIM3 CH1 / CH2)</text>
+<text x="64" y="714" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Pan -75/+75 deg, Tilt -25/+25 deg (+45 Basket)</text>
+<text x="64" y="731" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Pan 45 / Tilt 22.5 deg/s slew limit</text>
+<text x="64" y="748" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 0.1 deg resolution + patrol micro-interp.</text>
+<rect x="408" y="630" width="330" height="174" rx="10" ry="10" fill="#FFFFFF" stroke="#86EFAC" stroke-width="1.3" opacity="1.0"/>
+<rect x="408" y="630" width="5" height="174" rx="2.5" ry="2.5" fill="#15803D" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="424" y="656" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Dual Flywheel</text>
+<text x="424" y="676" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#15803D" font-weight="bold" text-anchor="start" opacity="1.0">FF-180 x 2 + TB6612FNG</text>
+<text x="424" y="697" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 23,500 RPM nominal firing speed</text>
+<text x="424" y="714" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- PB0 TIM1_CH2N 20 kHz PWM</text>
+<text x="424" y="731" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 150 ms inrush-protected soft-start</text>
+<text x="424" y="748" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Controlled spin-down post-shot</text>
+<rect x="768" y="630" width="300" height="174" rx="10" ry="10" fill="#FFFFFF" stroke="#86EFAC" stroke-width="1.3" opacity="1.0"/>
+<rect x="768" y="630" width="5" height="174" rx="2.5" ry="2.5" fill="#15803D" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="784" y="656" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Solenoid</text>
+<text x="784" y="676" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#15803D" font-weight="bold" text-anchor="start" opacity="1.0">JF-0530B</text>
+<text x="784" y="697" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 12 V pulsed dart pusher</text>
+<text x="784" y="714" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 80 ms energize pulse</text>
+<text x="784" y="731" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 150 ms mechanical reload</text>
+<text x="784" y="748" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Double-trigger interlock</text>
+<rect x="1098" y="630" width="296" height="174" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="1098" y="630" width="5" height="174" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1114" y="656" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Operator Interface</text>
+<text x="1114" y="676" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">HUD + keyboard</text>
+<text x="1114" y="697" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Reticle, lock bar, LEAD, p_hit</text>
+<text x="1114" y="714" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [M] P/RL, [O] Webots DOB, [P] patrol</text>
+<text x="1114" y="731" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [Y] fire, [N] abort, [Space] E-stop</text>
+<text x="1114" y="748" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 35-col CSV + meta.json + _events.csv</text>
+<path d="M 284 172 L 320 172" fill="none" stroke="#C2410C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-C2410C)"/>
+<rect x="278.0" y="148" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.1" opacity="1.0"/>
+<text x="302" y="161.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#C2410C" font-weight="bold" text-anchor="middle" opacity="1.0">12 V</text>
+<path d="M 470 216 L 470 236" fill="none" stroke="#C2410C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-C2410C)"/>
+<rect x="462.0" y="216" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.1" opacity="1.0"/>
+<text x="486" y="229.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#C2410C" font-weight="bold" text-anchor="middle" opacity="1.0">6 V</text>
+<path d="M 284 140 L 710 140" fill="none" stroke="#C2410C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-C2410C)"/>
+<rect x="473.0" y="116" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.1" opacity="1.0"/>
+<text x="497" y="129.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#C2410C" font-weight="bold" text-anchor="middle" opacity="1.0">12 V</text>
+<path d="M 213 332 L 213 630" fill="none" stroke="#C2410C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-C2410C)"/>
+<rect x="174.4" y="355" width="77.19999999999999" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.1" opacity="1.0"/>
+<text x="213" y="368.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#C2410C" font-weight="bold" text-anchor="middle" opacity="1.0">6 V servo</text>
+<path d="M 573 332 L 573 630" fill="none" stroke="#C2410C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-C2410C)"/>
+<rect x="524.2" y="355" width="97.6" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.1" opacity="1.0"/>
+<text x="573" y="368.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#C2410C" font-weight="bold" text-anchor="middle" opacity="1.0">6 V flywheel</text>
+<path d="M 398 465 L 430 465" fill="none" stroke="#1B4F72" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1B4F72)"/>
+<rect x="378.8" y="440" width="70.4" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#1B4F72" stroke-width="1.1" opacity="1.0"/>
+<text x="414" y="453.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#1B4F72" font-weight="bold" text-anchor="middle" opacity="1.0">USB UART</text>
+<path d="M 822 465 L 790 465" fill="none" stroke="#0E7490" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0E7490)"/>
+<rect x="777.6" y="440" width="56.8" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#0E7490" stroke-width="1.1" opacity="1.0"/>
+<text x="806" y="453.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#0E7490" font-weight="bold" text-anchor="middle" opacity="1.0">USART1</text>
+<path d="M 1204 465 L 1190 465 L 1190 385 L 223 385 L 223 404" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-5B21B6)"/>
+<rect x="668.4" y="362" width="77.19999999999999" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="707" y="375.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">USB video</text>
+<path d="M 490 526 L 490 580 L 250 580 L 250 630" fill="none" stroke="#1B4F72" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1B4F72)"/>
+<rect x="331.4" y="558" width="77.19999999999999" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#1B4F72" stroke-width="1.1" opacity="1.0"/>
+<text x="370" y="571.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#1B4F72" font-weight="bold" text-anchor="middle" opacity="1.0">50 Hz PWM</text>
+<path d="M 610 526 L 610 630" fill="none" stroke="#15803D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-15803D)"/>
+<rect x="568.0" y="570" width="84.0" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#15803D" stroke-width="1.1" opacity="1.0"/>
+<text x="610" y="583.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#15803D" font-weight="bold" text-anchor="middle" opacity="1.0">20 kHz PWM</text>
+<path d="M 730 404 L 730 210 L 710 210" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B91C1C)"/>
+<rect x="713.2" y="297" width="63.6" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.1" opacity="1.0"/>
+<text x="745" y="310.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B91C1C" font-weight="bold" text-anchor="middle" opacity="1.0">trigger</text>
+<path d="M 880 336 L 880 630" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B91C1C)"/>
+<rect x="838.0" y="570" width="84.0" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.1" opacity="1.0"/>
+<text x="880" y="583.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B91C1C" font-weight="bold" text-anchor="middle" opacity="1.0">12 V pulse</text>
+<path d="M 1246 630 L 1246 545 L 350 545 L 350 526" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-B45309)"/>
+<rect x="759.4" y="522" width="77.19999999999999" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="798" y="535.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">HUD / Key</text>
+<text x="40" y="872" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Note: Signal lines are routed separately from high-current power buses; solenoid and flywheel return currents meet at a single star ground.</text>
 </svg>

@@ -1,4 +1,4 @@
-# Analysis Tools & Verification Suite (Analiz ve Doğrulama Araçları)
+# Turret FCS — Analiz ve Doğrulama Araçları (`analysis/turret_fcs/`)
 
 Bu dizin; Turret FCS projesinin kontrol dinamiklerini, sistem tanıma modellerini, Kalman filtresi kestirim doğruluğunu, Webots simülasyon ve gerçek donanım telemetri loglarını incelemek için geliştirilen akademik analiz ve doğrulama araçlarını modüler bir hiyerarşide içerir.
 
@@ -6,10 +6,10 @@ Tüm Python ve MATLAB betikleri işlevsel kategorilerine göre organize edilmiş
 
 ---
 
-## 📁 Dizin Hiyerarşisi
+## Dizin Hiyerarşisi
 
 ```text
-analysis/
+analysis/turret_fcs/
 ├── system/                    # Sistem tanılama, transfer fonksiyonları ve dijital ikiz
 │   ├── matlab/                # MATLAB & Simulink sistem modelleri ve HIL testleri
 │   │   ├── system_id_turret.m          # FOPDT/SOPDT transfer fonksiyonu ve gecikme kestirimi
@@ -62,50 +62,50 @@ analysis/
 
 ---
 
-## 🚀 Hızlı Başlangıç Komutları
+## Hızlı Başlangıç Komutları
 
 ### 1. Sistem Tanılama ve Kararlılık Analizleri
 ```bash
 # MATLAB Sistem Tanılama (FOPDT/SOPDT, 90.0 ms Gecikme, 1.61 deg Dişli Boşluğu)
-matlab -batch "addpath('turret_fcs/analysis/system/matlab'); system_id_turret; exit"
+matlab -batch "addpath('analysis/turret_fcs/system/matlab'); system_id_turret; exit"
 
 # MATLAB Klasik Kontrol Kararlılık Analizi (Bode, Root Locus, Nyquist)
-matlab -batch "addpath('turret_fcs/analysis/system/matlab'); control_stability_analysis; exit"
+matlab -batch "addpath('analysis/turret_fcs/system/matlab'); control_stability_analysis; exit"
 
 # Simulink Dijital İkiz Benzetimi (Kapalı Çevrim P Takip)
-matlab -batch "addpath('turret_fcs/analysis/system/matlab'); run_turret_simulation; exit"
+matlab -batch "addpath('analysis/turret_fcs/system/matlab'); run_turret_simulation; exit"
 
 # Donanım Döngüde (HIL) Canlı Test (Port: COM1 veya Otomatik Mock Fallback)
-matlab -batch "addpath('turret_fcs/analysis/system/matlab'); turret_hil_runner; exit"
+matlab -batch "addpath('analysis/turret_fcs/system/matlab'); turret_hil_runner; exit"
 
 # Python Sistem Tanılama Grafiği
-python turret_fcs/analysis/system/python/system_identification.py
+python analysis/turret_fcs/system/python/system_identification.py
 ```
 
 ### 2. Kontrolcü Benchmark ve Optimizasyon
 ```bash
 # Tip-1 P Kontrolcü Optuna TPE Optimizasyonu
-python turret_fcs/analysis/controllers/p/optimize_p_controller.py
+python analysis/turret_fcs/controllers/p/optimize_p_controller.py
 
 # P Kontrolcü Farklı Hedef Profili Doğrulaması
-python turret_fcs/analysis/controllers/p/p_controller_benchmark.py
+python analysis/turret_fcs/controllers/p/p_controller_benchmark.py
 
 # P vs P+DOB vs RL Nihai TurretEnv Benchmark Karşılaştırması (fig11 & fig19-20)
-python turret_fcs/analysis/comparison/generate_benchmark_plots.py
-python turret_fcs/analysis/comparison/plot_controller_evolution.py
+python analysis/turret_fcs/comparison/generate_benchmark_plots.py
+python analysis/turret_fcs/comparison/plot_controller_evolution.py
 
 # 8 Panelli Taret Dinamik Davranış Figürleri (fig1 - fig8)
-python turret_fcs/analysis/comparison/plot_tuned_system.py
+python analysis/turret_fcs/comparison/plot_tuned_system.py
 ```
 
 ### 3. Kalman ve Telemetri İnceleme
 ```bash
 # Kalman Filtresi Hız Kestirim Başarımı (fig10)
-python turret_fcs/analysis/kalman/generate_kalman_plots.py
+python analysis/turret_fcs/kalman/generate_kalman_plots.py
 
 # En Son Telemetri Kütüğünün Hızlı İncelenmesi
-python turret_fcs/analysis/logs/inspect_logs.py
+python analysis/turret_fcs/logs/inspect_logs.py
 
 # Otonom Devriye (Patrol) Kütüğü Analizi
-python turret_fcs/analysis/patrol/plot_patrol_log.py
+python analysis/turret_fcs/patrol/plot_patrol_log.py
 ```

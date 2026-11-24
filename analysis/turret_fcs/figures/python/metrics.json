@@ -1,6 +1,6 @@
 {
   "system": "Turret FCS",
-  "timestamp": "2026-11-22",
+  "timestamp": "2026-11-24",
   "control": {
     "kp_pan_frame": 0.1921,
     "kp_tilt_frame": 0.1669,
@@ -8,8 +8,8 @@
     "kv_tilt_continuous_1_s": 5.007500750075008,
     "deadband_pan_deg": 0.766,
     "deadband_tilt_deg": 0.53,
-    "taper_pan_deg": 0.4147,
-    "taper_tilt_deg": 0.2591,
+    "taper_pan_deg": 0.462,
+    "taper_tilt_deg": 0.2789,
     "max_output_frame_deg": 1.5,
     "max_slew_velocity_deg_s": 45.00450045004501,
     "max_step_tilt_deg": 0.75,
@@ -19,7 +19,7 @@
     "phase_crossover_w_pc_rad_s": 11.59,
     "gain_margin_gm_db": 6.6,
     "bode_theoretical_exact_model": {
-      "model_description": "Analitik L(s): exact pure delay (90.0 ms) + ZOH yarim-kare (16.7 ms) + 1. derece servo lag (tau = 30.0 ms)",
+      "model_description": "Analytical L(s): exact pure delay (90.0 ms) + ZOH half-frame (16.7 ms) + 1st-order servo lag (tau = 30.0 ms)",
       "crossover_freq_w_gc_rad_s": 5.68,
       "phase_margin_pm_deg": 45.6,
       "phase_crossover_w_pc_rad_s": 11.59,

@@ -33,8 +33,8 @@ while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs'), 'dir')
 end
 project_root = curr;
 
-% Hedef cizim dizini (tum grafikler tek bir merkezi yerde: turret_fcs/analysis/figures/matlab)
-fig_dir = fullfile(project_root, 'turret_fcs', 'analysis', 'figures', 'matlab');
+% Hedef cizim dizini (tum grafikler tek bir merkezi yerde: analysis/turret_fcs/figures/matlab)
+fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
 if ~exist(fig_dir, 'dir')
     mkdir(fig_dir);
 end
@@ -47,9 +47,12 @@ set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
 set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
 set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
 set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.7 0.7 0.7]);
-set(groot, 'defaultAxesGridColor', [0.8 0.8 0.8]);
-set(groot, 'defaultAxesGridAlpha', 0.6);
+set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
+set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
+set(groot, 'defaultAxesGridAlpha', 0.75);
+set(groot, 'defaultAxesFontName', 'Times New Roman');
+set(groot, 'defaultTextFontName', 'Times New Roman');
+set(groot, 'defaultLegendFontName', 'Times New Roman');
 
 % Control System Toolbox varsayilan eksen ve etiket rengini koyu antrasit yap
 try
@@ -207,98 +210,114 @@ fprintf('  * (Bu deger GM ile tutarli olmali: Kv_crit = Kv * 10^(GM/20) = %.2f s
     Kv_pan * 10^(GM_P_dB/20));
 
 % ------------------------------------------------------------------------------
-% 5. SEKIL 1: KOK-YER EGRISI KARSILASTIRMASI (P vs PI)
+% 5. FIGURE 1: ROOT LOCUS COMPARISON (P vs PI)
 % ------------------------------------------------------------------------------
-fig1 = figure('Name', 'Turret FCS - Kok-Yer Egrisi Analizi', ...
-    'Units', 'pixels', 'Position', [100, 100, 1150, 620], 'Color', [1 1 1]);
+fig1 = figure('Name', 'Turret FCS - Root Locus Analysis', ...
+    'Units', 'pixels', 'Position', [100, 100, 1180, 640], 'Color', [1 1 1]);
 
-% Subplot pozisyonlari explicit olarak belirlenerek sgtitle carpismasi onlenir
-ax1_1 = subplot('Position', [0.08, 0.15, 0.40, 0.66]);
+rl_palette = [
+    0.106, 0.310, 0.447; % Navy
+    0.663, 0.196, 0.149; % Crimson
+    0.067, 0.478, 0.396; % Teal
+    0.424, 0.204, 0.514; % Purple
+    0.725, 0.467, 0.055; % Amber
+];
+
+ax1_1 = subplot('Position', [0.08, 0.14, 0.40, 0.66]);
 set(ax1_1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 rlocus(G_sys);
 hold on; grid on; box on;
+rl_lines1 = findall(ax1_1, 'Type', 'Line');
+b_idx = 1;
+for il = 1:length(rl_lines1)
+    if numel(get(rl_lines1(il), 'XData')) > 5
+        set(rl_lines1(il), 'LineWidth', 1.7, 'Color', rl_palette(mod(b_idx - 1, size(rl_palette, 1)) + 1, :));
+        b_idx = b_idx + 1;
+    end
+end
 cl_poles_P = pole(feedback(Kv_pan * G_sys, 1));
-plot(real(cl_poles_P), imag(cl_poles_P), 'rs', 'MarkerSize', 9, 'MarkerFaceColor', 'r');
+plot(real(cl_poles_P), imag(cl_poles_P), 's', 'Color', [0.663 0.196 0.149], 'MarkerSize', 9, 'MarkerFaceColor', [0.663 0.196 0.149]);
 xline(0, 'k--', 'LineWidth', 1.2);
-xlabel('Reel Eksen', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Sanal Eksen (jw)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Saf Tip-1 P Kontrolcu (Kp = %.4f, Kv = %.2f s^-1)\n[Kareler: Kapali Cevrim Kutuplari - Sol Yari Duzlem]', kp_pan_frame, Kv_pan), ...
-       'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+xlabel('Real Axis (s^{-1})', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Imaginary Axis j\omega (rad/s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title(sprintf('Pure Type-1 P Controller (K_p = %.4f, K_v = %.2f s^{-1})\n[Squares: Closed-Loop Poles in Left Half-Plane]', kp_pan_frame, Kv_pan), ...
+       'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 xlim([-80, 20]); ylim([-50, 50]);
 
-ax1_2 = subplot('Position', [0.55, 0.15, 0.40, 0.66]);
+ax1_2 = subplot('Position', [0.55, 0.14, 0.40, 0.66]);
 set(ax1_2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 G_PI_open = (1 + (Ki_test / Kv_pan) / s) * G_sys;
 rlocus(G_PI_open);
 hold on; grid on; box on;
+rl_lines2 = findall(ax1_2, 'Type', 'Line');
+b_idx2 = 1;
+for il = 1:length(rl_lines2)
+    if numel(get(rl_lines2(il), 'XData')) > 5
+        set(rl_lines2(il), 'LineWidth', 1.7, 'Color', rl_palette(mod(b_idx2 - 1, size(rl_palette, 1)) + 1, :));
+        b_idx2 = b_idx2 + 1;
+    end
+end
 cl_poles_PI = pole(feedback(Kv_pan * G_PI_open, 1));
-plot(real(cl_poles_PI), imag(cl_poles_PI), 'ms', 'MarkerSize', 9, 'MarkerFaceColor', 'm');
+plot(real(cl_poles_PI), imag(cl_poles_PI), 's', 'Color', [0.424 0.204 0.514], 'MarkerSize', 9, 'MarkerFaceColor', [0.424 0.204 0.514]);
 xline(0, 'k--', 'LineWidth', 1.2);
-xlabel('Reel Eksen', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Sanal Eksen (jw)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('PI Kontrolcu (Kp = %.4f, Ki = %.2f)\n[Cift Kutup 1/s^2 ile Sag Yariya Kayma ve Titresim]', kp_pan_frame, Ki_test), ...
-       'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+xlabel('Real Axis (s^{-1})', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Imaginary Axis j\omega (rad/s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title(sprintf('PI Controller (K_p = %.4f, K_i = %.2f)\n[Double Pole 1/s^2 Causes RHP Migration & Oscillation]', kp_pan_frame, Ki_test), ...
+       'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 xlim([-80, 20]); ylim([-50, 50]);
 
-sgtitle(sprintf('Turret FCS // S-Duzlemi Kok-Yer Egrisi (Root Locus) Karsilastirmasi\n[Kritik Hiz Kazanci: Kv_crit = %.2f s^-1 (kp_crit = %.3f) | Calisma Noktasi: Kp = %.4f (Kv = %.3f s^-1, %.1fx Guvenlik Marji)]', ...
+sgtitle(sprintf('Turret FCS — S-Plane Root Locus Comparison\n[Critical Velocity Gain: K_{v,crit} = %.2f s^{-1} (K_{p,crit} = %.3f) | Operating Point: K_p = %.4f (K_v = %.3f s^{-1}, %.1f× Margin)]', ...
     Kv_crit, kp_crit, kp_pan_frame, Kv_pan, Kv_crit / Kv_pan), ...
-    'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+    'FontSize', 11.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig1_path = fullfile(fig_dir, 'matlab_fig2_stability_root_locus.png');
 exportgraphics(fig1, fig1_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig1);
-fprintf('>>> 300 DPI Kok-Yer Egrisi Kaydedildi: %s\n', fig1_path);
+fprintf('>>> Saved 300 DPI Root Locus Figure: %s\n', fig1_path);
 
 % ------------------------------------------------------------------------------
-% 6. SEKIL 2: BODE VE NYQUIST DIYAGRAMLARI
+% 6. FIGURE 2: BODE & NYQUIST DIAGRAMS
 % ------------------------------------------------------------------------------
-fig2 = figure('Name', 'Turret FCS - Bode ve Nyquist Analizi', ...
-    'Units', 'pixels', 'Position', [150, 150, 1200, 640], 'Color', [1 1 1]);
+fig2 = figure('Name', 'Turret FCS - Bode and Nyquist Analysis', ...
+    'Units', 'pixels', 'Position', [150, 150, 1220, 660], 'Color', [1 1 1]);
 
-% Bode Paneli (bodeplot yerine kendi cizimimiz)
-% NEDEN: 1/s kutbu + tasiyici gecikme ile faz -3600 dereceye kadar sarar.
-% `bodeplot` + PhaseWrapping gorseli parcaliyordu (faz paneli dik cakislarla
-% dolu kaliyordu). Bode verisi zaten yukarida `bode(L_P_exact, w_marg)` ile
-% hesaplandi; faz burada 180 derecelik pencerelere sarilarak kesintisiz cizilir.
-ax2_1 = subplot('Position', [0.07, 0.56, 0.41, 0.34]);
+ax2_1 = subplot('Position', [0.07, 0.56, 0.41, 0.32]);
 hold(ax2_1, 'on'); grid(ax2_1, 'on'); box(ax2_1, 'on');
-semilogx(ax2_1, w_marg, magP_dB, 'Color', [0.12 0.47 0.71], 'LineWidth', 1.6);
-yline(ax2_1, 0, 'k-', 'LineWidth', 0.8);
-xline(ax2_1, w_cp_P, 'g--', 'LineWidth', 1.0);
-xline(ax2_1, w_cg_P, 'r--', 'LineWidth', 1.0);
-title(ax2_1, sprintf('Bode Genligi (GM = %.2f dB @ %.2f rad/s, PM = %.2f deg @ %.2f rad/s)', ...
-    GM_P_dB, w_cg_P, PM_P, w_cp_P), 'FontSize', 10);
-ylabel(ax2_1, 'Genlik (dB)');
+semilogx(ax2_1, w_marg, magP_dB, 'Color', [0.106 0.310 0.447], 'LineWidth', 1.8);
+yline(ax2_1, 0, 'k-', 'LineWidth', 0.9);
+xline(ax2_1, w_cp_P, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2);
+xline(ax2_1, w_cg_P, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2);
+title(ax2_1, sprintf('Bode Magnitude (GM = %.2f dB @ %.2f rad/s, PM = %.2f° @ %.2f rad/s)', ...
+    GM_P_dB, w_cg_P, PM_P, w_cp_P), 'FontSize', 10.2);
+ylabel(ax2_1, 'Magnitude (dB)');
 xlim(ax2_1, [1e-2, 1e3]);
 ylim(ax2_1, [-90, 30]);
 set(ax2_1, 'XScale', 'log', 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 
-ax2_3 = subplot('Position', [0.07, 0.10, 0.41, 0.34]);
+ax2_3 = subplot('Position', [0.07, 0.11, 0.41, 0.32]);
 hold(ax2_3, 'on'); grid(ax2_3, 'on'); box(ax2_3, 'on');
-% Faz, ANALITIK ifadeden dogrudan hesaplanir; bode ciktisinin dali guvenilmez.
-% L(jw) = Kv*K/(jw*(1+jw*tau)) * exp(-jw*theta)
-% arg L = -90 - atan(w*tau) - w*theta*(180/pi)   [derece]
 phase_analytic = -90 - atand(w_marg * tau) - w_marg * theta * 180/pi;
-semilogx(ax2_3, w_marg, phase_analytic, 'Color', [0.49 0.18 0.56], 'LineWidth', 1.8);
-yline(ax2_3, -180, 'r--', 'LineWidth', 1.0);
-xline(ax2_3, w_cp_P, 'g--', 'LineWidth', 1.0);
-xline(ax2_3, w_cg_P, 'r--', 'LineWidth', 1.0);
-ylabel(ax2_3, 'Faz (derece)');
-xlabel(ax2_3, 'Frekans (rad/s)');
-title(ax2_3, sprintf('Bode Fazi (analitik): -180 gecisi %.2f rad/s', w_cg_P), 'FontSize', 10);
+semilogx(ax2_3, w_marg, phase_analytic, 'Color', [0.424 0.204 0.514], 'LineWidth', 1.8);
+yline(ax2_3, -180, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2);
+xline(ax2_3, w_cp_P, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2);
+xline(ax2_3, w_cg_P, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2);
+ylabel(ax2_3, 'Phase (°)');
+xlabel(ax2_3, 'Frequency \omega (rad/s)');
+title(ax2_3, sprintf('Bode Phase (Analytical): -180° Crossover at %.2f rad/s', w_cg_P), 'FontSize', 10.2);
 xlim(ax2_3, [1e-2, 1e3]);
 ylim(ax2_3, [-400, 0]);
 set(ax2_3, 'XScale', 'log', 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 
-% Nyquist Paneli
-ax2_2 = subplot('Position', [0.56, 0.15, 0.38, 0.66]);
+ax2_2 = subplot('Position', [0.56, 0.14, 0.38, 0.66]);
 h_nyq = nyquistplot(L_P_exact);
 opt_nyq = getoptions(h_nyq);
 opt_nyq.Grid = 'on';
-opt_nyq.Title.String = 'Nyquist Diyagrami ve (-1, j0) Kritik Noktasi';
-opt_nyq.Title.FontSize = 10;
+opt_nyq.Title.String = 'Nyquist Diagram and (-1, j0) Critical Point';
+opt_nyq.Title.FontSize = 10.5;
 opt_nyq.Title.FontWeight = 'bold';
 opt_nyq.Title.Color = [0.05 0.05 0.05];
+opt_nyq.XLabel.String = 'Real Axis';
+opt_nyq.YLabel.String = 'Imaginary Axis';
 opt_nyq.XLabel.Color = [0.1 0.1 0.1];
 opt_nyq.XLabel.FontWeight = 'bold';
 opt_nyq.YLabel.Color = [0.1 0.1 0.1];
@@ -306,35 +325,36 @@ opt_nyq.YLabel.FontWeight = 'bold';
 opt_nyq.TickLabel.Color = [0.15 0.15 0.15];
 setoptions(h_nyq, opt_nyq);
 hold on;
-plot(-1, 0, 'r+', 'MarkerSize', 12, 'LineWidth', 2);
-text(-1.15, 0.25, '(-1, j0) Kritik Noktasi', 'Color', 'r', 'FontSize', 9, 'FontWeight', 'bold');
+plot(-1, 0, '+', 'Color', [0.663 0.196 0.149], 'MarkerSize', 12, 'LineWidth', 2.2);
+text(-1.0, -0.32, '(-1, j0) Critical Point', 'Color', [0.663 0.196 0.149], 'FontSize', 9.5, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
 grid on; box on;
 xlim([-2, 1]); ylim([-1.5, 1.5]);
 
-sgtitle(sprintf('Turret FCS // Frekans Duzlemi Kararlilik Analizi (Bode & Nyquist)\n[Pan Calisma Kazanci: Kp = %.4f deg/kare (Kv = %.3f s^-1) | GM = %.1f dB, PM = %.1f deg (Kararli)]', ...
+sgtitle(sprintf('Turret FCS — Frequency-Domain Stability Analysis (Bode & Nyquist)\n[Pan Gain: K_p = %.4f°/frame (K_v = %.3f s^{-1}) | GM = %.1f dB, PM = %.1f° (Stable)]', ...
     kp_pan_frame, Kv_pan, GM_P_dB, PM_P), ...
-    'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+    'FontSize', 11.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
-% Control System Toolbox'in cizdigi tum ic eksen ve etiketleri koyu renge zorla
 drawnow;
 cst_axes = findall(fig2, 'Type', 'axes');
 for ia = 1:length(cst_axes)
     set(cst_axes(ia), 'Color', [1 1 1], ...
                       'XColor', [0.15 0.15 0.15], ...
                       'YColor', [0.15 0.15 0.15], ...
-                      'GridColor', [0.8 0.8 0.8], ...
-                      'GridAlpha', 0.6);
+                      'GridColor', [0.84 0.86 0.90], ...
+                      'GridAlpha', 0.75, ...
+                      'FontName', 'Times New Roman');
     xl = get(cst_axes(ia), 'XLabel');
-    if ~isempty(xl), set(xl, 'Color', [0.1 0.1 0.1], 'FontWeight', 'bold'); end
+    if ~isempty(xl), set(xl, 'Color', [0.1 0.1 0.1], 'FontWeight', 'bold', 'FontName', 'Times New Roman'); end
     yl = get(cst_axes(ia), 'YLabel');
-    if ~isempty(yl), set(yl, 'Color', [0.1 0.1 0.1], 'FontWeight', 'bold'); end
+    if ~isempty(yl), set(yl, 'Color', [0.1 0.1 0.1], 'FontWeight', 'bold', 'FontName', 'Times New Roman'); end
     tl = get(cst_axes(ia), 'Title');
-    if ~isempty(tl), set(tl, 'Color', [0.05 0.05 0.05], 'FontWeight', 'bold'); end
+    if ~isempty(tl), set(tl, 'Color', [0.05 0.05 0.05], 'FontWeight', 'bold', 'FontName', 'Times New Roman'); end
 end
 cst_text = findall(fig2, 'Type', 'text');
 for it = 1:length(cst_text)
     cur_c = get(cst_text(it), 'Color');
-    if ~(cur_c(1) > 0.8 && cur_c(2) < 0.2 && cur_c(3) < 0.2)
+    set(cst_text(it), 'FontName', 'Times New Roman');
+    if ~(cur_c(1) > 0.5 && cur_c(2) < 0.3 && cur_c(3) < 0.3)
         set(cst_text(it), 'Color', [0.15 0.15 0.15]);
     end
 end
@@ -342,21 +362,19 @@ end
 fig2_path = fullfile(fig_dir, 'matlab_fig3_stability_bode_nyquist.png');
 exportgraphics(fig2, fig2_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig2);
-fprintf('>>> 300 DPI Bode ve Nyquist Grafigi Kaydedildi: %s\n', fig2_path);
+fprintf('>>> Saved 300 DPI Bode & Nyquist Figure: %s\n', fig2_path);
 
 % ------------------------------------------------------------------------------
-% 7. SEKIL 3: ZAMAN DUZLEMI BASAMAK VE OLU BOLGE (DEADBAND) BENZETIMI
+% 7. FIGURE 3: TIME-DOMAIN STEP RESPONSE & SOFT DEADBAND SIMULATION
 % ------------------------------------------------------------------------------
-fig3 = figure('Name', 'Turret FCS - Basamak Tepkisi ve Yumusak Olu Bolge', ...
-    'Units', 'pixels', 'Position', [200, 200, 1150, 620], 'Color', [1 1 1]);
+fig3 = figure('Name', 'Turret FCS - Step Response and Soft Deadband', ...
+    'Units', 'pixels', 'Position', [200, 200, 1180, 640], 'Color', [1 1 1]);
 
-% Gercek tasiyici gecikmeli kapali cevrim basamak tepkisi (Pade Gibbs salinimini onleyen puruzsuz simülasyon)
 dt_step = 0.001;
 t_out = 0:dt_step:1.2;
 delay_k = round(theta / dt_step);
 alpha_servo = dt_step / (tau + dt_step);
 
-% Saf Tip-1 P
 y_step_P = zeros(size(t_out));
 v_p = 0; pos_p = 0;
 cmd_q = zeros(1, delay_k + 1);
@@ -371,7 +389,6 @@ for it = 1:length(t_out)
     y_step_P(it) = pos_p;
 end
 
-% PI
 y_step_PI = zeros(size(t_out));
 v_pi = 0; pos_pi = 0; int_e = 0;
 cmd_q_pi = zeros(1, delay_k + 1);
@@ -388,52 +405,52 @@ end
 
 t_sim = t_out;
 
-ax3_1 = subplot('Position', [0.08, 0.15, 0.40, 0.66]);
+ax3_1 = subplot('Position', [0.08, 0.14, 0.40, 0.66]);
 set(ax3_1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
-plot(t_out, y_step_P, 'Color', [0.0 0.45 0.85], 'LineWidth', 1.8); hold on;
-plot(t_out, y_step_PI, 'Color', [0.85 0.15 0.15], 'LineWidth', 1.5, 'LineStyle', '--');
+plot(t_out, y_step_P, 'Color', [0.106 0.310 0.447], 'LineWidth', 2.0); hold on;
+plot(t_out, y_step_PI, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.7, 'LineStyle', '--');
 yline(1.0, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
-yline(1.0 + deadband_pan/10, 'Color', [0.1 0.55 0.1], 'LineStyle', ':', ...
-    'Label', sprintf('+ Olu Bolge (%.2f deg)', deadband_pan), 'LabelColor', [0.05 0.45 0.05]);
-yline(1.0 - deadband_pan/10, 'Color', [0.1 0.55 0.1], 'LineStyle', ':', ...
-    'Label', sprintf('- Olu Bolge (%.2f deg)', deadband_pan), 'LabelColor', [0.05 0.45 0.05]);
+yline(1.0 + deadband_pan/10, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
+    'Label', sprintf('+ Deadband (%.2f°)', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+yline(1.0 - deadband_pan/10, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
+    'Label', sprintf('- Deadband (%.2f°)', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
 grid on; box on;
-xlabel('Zaman (saniye)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Normalize Konum', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Panel 1: Kapali Cevrim Basamak Tepkisi (P vs PI)\n[Tip-1 Saf P: Kp = %.4f (Kv = %.3f s^-1) | PI: Ki = %.2f]', kp_pan_frame, Kv_pan, Ki_test), ...
-       'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-leg3_1 = legend({sprintf('Tip-1 Saf P (Kp = %.4f, Ki = 0)', kp_pan_frame), ...
-                 sprintf('PI (Kp = %.4f, Ki = %.2f, Asiri Asim)', kp_pan_frame, Ki_test)}, ...
-    'Location', 'southeast', 'FontSize', 8);
-set(leg3_1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.7 0.7 0.7]);
+xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Normalized Position', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title(sprintf('Panel 1: Closed-Loop Step Response (P vs PI)\n[Type-1 P: K_p = %.4f (K_v = %.3f s^{-1}) | PI: K_i = %.2f]', kp_pan_frame, Kv_pan, Ki_test), ...
+       'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+leg3_1 = legend({sprintf('Pure Type-1 P (K_p = %.4f, K_i = 0)', kp_pan_frame), ...
+                 sprintf('PI (K_p = %.4f, K_i = %.2f, Overshoot)', kp_pan_frame, Ki_test)}, ...
+    'Location', 'southeast', 'FontSize', 8.5);
+set(leg3_1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
-ax3_2 = subplot('Position', [0.55, 0.15, 0.40, 0.66]);
+ax3_2 = subplot('Position', [0.55, 0.14, 0.40, 0.66]);
 set(ax3_2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 [t_nl, err_p_linear, err_p_deadband] = simulate_soft_deadband(t_sim, kp_pan_frame, deadband_pan, tau, theta, backlash_deg);
-plot(t_nl, err_p_linear, 'Color', [0.85 0.15 0.15], 'LineStyle', '--', 'LineWidth', 1.4); hold on;
-plot(t_nl, err_p_deadband, 'Color', [0.12, 0.55, 0.25], 'LineWidth', 1.8);
-yline(deadband_pan, 'Color', [0.1 0.55 0.1], 'LineStyle', ':', ...
-    'Label', sprintf('+%.2f deg', deadband_pan), 'LabelColor', [0.05 0.45 0.05]);
-yline(-deadband_pan, 'Color', [0.1 0.55 0.1], 'LineStyle', ':', ...
-    'Label', sprintf('-%.2f deg', deadband_pan), 'LabelColor', [0.05 0.45 0.05]);
+plot(t_nl, err_p_linear, 'Color', [0.663 0.196 0.149], 'LineStyle', '--', 'LineWidth', 1.6); hold on;
+plot(t_nl, err_p_deadband, 'Color', [0.067 0.478 0.396], 'LineWidth', 2.0);
+yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
+    'Label', sprintf('+%.2f°', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
+    'Label', sprintf('-%.2f°', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
 yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
 grid on; box on;
 ylim([-2.0, 5.0]);
-xlabel('Zaman (saniye)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Kalan Hata (derece)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Panel 2: Yumusak Olu Bolgenin Avlanmayi (Hunting) Sifirlamasi\n[Olu Bolge: +/- %.2f deg | Gecikme: %.1f ms | Backlash: %.2f deg]', deadband_pan, theta*1000, backlash_deg), ...
-    'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-leg3_2 = legend({'Olu Bolgesiz (Surekli Titresim / Avlanma)', 'Yumusak Olu Bolgeli (Sakin Kilit)'}, ...
-    'Location', 'northeast', 'FontSize', 8);
-set(leg3_2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.7 0.7 0.7]);
+xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Residual Tracking Error (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title(sprintf('Panel 2: Hunting Elimination via Soft Deadband\n[Deadband: ±%.2f° | Delay: %.1f ms | Backlash: %.2f°]', deadband_pan, theta*1000, backlash_deg), ...
+    'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+leg3_2 = legend({'No Deadband (Continuous Limit Cycle)', 'Soft Deadband (Quiet Target Lock)'}, ...
+    'Location', 'northeast', 'FontSize', 8.5);
+set(leg3_2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
-sgtitle(sprintf('Turret FCS // Kapali Cevrim Dinamik Tepki ve Olu Bolge Davranisi\n[Calisma Kazanci: Kp = %.4f (Kv = %.2f s^-1) | Olu Bolge: +/- %.2f deg]', kp_pan_frame, Kv_pan, deadband_pan), ...
-    'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+sgtitle(sprintf('Turret FCS — Closed-Loop Dynamic Response and Soft Deadband Behavior\n[Operating Gain: K_p = %.4f (K_v = %.2f s^{-1}) | Soft Deadband: ±%.2f°]', kp_pan_frame, Kv_pan, deadband_pan), ...
+    'FontSize', 11.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig3_path = fullfile(fig_dir, 'matlab_fig4_stability_step_response.png');
 exportgraphics(fig3, fig3_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig3);
-fprintf('>>> 300 DPI Basamak Tepkisi Grafigi Kaydedildi: %s\n\n', fig3_path);
+fprintf('>>> Saved 300 DPI Step Response Figure: %s\n\n', fig3_path);
 
 fprintf('====================================================================\n');
 fprintf('  KLASIK KONTROL KARARLILIK ANALIZI BASARIYLA TAMAMLANDI!\n');

@@ -1,155 +1,155 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" style="background: #121212; background-color: #121212; color-scheme: dark;" width="1600" height="1120" viewBox="0 0 1600 1120" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" style="background: #FFFFFF; background-color: #FFFFFF; color-scheme: light;" width="1600" height="1120" viewBox="0 0 1600 1120" role="img">
 <defs>
-<marker id="arrow-a78bfa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#a78bfa"/></marker>
-<marker id="arrow-60a5fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#60a5fa"/></marker>
-<marker id="arrow-fbbf24" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#fbbf24"/></marker>
-<marker id="arrow-34d399" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#34d399"/></marker>
-<marker id="arrow-f87171" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#f87171"/></marker>
-<marker id="arrow-22d3ee" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#22d3ee"/></marker>
+<marker id="arrow-5B21B6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5B21B6"/></marker>
+<marker id="arrow-1B4F72" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1B4F72"/></marker>
+<marker id="arrow-B45309" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B45309"/></marker>
+<marker id="arrow-0F766E" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0F766E"/></marker>
+<marker id="arrow-B91C1C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B91C1C"/></marker>
+<marker id="arrow-0E7490" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0E7490"/></marker>
 </defs>
-<rect width="1600" height="1120" fill="#121212"/>
-<text x="40" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="21" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Turret Basket Challenge - Sistem Mimarisi</text>
-<text x="40" y="57" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Kamera + LiDAR -&gt; Kupa Agzi Tespiti -&gt; 2-Asamali Hiyerarsik RL (15-D PPO + Reziduel RK4) -&gt; STM32 -&gt; Dart Basket Atisi</text>
-<rect x="28" y="78" width="1544" height="198" rx="16" ry="16" fill="#141022" stroke="#8b5cf6" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="105" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">1. ALGILAMA VE SENSOR GIRDILERI</text>
-<rect x="48" y="112" width="462" height="146" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="112" width="6" height="146" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Logitech C270 Kamera</text>
-<text x="66" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">1280x720 @ 30 FPS | FOV 48.8 x 28.6 deg</text>
-<text x="66" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- camera_thread.py: ayri thread, sifir kuyruk gecikmesi</text>
-<text x="66" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Piksel -&gt; aci donusumu (fx 1410.9, fy 1412.3)</text>
-<text x="66" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Bayat kare korumasi (350 ms) ve anlik kare sayaci</text>
-<text x="496" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">camera_thread.py</text>
-<rect x="532" y="112" width="486" height="146" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="532" y="112" width="6" height="146" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="550" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">YOLOv8 Kupa Tespiti (CupDetector)</text>
-<text x="550" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">YOLOv8n | Sinif [41, 40, 39, 44] | conf &gt;= 0.25</text>
-<text x="550" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Titreme onleyici EMA kutu filtresi (alpha = 0.80)</text>
-<text x="550" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kupa agzi hedefleme: kutu ustunden %10 asagi</text>
-<text x="550" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 8 kare gecici kayip histerezis korumasi</text>
-<text x="1004" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">yolo/cup_detector.py</text>
-<rect x="1040" y="112" width="514" height="146" rx="12" ry="12" fill="#0c182c" stroke="#3b82f6" stroke-width="1.6" opacity="1.0"/>
-<rect x="1040" y="112" width="6" height="146" rx="3" ry="3" fill="#60a5fa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1058" y="139" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">TF-Luna ToF LiDAR</text>
-<text x="1058" y="159" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#60a5fa" font-weight="bold" text-anchor="start" opacity="1.0">850 nm | 0.50 - 3.50 m | 100 Hz UART</text>
-<text x="1058" y="180" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2-eksen kapilama: |err_pan| &lt; 1.15 ve |err_tilt| &lt; 1.35 deg</text>
-<text x="1058" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Egik sin/cos ayristirma + arka duvar sicrama reddi</text>
-<text x="1058" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- CAD v10 3B pivot-kamera-namlu trigonometrisi (1.0-3.0 m)</text>
-<text x="1540" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">basket_manager.py</text>
-<rect x="28" y="296" width="1544" height="254" rx="16" ry="16" fill="#071b18" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="323" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">2. 2-ASAMALI HIYERARSIK YAPAY ZEKA VE KARAR CEKIRDEGI</text>
-<rect x="48" y="330" width="480" height="202" rx="12" ry="12" fill="#07201c" stroke="#0d9488" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="330" width="6" height="202" rx="3" ry="3" fill="#34d399" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">1. Asama: Kupa Kilitlenme (RLTracker)</text>
-<text x="66" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#34d399" font-weight="bold" text-anchor="start" opacity="1.0">15-64-64-2 Simetrik PPO | cup_tracker_policy.npz</text>
-<text x="66" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kupanin agzini ekran merkezine (err -&gt; 0) optik kilitler</text>
-<text x="66" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Webots Optuna #1: DB 0.095/0.090 deg, taper 1.35/0.60 deg</text>
-<text x="66" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Yoldaki in-flight 1.08 (tau 145 ms), reversal 0.45</text>
-<text x="66" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Ivme 197/122 deg/s^2, maks 1.50 deg (45 deg/s)</text>
-<text x="514" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">rl_tracker.py</text>
-<rect x="548" y="330" width="440" height="202" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="548" y="330" width="6" height="202" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="566" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Kilit Kararliligi Yoneticisi</text>
-<text x="566" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">Lock Manager | 15 Kare Kararlilik</text>
-<text x="566" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kupa agzinin merkez sapma toleransi:</text>
-<text x="566" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">-   |err_pan| &lt; 1.20 deg ve |err_tilt| &lt; 1.20 deg</text>
-<text x="566" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 15 araliksiz kare (%100 Lock Ratio)</text>
-<text x="566" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilit + gecerli 3B menzilde firlatma izni verilir</text>
-<text x="974" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">basket_manager.py</text>
-<rect x="1008" y="330" width="546" height="202" rx="12" ry="12" fill="#181228" stroke="#8b5cf6" stroke-width="1.6" opacity="1.0"/>
-<rect x="1008" y="330" width="6" height="202" rx="3" ry="3" fill="#a78bfa" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1026" y="357" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">2. Asama: Karesel RK4 + Reziduel PPO Balistik</text>
-<text x="1026" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#a78bfa" font-weight="bold" text-anchor="start" opacity="1.0">1.2 g Karesel Surukleme (k=0.0346 1/m) | cup_ballistic_policy.npz</text>
-<text x="1026" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Girdi: [norm_dist, norm_height_offset] + 5.7 cm CAD v10 paralaks</text>
-<text x="1026" y="415" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Cikti 1: Super-elevasyon (+5.0..+40.0 deg) + 0.5*bl</text>
-<text x="1026" y="432" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Cikti 2: Dinamik Volan Hizi (3.0 - 12.0 m/s)</text>
-<text x="1026" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2B kupa agzi duzlemi gecisi uzerinde egitimli reziduel duzeltme</text>
-<text x="1540" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">rl_ballistics.py / cup_env.py</text>
-<rect x="28" y="568" width="1544" height="230" rx="16" ry="16" fill="#1a1408" stroke="#d97706" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="595" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">3. ANGAJMAN VE 4-ASAMALI ATIS DURUM MAKINESI (ENGAGEMENT FSM)</text>
-<rect x="48" y="604" width="970" height="166" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="604" width="6" height="166" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">BasketEngagement: 4-Asamali Firlatma Sekansi</text>
-<text x="66" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">SPINUP_ELEVATE (0.50 s) -&gt; SETTLE (0.25 s) -&gt; FIRING (0.08 s) -&gt; RECOVER (0.50 s)</text>
-<text x="66" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 1. SPINUP_ELEVATE (0.50 s): Taret super-elevasyona kalkar; volanlar hedef PWM&#x27;e cikar</text>
-<text x="66" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 2. SETTLE (0.25 s): Nisan sabitlenir; servo gecikmesi ve disli boslugu oturur</text>
-<text x="66" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 3. FIRING (80 ms): STM32 12 V solenoid darbesi (STATE_FIRING)</text>
-<text x="66" y="723" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 4. RECOVER (0.50 s): Taret optik kilide doner (toplam 1.33 s)</text>
-<text x="1004" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">engagement.py</text>
-<rect x="1038" y="604" width="516" height="166" rx="12" ry="12" fill="#141c28" stroke="#475569" stroke-width="1.6" opacity="1.0"/>
-<rect x="1038" y="604" width="6" height="166" rx="3" ry="3" fill="#94a3b8" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1056" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Operator Yetkilendirme ve Guvenlik</text>
-<text x="1056" y="651" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="bold" text-anchor="start" opacity="1.0">Klavyeden Atis Kontrolu ve Acil E-Stop</text>
-<text x="1056" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [Y] / [F Webots]: Atisi Baslat (kilit %100 + menzil gecerli)</text>
-<text x="1056" y="689" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [N]: Aktif Atis Sekansini Derhal Iptal Et</text>
-<text x="1056" y="706" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [SPACE] / [E]: Mandalli E-Stop Freni (STATE_ESTOP)</text>
-<text x="1056" y="723" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- [R]: Takipciyi Sifirla (Webots&#x27;ta rastgele kupa)</text>
-<text x="1540" y="760" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">keymap.py</text>
-<rect x="28" y="818" width="1544" height="260" rx="16" ry="16" fill="#061b24" stroke="#0891b2" stroke-width="1.3" stroke-dasharray="7 5" opacity="1.0"/>
-<text x="46" y="845" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#22d3ee" font-weight="bold" text-anchor="start" opacity="1.0">4. GOMULU DENETLEYICI, EYLEME VE BAS-USTU GOSTERGESI (HUD)</text>
-<rect x="48" y="854" width="460" height="198" rx="12" ry="12" fill="#071e2c" stroke="#0891b2" stroke-width="1.6" opacity="1.0"/>
-<rect x="48" y="854" width="6" height="198" rx="3" ry="3" fill="#22d3ee" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="66" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">STM32F401RE Denetleyici</text>
-<text x="66" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#22d3ee" font-weight="bold" text-anchor="start" opacity="1.0">ARM Cortex-M4 @ 84 MHz | 115200 Baud UART</text>
-<text x="66" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 8 bayt TX (speed_pwm dahil) / 10 bayt RX</text>
-<text x="66" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Tilt 65 - 135 deg (+45 deg super-elevasyon)</text>
-<text x="66" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- TIM1_CH2N 20 kHz PWM + HardFault acil kesme</text>
-<text x="66" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- 250 ms atomik LiDAR zaman asimi + 300 ms PC WDG</text>
-<text x="494" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">basket_comm.py / stm32</text>
-<rect x="528" y="854" width="470" height="198" rx="12" ry="12" fill="#260c12" stroke="#ef4444" stroke-width="1.6" opacity="1.0"/>
-<rect x="528" y="854" width="6" height="198" rx="3" ry="3" fill="#f87171" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="546" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">Eyleyiciler, Firlatici ve Hedef Kupa</text>
-<text x="546" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#f87171" font-weight="bold" text-anchor="start" opacity="1.0">MG996R Servolar + TB6612FNG FF-180 + DEF CUP</text>
-<text x="546" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Pan: 15-165 | Tilt: 65-135 deg (45 deg/s)</text>
-<text x="546" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Cift FF-180 Volan (dinamik PWM hizi, 150 ms soft-start)</text>
-<text x="546" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- JF-0530B 12 V darbe itici solenoid (80 ms)</text>
-<text x="546" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- DEF CUP: 9.0 cm dis / 8.6 cm ic agiz, 14.0 cm</text>
-<text x="984" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">webots/turret_basket.wbt</text>
-<rect x="1018" y="854" width="536" height="198" rx="12" ry="12" fill="#241606" stroke="#d97706" stroke-width="1.6" opacity="1.0"/>
-<rect x="1018" y="854" width="6" height="198" rx="3" ry="3" fill="#fbbf24" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1036" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" fill="#f8fafc" font-weight="bold" text-anchor="start" opacity="1.0">BasketHUD ve Presenter Arayuzu</text>
-<text x="1036" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#fbbf24" font-weight="bold" text-anchor="start" opacity="1.0">Bas-Ustu Taktik Retikul ve Sim-to-Real</text>
-<text x="1036" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kupa agzi nisangahi (%10 ofset) ve dikey hedef isareti</text>
-<text x="1036" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Kilit Bari (% Lock Ratio), ToF Mesafe (cm), FPS gostergesi</text>
-<text x="1036" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Model 2 Balistik Karti: Atis Acisi (+deg), Volan Devri (m/s)</text>
-<text x="1036" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="11.2" fill="#cbd5e1" font-weight="normal" text-anchor="start" opacity="1.0">- Webots: sifir GT, 96 ms gecikme, 30 ms ZOH, +/-0.805 deg backlash</text>
-<text x="1540" y="1042" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#94a3b8" font-weight="normal" text-anchor="end" opacity="1.0">basket_hud.py / presenter.py</text>
-<path d="M 510 185 L 532 185" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="499.0" y="160" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="521" y="173.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">kare</text>
-<path d="M 775 258 L 775 282 L 288 282 L 288 330" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="486.2" y="266" width="89.6" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="531" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">agiz [cx,cy]</text>
-<path d="M 850 258 L 850 282 L 768 282 L 768 330" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="787.0" y="266" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="809" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">hata</text>
-<path d="M 1297 258 L 1297 282 L 1281 282 L 1281 330" fill="none" stroke="#60a5fa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-60a5fa)"/>
-<rect x="1245.65" y="266" width="70.69999999999999" height="20" rx="5" ry="5" fill="#111827" stroke="#60a5fa" stroke-width="1.1" opacity="1.0"/>
-<text x="1281" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#60a5fa" font-weight="bold" text-anchor="middle" opacity="1.0">3B menzil</text>
-<path d="M 988 431 L 1008 431" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="975.25" y="407" width="45.5" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="998" y="420.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">kilit</text>
-<path d="M 1281 532 L 1281 556 L 533 556 L 533 604" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-a78bfa)"/>
-<rect x="849.6" y="542" width="114.8" height="20" rx="5" ry="5" fill="#111827" stroke="#a78bfa" stroke-width="1.1" opacity="1.0"/>
-<text x="907" y="555.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#a78bfa" font-weight="bold" text-anchor="middle" opacity="1.0">aci (+deg) &amp; hiz</text>
-<path d="M 1038 687 L 1018 687" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="1006.0" y="663" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="1028" y="676.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">atis</text>
-<path d="M 288 532 L 288 854" fill="none" stroke="#34d399" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-34d399)"/>
-<rect x="246.35" y="784" width="83.3" height="20" rx="5" ry="5" fill="#111827" stroke="#34d399" stroke-width="1.1" opacity="1.0"/>
-<text x="288" y="797.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#34d399" font-weight="bold" text-anchor="middle" opacity="1.0">takip adimi</text>
-<path d="M 533 770 L 533 796 L 380 796 L 380 854" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="418.5" y="784" width="77.0" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="457" y="797.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">atis adimi</text>
-<path d="M 508 953 L 528 953" fill="none" stroke="#f87171" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-f87171)"/>
-<rect x="496.0" y="928" width="44" height="20" rx="5" ry="5" fill="#111827" stroke="#f87171" stroke-width="1.1" opacity="1.0"/>
-<text x="518" y="941.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#f87171" font-weight="bold" text-anchor="middle" opacity="1.0">PWM</text>
-<path d="M 460 854 L 460 814 L 1050 814 L 1050 854" fill="none" stroke="#22d3ee" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-22d3ee)"/>
-<rect x="711.9" y="794" width="102.2" height="20" rx="5" ry="5" fill="#111827" stroke="#22d3ee" stroke-width="1.1" opacity="1.0"/>
-<text x="763" y="807.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#22d3ee" font-weight="bold" text-anchor="middle" opacity="1.0">UART telemetri</text>
-<path d="M 768 532 L 768 836 L 1286 836 L 1286 854" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-fbbf24)"/>
-<rect x="987.75" y="824" width="108.5" height="20" rx="5" ry="5" fill="#111827" stroke="#fbbf24" stroke-width="1.1" opacity="1.0"/>
-<text x="1042" y="837.6" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" fill="#fbbf24" font-weight="bold" text-anchor="middle" opacity="1.0">kilit orani (%)</text>
-<text x="40" y="1104" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#94a3b8" font-weight="normal" text-anchor="start" opacity="1.0">Not: Tum sayisal degerler turret_basket/config.py (CONFIG) ve cup_tracker_params.json ile ayni kaynaktan gelir.</text>
+<rect width="1600" height="1120" fill="#FFFFFF"/>
+<text x="40" y="34" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="21" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Turret Basket Challenge - System Architecture</text>
+<text x="40" y="57" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="12" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Camera + LiDAR -&gt; Cup Rim Detection -&gt; 2-Stage Hierarchical RL (15-D PPO + Residual RK4) -&gt; STM32 -&gt; Curved Basket Launch</text>
+<rect x="28" y="78" width="1544" height="198" rx="14" ry="14" fill="#F5F3FF" stroke="#A78BFA" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="104" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">1. PERCEPTION AND SENSOR INPUTS</text>
+<rect x="48" y="112" width="462" height="146" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="112" width="5" height="146" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="138" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Logitech C270 Camera</text>
+<text x="64" y="158" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">1280x720 @ 30 FPS | FOV 48.8 x 28.6 deg</text>
+<text x="64" y="179" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- camera_thread.py: dedicated thread, zero queue latency</text>
+<text x="64" y="196" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Pixel -&gt; angle transform (fx 1410.9, fy 1412.3)</text>
+<text x="64" y="213" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Stale-frame guard (350 ms) and live frame counter</text>
+<text x="496" y="248" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">camera_thread.py</text>
+<rect x="532" y="112" width="486" height="146" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="532" y="112" width="5" height="146" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="548" y="138" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">YOLOv8 Cup Detection (CupDetector)</text>
+<text x="548" y="158" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">YOLOv8n | Classes [41, 40, 39, 44] | conf &gt;= 0.25</text>
+<text x="548" y="179" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Anti-jitter EMA bbox filter (alpha = 0.80)</text>
+<text x="548" y="196" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Cup rim targeting: 10% down from top edge</text>
+<text x="548" y="213" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 8-frame transient loss hysteresis protection</text>
+<text x="1004" y="248" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">yolo/cup_detector.py</text>
+<rect x="1040" y="112" width="514" height="146" rx="10" ry="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.3" opacity="1.0"/>
+<rect x="1040" y="112" width="5" height="146" rx="2.5" ry="2.5" fill="#1B4F72" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1056" y="138" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">TF-Luna ToF LiDAR</text>
+<text x="1056" y="158" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#1B4F72" font-weight="bold" text-anchor="start" opacity="1.0">850 nm | 0.50 - 3.50 m | 100 Hz UART</text>
+<text x="1056" y="179" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2-axis gating: |err_pan| &lt; 1.15 and |err_tilt| &lt; 1.35 deg</text>
+<text x="1056" y="196" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Slant sin/cos projection + back-wall jump rejection</text>
+<text x="1056" y="213" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- CAD v10 3D pivot-camera-muzzle trig (1.0-3.0 m)</text>
+<text x="1540" y="248" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">basket_manager.py</text>
+<rect x="28" y="296" width="1544" height="254" rx="14" ry="14" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="322" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">2. 2-STAGE HIERARCHICAL AI AND DECISION CORE</text>
+<rect x="48" y="330" width="480" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Stage 1: Cup Lock-On (RLTracker)</text>
+<text x="64" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">15-64-64-2 Symmetric PPO | cup_tracker_policy.npz</text>
+<text x="64" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Aligns cup mouth to optical boresight (err -&gt; 0)</text>
+<text x="64" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Webots Optuna #1: DB 0.095/0.090 deg, taper 1.35/0.60 deg</text>
+<text x="64" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- In-flight damping 1.08 (tau 145 ms), reversal 0.45</text>
+<text x="64" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Accel 197/122 deg/s^2, max 1.50 deg (45 deg/s)</text>
+<text x="514" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">rl_tracker.py</text>
+<rect x="548" y="330" width="440" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="548" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="564" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Lock Stability Manager</text>
+<text x="564" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">Lock Manager | 15-Frame Stability</text>
+<text x="564" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Cup rim centering tolerance:</text>
+<text x="564" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">-   |err_pan| &lt; 1.20 deg and |err_tilt| &lt; 1.20 deg</text>
+<text x="564" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 15 consecutive frames (100% Lock Ratio)</text>
+<text x="564" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Firing cleared when locked with valid 3D range</text>
+<text x="974" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">basket_manager.py</text>
+<rect x="1008" y="330" width="546" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
+<rect x="1008" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1024" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Stage 2: Quadratic RK4 + Residual PPO Ballistics</text>
+<text x="1024" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">1.2 g Quadratic Drag (k=0.0346 1/m) | cup_ballistic_policy.npz</text>
+<text x="1024" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Input: [norm_dist, norm_height_offset] + 5.7 cm CAD v10 parallax</text>
+<text x="1024" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Output 1: Superelevation (+5.0..+40.0 deg) + 0.5*bl</text>
+<text x="1024" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Output 2: Dynamic Flywheel Speed (3.0 - 12.0 m/s)</text>
+<text x="1024" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Residual correction trained on 2D cup-mouth crossing plane</text>
+<text x="1540" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">rl_ballistics.py / cup_env.py</text>
+<rect x="28" y="568" width="1544" height="230" rx="14" ry="14" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="594" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">3. ENGAGEMENT AND 4-STAGE LAUNCH STATE MACHINE (FSM)</text>
+<rect x="48" y="604" width="970" height="166" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">BasketEngagement: 4-Stage Launch Sequence</text>
+<text x="64" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">SPINUP_ELEVATE (0.50 s) -&gt; SETTLE (0.25 s) -&gt; FIRING (0.08 s) -&gt; RECOVER (0.50 s)</text>
+<text x="64" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1. SPINUP_ELEVATE (0.50 s): Turret elevates to firing angle; flywheels ramp to PWM</text>
+<text x="64" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2. SETTLE (0.25 s): Aim angle held steady; servo lag &amp; gear backlash settle</text>
+<text x="64" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 3. FIRING (80 ms): STM32 triggers 12 V solenoid pulse (STATE_FIRING)</text>
+<text x="64" y="722" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 4. RECOVER (0.50 s): Turret returns to optical lock (total 1.33 s)</text>
+<text x="1004" y="760" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">engagement.py</text>
+<rect x="1038" y="604" width="516" height="166" rx="10" ry="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3" opacity="1.0"/>
+<rect x="1038" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#475569" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1054" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Operator Authorization &amp; Safety</text>
+<text x="1054" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#475569" font-weight="bold" text-anchor="start" opacity="1.0">Keyboard Launch Control &amp; Emergency Stop</text>
+<text x="1054" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [Y] / [F Webots]: Trigger Launch (100% lock + valid range)</text>
+<text x="1054" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [N]: Immediately Abort Active Firing Sequence</text>
+<text x="1054" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [SPACE] / [E]: Latched E-Stop Brake (STATE_ESTOP)</text>
+<text x="1054" y="722" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [R]: Reset Tracker (randomize cup pose in Webots)</text>
+<text x="1540" y="760" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">keymap.py</text>
+<rect x="28" y="818" width="1544" height="260" rx="14" ry="14" fill="#ECFEFF" stroke="#67E8F9" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
+<text x="46" y="844" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#0E7490" font-weight="bold" text-anchor="start" opacity="1.0">4. EMBEDDED CONTROLLER, ACTUATION AND HUD</text>
+<rect x="48" y="854" width="460" height="198" rx="10" ry="10" fill="#FFFFFF" stroke="#67E8F9" stroke-width="1.3" opacity="1.0"/>
+<rect x="48" y="854" width="5" height="198" rx="2.5" ry="2.5" fill="#0E7490" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="64" y="880" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">STM32F401RE Controller</text>
+<text x="64" y="900" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#0E7490" font-weight="bold" text-anchor="start" opacity="1.0">ARM Cortex-M4 @ 84 MHz | 115200 Baud UART</text>
+<text x="64" y="921" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 8-byte TX (incl. speed_pwm) / 10-byte RX</text>
+<text x="64" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Tilt 65 - 135 deg (+45 deg superelevation)</text>
+<text x="64" y="955" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- TIM1_CH2N 20 kHz PWM + HardFault cutoff</text>
+<text x="64" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 250 ms atomic LiDAR timeout + 300 ms PC WDG</text>
+<text x="494" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">basket_comm.py / stm32</text>
+<rect x="528" y="854" width="470" height="198" rx="10" ry="10" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.3" opacity="1.0"/>
+<rect x="528" y="854" width="5" height="198" rx="2.5" ry="2.5" fill="#B91C1C" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="544" y="880" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Actuators, Launcher &amp; Target Cup</text>
+<text x="544" y="900" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B91C1C" font-weight="bold" text-anchor="start" opacity="1.0">MG996R Servos + TB6612FNG FF-180 + DEF CUP</text>
+<text x="544" y="921" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Pan: 15-165 | Tilt: 65-135 deg (45 deg/s)</text>
+<text x="544" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Dual FF-180 Flywheels (dynamic PWM speed, 150 ms soft-start)</text>
+<text x="544" y="955" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- JF-0530B 12 V pusher solenoid (80 ms)</text>
+<text x="544" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- DEF CUP: 9.0 cm OD / 8.6 cm ID, H=14.0 cm</text>
+<text x="984" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">webots/turret_basket.wbt</text>
+<rect x="1018" y="854" width="536" height="198" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
+<rect x="1018" y="854" width="5" height="198" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="1034" y="880" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">BasketHUD &amp; Presenter Interface</text>
+<text x="1034" y="900" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">Tactical Reticle &amp; Sim-to-Real Visualization</text>
+<text x="1034" y="921" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Cup rim crosshair (10% offset) and vertical target marker</text>
+<text x="1034" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Lock Bar (Lock Ratio %), ToF Range (cm), live FPS readout</text>
+<text x="1034" y="955" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Stage 2 Ballistics Card: Launch Angle (+deg), Speed (m/s)</text>
+<text x="1034" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Webots: zero GT, 96 ms delay, 30 ms ZOH, +/-0.805 deg backlash</text>
+<text x="1540" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">basket_hud.py / presenter.py</text>
+<path d="M 510 185 L 532 185" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="496.0" y="160" width="50.0" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="521" y="173.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">frame</text>
+<path d="M 775 258 L 775 282 L 288 282 L 288 330" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="485.6" y="266" width="90.8" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="531" y="279.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">rim [cx,cy]</text>
+<path d="M 850 258 L 850 282 L 768 282 L 768 330" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="784.0" y="266" width="50.0" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="809" y="279.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">error</text>
+<path d="M 1297 258 L 1297 282 L 1281 282 L 1281 330" fill="none" stroke="#1B4F72" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1B4F72)"/>
+<rect x="1245.8" y="266" width="70.4" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#1B4F72" stroke-width="1.1" opacity="1.0"/>
+<text x="1281" y="279.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#1B4F72" font-weight="bold" text-anchor="middle" opacity="1.0">3D range</text>
+<path d="M 988 431 L 1008 431" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="974.0" y="407" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="998" y="420.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">lock</text>
+<path d="M 1281 532 L 1281 556 L 533 556 L 533 604" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
+<rect x="854.8" y="542" width="104.39999999999999" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
+<text x="907" y="555.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">angle &amp; speed</text>
+<path d="M 1038 687 L 1018 687" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="1004.0" y="663" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="1028" y="676.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">fire</text>
+<path d="M 288 532 L 288 854" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0F766E)"/>
+<rect x="246.0" y="784" width="84.0" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.1" opacity="1.0"/>
+<text x="288" y="797.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#0F766E" font-weight="bold" text-anchor="middle" opacity="1.0">track step</text>
+<path d="M 533 770 L 533 796 L 380 796 L 380 854" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="418.4" y="784" width="77.19999999999999" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="457" y="797.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">fire step</text>
+<path d="M 508 953 L 528 953" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B91C1C)"/>
+<rect x="494.0" y="928" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.1" opacity="1.0"/>
+<text x="518" y="941.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B91C1C" font-weight="bold" text-anchor="middle" opacity="1.0">PWM</text>
+<path d="M 460 854 L 460 814 L 1050 814 L 1050 854" fill="none" stroke="#0E7490" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-0E7490)"/>
+<rect x="707.4" y="794" width="111.2" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#0E7490" stroke-width="1.1" opacity="1.0"/>
+<text x="763" y="807.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#0E7490" font-weight="bold" text-anchor="middle" opacity="1.0">UART telemetry</text>
+<path d="M 768 532 L 768 836 L 1286 836 L 1286 854" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B45309)"/>
+<rect x="986.4" y="824" width="111.2" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#B45309" stroke-width="1.1" opacity="1.0"/>
+<text x="1042" y="837.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#B45309" font-weight="bold" text-anchor="middle" opacity="1.0">lock ratio (%)</text>
+<text x="40" y="1104" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Note: All numerical values are sourced from turret_basket/config.py (CONFIG) and cup_tracker_params.json.</text>
 </svg>

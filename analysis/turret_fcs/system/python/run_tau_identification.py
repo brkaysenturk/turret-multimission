@@ -39,10 +39,19 @@ PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from analysis.thesis_style import (  # noqa: E402
+    PALETTE,
+    apply_thesis_style,
+    safe_savefig,
+    style_axes,
+    style_table,
+)
 from turret_fcs.config import CONFIG, FCSState
 from turret_fcs.fcs_comm import FCSCommunicator
 
-FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
+apply_thesis_style()
+
+FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 LOG_DIR = PROJECT_ROOT / "turret_fcs" / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -435,133 +444,116 @@ def analyze_bode_tau(bode_data, frequencies):
 
 
 def plot_comparison_results(step_res, bode_res, out_png: Path):
-    """4 Panelli akademik 300 DPI karsilastirma grafigi cizer."""
-    fig, axs = plt.subplots(2, 2, figsize=(14, 9.5), dpi=300)
-    fig.patch.set_facecolor("#FFFFFF")
+    """Render 4-panel 300 DPI thesis figure comparing step and Bode tau identification."""
+    fig, axs = plt.subplots(2, 2, figsize=(14.0, 9.6), dpi=300)
 
-    # PANEL 1: Saf Basamak Yaniti ve %63.2 Tau Noktasi
+    # PANEL 1: Pure Step Response & 63.2% Tau Point
     ax1 = axs[0, 0]
     t_seg = step_res["t_seg"]
     cmd_seg = step_res["cmd_seg"]
     sp_seg = step_res["sp_seg"]
 
-    ax1.plot(t_seg, cmd_seg, "k--", lw=1.6, label="Komut (Saf Basamak +2.5°)")
-    ax1.plot(t_seg, sp_seg, "b-", lw=2.0, label="C270 Optik Akis (Gercek Namlu)")
+    ax1.plot(t_seg, cmd_seg, "k--", lw=1.6, label="Command (Pure Step +2.5°)")
+    ax1.plot(t_seg, sp_seg, color=PALETTE["navy"], lw=2.0, label="C270 Optical Flow (Real Barrel)")
 
-    # Kritik noktalar
     t_cmd = step_res["t_cmd_sent"]
     t_onset = step_res["t_onset"]
     t_63 = step_res["t_63"]
     y_63 = step_res["y_63"]
 
-    ax1.axvline(t_cmd, color="#7B1FA2", linestyle=":", lw=1.5, label=f"Komut Cikis (t={t_cmd:.2f}s)")
-    ax1.axvline(t_onset, color="#D32F2F", linestyle="--", lw=1.5, label=f"Harekete Baslama (Gecikme={step_res['dead_time_ms']:.1f}ms)")
-    ax1.axvline(t_63, color="#388E3C", linestyle="-.", lw=1.5, label=f"%63.2 Hedef (tau={step_res['tau_63_ms']:.1f}ms)")
-    ax1.axhline(y_63, color="#388E3C", linestyle=":", lw=1.0)
-    ax1.scatter([t_63], [y_63], color="#388E3C", s=80, zorder=5)
+    ax1.axvline(t_cmd, color=PALETTE["purple"], linestyle=":", lw=1.5, label=f"Command Issued (t={t_cmd:.2f} s)")
+    ax1.axvline(t_onset, color=PALETTE["crimson"], linestyle="--", lw=1.5, label=f"Motion Onset (Delay={step_res['dead_time_ms']:.1f} ms)")
+    ax1.axvline(t_63, color=PALETTE["teal"], linestyle="-.", lw=1.5, label=f"63.2% Target (τ={step_res['tau_63_ms']:.1f} ms)")
+    ax1.axhline(y_63, color=PALETTE["teal"], linestyle=":", lw=1.0)
+    ax1.scatter([t_63], [y_63], color=PALETTE["teal"], s=75, zorder=5)
 
     ax1.set_xlim([t_cmd - 0.2, t_cmd + 1.2])
     ax1.set_ylim([-0.5, 3.0])
-    ax1.set_title("1. YONTEM 1: Kucuk Genlikli Saf Basamak Yaniti (+2.5°)", fontsize=11, fontweight="bold", pad=8)
-    ax1.set_xlabel("Zaman (s)", fontsize=10)
-    ax1.set_ylabel("Pan Pozisyonu (derece)", fontsize=10)
-    ax1.grid(True)
-    ax1.legend(loc="lower right", framealpha=0.9, fontsize=8.2)
+    ax1.set_title("1. Method 1: Small-Amplitude Pure Step Response (+2.5°)", pad=8)
+    ax1.set_xlabel("Time (s)")
+    ax1.set_ylabel("Pan Position (°)")
+    ax1.legend(loc="lower right", fontsize=8.4)
+    style_axes(ax1)
 
-    # PANEL 2: Basamak Takip Hatasi ve Ustel Uydurma
+    # PANEL 2: Exponential Model Fit & Residual Error
     ax2 = axs[0, 1]
-    # Ustel egrisi olustur
     t_eval = np.linspace(t_onset, t_cmd + 1.2, 200)
     sp_eval = step_res["baseline"] + (step_res["y_ss"] - step_res["baseline"]) * (
         1.0 - np.exp(-(t_eval - t_onset) / (step_res["tau_exp_ms"] / 1000.0))
     )
-    ax2.plot(t_eval, sp_eval, "r-", lw=2.0, label=f"1. Derece Ustel Model (tau={step_res['tau_exp_ms']:.1f} ms)")
+    ax2.plot(t_eval, sp_eval, color=PALETTE["crimson"], lw=2.0, label=f"1st-Order Exp. Model (τ={step_res['tau_exp_ms']:.1f} ms)")
 
-    # Olculen veriyi interpolasyonla karsilastir
     sp_interp = np.interp(t_eval, t_seg, sp_seg)
     err = sp_interp - sp_eval
-    ax2.plot(t_eval, err, color="#2E7D32", lw=1.4, label="Model Kalintisi / Hata")
-    ax2.axhline(0, color="k", linestyle=":", lw=1.0)
+    ax2.plot(t_eval, err, color=PALETTE["teal"], lw=1.5, label="Model Residual / Error")
+    ax2.axhline(0, color="#334155", linestyle=":", lw=1.0)
     ax2.set_xlim([t_cmd - 0.2, t_cmd + 1.2])
-    ax2.set_title(f"2. Ustel Model Uyumu (Uydurulan tau = {step_res['tau_exp_ms']:.1f} ms)", fontsize=11, fontweight="bold", pad=8)
-    ax2.set_xlabel("Zaman (s)", fontsize=10)
-    ax2.set_ylabel("Pozisyon / Hata (derece)", fontsize=10)
-    ax2.grid(True)
-    ax2.legend(loc="lower right", framealpha=0.9, fontsize=8.5)
+    ax2.set_title(f"2. Exponential Model Fit (Fitted τ = {step_res['tau_exp_ms']:.1f} ms)", pad=8)
+    ax2.set_xlabel("Time (s)")
+    ax2.set_ylabel("Position / Error (°)")
+    ax2.legend(loc="lower right", fontsize=8.5)
+    style_axes(ax2)
 
-    # PANEL 3: Bode Kazanc Egrisi (Chirp Testi)
+    # PANEL 3: Bode Magnitude Curve (Chirp / Sweep Test)
     ax3 = axs[1, 0]
     b_pts = bode_res["points"]
     if b_pts:
         f_vals = [p["freq_hz"] for p in b_pts]
         g_vals = [p["gain"] for p in b_pts]
-        ax3.plot(f_vals, g_vals, "mo-", lw=2.0, ms=7, label="Deneysel Olcum Noktalari")
+        ax3.plot(f_vals, g_vals, "o-", color=PALETTE["purple"], lw=2.0, ms=6.5, label="Experimental Measurements")
 
-        # Teorik 1. derece Bode cizgisi: M(f) = 1 / sqrt(1 + (2*pi*f*tau)^2)
         f_c = bode_res["f_c"]
         f_max = max(4.0, f_c + 0.8)
         f_dense = np.linspace(0.2, f_max, 120)
         tau_s = bode_res["tau_bode_ms"] / 1000.0
         g_theory = 1.0 / np.sqrt(1.0 + (2.0 * np.pi * f_dense * tau_s) ** 2)
-        ax3.plot(f_dense, g_theory, "k--", lw=1.6, label=f"Teorik Bode (tau={bode_res['tau_bode_ms']:.1f} ms)")
+        ax3.plot(f_dense, g_theory, "k--", lw=1.6, label=f"Theoretical Bode (τ={bode_res['tau_bode_ms']:.1f} ms)")
 
-        ax3.axhline(0.707, color="#C62828", linestyle=":", lw=1.8, label="-3 dB Kesim Seviyesi (0.707)")
-        ax3.axvline(f_c, color="#C62828", linestyle="--", lw=1.6, label=f"Kesim Frekansi f_c = {f_c:.2f} Hz")
+        ax3.axhline(0.707, color=PALETTE["crimson"], linestyle=":", lw=1.8, label="-3 dB Cutoff Level (0.707)")
+        ax3.axvline(f_c, color=PALETTE["crimson"], linestyle="--", lw=1.6, label=f"Cutoff Frequency f_c = {f_c:.2f} Hz")
         ax3.set_xlim([0.1, f_max])
         tick_list = sorted(list(set(f_vals + [round(f_c, 1)])))
         ax3.set_xticks(tick_list)
 
-    ax3.set_title("3. YONTEM 2: Bode Frekans Cevabi ve Kesim Frekansi", fontsize=11, fontweight="bold", pad=8)
-    ax3.set_xlabel("Frekans (Hz)", fontsize=10)
-    ax3.set_ylabel("Genlik Kazanci M(f) = A_out / A_in", fontsize=10)
-    ax3.grid(True, linestyle="--", alpha=0.6)
-    ax3.legend(loc="lower left", framealpha=0.92, fontsize=8.5, facecolor="white")
+    ax3.set_title("3. Method 2: Bode Frequency Response and Cutoff Frequency", pad=8)
+    ax3.set_xlabel("Frequency (Hz)")
+    ax3.set_ylabel("Magnitude Gain M(f) = A_out / A_in")
+    ax3.legend(loc="lower left", fontsize=8.4)
+    style_axes(ax3)
 
-    # PANEL 4: Ozet Karsilastirma Tablosu
+    # PANEL 4: Summary Comparison Table
     ax4 = axs[1, 1]
     ax4.axis("off")
 
     table_data = [
-        ["Tanilama Yontemi", "Kestirilen tau", "Esdeger f_c", "Uyum / Durum"],
-        [" Yontem 1: Saf Basamak (%63.2)", f"{step_res['tau_63_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_63_ms'])):.2f} Hz", "Fiziksel Zaman Alani"],
-        [" Yontem 1: Ustel Model Uydurma", f"{step_res['tau_exp_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_exp_ms'])):.2f} Hz", "Non-Linear Least Squares"],
-        [" Yontem 2: Bode Kesim Frekansi", f"{bode_res['tau_bode_ms']:.1f} ms", f"{bode_res['f_c']:.2f} Hz", "-3 dB Frekans Alani"],
-        [" Referans: CONFIG.servo_tau", f"{CONFIG.mount.servo_tau * 1000.0:.1f} ms", f"{1000.0 / (2 * np.pi * max(1.0, CONFIG.mount.servo_tau * 1000.0)):.2f} Hz", "Repo + Webots SSOT"],
-        [" Onceki Eski Webots Tau", "60.0 ms", "2.65 Hz", "Eski Simulasyon (Guncellendi)"],
-        [" Onceki Rampali Basamak Testi", "10.0 ms (Yanilsama)", "15.9 Hz", "Rampalama Artefakti"],
+        ["Identification Method", "Estimated τ", "Equiv. f_c", "Domain / Notes"],
+        ["Method 1: Pure Step (63.2%)", f"{step_res['tau_63_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_63_ms'])):.2f} Hz", "Physical Time Domain"],
+        ["Method 1: Exponential Fit", f"{step_res['tau_exp_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_exp_ms'])):.2f} Hz", "Non-Linear Least Squares"],
+        ["Method 2: Bode Cutoff", f"{bode_res['tau_bode_ms']:.1f} ms", f"{bode_res['f_c']:.2f} Hz", "-3 dB Frequency Domain"],
+        ["Reference: CONFIG.servo_tau", f"{CONFIG.mount.servo_tau * 1000.0:.1f} ms", f"{1000.0 / (2 * np.pi * max(1.0, CONFIG.mount.servo_tau * 1000.0)):.2f} Hz", "Repo + Webots SSOT"],
+        ["Legacy Webots Tau", "60.0 ms", "2.65 Hz", "Legacy Sim (Superseded)"],
+        ["Legacy Ramped Step Test", "10.0 ms (Artifact)", "15.9 Hz", "Ramping Artifact"],
     ]
 
-    col_widths = [0.41, 0.22, 0.14, 0.23]
+    col_widths = [0.39, 0.22, 0.14, 0.25]
     tab = ax4.table(
         cellText=table_data,
         colWidths=col_widths,
-        bbox=[0.02, 0.06, 0.96, 0.84],
+        bbox=[0.01, 0.06, 0.98, 0.84],
         loc="center",
     )
-    tab.auto_set_font_size(False)
-    tab.set_fontsize(8.8)
+    style_table(tab, font_size=8.6)
+    for (row_idx, col_idx), cell in tab.get_celld().items():
+        if row_idx == 0:
+            cell.set_text_props(color="#FFFFFF", weight="bold", ha="center")
+        else:
+            cell.set_text_props(color="#0F172A", ha="left" if col_idx == 0 else "center")
 
-    # Hucre bicimlendirme (Zebra deseni ve baslik rengi)
-    for row_idx in range(len(table_data)):
-        for col_idx in range(4):
-            cell = tab[(row_idx, col_idx)]
-            cell.set_edgecolor("#CCCCCC")
-            cell.set_linewidth(0.8)
-            if row_idx == 0:
-                cell.set_facecolor("#0D47A1")
-                cell.set_text_props(color="white", weight="bold", ha="center")
-            else:
-                bg = "#FFFFFF" if row_idx % 2 == 1 else "#F5F7FA"
-                cell.set_facecolor(bg)
-                align = "left" if col_idx == 0 else "center"
-                cell.set_text_props(color="#222222", ha=align)
+    ax4.set_title("4. Real Hardware Servo Time Constant (τ) Summary", pad=12)
 
-    ax4.set_title("4. Gercek Zaman Sabiti (tau) Karsilastirma Ozeti", fontsize=11, fontweight="bold", pad=12)
-
-    plt.tight_layout()
-    plt.savefig(out_png, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"[+] Karsilastirma grafigi kaydedildi: {out_png}")
+    fig.tight_layout()
+    safe_savefig(fig, out_png)
+    print(f"[OK] Saved comparison figure: {out_png}")
 
 
 def main():
@@ -642,7 +634,7 @@ def main():
         "bode_tau_ms": bode_res["tau_bode_ms"],
         "config_servo_tau_ms": CONFIG.mount.servo_tau * 1000.0,
     }
-    out_json = PROJECT_ROOT / "turret_fcs" / "analysis" / "system" / "python" / "tau_comparison_results.json"
+    out_json = PROJECT_ROOT / "analysis" / "turret_fcs" / "system" / "python" / "tau_comparison_results.json"
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
 

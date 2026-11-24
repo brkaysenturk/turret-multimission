@@ -36,16 +36,25 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from analysis.thesis_style import (  # noqa: E402
+    PALETTE,
+    apply_thesis_style,
+    safe_savefig,
+    style_axes,
+    style_table,
+)
 from turret_fcs.config import CONFIG
 from turret_fcs.dob import DisturbanceObserver
 from turret_fcs.p_controller import PController
 from turret_fcs.rl_controller import RLController
 
-FIG_DIR = PROJECT_ROOT / "turret_fcs" / "analysis" / "figures" / "python"
+apply_thesis_style()
+
+FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 SCENARIOS = ("near_lock_static", "static_step", "slow_sine", "fast_sine", "zigzag")
-SCENARIO_LABELS = ["Yakin-Kilit\nStatik", "Statik\nBasamak", "Yavas\nSinus", "Hizli\nSinus", "Zigzag"]
+SCENARIO_LABELS = ["Near-Lock\nStatic", "Static\nStep", "Slow\nSine", "Fast\nSine", "Zigzag"]
 SEEDS = (11, 23, 42, 77, 99)
 
 
@@ -268,7 +277,7 @@ def collect_benchmarks():
 
 def load_webots_2m_metrics():
     """Gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose) dogrulama metrikleri."""
-    p_dir = PROJECT_ROOT / "turret_fcs" / "analysis" / "controllers" / "p"
+    p_dir = PROJECT_ROOT / "analysis" / "turret_fcs" / "controllers" / "p"
     dob_json = json.loads((p_dir / "p_webots_optuna_dob_results.json").read_text(encoding="utf-8"))
     rl_json = json.loads((p_dir / "p_webots_optuna_rl_results.json").read_text(encoding="utf-8"))
     best_id = dob_json["best_trial"]
@@ -284,194 +293,178 @@ def load_webots_2m_metrics():
 
 
 def plot_fig18_old_vs_new(res: dict):
-    fig, axes = plt.subplots(2, 2, figsize=(16, 11), dpi=300)
+    fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
     fig.suptitle(
-        "Onceki (v2.1) vs Guncel (v3.0) Kontrolculer: P, P+DOB ve RL Karsilastirmasi\n"
-        "(Gercek Donanim Planti: 96 ms Gecikme + 30 ms ZOH Lag + 1.61 deg Backlash + 3.5 px YOLO)",
-        fontsize=13, fontweight="bold", y=0.98,
+        "Legacy (v2.1) vs Current (v3.0) Controllers: P, P+DOB, and RL Comparison\n"
+        "(Hardware-Matched Plant: 96 ms Delay + 30 ms ZOH Lag + 1.61° Backlash + 3.5 px YOLO Noise)",
+        fontsize=12.8,
+        fontweight="bold",
+        y=0.98,
     )
 
-    # Panel 1: Hareketli Ortalama RMS & Statik Ortalama RMS (Onceki vs Guncel)
+    c_old = PALETTE["light_gray"]
+    c_new = [PALETTE["navy"], PALETTE["teal"], PALETTE["crimson"]]
+
+    # Panel 1: Moving Target RMS Error
     ax = axes[0, 0]
-    groups = ["P (Saf)", "P + DOB", "RL (PPO)"]
-    old_mov_rms = [
-        np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]])
-        for k in ("old_p", "old_pdob", "old_rl")
-    ]
-    new_mov_rms = [
-        np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]])
-        for k in ("new_p", "new_pdob", "new_rl")
-    ]
+    groups = ["Pure P", "P + DOB", "RL (PPO)"]
+    old_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
+    new_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
     x = np.arange(len(groups))
     w = 0.34
-    b1 = ax.bar(x - w / 2, old_mov_rms, w, label="Onceki (Eski)", color="#9aa5b1", edgecolor="#333333")
-    b2 = ax.bar(x + w / 2, new_mov_rms, w, label="Guncel (Yeni)", color=["#1f77b4", "#2ca02c", "#d62728"], edgecolor="#333333")
+    b1 = ax.bar(x - w / 2, old_mov_rms, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_mov_rms, w, label="Current (v3.0)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.12, f"{v:.2f}°", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.12, f"{v:.2f}°", ha="center", va="bottom", fontsize=9.2, fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(groups, fontsize=10.5, fontweight="bold")
-    ax.set_ylabel("Ortalama Hareketli RMS Hata (derece)", fontsize=10)
-    ax.set_title("Hareketli Hedef Takip Hatasi (Sinus + Hizli Sinus + Zigzag)", fontsize=11, fontweight="bold")
+    ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
+    ax.set_ylabel("Mean Moving RMS Error (°)")
+    ax.set_title("Moving Target Tracking Error (Slow Sine + Fast Sine + Zigzag)")
     ax.set_ylim(0, max(old_mov_rms + new_mov_rms) * 1.22)
-    ax.grid(axis="y", ls="--", alpha=0.5)
-    ax.legend(loc="upper right", fontsize=9.5)
+    ax.legend(loc="upper right", fontsize=9.2)
+    style_axes(ax, grid_axis="y")
 
-    # Panel 2: Hareketli Kilit Orani (%)
+    # Panel 2: Moving Target Lock Rate (%)
     ax = axes[0, 1]
-    old_mov_lock = [
-        np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]])
-        for k in ("old_p", "old_pdob", "old_rl")
-    ]
-    new_mov_lock = [
-        np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]])
-        for k in ("new_p", "new_pdob", "new_rl")
-    ]
-    b1 = ax.bar(x - w / 2, old_mov_lock, w, label="Onceki (Eski)", color="#9aa5b1", edgecolor="#333333")
-    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Guncel (Yeni)", color=["#1f77b4", "#2ca02c", "#d62728"], edgecolor="#333333")
+    old_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
+    new_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
+    b1 = ax.bar(x - w / 2, old_mov_lock, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v3.0)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, v + 1.0, f"%{v:.1f}", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 1.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=9.2, fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(groups, fontsize=10.5, fontweight="bold")
-    ax.set_ylabel("Ortalama Hareketli Kilit Orani (%)", fontsize=10)
-    ax.set_title("Hareketli Hedef Kilit Basarisi (<= 1.70 deg)", fontsize=11, fontweight="bold")
+    ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
+    ax.set_ylabel("Mean Moving Lock Rate (%)")
+    ax.set_title("Moving Target Lock Success (≤ 1.70°)")
     ax.set_ylim(0, max(old_mov_lock + new_mov_lock) * 1.28 + 5)
-    ax.grid(axis="y", ls="--", alpha=0.5)
-    ax.legend(loc="upper left", fontsize=9.5)
+    ax.legend(loc="upper left", fontsize=9.2)
+    style_axes(ax, grid_axis="y")
 
-    # Panel 3: Yakin-Kilit Statik Salinim (Flip %) ve RMS
+    # Panel 3: Near-Lock Static Oscillation (Flip %)
     ax = axes[1, 0]
-    old_st_flip = [
-        0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"])
-        for k in ("old_p", "old_pdob", "old_rl")
-    ]
-    new_st_flip = [
-        0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"])
-        for k in ("new_p", "new_pdob", "new_rl")
-    ]
-    b1 = ax.bar(x - w / 2, old_st_flip, w, label="Onceki (Eski)", color="#9aa5b1", edgecolor="#333333")
-    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Guncel (Yeni)", color=["#1f77b4", "#2ca02c", "#d62728"], edgecolor="#333333")
+    old_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("old_p", "old_pdob", "old_rl")]
+    new_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("new_p", "new_pdob", "new_rl")]
+    b1 = ax.bar(x - w / 2, old_st_flip, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v3.0)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.35, f"%{v:.2f}", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.35, f"{v:.2f}%", ha="center", va="bottom", fontsize=9.2, fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(groups, fontsize=10.5, fontweight="bold")
-    ax.set_ylabel("Statik / Yakin-Kilit Yon Degistirme (%)", fontsize=10)
-    ax.set_title("Statik & Yakin-Kilit Titresim / Salinim Orani (Dusuk = Iyi)", fontsize=11, fontweight="bold")
+    ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
+    ax.set_ylabel("Static / Near-Lock Reversal Rate (%)")
+    ax.set_title("Static & Near-Lock Chattering Rate (Lower is Better)")
     ax.set_ylim(0, max(old_st_flip + new_st_flip + [5.0]) * 1.25)
-    ax.grid(axis="y", ls="--", alpha=0.5)
-    ax.legend(loc="upper right", fontsize=9.5)
+    ax.legend(loc="upper right", fontsize=9.2)
+    style_axes(ax, grid_axis="y")
 
-    # Panel 4: Ozet Tablo (Onceki -> Guncel)
+    # Panel 4: Summary Table
     ax = axes[1, 1]
     ax.axis("off")
     old_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("old_p", "old_pdob", "old_rl")]
     new_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("new_p", "new_pdob", "new_rl")]
     table_data = [
-        ["Kontrolcu", "Hareketli RMS", "Hareketli Kilit", "Statik RMS", "Statik Flip"],
-        ["Eski P (Saf)", f"{old_mov_rms[0]:.2f}°", f"%{old_mov_lock[0]:.1f}", f"{old_st_rms[0]:.2f}°", f"%{old_st_flip[0]:.2f}"],
-        ["Guncel P (Saf)", f"{new_mov_rms[0]:.2f}°", f"%{new_mov_lock[0]:.1f}", f"{new_st_rms[0]:.2f}°", f"%{new_st_flip[0]:.2f}"],
-        ["Eski P+DOB (g=1.22)", f"{old_mov_rms[1]:.2f}°", f"%{old_mov_lock[1]:.1f}", f"{old_st_rms[1]:.2f}°", f"%{old_st_flip[1]:.2f}"],
-        ["Guncel P+DOB (g=0.35)", f"{new_mov_rms[1]:.2f}°", f"%{new_mov_lock[1]:.1f}", f"{new_st_rms[1]:.2f}°", f"%{new_st_flip[1]:.2f}"],
-        ["Eski RL (9-D)", f"{old_mov_rms[2]:.2f}°", f"%{old_mov_lock[2]:.1f}", f"{old_st_rms[2]:.2f}°", f"%{old_st_flip[2]:.2f}"],
-        ["Guncel RL (15-D Sym)", f"{new_mov_rms[2]:.2f}°", f"%{new_mov_lock[2]:.1f}", f"{new_st_rms[2]:.2f}°", f"%{new_st_flip[2]:.2f}"],
+        ["Controller", "Moving RMS", "Moving Lock", "Static RMS", "Static Flip"],
+        ["Legacy Pure P", f"{old_mov_rms[0]:.2f}°", f"{old_mov_lock[0]:.1f}%", f"{old_st_rms[0]:.2f}°", f"{old_st_flip[0]:.2f}%"],
+        ["Current Pure P", f"{new_mov_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_rms[0]:.2f}°", f"{new_st_flip[0]:.2f}%"],
+        ["Legacy P+DOB (g=1.22)", f"{old_mov_rms[1]:.2f}°", f"{old_mov_lock[1]:.1f}%", f"{old_st_rms[1]:.2f}°", f"{old_st_flip[1]:.2f}%"],
+        ["Current P+DOB (g=0.35)", f"{new_mov_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_rms[1]:.2f}°", f"{new_st_flip[1]:.2f}%"],
+        ["Legacy RL (9-D)", f"{old_mov_rms[2]:.2f}°", f"{old_mov_lock[2]:.1f}%", f"{old_st_rms[2]:.2f}°", f"{old_st_flip[2]:.2f}%"],
+        ["Current RL (15-D Sym)", f"{new_mov_rms[2]:.2f}°", f"{new_mov_lock[2]:.1f}%", f"{new_st_rms[2]:.2f}°", f"{new_st_flip[2]:.2f}%"],
     ]
     tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.30, 0.17, 0.19, 0.17, 0.17])
-    tbl.auto_set_font_size(False)
-    tbl.set_fontsize(9.0)
     tbl.scale(1.0, 1.85)
+    style_table(tbl, font_size=8.8)
     for (r, c), cell in tbl.get_celld().items():
-        cell.set_edgecolor("#cccccc")
         if r == 0:
-            cell.set_facecolor("#222222")
-            cell.set_text_props(color="white", fontweight="bold")
+            cell.set_text_props(color="#FFFFFF", fontweight="bold")
         elif r in (2, 4, 6):
-            cell.set_facecolor("#eef7ee")
+            cell.set_facecolor("#F0FDF4")
             if c == 0:
                 cell.set_text_props(fontweight="bold", ha="left")
         else:
-            cell.set_facecolor("#f8f9fa")
+            cell.set_facecolor("#F8FAFC")
             if c == 0:
-                cell.set_text_props(ha="left", color="#555555")
-    ax.set_title("Onceki vs Guncel Sayisal Ozet (5 Senaryo x 5 Tohum)", fontsize=11, fontweight="bold", pad=10)
+                cell.set_text_props(ha="left", color=PALETTE["slate"])
+    ax.set_title("Legacy vs Current Numerical Summary (5 Scenarios × 5 Seeds)", pad=10)
 
-    plt.tight_layout(rect=[0, 0, 1, 0.94])
+    fig.tight_layout(rect=[0, 0, 1, 0.94])
     out = FIG_DIR / "python_fig19_old_vs_new_controllers.png"
-    plt.savefig(out, bbox_inches="tight")
-    plt.close()
-    print(f"[+] Kaydedildi: {out}")
+    safe_savefig(fig, out)
+    print(f"[OK] Saved: {out}")
 
 
 def plot_fig19_current_comparison(res: dict, webots_2m: dict):
-    fig, axes = plt.subplots(2, 2, figsize=(16, 11), dpi=300)
+    fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
     best_id = webots_2m.get("dob_best_id", "?")
     fig.suptitle(
-        f"Guncel Kontrolculer Karsilastirmasi: Saf P vs P+DOB (Webots Best T#{best_id}) vs 15-D Saf Simetrik RL\n"
-        "(Sol/Ust: 5-Senaryo Gercek Donanim Planti | Alt-Sol: Gercek Webots 2.0 m Dogrulamasi)",
-        fontsize=13, fontweight="bold", y=0.98,
+        f"Current Controllers Comparison: Pure P vs P+DOB (Webots Best T#{best_id}) vs 15-D Symmetric RL\n"
+        "(Top & Right: 5-Scenario Hardware-Matched Plant | Bottom-Left: Webots 2.0 m Closed-Loop Validation)",
+        fontsize=12.8,
+        fontweight="bold",
+        y=0.98,
     )
-    c_p, c_dob, c_rl = "#1f77b4", "#2ca02c", "#d62728"
+    c_p, c_dob, c_rl = PALETTE["navy"], PALETTE["teal"], PALETTE["crimson"]
     x = np.arange(len(SCENARIOS))
     w = 0.26
 
-    # Panel 1: 5-Senaryo RMS Hatasi
+    # Panel 1: 5-Scenario RMS Error
     ax = axes[0, 0]
-    for idx, (k, lbl, col) in enumerate((("new_p", "Saf P", c_p), ("new_pdob", "P + DOB (0.35)", c_dob), ("new_rl", "15-D Simetrik RL", c_rl))):
+    for idx, (k, lbl, col) in enumerate((("new_p", "Pure P", c_p), ("new_pdob", "P + DOB (0.35)", c_dob), ("new_rl", "15-D Sym RL", c_rl))):
         vals = [res[k][s]["rms_deg"] for s in SCENARIOS]
-        bars = ax.bar(x + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#333333", alpha=0.88)
+        bars = ax.bar(x + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#334155", alpha=0.88)
         for bar in bars:
             v = bar.get_height()
             ax.text(bar.get_x() + bar.get_width() / 2, v + 0.08, f"{v:.2f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(SCENARIO_LABELS, fontsize=9.5, fontweight="bold")
-    ax.set_ylabel("RMS Acisal Hata (derece)", fontsize=10)
-    ax.set_title("5-Senaryo Gercek Donanim Planti: RMS Takip Hatasi (Dusuk = Iyi)", fontsize=11, fontweight="bold")
+    ax.set_xticklabels(SCENARIO_LABELS, fontsize=9.3, fontweight="bold")
+    ax.set_ylabel("RMS Angular Error (°)")
+    ax.set_title("5-Scenario Hardware Plant: RMS Tracking Error (Lower is Better)")
     ax.set_ylim(0, 7.2)
-    ax.grid(axis="y", ls="--", alpha=0.5)
-    ax.legend(loc="upper left", fontsize=9)
+    ax.legend(loc="upper left", fontsize=8.8)
+    style_axes(ax, grid_axis="y")
 
-    # Panel 2: 5-Senaryo Kilit Orani (%)
+    # Panel 2: 5-Scenario Lock Rate (%)
     ax = axes[0, 1]
-    for idx, (k, lbl, col) in enumerate((("new_p", "Saf P", c_p), ("new_pdob", "P + DOB (0.35)", c_dob), ("new_rl", "15-D Simetrik RL", c_rl))):
+    for idx, (k, lbl, col) in enumerate((("new_p", "Pure P", c_p), ("new_pdob", "P + DOB (0.35)", c_dob), ("new_rl", "15-D Sym RL", c_rl))):
         vals = [res[k][s]["lock_pct"] for s in SCENARIOS]
-        bars = ax.bar(x + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#333333", alpha=0.88)
+        bars = ax.bar(x + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#334155", alpha=0.88)
         for bar in bars:
             v = bar.get_height()
             ax.text(bar.get_x() + bar.get_width() / 2, v + 1.5, f"{v:.0f}%", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(SCENARIO_LABELS, fontsize=9.5, fontweight="bold")
-    ax.set_ylabel("Kilit Orani (% <= 1.70 deg)", fontsize=10)
-    ax.set_title("5-Senaryo Gercek Donanim Planti: Kilit Basarisi (Yuksek = Iyi)", fontsize=11, fontweight="bold")
+    ax.set_xticklabels(SCENARIO_LABELS, fontsize=9.3, fontweight="bold")
+    ax.set_ylabel("Lock Rate (% ≤ 1.70°)")
+    ax.set_title("5-Scenario Hardware Plant: Lock Success Rate (Higher is Better)")
     ax.set_ylim(0, 115)
-    ax.grid(axis="y", ls="--", alpha=0.5)
-    ax.legend(loc="upper right", fontsize=9)
+    ax.legend(loc="upper right", fontsize=8.8)
+    style_axes(ax, grid_axis="y")
 
-    # Panel 3: Gercek Webots 2.0 m Kilit Orani (%)
+    # Panel 3: Webots 2.0 m Lock Rate (%)
     ax = axes[1, 0]
     w_keys = ("p2_200cm", "p7_200cm", "p8_200cm")
-    w_labels = ["2.0 m Standart\nSinus (P2)", "2.0 m Figure-8\n(P7)", "2.0 m Koseden\nAni Giris (P8)"]
+    w_labels = ["2.0 m Standard\nSine (P2)", "2.0 m Figure-8\n(P7)", "2.0 m Corner\nStep Entry (P8)"]
     xw = np.arange(len(w_keys))
-    best_id = webots_2m.get("dob_best_id", "?")
-    for idx, (name, lbl, col) in enumerate((("P", "Saf P", c_p), ("P+DOB", f"P + DOB (Webots Best T#{best_id})", c_dob), ("RL", "15-D Simetrik RL", c_rl))):
+    for idx, (name, lbl, col) in enumerate((("P", "Pure P", c_p), ("P+DOB", f"P + DOB (Webots Best T#{best_id})", c_dob), ("RL", "15-D Sym RL", c_rl))):
         vals = [webots_2m[name][k]["lock_pct"] for k in w_keys]
         rms_vals = [webots_2m[name][k]["rms_deg"] for k in w_keys]
-        bars = ax.bar(xw + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#333333", alpha=0.88)
+        bars = ax.bar(xw + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#334155", alpha=0.88)
         for bar, r_v in zip(bars, rms_vals, strict=False):
             v = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, v + 1.5, f"%{v:.1f}\n({r_v:.2f}°)", ha="center", va="bottom", fontsize=8.0, fontweight="bold")
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 1.5, f"{v:.1f}%\n({r_v:.2f}°)", ha="center", va="bottom", fontsize=8.0, fontweight="bold")
     ax.set_xticks(xw)
-    ax.set_xticklabels(w_labels, fontsize=9.8, fontweight="bold")
-    ax.set_ylabel("Gercek Webots Kilit Orani (%)", fontsize=10)
-    ax.set_title("Gercek Webots + YOLOv8n (2.0 m): Kilit Orani ve RMS Hata", fontsize=11, fontweight="bold")
+    ax.set_xticklabels(w_labels, fontsize=9.5, fontweight="bold")
+    ax.set_ylabel("Webots Lock Rate (%)")
+    ax.set_title("Webots + YOLOv8n (2.0 m): Lock Rate and RMS Error")
     ax.set_ylim(0, 112)
-    ax.grid(axis="y", ls="--", alpha=0.5)
-    ax.legend(loc="upper left", fontsize=9)
+    ax.legend(loc="upper left", fontsize=8.8)
+    style_axes(ax, grid_axis="y")
 
-    # Panel 4: Gorev Bazli Karar Matrisi Tablosu
+    # Panel 4: Decision Matrix Table
     ax = axes[1, 1]
     ax.axis("off")
     st_flip_p = 0.5 * (res["new_p"]["near_lock_static"]["flip_pct"] + res["new_p"]["static_step"]["flip_pct"])
@@ -479,9 +472,9 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     st_flip_rl = 0.5 * (res["new_rl"]["near_lock_static"]["flip_pct"] + res["new_rl"]["static_step"]["flip_pct"])
 
     def _winner_3(vals, higher_better=True):
-        labels = ("Saf P", "P + DOB", "15-D RL")
+        labels = ("Pure P", "P + DOB", "15-D RL")
         if all(abs(v - vals[0]) < 1e-6 for v in vals):
-            return f"Hepsi {vals[0]:.2f}"
+            return f"Tie ({vals[0]:.2f})"
         idx = int(np.argmax(vals) if higher_better else np.argmin(vals))
         return labels[idx]
 
@@ -490,37 +483,32 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
         return ("P + DOB", "15-D RL")[idx]
 
     table_data = [
-        ["Metrik / Senaryo", "Saf P", "P + DOB", "15-D Sym RL", "Kazanan"],
-        ["Yakin-Kilit Statik RMS", f"{res['new_p']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_pdob']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_rl']['near_lock_static']['rms_deg']:.2f}°", _winner_3([res["new_p"]["near_lock_static"]["rms_deg"], res["new_pdob"]["near_lock_static"]["rms_deg"], res["new_rl"]["near_lock_static"]["rms_deg"]], False)],
-        ["Statik Basamak RMS", f"{res['new_p']['static_step']['rms_deg']:.2f}°", f"{res['new_pdob']['static_step']['rms_deg']:.2f}°", f"{res['new_rl']['static_step']['rms_deg']:.2f}°", _winner_3([res["new_p"]["static_step"]["rms_deg"], res["new_pdob"]["static_step"]["rms_deg"], res["new_rl"]["static_step"]["rms_deg"]], False)],
-        ["Statik Salinim (Flip)", f"%{st_flip_p:.2f}", f"%{st_flip_dob:.2f}", f"%{st_flip_rl:.2f}", _winner_3([st_flip_p, st_flip_dob, st_flip_rl], False)],
-        ["Webots 2m Sinus Kilit", f"%{webots_2m['P']['p2_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p2_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p2_200cm']['lock_pct']:.1f}", _winner_3([webots_2m["P"]["p2_200cm"]["lock_pct"], webots_2m["P+DOB"]["p2_200cm"]["lock_pct"], webots_2m["RL"]["p2_200cm"]["lock_pct"]], True)],
-        ["Webots 2m Fig-8 Kilit", f"%{webots_2m['P']['p7_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p7_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}", _winner_3([webots_2m["P"]["p7_200cm"]["lock_pct"], webots_2m["P+DOB"]["p7_200cm"]["lock_pct"], webots_2m["RL"]["p7_200cm"]["lock_pct"]], True)],
-        ["Webots 2m Kose (P8)", f"%{webots_2m['P']['p8_200cm']['lock_pct']:.1f}", f"%{webots_2m['P+DOB']['p8_200cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p8_200cm']['lock_pct']:.1f}", _winner_3([webots_2m["P"]["p8_200cm"]["lock_pct"], webots_2m["P+DOB"]["p8_200cm"]["lock_pct"], webots_2m["RL"]["p8_200cm"]["lock_pct"]], True)],
-        ["Webots 3m Kose (P8)", "N/A", f"%{webots_2m['P+DOB']['p8_300cm']['lock_pct']:.1f}", f"%{webots_2m['RL']['p8_300cm']['lock_pct']:.1f}", _winner_2(webots_2m["P+DOB"]["p8_300cm"]["lock_pct"], webots_2m["RL"]["p8_300cm"]["lock_pct"], True)],
+        ["Metric / Scenario", "Pure P", "P + DOB", "15-D Sym RL", "Winner"],
+        ["Near-Lock Static RMS", f"{res['new_p']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_pdob']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_rl']['near_lock_static']['rms_deg']:.2f}°", _winner_3([res["new_p"]["near_lock_static"]["rms_deg"], res["new_pdob"]["near_lock_static"]["rms_deg"], res["new_rl"]["near_lock_static"]["rms_deg"]], False)],
+        ["Static Step RMS", f"{res['new_p']['static_step']['rms_deg']:.2f}°", f"{res['new_pdob']['static_step']['rms_deg']:.2f}°", f"{res['new_rl']['static_step']['rms_deg']:.2f}°", _winner_3([res["new_p"]["static_step"]["rms_deg"], res["new_pdob"]["static_step"]["rms_deg"], res["new_rl"]["static_step"]["rms_deg"]], False)],
+        ["Static Chattering (Flip)", f"{st_flip_p:.2f}%", f"{st_flip_dob:.2f}%", f"{st_flip_rl:.2f}%", _winner_3([st_flip_p, st_flip_dob, st_flip_rl], False)],
+        ["Webots 2m Sine Lock", f"{webots_2m['P']['p2_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+DOB']['p2_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p2_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p2_200cm"]["lock_pct"], webots_2m["P+DOB"]["p2_200cm"]["lock_pct"], webots_2m["RL"]["p2_200cm"]["lock_pct"]], True)],
+        ["Webots 2m Fig-8 Lock", f"{webots_2m['P']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+DOB']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p7_200cm"]["lock_pct"], webots_2m["P+DOB"]["p7_200cm"]["lock_pct"], webots_2m["RL"]["p7_200cm"]["lock_pct"]], True)],
+        ["Webots 2m Corner (P8)", f"{webots_2m['P']['p8_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+DOB']['p8_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p8_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p8_200cm"]["lock_pct"], webots_2m["P+DOB"]["p8_200cm"]["lock_pct"], webots_2m["RL"]["p8_200cm"]["lock_pct"]], True)],
+        ["Webots 3m Corner (P8)", "N/A", f"{webots_2m['P+DOB']['p8_300cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p8_300cm']['lock_pct']:.1f}%", _winner_2(webots_2m["P+DOB"]["p8_300cm"]["lock_pct"], webots_2m["RL"]["p8_300cm"]["lock_pct"], True)],
     ]
     tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.30, 0.15, 0.17, 0.18, 0.20])
-    tbl.auto_set_font_size(False)
-    tbl.set_fontsize(8.8)
     tbl.scale(1.0, 1.75)
+    style_table(tbl, font_size=8.6)
     for (r, c), cell in tbl.get_celld().items():
-        cell.set_edgecolor("#cccccc")
         if r == 0:
-            cell.set_facecolor("#222222")
-            cell.set_text_props(color="white", fontweight="bold")
+            cell.set_text_props(color="#FFFFFF", fontweight="bold")
         else:
-            cell.set_facecolor("#f8f9fa" if r % 2 == 1 else "#ffffff")
             if c == 0:
                 cell.set_text_props(fontweight="bold", ha="left")
             elif c == 4:
-                cell.set_text_props(fontweight="bold", color="#006600")
-    ax.set_title("Guncel Kontrolculer Karar Matrisi", fontsize=11, fontweight="bold", pad=10)
+                cell.set_text_props(fontweight="bold", color=PALETTE["teal"])
+    ax.set_title("Current Controllers Decision Matrix", pad=10)
 
-    plt.tight_layout(rect=[0, 0, 1, 0.94])
+    fig.tight_layout(rect=[0, 0, 1, 0.94])
     out = FIG_DIR / "python_fig20_current_p_pdob_rl_comparison.png"
-    plt.savefig(out, bbox_inches="tight")
-    plt.close()
-    print(f"[+] Kaydedildi: {out}")
+    safe_savefig(fig, out)
+    print(f"[OK] Saved: {out}")
 
 
 def main():

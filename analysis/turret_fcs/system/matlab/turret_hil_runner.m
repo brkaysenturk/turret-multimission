@@ -13,14 +13,14 @@
 % 6) Donanim takili degilse otomatik "Sanal Donanim (Mock HIL)" moduna gecer!
 % ==============================================================================
 
-clear; clc; close all;
+replot_only = exist('REPLOT_HIL', 'var') && REPLOT_HIL;
+clearvars -except replot_only; clc; close all;
 
 fprintf('====================================================================\n');
-fprintf('  TURRET FCS // HARDWARE-IN-THE-LOOP (HIL) GERCEK ZAMANLI TEST     \n');
+fprintf('  TURRET FCS // HARDWARE-IN-THE-LOOP (HIL) TEST & VISUALIZER        \n');
 fprintf('====================================================================\n\n');
 
 script_dir = fileparts(mfilename('fullpath'));
-% Repo kok dizinini bul
 curr = script_dir;
 while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs'), 'dir')
     parent = fileparts(curr);
@@ -28,12 +28,11 @@ while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs'), 'dir')
     curr = parent;
 end
 project_root = curr;
-fig_dir = fullfile(project_root, 'turret_fcs', 'analysis', 'figures', 'matlab');
+fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
 if ~exist(fig_dir, 'dir')
     mkdir(fig_dir);
 end
 
-% MATLAB R2025b Koyu Tema Uyusmazligini Engelleyen Keskin Beyaz/Siyah Akademik Tema
 set(groot, 'defaultFigureColor', [1 1 1]);
 set(groot, 'defaultAxesColor', [1 1 1]);
 set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
@@ -41,9 +40,70 @@ set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
 set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
 set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
 set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.7 0.7 0.7]);
-set(groot, 'defaultAxesGridColor', [0.8 0.8 0.8]);
-set(groot, 'defaultAxesGridAlpha', 0.6);
+set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
+set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
+set(groot, 'defaultAxesGridAlpha', 0.75);
+set(groot, 'defaultAxesFontName', 'Times New Roman');
+set(groot, 'defaultTextFontName', 'Times New Roman');
+set(groot, 'defaultLegendFontName', 'Times New Roman');
+
+if replot_only
+    mat_path = fullfile(script_dir, 'hil_test_result.mat');
+    if ~exist(mat_path, 'file')
+        error('[ERROR] hil_test_result.mat not found for offline replot!');
+    end
+    load(mat_path, 'log_t', 'log_ref', 'log_actual', 'log_err', 'log_cmd', 'rmse_hil', 'lock_pct', ...
+         'real_rx_count', 'mock_eval_count', 'mode_is_real');
+    deadband_pan = 0.766;
+    duration_sec = max(log_t) + (log_t(2) - log_t(1));
+    total_evals = real_rx_count + mock_eval_count;
+    if mode_is_real
+        mode_str = sprintf('PHYSICAL STM32 HARDWARE IN LOOP (%d/%d real packets)', real_rx_count, total_evals);
+    else
+        mode_str = sprintf('VIRTUAL HARDWARE (MOCK) — NO REAL TELEMETRY (%d/%d real packets)', real_rx_count, total_evals);
+    end
+
+    fig = figure('Name', 'Turret FCS - HIL Tracking Performance', ...
+        'Units', 'pixels', 'Position', [120, 120, 1080, 660], 'Color', [1 1 1]);
+
+    ax1 = subplot(2, 1, 1);
+    set(ax1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], ...
+        'GridColor', [0.84 0.86 0.90], 'GridAlpha', 0.75);
+    plot(log_t, log_ref, 'Color', [0.15 0.15 0.15], 'LineWidth', 1.6, 'LineStyle', '--'); hold on;
+    plot(log_t, log_actual, 'Color', [0.106 0.310 0.447], 'LineWidth', 2.0);
+    grid on; box on;
+    xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+    ylabel('Pan Angle (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+    title('Panel 1: Target Reference Trajectory and Servo Position Feedback', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+    leg1 = legend({'Target Reference Angle', 'Servo Position Feedback'}, 'Location', 'northwest', 'FontSize', 8.8);
+    set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
+    xlim([0, duration_sec]); ylim([70, 110]);
+
+    ax2 = subplot(2, 1, 2);
+    set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], ...
+        'GridColor', [0.84 0.86 0.90], 'GridAlpha', 0.75);
+    plot(log_t, log_err, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.7, 'DisplayName', 'Tracking Error'); hold on;
+    yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.5, 'DisplayName', sprintf('Lock Band (±%.2f°)', deadband_pan));
+    yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.5, 'HandleVisibility', 'off');
+    yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9, 'HandleVisibility', 'off');
+    grid on; box on;
+    xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+    ylabel('Tracking Error (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+    title(sprintf('Panel 2: Instantaneous Tracking Error (SS RMS = %.3f°, Lock = %.1f%%)', rmse_hil, lock_pct), ...
+        'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+    leg2 = legend('Location', 'northeast', 'Orientation', 'horizontal', 'FontSize', 8.8);
+    set(leg2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
+    xlim([0, duration_sec]); ylim([-10, 10]);
+
+    sgtitle(sprintf('Turret FCS — Hardware-in-the-Loop (HIL) Verification\n[%s]', mode_str), ...
+        'FontSize', 12, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+
+    fig_path = fullfile(fig_dir, 'matlab_fig6_hil_test_result.png');
+    exportgraphics(fig, fig_path, 'Resolution', 300, 'BackgroundColor', 'white');
+    close(fig);
+    fprintf('>>> Replotted 300 DPI HIL Figure from %s: %s\n', mat_path, fig_path);
+    return;
+end
 
 % ------------------------------------------------------------------------------
 % 1. SERI PORT TESPITI VE BAGLANTI
@@ -111,45 +171,45 @@ log_err = zeros(total_steps, 1);
 log_cmd = zeros(total_steps, 1);
 
 % ------------------------------------------------------------------------------
-% 3. CANLI GRAFIK EKRANI HAZIRLIGI
+% 3. LIVE TRACKING GUI SETUP
 % ------------------------------------------------------------------------------
-fig = figure('Name', 'Turret FCS - HIL Canli Takip Arayuzu', ...
-    'Units', 'pixels', 'Position', [120, 120, 1000, 600], 'Color', [1 1 1]);
+fig = figure('Name', 'Turret FCS - HIL Live Tracking Interface', ...
+    'Units', 'pixels', 'Position', [120, 120, 1080, 660], 'Color', [1 1 1]);
 
 ax1 = subplot(2, 1, 1);
 set(ax1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], ...
-    'GridColor', [0.8 0.8 0.8], 'GridAlpha', 0.6);
-h_ref = plot(nan, nan, 'Color', [0.2 0.2 0.2], 'LineWidth', 1.5, 'LineStyle', '--'); hold on;
-h_act = plot(nan, nan, 'Color', [0.0 0.45 0.85], 'LineWidth', 1.8);
+    'GridColor', [0.84 0.86 0.90], 'GridAlpha', 0.75);
+h_ref = plot(nan, nan, 'Color', [0.15 0.15 0.15], 'LineWidth', 1.6, 'LineStyle', '--'); hold on;
+h_act = plot(nan, nan, 'Color', [0.106 0.310 0.447], 'LineWidth', 2.0);
 grid on; box on;
-xlabel('Zaman (saniye)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Pan Acisi (derece)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title('Panel 1: Canli Hedef Referansi ve Donanim Geri Bildirimi', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-leg1 = legend({'Hedef Referans Acisi', 'Donanim Servo Geri Bildirimi'}, 'Location', 'northwest', 'FontSize', 8);
-set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.7 0.7 0.7]);
+xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Pan Angle (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title('Panel 1: Target Reference Trajectory and Servo Position Feedback', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+leg1 = legend({'Target Reference Angle', 'Servo Position Feedback'}, 'Location', 'northwest', 'FontSize', 8.8);
+set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 xlim([0, duration_sec]); ylim([70, 110]);
 
 ax2 = subplot(2, 1, 2);
 set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], ...
-    'GridColor', [0.8 0.8 0.8], 'GridAlpha', 0.6);
-h_err = plot(nan, nan, 'Color', [0.85 0.15 0.15], 'LineWidth', 1.5); hold on;
-yline(deadband_pan, 'Color', [0.1 0.55 0.1], 'LineStyle', ':', 'LineWidth', 1.4, ...
-    'Label', sprintf('+ Olu Bolge (+%.2f deg)', deadband_pan), 'LabelColor', [0.05 0.45 0.05]);
-yline(-deadband_pan, 'Color', [0.1 0.55 0.1], 'LineStyle', ':', 'LineWidth', 1.4, ...
-    'Label', sprintf('- Olu Bolge (-%.2f deg)', deadband_pan), 'LabelColor', [0.05 0.45 0.05]);
-yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.8);
+    'GridColor', [0.84 0.86 0.90], 'GridAlpha', 0.75);
+h_err = plot(nan, nan, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.7); hold on;
+yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.5, ...
+    'Label', sprintf('+ Deadband (+%.2f°)', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.5, ...
+    'Label', sprintf('- Deadband (-%.2f°)', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9);
 grid on; box on;
-xlabel('Zaman (saniye)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Takip Hatasi (deg)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title('Panel 2: Anlik Takip Hatasi ve Kilitlenme Durumu', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Tracking Error (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title('Panel 2: Instantaneous Tracking Error and Lock Status', 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 xlim([0, duration_sec]); ylim([-10, 10]);
 
 if is_hardware_connected
-    mode_str = sprintf('Port %s acildi (STM32 yaniti dogrulaniyor...)', selected_port);
+    mode_str = sprintf('Port %s opened (verifying STM32 response...)', selected_port);
 else
-    mode_str = 'SANAL DONANIM (MOCK HIL) MODU [Fiziksel baglanti yok]';
+    mode_str = 'VIRTUAL HARDWARE (MOCK HIL) MODE [No physical connection]';
 end
-h_sg = sgtitle(sprintf('Turret FCS // Hardware-in-the-Loop (HIL) Testi\n[%s]', mode_str), ...
+h_sg = sgtitle(sprintf('Turret FCS — Hardware-in-the-Loop (HIL) Verification\n[%s]', mode_str), ...
     'FontSize', 12, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 % ------------------------------------------------------------------------------
@@ -270,15 +330,15 @@ end
 % "FIZIKSEL STM32" diye raporlanmasini engeller.
 total_evals = real_rx_count + mock_eval_count;
 if real_rx_count > 0 && real_rx_count >= 0.5 * total_evals
-    mode_str = sprintf('FIZIKSEL STM32 DONANIM DONGUDE (Port: %s, %d/%d gercek paket)', ...
+    mode_str = sprintf('PHYSICAL STM32 HARDWARE IN LOOP (Port: %s, %d/%d real packets)', ...
         selected_port, real_rx_count, total_evals);
     mode_is_real = true;
 else
-    mode_str = sprintf('SANAL DONANIM (MOCK) — gercek telemetri YOK (%d/%d gercek paket)', ...
+    mode_str = sprintf('VIRTUAL HARDWARE (MOCK) — NO REAL TELEMETRY (%d/%d real packets)', ...
         real_rx_count, total_evals);
     mode_is_real = false;
 end
-set(h_sg, 'String', sprintf('Turret FCS // Hardware-in-the-Loop (HIL) Testi\n[%s]', mode_str));
+set(h_sg, 'String', sprintf('Turret FCS — Hardware-in-the-Loop (HIL) Verification\n[%s]', mode_str));
 
 rmse_hil = sqrt(mean(log_err(log_t >= 1.0).^2));
 lock_pct = sum(abs(log_err(log_t >= 1.0)) <= deadband_pan) / sum(log_t >= 1.0) * 100;

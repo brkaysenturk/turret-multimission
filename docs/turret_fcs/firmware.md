@@ -4,7 +4,7 @@ Bu doküman; Turret FCS projesinin gömülü denetleyici katmanı olan **STM32F4
 
 ---
 
-## 🛠️ Donanım Özellikleri
+## Donanım Özellikleri
 
 - **Mikrodenetleyici:** STM32F401RET6 (ARM Cortex-M4 @ 84 MHz, FPU destekli)
 - **Hafıza:** 512 KB Flash, 96 KB SRAM
@@ -14,12 +14,12 @@ Bu doküman; Turret FCS projesinin gömülü denetleyici katmanı olan **STM32F4
 
 ---
 
-## 📌 Pin Bağlantı Tablosu (Pinout)
+## Pin Bağlantı Tablosu (Pinout)
 
 | Fonksiyon | STM32 Pini | Donanım Modülü | Açıklama |
 | :--- | :--- | :--- | :--- |
-| **Pan Servo Sinyali** | `PB4` (TIM3_CH1) | MG996R / DS3218 | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 15.0° - 165.0° (±75° hareket alanı) |
-| **Tilt Servo Sinyali** | `PB5` (TIM3_CH2) | MG996R / DS3218 | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 65.0° - 115.0° (±25° hareket alanı) |
+| **Pan Servo Sinyali** | `PB4` (TIM3_CH1) | MG996R | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 15.0° - 165.0° (±75° hareket alanı) |
+| **Tilt Servo Sinyali** | `PB5` (TIM3_CH2) | MG996R | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 65.0° - 135.0° (-25°/+45° ortak donanım sınırı) |
 | **Volan Sürücü (TB6612FNG)** | `PA9` (TIM1_CH2), `PB0` / `PA8` | TB6612FNG + Çift FF-180 | 20 kHz PWM hız kontrolü (`speed_pwm` 0..255) ve yön/fren kontrolü (LOCKED/FIRING durumunda aktif) |
 | **Solenoid Tetikleme** | `PB1` (GPIO Output) | JF-0530B İtici | Optokuplör yalıtımlı solenoid darbe çıkışı (yazılımsal 80 ms itme + 150 ms geri çekilme) |
 | **TF-Luna LiDAR RX** | `PA10` (USART1_RX) | Benewake TF-Luna | 100 Hz ToF mesafe telemetrisi alımı (115200 Baud UART) |
@@ -30,19 +30,19 @@ Bu doküman; Turret FCS projesinin gömülü denetleyici katmanı olan **STM32F4
 
 ---
 
-## 💻 STM32CubeIDE ile Derleme ve Yükleme
+## STM32CubeIDE ile Derleme ve Yükleme
 
 1. **Projeyi İçe Aktarma (Import):**
    - STM32CubeIDE'yi açın: `File -> Import... -> General -> Existing Projects into Workspace`.
-   - `Root Directory` olarak `turret_fcs/stm32/` dizinini seçin ve `Finish` butonuna tıklayın.
+   - `Root Directory` olarak kök dizindeki birleşik `stm32/` klasörünü seçin ve `Finish` butonuna tıklayın.
 
 2. **CubeMX Yapılandırması (.ioc):**
-   - `turret_fcs.ioc` dosyası mikrodenetleyicinin saat frekansını (84 MHz PLL), zamanlayıcıları ve UART çevre birimlerini barındırır.
+   - `turret_multimission.ioc` dosyası mikrodenetleyicinin saat frekansını (84 MHz PLL), zamanlayıcıları ve UART çevre birimlerini barındırır.
    - Değişiklik yapıldığında `Device Configuration Tool -> Code Generation` ile C kodları yeniden üretilebilir.
 
 3. **Derleme (Build):**
-   - `Project -> Build Project` (veya `Ctrl+B`) seçeneği ile projeyi derleyin.
-   - İki yapılandırma hazırdır: `Debug` (geliştirme) ve `Release` (saha). Debug çıktısı `Debug/turret_fcs.elf` yaklaşık 18 KB, Release çıktısı `Release/turret_fcs.elf` yaklaşık 10 KB'dir; ikisi de sıfır uyarı ile derlenir.
+   - `Project -> Build Project` (veya `Ctrl+B`) ile veya `venv\Scripts\python.exe stm32\build_firmware.py` betiğiyle tek birleşik `stm32/turret_multimission.bin` / `.hex` çıktısını üretin.
+   - Tüm 3 görev (`turret_fcs`, `turret_basket`, `turret_dart`) aynı tek firmware'i paylaşır; yeniden flaşlama gerekmez. Devriye mikro-interpolasyonu yalnızca `PROTO_FLAG_SMOOTH` (`0x10`) biti set edildiğinde çalışır.
 
 4. **Karta Yükleme (Flash):**
    - STM32 Nucleo kartını USB kablosuyla bilgisayara bağlayın.
@@ -77,7 +77,7 @@ Bu doküman; Turret FCS projesinin gömülü denetleyici katmanı olan **STM32F4
    - NVIC etkinleştirmesi ve `EXTI15_10_IRQHandler` USER CODE bloklarında tutulur; CubeMX yeniden üretiminde silinmez.
 
 5. **Fiziksel Ateşleme Yetkilendirme Makrosu (`ENABLE_PHYSICAL_FIRE`):**
-   - Üretim ve saha atışları için `turret_fcs/stm32/Core/Src/main.c` içinde `#define ENABLE_PHYSICAL_FIRE 1` olarak tanımlıdır:
+   - Üretim ve saha atışları için `stm32/Core/Src/main.c` içinde `#define ENABLE_PHYSICAL_FIRE 1` olarak tanımlıdır:
 
      ```c
      #ifndef ENABLE_PHYSICAL_FIRE

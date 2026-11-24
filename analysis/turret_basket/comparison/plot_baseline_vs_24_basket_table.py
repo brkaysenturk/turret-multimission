@@ -1,22 +1,36 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODUL: BASELINE VS OPTUNA KARSILASTIRMA TABLOSU (TURRET BASKET)
+MODULE: BASELINE VS OPTUNA COMPARISON TABLE PLOTTER (TURRET BASKET)
 ================================================================================
-webots_cup_tracker_trials.json icindeki Baseline (Trial 0) vs Optimal Trial
-parametrelerinin tum metriklerdeki karsilastirmali bar grafik tablosunu uretir.
+Generates the 8-metric paired bar chart comparing Baseline (Trial 0) vs
+Optimal Trial parameters from `webots_cup_tracker_trials.json`.
 ================================================================================
 """
 
 import json
+import sys
 from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-FIG_DIR = PROJECT_ROOT / "turret_basket" / "analysis" / "figures" / "python"
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from analysis.thesis_style import (  # noqa: E402
+    PALETTE,
+    apply_thesis_style,
+    safe_savefig,
+    style_axes,
+)
+
+apply_thesis_style()
+
+FIG_DIR = PROJECT_ROOT / "analysis" / "turret_basket" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
-DATA_FILE = PROJECT_ROOT / "turret_basket" / "analysis" / "webots_cup_tracker_trials.json"
+DATA_FILE = PROJECT_ROOT / "analysis" / "turret_basket" / "webots_cup_tracker_trials.json"
 
 OUT_IMG_FIG = FIG_DIR / "python_fig7_baseline_vs_24_table.png"
 
@@ -47,64 +61,64 @@ sb = _mean_settle(tb)
 
 metrics_data = [
     {
-        "title": "Toplam Robust Cost",
-        "unit": "Puan [Dusuk = Iyi]",
+        "title": "Total Robust Cost",
+        "unit": "Score (Lower = Better)",
         "base": float(t0["cost"]),
         "optuna": float(tb["cost"]),
         "diff": _pct_rel(t0["cost"], tb["cost"]),
         "fmt": "{:.2f}",
     },
     {
-        "title": "Ortalama Kilitlenme RMS Hatasi",
-        "unit": "Derece [Dusuk = Iyi]",
+        "title": "Mean Lock-On RMS Error",
+        "unit": "Degrees (Lower = Better)",
         "base": float(t0["avg_rms"]),
         "optuna": float(tb["avg_rms"]),
         "diff": _pct_rel(t0["avg_rms"], tb["avg_rms"]),
         "fmt": "{:.3f}°",
     },
     {
-        "title": "Genel Kilitli Kalma Orani",
-        "unit": "Yuzde [Yuksek = Iyi]",
+        "title": "Overall Lock Retention Rate",
+        "unit": "Percentage (Higher = Better)",
         "base": float(t0["avg_lock"]),
         "optuna": float(tb["avg_lock"]),
         "diff": _pct_pp(t0["avg_lock"], tb["avg_lock"]),
-        "fmt": "%{:.1f}",
+        "fmt": "{:.1f}%",
     },
     {
-        "title": "2.6 m Zorlu Mesafe RMS Hatasi",
-        "unit": "Derece [Dusuk = Iyi]",
+        "title": "2.6 m Far-Range RMS Error",
+        "unit": "Degrees (Lower = Better)",
         "base": float(t0["metrics"]["260cm"]["tail_rms"]),
         "optuna": float(tb["metrics"]["260cm"]["tail_rms"]),
         "diff": _pct_rel(t0["metrics"]["260cm"]["tail_rms"], tb["metrics"]["260cm"]["tail_rms"]),
         "fmt": "{:.3f}°",
     },
     {
-        "title": "2.6 m Mesafe Kilit Orani",
-        "unit": "Yuzde [Yuksek = Iyi]",
+        "title": "2.6 m Far-Range Lock Rate",
+        "unit": "Percentage (Higher = Better)",
         "base": float(t0["metrics"]["260cm"]["tail_lock_pct"]),
         "optuna": float(tb["metrics"]["260cm"]["tail_lock_pct"]),
         "diff": _pct_pp(t0["metrics"]["260cm"]["tail_lock_pct"], tb["metrics"]["260cm"]["tail_lock_pct"]),
-        "fmt": "%{:.1f}",
+        "fmt": "{:.1f}%",
     },
     {
-        "title": "1.4 m Ideal Mesafe RMS Hatasi",
-        "unit": "Derece [Dusuk = Iyi]",
+        "title": "1.4 m Close-Range RMS Error",
+        "unit": "Degrees (Lower = Better)",
         "base": float(t0["metrics"]["140cm"]["tail_rms"]),
         "optuna": float(tb["metrics"]["140cm"]["tail_rms"]),
         "diff": _pct_rel(t0["metrics"]["140cm"]["tail_rms"], tb["metrics"]["140cm"]["tail_rms"]),
         "fmt": "{:.3f}°",
     },
     {
-        "title": "1.8 m Orta Mesafe RMS Hatasi",
-        "unit": "Derece [Dusuk = Iyi]",
+        "title": "1.8 m Mid-Range RMS Error",
+        "unit": "Degrees (Lower = Better)",
         "base": float(t0["metrics"]["180cm"]["tail_rms"]),
         "optuna": float(tb["metrics"]["180cm"]["tail_rms"]),
         "diff": _pct_rel(t0["metrics"]["180cm"]["tail_rms"], tb["metrics"]["180cm"]["tail_rms"]),
         "fmt": "{:.3f}°",
     },
     {
-        "title": "Ortalama Yerlesme Suresi (Settling)",
-        "unit": "Saniye [Dusuk = Iyi]",
+        "title": "Mean Settling Time",
+        "unit": "Seconds (Lower = Better)",
         "base": s0,
         "optuna": sb,
         "diff": _pct_rel(s0, sb),
@@ -112,12 +126,11 @@ metrics_data = [
     },
 ]
 
-plt.style.use("seaborn-v0_8-whitegrid" if "seaborn-v0_8-whitegrid" in plt.style.available else "default")
-fig, axes = plt.subplots(4, 2, figsize=(15, 16))
+fig, axes = plt.subplots(4, 2, figsize=(14.5, 15.5), dpi=300)
 fig.suptitle(
-    f"Turret Basket - Cup Tracker (1. Model): Baseline (Trial 0) vs. {n_trials}-Trial Optuna (Trial {best_idx})\n"
-    f"Simülatör Priors (Trial 0) vs. Webots CAD Taretine Ozel Optimal (Trial {best_idx})",
-    fontsize=14,
+    f"Turret Basket — Cup Tracker (Stage 1): Baseline (Trial 0) vs {n_trials}-Trial Optuna (Trial {best_idx})\n"
+    f"Simulator Priors (Trial 0) vs Webots CAD Turret Optimal Parameters (Trial {best_idx})",
+    fontsize=13.2,
     fontweight="bold",
 )
 
@@ -128,42 +141,55 @@ for idx, item in enumerate(metrics_data):
     bars = ax.bar(
         ["Baseline (Trial 0)", f"Optuna Best (Trial {best_idx})"],
         [item["base"], item["optuna"]],
-        color=["#e74c3c", "#16a085"],
+        color=[PALETTE["crimson"], PALETTE["teal"]],
         width=0.45,
         alpha=0.88,
-        edgecolor=["#c0392b", "#117a65"],
-        linewidth=1.2
+        edgecolor=["#7F1D1D", "#0F5132"],
+        linewidth=1.1,
     )
-    ax.set_title(item["title"], fontsize=12, fontweight="bold", pad=8)
-    ax.set_ylabel(item["unit"], fontsize=10)
+    ax.set_title(item["title"], fontsize=11.5, pad=8)
+    ax.set_ylabel(item["unit"], fontsize=9.8)
+    y_max = max(item["base"], item["optuna"])
+    ax.set_ylim(0, y_max * 1.24 if y_max > 0 else 1.0)
+    style_axes(ax, grid_axis="y")
 
-    # Değerleri ve etiketleri barların üzerine yazma
     for bar, val in zip(bars, [item["base"], item["optuna"]], strict=False):
         y_val = bar.get_height()
-        ax.text(
-            bar.get_x() + bar.get_width() / 2.0,
-            y_val / 2.0,
-            item["fmt"].format(val),
-            ha="center",
-            va="center",
-            fontsize=12,
-            fontweight="bold",
-            color="white"
-        )
+        if y_max > 0 and y_val < 0.16 * y_max:
+            ax.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                y_val + 0.03 * y_max,
+                item["fmt"].format(val),
+                ha="center",
+                va="bottom",
+                fontsize=11.0,
+                fontweight="bold",
+                color="#0F172A",
+            )
+        else:
+            ax.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                y_val * 0.50,
+                item["fmt"].format(val),
+                ha="center",
+                va="center",
+                fontsize=11.5,
+                fontweight="bold",
+                color="white",
+            )
 
-    # Fark / İyileşme Rozeti (Badge)
     ax.text(
-        0.5, 0.88,
-        f"Degisim: {item['diff']}",
+        0.5,
+        0.90,
+        f"Change: {item['diff']}",
         transform=ax.transAxes,
         ha="center",
         va="center",
-        fontsize=11,
+        fontsize=10.2,
         fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.4", facecolor="#f1f2f6", edgecolor="#bdc3c7", linewidth=1.2)
+        bbox=dict(boxstyle="round,pad=0.35", facecolor="#F8FAFC", edgecolor="#CBD5E1", linewidth=1.0),
     )
 
-plt.tight_layout(rect=[0, 0.03, 1, 0.96])
-plt.savefig(OUT_IMG_FIG, dpi=300)
-plt.close()
-print(f"[TABLO OK] Kaydedildi: {OUT_IMG_FIG}")
+fig.tight_layout(rect=[0, 0.02, 1, 0.955])
+safe_savefig(fig, OUT_IMG_FIG)
+print(f"[TABLE OK] Saved: {OUT_IMG_FIG}")

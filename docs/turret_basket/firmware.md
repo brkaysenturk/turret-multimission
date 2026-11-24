@@ -4,7 +4,7 @@ Bu doküman; Kulplu Kupaya Basket Atma (Basket Challenge) görevinin gömülü d
 
 ---
 
-## 🛠️ Donanım Özellikleri
+## Donanım Özellikleri
 
 - **Mikrodenetleyici:** STM32F401RET6 (ARM Cortex-M4 @ 84 MHz, donanımsal FPU destekli)
 - **Hafıza:** 512 KB Flash, 96 KB SRAM
@@ -14,14 +14,14 @@ Bu doküman; Kulplu Kupaya Basket Atma (Basket Challenge) görevinin gömülü d
 
 ---
 
-## 📌 Doğrulanmış Pin Bağlantı Tablosu (Pinout)
+## Doğrulanmış Pin Bağlantı Tablosu (Pinout)
 
 Sistem, Turret FCS ana taret mimarisi ile donanımsal ve elektriksel olarak %100 uyumlu aynı fiziksel platformu kullanır:
 
 | Fonksiyon | STM32 Pini | Donanım Modülü | Açıklama |
 | :--- | :--- | :--- | :--- |
-| **Pan Servo Sinyali** | `PB4` (TIM3_CH1) | MG996R / DS3218 | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 15.0° - 165.0° (±75° hareket alanı, merkez 90.0°) |
-| **Tilt Servo Sinyali** | `PB5` (TIM3_CH2) | MG996R / DS3218 | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 65.0° - 115.0° (±25° hareket alanı, merkez 90.0°) |
+| **Pan Servo Sinyali** | `PB4` (TIM3_CH1) | MG996R | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 15.0° - 165.0° (±75° hareket alanı, merkez 90.0°) |
+| **Tilt Servo Sinyali** | `PB5` (TIM3_CH2) | MG996R | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 65.0° - 135.0° (-25°/+45° süper-elevasyon alanı, merkez 90.0°) |
 | **Volan Sürücü (TB6612FNG)** | `PA9` (TIM1_CH2), `PB0` / `PA8` | TB6612FNG + Çift FF-180 | 20 kHz PWM hız kontrolü (`speed_pwm` 0..255) ve yön/fren kontrolü. Atış sekansında 500 ms spin-up + 250 ms settle ile aktif edilir |
 | **Solenoid Tetikleme** | `PB1` (GPIO Output) | JF-0530B İtici | Optokuplör yalıtımlı solenoid darbe çıkışı (80 ms itme + 150 ms geri çekilme) |
 | **TF-Luna LiDAR RX** | `PA10` (USART1_RX) | Benewake TF-Luna | 100 Hz ToF mesafe telemetrisi alımı (115200 Baud UART) |
@@ -32,9 +32,9 @@ Sistem, Turret FCS ana taret mimarisi ile donanımsal ve elektriksel olarak %100
 
 ---
 
-## 📡 PC <-> STM32 İkili Protokol Sözleşmesi (SSOT)
+## PC <-> STM32 İkili Protokol Sözleşmesi (SSOT)
 
-PC tarafındaki [basket_comm.py](file:///c:/YTU/turret-multimission/turret_basket/basket_comm.py) ve [protocol.py](file:///c:/YTU/turret-multimission/turret_basket/protocol.py) ile firmware tarafındaki [protocol.h](file:///c:/YTU/turret-multimission/turret_basket/stm32/Core/Inc/protocol.h) birebir senkronize çalışan Tek Doğruluk Kaynağı (SSOT) mimarisine sahiptir.
+PC tarafındaki [basket_comm.py](file:///c:/YTU/turret-multimission/turret_basket/basket_comm.py) ve [protocol.py](file:///c:/YTU/turret-multimission/turret_basket/protocol.py) ile birleşik firmware tarafındaki [protocol.h](file:///c:/YTU/turret-multimission/stm32/Core/Inc/protocol.h) birebir senkronize çalışan Tek Doğruluk Kaynağı (SSOT) mimarisine sahiptir.
 
 ### 1. Komut Çerçevesi (PC -> STM32, 8 Bayt)
 
@@ -72,19 +72,18 @@ STM32 tarafından 100 Hz frekansında PC'ye aktarılan durum paketi:
 
 ## 💻 STM32CubeIDE ile Derleme ve Yükleme
 
-Fiziksel taret donanımı, [turret_basket/stm32](file:///c:/YTU/turret-multimission/turret_basket/stm32) dizinindeki doğrulanmış STM32CubeIDE firmware projesini çalıştırır.
+Fiziksel taret donanımı, kök dizindeki birleşik [stm32](file:///c:/YTU/turret-multimission/stm32) STM32CubeIDE firmware projesini (`turret_multimission.bin`) çalıştırır; üç görev için tek kez flaşlanır.
 
 1. **Projeyi İçe Aktarma (Import):**
    - STM32CubeIDE'yi açın: `File -> Import... -> General -> Existing Projects into Workspace`.
-   - `Root Directory` olarak `turret_basket/stm32/` dizinini seçin ve `Finish` butonuna tıklayın.
+   - `Root Directory` olarak `stm32/` dizinini seçin ve `Finish` butonuna tıklayın.
 
 2. **CubeMX Yapılandırması (.ioc):**
-   - `turret_fcs.ioc` dosyası mikrodenetleyicinin saat frekansını (84 MHz PLL), zamanlayıcıları (TIM3 50 Hz servo PWM, TIM1_CH2 20 kHz volan PWM) ve UART çevre birimlerini (USART1 115200, USART2 115200) barındırır.
+   - `turret_multimission.ioc` dosyası mikrodenetleyicinin saat frekansını (84 MHz PLL), zamanlayıcıları (TIM3 50 Hz servo PWM, TIM1_CH2N 20 kHz volan PWM) ve UART çevre birimlerini (USART1 115200, USART2 115200) barındırır.
    - Değişiklik yapıldığında `Device Configuration Tool -> Code Generation` ile C kodları yeniden üretilebilir.
 
 3. **Derleme (Build):**
-   - `Project -> Build Project` (veya `Ctrl+B`) seçeneği ile projeyi derleyin.
-   - İki yapılandırma hazırdır: `Debug` (geliştirme) ve `Release` (saha). Debug çıktısı `Debug/turret_fcs.elf` yaklaşık 18 KB, Release çıktısı `Release/turret_fcs.elf` yaklaşık 10 KB'dir; ikisi de sıfır uyarı ile derlenir.
+   - `Project -> Build Project` (veya `Ctrl+B`) seçeneğiyle veya `venv\Scripts\python.exe stm32\build_firmware.py` ile derleyin (`stm32/turret_multimission.bin`).
 
 4. **Karta Yükleme (Flash):**
    - STM32 Nucleo kartını USB kablosuyla bilgisayara bağlayın.

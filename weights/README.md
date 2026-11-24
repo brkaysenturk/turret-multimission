@@ -1,4 +1,4 @@
-# Model Weights (Model Ağırlıkları)
+# Model Ağırlıkları (`weights/`)
 
 Bu dizin, Turret FCS sistemi tarafından kullanılan yapay zeka ve bilgisayarlı görü modellerini barındırır:
 

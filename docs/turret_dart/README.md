@@ -1,4 +1,4 @@
-# Dart Challenge: Otonom Dart Tahtası Hedefleme, Balistik ve 2B Rüzgar Telafisi
+# Turret Dart — Dart Tahtası Hedefleme Görevi (`docs/turret_dart/`)
 
 Bu doküman; 38.0 cm standart BDO/WDF dart tahtası üzerinde **Bullseye (50 puan)** veya operatörün seçtiği **20 dilimden (T20, D16, BULL vb.)** herhangi birini otonom olarak vuran, atış sonrası kameradan dartın saplandığı noktayı (`post_frame` FFT alt-piksel hizalamalı fark tespiti) ölçerek sonraki atışlarda **2B Online Rüzgar ve Dikey İnce Ayar (ILC Windage & Elevation Trim)** öğrenen `turret_dart` görev paketini açıklar.
 
@@ -13,10 +13,10 @@ Bu doküman; 38.0 cm standart BDO/WDF dart tahtası üzerinde **Bullseye (50 pua
    * 15-64-64-2 Simetrik NumPy PPO mimarisini kullanır.
    * Seçilen hedef diliminin (`BULL`, `OBULL`, `T20`, `T19`, `D20`, `D16` veya özel dilim) kutupsal ofsetini (`r_norm`, `theta_rad`) piksel uzayına dönüştürerek kamerayı doğrudan o dilimin merkezine kilitler (`err_x -> 0`, `err_y -> 0`).
 
-2. **2. Model (Karesel RK4 Balistik MLP ve 2B ILC Rüzgar Telafisi):**
-   * Dosyalar: [rl_ballistics.py](file:///c:/YTU/turret-multimission/turret_dart/rl_ballistics.py), [dart_env.py](file:///c:/YTU/turret-multimission/turret_dart/rl/dart_env.py), [train_rl.py](file:///c:/YTU/turret-multimission/turret_dart/rl/train_rl.py) ve [dart_ballistic_policy.npz](file:///c:/YTU/turret-multimission/turret_dart/rl/models/dart_ballistic_policy.npz)
+2. **2. Aşama (Direkt Karesel RK4 Balistik Çözücü ve 2B ILC Rüzgar Telafisi):**
+   * Dosyalar: [rl_ballistics.py](file:///c:/YTU/turret-multimission/turret_dart/rl_ballistics.py) ve [dart_env.py](file:///c:/YTU/turret-multimission/turret_dart/rl/dart_env.py)
    * ToF LiDAR eğik menzilini (`dist_m`) ve taretin mevcut tilt açısını kullanarak yatay menzili (`horiz_dist_m = dist_m * cos(tilt)`) ve kot farkını (`delta_z_m = dist_m * sin(tilt) - 0.0570`) ayrıştırır.
-   * 1.25 g sünger dartın karesel hava direnci (`k_drag = 0.03878 1/m`) ve 5.7 cm CAD v10 dikey paralaksı altında hızlı/düz uçuş (`~10.0 m/s`) için gereken süper-elevasyon açısını ve volan PWM hızını (`speed_pwm`) hesaplar (%100 Bullseye doğrulama başarısı, maksimum sapma 0.82 cm).
+   * 1.25 g sünger dartın karesel hava direnci (`k_drag = 0.03878 1/m`) ve 5.7 cm CAD v10 dikey paralaksı altında hızlı/düz uçuş (`~10.0 m/s`) için gereken süper-elevasyon açısını ve volan hızını (`4.0 - 12.0 m/s`) doğrudan RK4 + 20 adımlı ikili arama ile çözer (`< 0.02 mm` deterministik hata, 1 mm kuantalamalı taban-çözüm önbelleği, BC/MLP eğitimi gerektirmez).
    * **2B Online Geri Besleme (ILC):** Önceki atışın yatay (`dx_m`) ve dikey (`dz_m`) vuruş hatasından etkin yan rüzgarı (`effective_wind_mps`) ve dikey trim açısını (`feedback_tilt_trim_deg`) öğrenerek sıradaki atışta otomatik `pan_trim` ve `tilt_trim` uygular.
 
 3. **FFT Alt-Piksel Hizalamalı Vuruş Tespiti (`DartDetector`):**
@@ -80,16 +80,10 @@ Webots üzerinden [webots/worlds/turret_dart.wbt](file:///c:/YTU/turret-multimis
 
 ---
 
-## 4. Model Eğitimi ve Doğrulama Grafikleri
+## 4. Doğrulama Grafikleri
 
-Donanım ve Webots 3B balistik modellerini sıfırdan eğitmek için:
-
-```powershell
-python turret_dart/rl/train_rl.py
-```
-
-300 DPI akademik doğrulama figürlerini ([generate_dart_plots.py](file:///c:/YTU/turret-multimission/turret_dart/analysis/generate_dart_plots.py)) üretmek için:
+Balistik çözücü doğrudan karesel RK4 fiziğine dayandığı için 2. aşamada ayrıca bir BC/MLP eğitimi gerekmez. 300 DPI akademik doğrulama figürlerini ([generate_dart_plots.py](../../analysis/turret_dart/generate_dart_plots.py)) üretmek için:
 
 ```powershell
-python turret_dart/analysis/generate_dart_plots.py
+python analysis/turret_dart/generate_dart_plots.py
 ```

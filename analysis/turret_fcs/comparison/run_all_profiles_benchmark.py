@@ -14,8 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-if str(ROOT / "turret_fcs" / "analysis" / "comparison") not in sys.path:
-    sys.path.insert(0, str(ROOT / "turret_fcs" / "analysis" / "comparison"))
+if str(ROOT / "analysis" / "turret_fcs" / "comparison") not in sys.path:
+    sys.path.insert(0, str(ROOT / "analysis" / "turret_fcs" / "comparison"))
 
 import optimize_webots_corner_lock as opt
 
@@ -23,8 +23,8 @@ PROFILES = [0, 1, 2, 3, 4, 5, 7, 8]
 SIM_TIME = 12.0  # Her profil için 12 saniye koşu
 
 # Optuna sonuçlarını oku
-p_res = json.loads((ROOT / "turret_fcs" / "analysis" / "comparison" / "webots_optuna_p_results.json").read_text(encoding="utf-8"))
-rl_res = json.loads((ROOT / "turret_fcs" / "analysis" / "comparison" / "webots_optuna_rl_results.json").read_text(encoding="utf-8"))
+p_res = json.loads((ROOT / "analysis" / "turret_fcs" / "comparison" / "webots_optuna_p_results.json").read_text(encoding="utf-8"))
+rl_res = json.loads((ROOT / "analysis" / "turret_fcs" / "comparison" / "webots_optuna_rl_results.json").read_text(encoding="utf-8"))
 
 p_base = p_res["baseline_params"]
 p_opt = p_res["best_params"]
@@ -74,7 +74,7 @@ def benchmark_all():
             results.append(row)
             print(f"  [Profil {prof}] ({dur:.1f}s) Cost: {row['Cost']:<6.2f} | RMS: {row['Tail_RMS_deg']:<5.3f} deg | Lock: %{row['Lock_Pct']:<5.1f} | Flip: %{row['Flip_Pct']:<5.2f}")
 
-    out_csv = ROOT / "turret_fcs" / "analysis" / "comparison" / "all_profiles_benchmark.csv"
+    out_csv = ROOT / "analysis" / "turret_fcs" / "comparison" / "all_profiles_benchmark.csv"
     if results:
         with open(out_csv, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(results[0].keys()))

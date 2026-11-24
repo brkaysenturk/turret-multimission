@@ -70,17 +70,17 @@ Eğitim parametreleri:
 Eğitim tamamlandığında üretilen model `turret_fcs/rl/models/rl_v2-1.zip` olarak kaydedilir. Bu modeli saf NumPy MLP (`.npz`) olarak dışa aktarmak için:
 
 ```bash
-python turret_fcs/analysis/controllers/rl/export_rl_policy.py
+python analysis/turret_fcs/controllers/rl/export_rl_policy.py
 ```
 
 ---
 
 ## 5. P Kontrolcü vs PPO RL Benchmark Karşılaştırması
 
-İki kontrolcünün dinamik hedef yörüngesi üzerindeki başarımını karşılaştırmak ve 5 panelli akademik benchmark grafiğini (`turret_fcs/analysis/figures/python/python_fig11_p_vs_rl_final_benchmark.png`) üretmek için:
+İki kontrolcünün dinamik hedef yörüngesi üzerindeki başarımını karşılaştırmak ve 5 panelli akademik benchmark grafiğini (`analysis/turret_fcs/figures/python/python_fig11_p_vs_rl_final_benchmark.png`) üretmek için:
 
 ```bash
-python turret_fcs/analysis/comparison/generate_benchmark_plots.py
+python analysis/turret_fcs/comparison/generate_benchmark_plots.py
 ```
 
 Bu betik; TurretEnv üzerinde Zikzak, Kaçış ve Doğrusal Kaçış senaryolarında her iki kontrolcüyü aynı tohumlarla koşturur; pan/tilt hata zaman serilerini, kontrol eforunu, hata CDF dağılımını ve akademik metrik tablosunu üretir.
@@ -93,17 +93,17 @@ Tüm analitik modelleri, sistem tanıma modellerini, Kalman kestirim doğrulamal
 
 ```bash
 # 1. 8 Panelli Dinamik Kararlılık Figürleri (python_fig1 - python_fig8)
-python turret_fcs/analysis/comparison/plot_tuned_system.py
+python analysis/turret_fcs/comparison/plot_tuned_system.py
 
 # 2. Sistem Tanıma ve Kök-Yer Eğrisi Figürü (python_fig9)
-python turret_fcs/analysis/system/python/system_identification.py
+python analysis/turret_fcs/system/python/system_identification.py
 
 # 3. Kalman Filtresi Hız ve Zemin Gerçeği Karşılaştırma Figürü (python_fig10)
-python turret_fcs/analysis/kalman/generate_kalman_plots.py
+python analysis/turret_fcs/kalman/generate_kalman_plots.py
 
 # 4. P vs RL Benchmark Görseli (python_fig11)
-python turret_fcs/analysis/comparison/generate_benchmark_plots.py
+python analysis/turret_fcs/comparison/generate_benchmark_plots.py
 
 # 5. Mimari, Akış ve Donanım SVG Şemaları
-python turret_fcs/analysis/comparison/generate_readme_diagrams.py
+python analysis/turret_fcs/comparison/generate_readme_diagrams.py
 ```

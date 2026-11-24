@@ -1,4 +1,4 @@
-# Basket Challenge: Turret FCS Kulplu Kupaya Basket Atma Projesi
+# Turret Basket — Kulplu Kupaya Basket Görevi (`docs/turret_basket/`)
 
 Bu proje; otonom pan-tilt tareti kullanarak masada duran kulplu bir kupaya (mug) dart ile basket atma gorevini gerceklestiren 2 asamali hiyerarsik RL sistemidir.
 
