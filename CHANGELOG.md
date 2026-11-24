@@ -7,14 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-11-24
+
+### Added
+- **Unified STM32F401RE Firmware (`stm32/`) & Multi-Mission Root Launcher (`main.bat`, `mission_launcher.py`):** Consolidated mission firmwares into a single shared STM32 project (`turret_multimission.bin` / `turret_multimission.hex`) and added live `F1`/`F2`/`F3` mission switching over a shared camera and serial port.
+- **PWM Fire Bench Calibration & 240 FPS Video Analyzer (`analysis/turret_basket/calibration/`):** Added benchtop flywheel PWM calibration runner (`pwm_fire_test.py`, `run_pwm_fire_test.bat`), 240 FPS high-speed muzzle velocity analyzer (`measure_240fps_video.py`), and contract tests (`tests/platform/test_pwm_calibration.py`).
+- **Categorized Test Suite (`tests/{fcs,basket,dart,platform,webots}/`):** Expanded contract tests (`87 passed`) covering unified multi-mission invariants, PWM calibration, 2-axis LiDAR gating, decaying in-flight observer, and centered backlash.
+
+### Changed
+- **Root-Level `analysis/` & `docs/` Centralization:** Consolidated mission analysis suites under `analysis/turret_{fcs,basket,dart}/` (with shared `analysis/thesis_style.py`) and mission documentation under `docs/turret_{fcs,basket,dart}/` + `docs/reports/`.
+- **Cross-Repository Template & Release Alignment:** Standardized dotfiles (`.clang-format`, `.editorconfig`, `.env.example`, `.gitattributes`, `.markdownlint.json`, `.vscode/settings.json`, `ruff.toml`, `pyrightconfig.json`), `ci.yml`, `setup_env.bat`, `README.md`, `AGENTS.md`, and bumped `turret_fcs.weights.DEFAULT_RELEASE_TAG` to `v3.3`.
+
+---
+
 ## [3.2.0] - 2026-11-23
 
 ### Added
-- **Unified STM32F401RE Firmware (`stm32/`) & Multi-Mission Root Launcher (`main.bat`, `mission_launcher.py`):** Consolidated mission firmwares into a single shared STM32 project (`turret_multimission.bin`) and added live `F1`/`F2`/`F3` mission switching over a shared camera and serial port.
-- **Categorized Test Suite (`tests/{fcs,basket,dart,platform,webots}/`):** Expanded contract tests (`87 passed`) covering 2-axis LiDAR gating, decaying in-flight observer, centered backlash, and unified multi-mission invariants.
+- **STM32 Safety Hardening & 3D CAD v10 Kinematics:** Added fault-handler emergency PWM cutoffs, double-buffered TF-Luna ToF LiDAR atomic snapshots with 250 ms stale timeout, 2-axis Pan+Tilt LiDAR range gating, and sensor-only 3D CAD v10 rigid-body parallax trigonometry (`72 passed`).
 
 ### Changed
-- **Root-Level `analysis/` & `docs/` Structure:** Consolidated mission analysis suites under `analysis/turret_{fcs,basket,dart}/` (with shared `analysis/thesis_style.py`) and mission documentation under `docs/turret_{fcs,basket,dart}/` + `docs/reports/`.
+- **4-Suite Optuna Recalibration & 30-Figure Academic Plot Suite:** Retuned Type-1 DOB (`Trial #108`), 15-D PPO RL wrapper (`Trial #99`), and Basket/Dart 1st-stage tracker (`Trial #1`, overshoot `1.694 -> 0.060 deg`), regenerating all 30 Python figures and 7 tri-mission SVG diagrams.
 
 ---
 

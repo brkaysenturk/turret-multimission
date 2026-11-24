@@ -9,9 +9,9 @@ Bu dizin, Turret FCS sistemi tarafından kullanılan yapay zeka ve bilgisayarlı
 
 Git reposunun çalışma ağacı boyutunu küçük tutmak için büyük ikili `.pt` dosyaları aktif çalışma ağacında (HEAD) izlenmez. Bu dosyalar GitHub Releases varlıkları üzerinden dağıtılır ve SHA256 ile doğrulanır:
 
-1. **Otomatik İndirme:** `turret_fcs` çalıştırıldığında dosya yerel diskte yoksa [turret_fcs/weights.py](../turret_fcs/weights.py) üzerinden otomatik olarak en son GitHub Release asset'inden indirilir ve SHA256 doğrulaması yapılır.
+1. **Otomatik İndirme:** `turret_fcs` çalıştırıldığında dosya yerel diskte yoksa [turret_fcs/weights.py](../turret_fcs/weights.py) üzerinden otomatik olarak güncel `v3.3` GitHub Release asset'inden indirilir ve SHA256 doğrulaması yapılır.
 2. **Komut Satırından İndirme:**
    ```bash
    python -m turret_fcs.weights
    ```
-3. **Manuel İndirme:** [GitHub Releases](https://github.com/brkaysenturk/turret-multimission/releases) sayfasındaki en son sürümden `best.pt` ve `yolov8n.pt` dosyalarını indirip bu `weights/` dizinine yerleştirebilirsiniz.
+3. **Manuel İndirme:** [GitHub Releases (v3.3)](https://github.com/brkaysenturk/turret-multimission/releases/tag/v3.3) sayfasından `best.pt` ve `yolov8n.pt` dosyalarını indirip bu `weights/` dizinine yerleştirebilirsiniz.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "turret_multimission"
-version = "3.2.0"
+version = "3.3.0"
 description = "Modular Autonomous Turret Platform with Three Missions: Air Defense FCS, Cup Basket Challenge & Dartboard Bullseye Challenge - YTU Senior Capstone Project"
 readme = "README.md"
 requires-python = ">=3.10, <3.13"
@@ -15,6 +15,7 @@ authors = [
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Robotics",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
@@ -46,6 +47,7 @@ test = [
 ]
 
 [project.scripts]
+turret-multimission = "mission_launcher:main"
 turret-fcs = "turret_fcs.main:main"
 turret-basket = "turret_basket.main:main"
 turret-dart = "turret_dart.main:main"
