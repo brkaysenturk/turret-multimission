@@ -235,7 +235,7 @@ def test_dart_rl_ballistics_and_gym_env():
     assert CONFIG.rl.tilt_offset_min_deg <= params.tilt_offset_deg <= CONFIG.rl.tilt_offset_max_deg
     assert CONFIG.rl.speed_min_mps <= params.speed_mps <= CONFIG.rl.speed_max_mps
 
-    # Donanim RK4 dogrulamasi: bullseye hedefi icinde kalmali (<= 1.5 cm)
+    # Donanim RK4 dogrulamasi: bullseye icinde ve 2 mm altinda kalmali
     y, t_fl, v_imp, vy, r_err, hit_floor = solve_rk4_dart_trajectory(
         dist_m=1.65,
         v0=params.speed_mps,
@@ -244,9 +244,20 @@ def test_dart_rl_ballistics_and_gym_env():
     )
     assert not hit_floor
     assert t_fl > 0.05 and v_imp > 0.0
-    assert r_err <= CONFIG.board.bullseye_radius_m
+    assert r_err <= 0.002
 
-    # Atis-arasi geri bildirim duzeltmesi (yukari saptiysa sonraki aciyi asagi cekmeli)
+    # Egitim araligi disi ekstrapolasyon dogrulamasi (3.60 m: BC kirpmasi olmadan exact RK4)
+    extrap_params = ballistics.compute_launch_parameters(dist_m=3.60, delta_z_m=0.0)
+    _, _, _, _, extrap_err, extrap_floor = solve_rk4_dart_trajectory(
+        dist_m=3.60,
+        v0=extrap_params.speed_mps,
+        theta_launch_rad=math.radians(extrap_params.tilt_offset_deg),
+        target_rel_y=0.0,
+    )
+    assert not extrap_floor
+    assert extrap_err <= 0.002
+
+    # Atis-arasi geri bildirim duzeltmesi (ayni mesafede cache trimi maskelememeli)
     tilt_before = ballistics.compute_launch_parameters(dist_m=1.65, delta_z_m=0.0).tilt_offset_deg
     ballistics.record_shot_feedback(vertical_err_m=0.04, dist_m=1.65)
     tilt_after = ballistics.compute_launch_parameters(dist_m=1.65, delta_z_m=0.0).tilt_offset_deg
@@ -264,7 +275,7 @@ def test_dart_rl_ballistics_and_gym_env():
 
 
 def test_webots_dart_3d_muzzle_ballistics_and_ccd():
-    webots_ai = RLBallistics(model_name="webots_dart_ballistic_policy.npz")
+    webots_ai = RLBallistics(mode="webots")
 
     b, g = 0.05, 9.81
     for dist_m in [1.30, 1.65, 2.30]:
@@ -280,7 +291,7 @@ def test_webots_dart_3d_muzzle_ballistics_and_ccd():
             vx0, vz0 = v0 * math.cos(th), v0 * math.sin(th)
             t_c = -(1.0 / b) * math.log(1.0 - b * d_flight / vx0)
             z_c = sz + ((vz0 + g / b) / b) * (1.0 - math.exp(-b * t_c)) - (g / b) * t_c
-            assert abs(z_c - target_z) <= CONFIG.board.bullseye_radius_m
+            assert abs(z_c - target_z) <= 0.002
 
     # 20 alt adimli dartboard duzlemi CCD dogrulamasi
     board_pos = [0.0, 1.65, 1.05]

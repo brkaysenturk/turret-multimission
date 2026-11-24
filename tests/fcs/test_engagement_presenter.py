@@ -131,7 +131,7 @@ def test_keymap_events_and_entrypoint_contracts():
     assert should_exit is True
 
     # 7. main.py ve turret_fcs.py AST cagri imzasi analizi
-    project_root = Path(__file__).resolve().parents[1]
+    project_root = Path(__file__).resolve().parents[2]
     required_kws = {
         "key_code", "fcs", "engagement", "is_estop", "now",
         "is_range_valid", "log_event_cb",

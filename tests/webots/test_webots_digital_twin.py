@@ -27,7 +27,7 @@ from webots.controllers.webots_turret_fcs.webots_telemetry_logger import WebotsT
 from webots.controllers.webots_turret_fcs.webots_virtual_ballistics import VirtualBallisticsEvaluator
 
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_webots_actuator_plant_dynamics_and_delay():

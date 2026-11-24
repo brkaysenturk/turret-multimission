@@ -205,7 +205,7 @@ def test_dob_type1_physics_and_balloon_profile_json():
     from turret_fcs.fcs_manager import FCSManager
 
     # 1. balloon_profile.json gecerli JSON olmali
-    profile_path = Path(__file__).resolve().parents[1] / "webots" / "balloon_profile.json"
+    profile_path = Path(__file__).resolve().parents[2] / "webots" / "balloon_profile.json"
     data = json.loads(profile_path.read_text(encoding="utf-8"))
     assert "active_profile" in data and len(data["profiles"]) >= 9
 

@@ -94,7 +94,7 @@ def test_config_ssot_and_component_defaults():
     import sys
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     webots_fcs_ctrl = root / "webots" / "controllers" / "webots_turret_fcs"
     if str(webots_fcs_ctrl) not in sys.path:
         sys.path.insert(0, str(webots_fcs_ctrl))
@@ -113,9 +113,9 @@ def test_every_config_field_is_read():
     import re
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     sources = []
-    for pattern in ("turret_fcs/**/*.py", "webots/controllers/**/*.py", "turret_fcs/analysis/**/*.py"):
+    for pattern in ("turret_fcs/**/*.py", "webots/controllers/**/*.py", "analysis/turret_fcs/**/*.py"):
         for path in root.glob(pattern):
             if path.name == "config.py":
                 continue
@@ -139,24 +139,23 @@ def test_every_config_field_is_read():
 
 
 def test_python_and_c_protocol_headers_match():
-    """Python protocol.py modulleri ile STM32 Core/Inc/protocol.h makrolarinin birebir uyumu."""
+    """Python protocol.py modulleri ile birlesik stm32/Core/Inc/protocol.h uyumu."""
     import re
     from pathlib import Path
     import turret_fcs.protocol as p_fcs
     import turret_basket.protocol as p_basket
     import turret_dart.protocol as p_dart
 
-    root = Path(__file__).resolve().parents[1]
-    macro_re = re.compile(r"#define\s+(PROTO_\w+)\s+(0x[0-9A-Fa-f]+|\d+(?:\.\d+)?)[uUfF]*")
+    root = Path(__file__).resolve().parents[2]
+    macro_re = re.compile(r"#define\s+(\w+)\s+(0x[0-9A-Fa-f]+|\d+(?:\.\d+)?)[uUfF]*")
 
-    for hdr_path, py_mod in (
-        (root / "turret_fcs" / "stm32" / "Core" / "Inc" / "protocol.h", p_fcs),
-        (root / "turret_basket" / "stm32" / "Core" / "Inc" / "protocol.h", p_basket),
-    ):
-        text = hdr_path.read_text(encoding="utf-8")
-        macros = {}
-        for name, raw_val in macro_re.findall(text):
-            macros[name] = float(raw_val) if "." in raw_val else int(raw_val, 0)
+    hdr_path = root / "stm32" / "Core" / "Inc" / "protocol.h"
+    text = hdr_path.read_text(encoding="utf-8")
+    macros = {}
+    for name, raw_val in macro_re.findall(text):
+        macros[name] = float(raw_val) if "." in raw_val else int(raw_val, 0)
+
+    for py_mod in (p_fcs, p_basket, p_dart):
         assert macros["PROTO_PC_TO_STM_HEADER"] == py_mod.PC_TO_STM_HEADER
         assert macros["PROTO_STM_TO_PC_HEADER"] == py_mod.STM_TO_PC_HEADER
         assert macros["PROTO_LUNA_HEADER"] == py_mod.LUNA_HEADER
@@ -169,12 +168,24 @@ def test_python_and_c_protocol_headers_match():
         assert macros["PROTO_STATE_LOCKED"] == py_mod.STATE_LOCKED
         assert macros["PROTO_STATE_FIRING"] == py_mod.STATE_FIRING
         assert macros["PROTO_STATE_ESTOP"] == py_mod.STATE_ESTOP
+        assert macros["PROTO_STATE_MASK"] == py_mod.STATE_MASK
+        assert macros["PROTO_FLAG_SMOOTH"] == py_mod.FLAG_SMOOTH
 
     for attr in (
         "PC_TO_STM_HEADER", "STM_TO_PC_HEADER", "LUNA_HEADER",
         "CMD_FRAME_LEN", "TLM_FRAME_LEN", "LUNA_FRAME_LEN",
         "ANGLE_SCALE", "ANGLE_OFFSET_DEG",
         "STATE_TRACKING", "STATE_LOCKED", "STATE_FIRING", "STATE_ESTOP",
+        "STATE_MASK", "FLAG_SMOOTH",
         "CMD_FORMAT", "TLM_FORMAT",
     ):
         assert getattr(p_fcs, attr) == getattr(p_basket, attr) == getattr(p_dart, attr)
+
+    servo_hdr = (root / "stm32" / "Core" / "Inc" / "servo_driver.h").read_text(encoding="utf-8")
+    servo_macros = {
+        name: float(val) if "." in val else int(val, 0)
+        for name, val in macro_re.findall(servo_hdr)
+    }
+    assert math.isclose(servo_macros["TILT_MAX_DEG"], 135.0, abs_tol=1e-5)
+    assert math.isclose(servo_macros["MAX_STEP_TILT_DEG"], 1.5, abs_tol=1e-5)
+    assert math.isclose(servo_macros["MAX_RATE_TILT_DPS"], 45.0, abs_tol=1e-5)
