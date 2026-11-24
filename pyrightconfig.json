@@ -10,6 +10,6 @@
     "webots/controllers/webots_turret_basket",
     "webots/controllers/webots_turret_dart"
   ],
-  "reportMissingImports": "none",
-  "typeCheckingMode": "off"
+  "reportMissingImports": "warning",
+  "typeCheckingMode": "basic"
 }

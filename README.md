@@ -1,4 +1,4 @@
-# Modular Autonomous Turret Platform (Turret Multi-Mission)
+# Modüler Otonom Taret Platformu (Turret Multi-Mission)
 
 ## Yıldız Teknik Üniversitesi — Kontrol ve Otomasyon Mühendisliği Bölümü
 
@@ -8,10 +8,10 @@ Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10-3.12](https://img.shields.io/badge/Python-3.10--3.12-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml/badge.svg)](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-72%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-87%20passed-brightgreen.svg)](tests/)
 [![Hardware](https://img.shields.io/badge/Hardware-STM32F401RE-002B49.svg)](https://www.st.com/)
-[![LiDAR](https://img.shields.io/badge/LiDAR-TF--Luna%20ToF-blueviolet.svg)](https://en.benewake.com/)
 [![Simulation](https://img.shields.io/badge/Simulation-Webots%20R2025a-red.svg)](https://cyberbotics.com/)
+[![LiDAR](https://img.shields.io/badge/LiDAR-TF--Luna%20ToF-blueviolet.svg)](https://en.benewake.com/)
 [![Detection](https://img.shields.io/badge/Detection-YOLOv8n%20%2B%20ByteTrack-00AEEF.svg)](https://ultralytics.com/)
 [![Control](https://img.shields.io/badge/Control-Type--1%20P%20%2B%20PPO-orange.svg)](turret_fcs/p_controller.py)
 
@@ -20,7 +20,7 @@ Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 2. **Kupa Bardağı Basketi Görevi (`turret_basket`):** Dar ağızlı bardağa kavisli dart basketi atan 2-aşamalı hiyerarşik yapay zeka (15-D Simetrik PPO Cup Mouth Tracker + 1.2 g Karesel Hava Dirençli RK4 ve Gerçek Rezidüel PPO Balistiği) ve Webots temas fiziği optimizasyonu.
 3. **Dart Tahtası Bullseye & 20-Dilim Görevi (`turret_dart`):** 38 cm dart tahtasında seçilebilir 20-dilim hedefleme (`1–6 / T`: `BULL`, `T20`, `D16` vb.), hibrit CV + YOLO tespitçi (insan sınıfı yasaklı), 15-D Simetrik PPO takipçi, 1.25 g karesel sürüklemeli balistik çözücü, yan rüzgar bozucusu (`W/X/Z`) + sensörsüz 2B rüzgar telafisi (ILC) ve MG996R backlash'ine dayanıklı FFT alt-piksel hizalamalı `post_frame` otomatik puan okuma.
 
-Üç görev de aynı fiziksel donanım omurgasını (STM32F401RE Nucleo, MG996R/DS3218 servolar, TF-Luna ToF LiDAR, çift FF-180 volan, JF-0530B solenoid ve C270 kamera) ve Webots R2025a dijital ikiz altyapısını paylaşır.
+Üç görev de aynı fiziksel donanım omurgasını (STM32F401RE Nucleo, MG996R servolar, TF-Luna ToF LiDAR, çift FF-180 volan, JF-0530B solenoid ve C270 kamera) ve Webots R2025a dijital ikiz altyapısını paylaşır.
 
 > **English Overview:** Modular Autonomous Turret Platform developed as a senior capstone project at Yildiz Technical University. Built as an extensible monorepo, it houses three specialized mission pipelines sharing the same physical and simulated hardware:
 > - **Mission 1 (`turret_fcs`):** Autonomous Air Defense Fire Control System with custom `best.pt` YOLOv8n + ByteTrack, CV Kalman filter with outlier rejection, delay-aligned Type-1 P+DOB & pure 15-D Symmetric PPO tracking, 100 Hz STM32 patrol micro-interpolation, lead compensation, and closed-form Gaussian hit probability.
@@ -29,19 +29,19 @@ Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 
 ---
 
-## 🎯 Üç Görev Bir Bakışta (Tri-Mission Matrix)
+## Üç Görev Bir Bakışta
 
-| Yetenek / Özellik | 🎯 Görev 1: Hava Savunma FCS (`turret_fcs`) | 🏀 Görev 2: Bardak Basketi (`turret_basket`) | 🏹 Görev 3: Dart Tahtası (`turret_dart`) |
+| Yetenek / Özellik | Görev 1: Hava Savunma FCS (`turret_fcs`) | Görev 2: Bardak Basketi (`turret_basket`) | Görev 3: Dart Tahtası (`turret_dart`) |
 | :--- | :--- | :--- | :--- |
 | **Ana Amaç** | Hareketli asimetrik hava hedeflerini havada önleme | Dar ağızlı kupa bardağı içine kavisli dart basketi atma | 38 cm 20-dilim dart tahtasında seçili puanı/bullseye'ı vurma & skor okuma |
 | **Hedef Tipi** | Dinamik uçan balonlar ve mikro İHA'lar (`best.pt` zorunlu) | Statik / yarı-statik kupa bardağı ağız elipsi | Statik 38 cm dart tahtası (`BULL`, `T20`, `D16` vb.; insan sınıfı yasaklı) |
 | **Görsel Model** | YOLOv8n (`best.pt`) + ByteTrack (uzamsal kapılama & histerezis) | YOLO CupDetector + Geometrik elips tepe oranı (%10) | Hibrit CV + YOLO DartDetector + FFT hizalamalı `post_frame` darbe tespiti |
 | **Kestirim Modeli** | CV Kalman Filtresi (100 px inovasyon kapısı & aday geri oynatma) | Kutu EMA + Eğik menzil `sin/cos` + 0.0570 m paralaks | Kutu EMA + Eğik menzil `sin/cos` + 0.0570 m paralaks |
 | **Kontrol Mimarisi** | A/B Modu: Tip-1 P (+Gecikme-Hizalı DOB) veya 15-D Simetrik PPO | Aşama 1: 15-D Simetrik PPO Cup Mouth Tracker | Aşama 1: 15-D Simetrik PPO Dart Sector Tracker |
-| **Balistik Çözücü** | 1.2 g karesel sürüklemeli RK4 + Kinematik lead | Aşama 2: 1.2 g Karesel RK4 + Gerçek Rezidüel PPO (%86 DR / %100 det.) | Aşama 2: 1.25 g Karesel RK4 Balistik (~10 m/s) + 2B Rüzgar/Yükseklik ILC |
+| **Balistik Çözücü** | 1.2 g karesel sürüklemeli RK4 + Kinematik lead | Aşama 2: 1.2 g Karesel RK4 + Gerçek Rezidüel PPO (%86 DR / %100 det.) | Aşama 2: 1.25 g Direkt Karesel RK4 Çözücü (~10 m/s) + 2B Rüzgar/Yükseklik ILC |
 | **Volan Kontrolü** | 217/255 (~%85 sabit nominal devir) | 80..255 mesafeye duyarlı dinamik PWM devri | 80..255 dinamik PWM (~10 m/s kararlı nominal bandı) |
 | **Webots Dünyası** | `webots/worlds/turret_fcs.wbt` (Balon hareketlendirici) | `webots/worlds/turret_basket.wbt` (Bardak & dart temas fiziği) | `webots/worlds/turret_dart.wbt` (1:1 dokulu 38 cm tahta, rüzgar & 3B CCD) |
-| **Tek Tıkla Başlatma** | `turret_fcs\main.bat` | `turret_basket\main.bat` | `turret_dart\main.bat` |
+| **Tek Tıkla Başlatma** | `turret_fcs\main.bat` *(veya kök `main.bat` -> `F1`)* | `turret_basket\main.bat` *(veya kök `main.bat` -> `F2`)* | `turret_dart\main.bat` *(veya kök `main.bat` -> `F3`)* |
 | **Modül Komutu** | `python -m turret_fcs.main` | `python -m turret_basket.main` | `python -m turret_dart.main` |
 
 ## İçindekiler
@@ -59,8 +59,8 @@ Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 11. [Operatör Kullanımı](#11-operatör-kullanımı)
 12. [Telemetri ve Analiz](#12-telemetri-ve-analiz)
 13. [Dizin Yapısı](#13-dizin-yapısı)
-14. [Dokümantasyon](#14-dokümantasyon)
-15. [Lisans, Atıf ve Güvenlik](#15-lisans-atıf-ve-güvenlik)
+14. [Dokümantasyon ve Proje Hafızası](#14-dokümantasyon-ve-proje-hafızası)
+15. [Lisans ve Telif Hakkı](#15-lisans-ve-telif-hakkı)
 
 ---
 
@@ -101,7 +101,7 @@ Sistem, tek bir operatörün hava sahasını izlemesine ve yalnızca güvenli ki
 | **Kontrol** | Tip-1 P ve saf PPO RL (`turret_fcs`); Cup Mouth Tracker + Sinir Ağı Balistiği (`turret_basket`) | Pan/tilt açı ve süper-elevasyon komutu |
 | **Kilit** | Dinamik eşik, 10 kare kararlılık, 2B Gauss vuruş olasılığı | Atış izni ve kilit kalitesi |
 | **Gömülü denetleyici** | STM32F401RE Nucleo, ARM Cortex-M4 @ 84 MHz | 100 Hz servo/LiDAR döngüsü, güvenlik bekçileri |
-| **Eyleyiciler** | MG996R/DS3218 servolar, çift FF-180 volan, JF-0530B solenoid | Taret yönlendirme ve dart fırlatma |
+| **Eyleyiciler** | MG996R servolar, çift FF-180 volan, JF-0530B solenoid | Taret yönlendirme ve dart fırlatma |
 | **Arayüz** | MIL-STD taktik HUD + Telemetri şeması 2.1 | Operatör kararı ve mühendislik kaydı |
 | **Dijital ikiz** | Webots R2025a, 90.0 ms taşıma gecikmesi, 30.0 ms servo tau, 1.61° backlash (`turret_fcs.wbt`, `turret_basket.wbt`) | Donanıma zarar vermeden doğrulama |
 
@@ -111,7 +111,7 @@ Sistem, tek bir operatörün hava sahasını izlemesine ve yalnızca güvenli ki
 
 Sistem dört katmandan oluşur. Üst katmanlar karar üretir, alt katmanlar bu kararı fiziksel eyleme dönüştürür.
 
-![Turret FCS Sistem Mimarisi](turret_fcs/docs/assets/turret_fcs_architecture.svg)
+![Turret FCS Sistem Mimarisi](docs/turret_fcs/assets/turret_fcs_architecture.svg)
 
 *Şema, katmanların ve veri akışının görsel özetidir; sayısal parametrelerde tek kaynak `turret_fcs/config.py` içindeki `CONFIG`'dir.*
 
@@ -126,7 +126,7 @@ Sistem dört katmandan oluşur. Üst katmanlar karar üretir, alt katmanlar bu k
 
 ## 4. Çalışma Akışı ve Durum Makinesi
 
-![Turret FCS Algoritmik Akış Şeması](turret_fcs/docs/assets/turret_fcs_flowchart.svg)
+![Turret FCS Algoritmik Akış Şeması](docs/turret_fcs/assets/turret_fcs_flowchart.svg)
 
 ### Durumlar ve geçişler
 
@@ -165,9 +165,9 @@ Sistem dört katmandan oluşur. Üst katmanlar karar üretir, alt katmanlar bu k
 
 ## 5. Donanım ve Elektriksel Mimari
 
-![Turret FCS Donanım ve Güç Dağıtım Şeması](turret_fcs/docs/assets/turret_fcs_hardware.svg)
+![Turret FCS Donanım ve Güç Dağıtım Şeması](docs/turret_fcs/assets/turret_fcs_hardware.svg)
 
-*Şema bağlantı topolojisini özetler; pin ve güç katı ayrıntılarında [firmware kılavuzu](turret_fcs/docs/firmware.md) ve aşağıdaki tablolar esastır.*
+*Şema bağlantı topolojisini özetler; pin ve güç katı ayrıntılarında [firmware kılavuzu](docs/turret_fcs/firmware.md) ve aşağıdaki tablolar esastır.*
 
 ### Temel bileşenler
 
@@ -177,8 +177,8 @@ Sistem dört katmandan oluşur. Üst katmanlar karar üretir, alt katmanlar bu k
 | **Gömülü denetleyici** | STM32F401RE Nucleo-64, 84 MHz | Gerçek zamanlı servo/LiDAR döngüsü ve güvenlik |
 | **Kamera** | Logitech C270, USB UVC | 1280x720 @ 30 FPS görüntü |
 | **LiDAR** | Benewake TF-Luna, UART 115200 | 100 Hz ToF mesafe ve sinyal gücü |
-| **Pan servo** | MG996R / DS3218, 50 Hz PWM | Yatay eksen, ±75° |
-| **Tilt servo** | MG996R / DS3218, 50 Hz PWM | Dikey eksen, ±25° |
+| **Pan servo** | MG996R, 50 Hz PWM | Yatay eksen, ±75° |
+| **Tilt servo** | MG996R, 50 Hz PWM | Dikey eksen, ±25° |
 | **Volan** | Çift FF-180, MOSFET enable | 23.500 RPM nominal atış devri |
 | **Solenoid** | JF-0530B, 12 V | 80 ms dart itici darbe |
 | **Güç** | 12 V adaptör + XL4015 6 V buck | Servo/volan ve solenoid hatları |
@@ -239,10 +239,9 @@ Bu bölüm, her modülün **ne olduğunu ve sistem içinde hangi işi yaptığı
 | **RL eğitimi** | `rl/turret_env.py` | Gerçek plant kısıtlarıyla Gymnasium ortamı | 15-D simetrik gözlem |
 | **RL eğitimi** | `rl/train_rl.py` | PPO politikasını eğitir | `.zip` + `.npz` model |
 | **Webots** | `webots/controllers/webots_turret_fcs/` | Üretim kodunu dijital ikizde çalıştırır | Simülasyon oturumu |
-| **Gömülü** | `turret_fcs/stm32/` | Servo, LiDAR, volan ve solenoidin gerçek zamanlı denetimi | PWM / UART / GPIO |
+| **Gömülü** | `stm32/` | Üç görev için tek ortak STM32F401RE firmware'i (`turret_multimission.bin`) | PWM / UART / GPIO |
 | **Basket (Orkestrasyon)** | `turret_basket/basket_manager.py` | Bardağa kilitlenme, ToF menzil kapılama ve 2-aşamalı yapay zeka | Basket atış komutu |
 | **Basket (Takip & Balistik)** | `turret_basket/rl_tracker.py`, `rl_ballistics.py` | Cup Mouth Tracker ve sinir ağı / RK4 süper-elevasyon balistiği | Açı + volan hızı |
-| **Basket (Gömülü)** | `turret_basket/stm32/` | Kupa dart atışı için optimize edilmiş 100 Hz STM32 firmware | PWM / UART / GPIO |
 | **Basket (Webots)** | `webots/controllers/webots_turret_basket/` | Dart-bardak temas fiziği ve kupa dünyası simülasyonu | Simülasyon oturumu |
 
 ### 6.2 Çalışma zamanı ve orkestrasyon
@@ -395,30 +394,30 @@ Gerçek plant kısıtlarını modeller: 1.61° ölçülmüş merkezli dişli bo�
 
 **Ne sağlar:** RL modunun dağıtılan politikasını yeniden üretilebilir biçimde eğitir.
 
-#### `turret_fcs/analysis/` ve `turret_basket/analysis/` — Doğrulama ve görselleştirme
+#### `analysis/turret_fcs/` ve `analysis/turret_basket/` — Doğrulama ve görselleştirme
 
 | Kategori | Betik | Ne üretir? |
 | :--- | :--- | :--- |
-| **Karşılaştırma** | `turret_fcs/analysis/comparison/plot_tuned_system.py` | 20° basamak, faz portresi, Bode, dinamik takip, Lissajous, balistik ve kapalı çevrim kilit figürleri |
-| **Karşılaştırma** | `turret_fcs/analysis/comparison/generate_benchmark_plots.py` | TurretEnv üzerinde P ve PPO RL karşılaştırma paneli |
-| **Karşılaştırma** | `turret_fcs/analysis/comparison/generate_readme_diagrams.py` | Mimari, akış ve donanım SVG şemalarını üretir |
-| **Karşılaştırma** | `turret_fcs/analysis/comparison/optimize_selector_evt.py` | EVT ile hedef seçici güven eşiği optimizasyonu |
-| **Karşılaştırma** | `turret_fcs/analysis/comparison/optimize_ballistics_roc.py` | Vuruş olasılığı ROC / Youden J eşik optimizasyonu |
-| **Sistem** | `turret_fcs/analysis/system/python/system_identification.py` | Sentetik FOPDT/SOPDT model uydurma ve kök-yer eğrisi (`fig9`) |
-| **Sistem** | `turret_fcs/analysis/system/python/plot_system_id_fig13.py` | Canlı telemetriden gerçek backlash ve gecikme kestirimi (`fig13`) |
-| **Sistem** | `turret_fcs/analysis/system/python/plot_pipeline_latency_fig17.py` | Canlı telemetriden uçtan uca gecikme dağılımı (`fig17`) |
-| **Sistem** | `turret_fcs/analysis/system/python/run_tau_identification.py` | Gerçek servo zaman sabiti step & Bode analizi (`fig18`) |
-| **P kontrol** | `turret_fcs/analysis/controllers/p/optimize_p_controller.py` | 5 parametreli Tip-1 P Optuna TPE optimizasyonu |
-| **P kontrol** | `turret_fcs/analysis/controllers/p/p_profile_sweep.py` | 6 hedef profili × 8 P kazancı Webots taraması |
-| **RL** | `turret_fcs/analysis/controllers/rl/optimize_rl_wrapper.py` | RL sarmalayıcı taper ve yön değiştirme sönümü optimizasyonu |
-| **RL** | `turret_fcs/analysis/controllers/rl/export_rl_policy.py` | SB3 `.zip` modelini bağımsız `.npz` NumPy MLP'ye aktarır |
-| **RL** | `turret_fcs/analysis/controllers/rl/rl_diagnose.py` | Üretim RL yolu ile ham politikayı aynı tohumlarda karşılaştırır |
-| **Kalman** | `turret_fcs/analysis/kalman/optimize_kalman.py` | Süreç/ölçüm kovaryansı ve ego zaman sabiti optimizasyonu |
-| **Kalman** | `turret_fcs/analysis/kalman/generate_kalman_plots.py` | Kalman konum/hız kestirimi, inovasyon dağılımı ve doğrulama tablosu |
-| **Telemetri** | `turret_fcs/analysis/logs/inspect_logs.py` | Son telemetri CSV'sinde kilit, hata, salınım ve kesintisiz kilit serisi raporu |
-| **Telemetri** | `turret_fcs/analysis/logs/consolidate_telemetry_logs.py` | Parçalı logları birleştirme ve KPI özeti |
-| **Devriye** | `turret_fcs/analysis/patrol/plot_patrol_log.py` | Lissajous devriye yörüngesi ve servo adımları (`fig15`) |
-| **Basket Analiz** | `turret_basket/analysis/run_all_basket_analyses.py` | Tüm 7 adet 300 DPI Basket doğrulama grafiğini (`fig1..fig7`) üretir |
+| **Karşılaştırma** | `analysis/turret_fcs/comparison/plot_tuned_system.py` | 20° basamak, faz portresi, Bode, dinamik takip, Lissajous, balistik ve kapalı çevrim kilit figürleri |
+| **Karşılaştırma** | `analysis/turret_fcs/comparison/generate_benchmark_plots.py` | TurretEnv üzerinde P ve PPO RL karşılaştırma paneli |
+| **Karşılaştırma** | `analysis/turret_fcs/comparison/generate_readme_diagrams.py` | Mimari, akış ve donanım SVG şemalarını üretir |
+| **Karşılaştırma** | `analysis/turret_fcs/comparison/optimize_selector_evt.py` | EVT ile hedef seçici güven eşiği optimizasyonu |
+| **Karşılaştırma** | `analysis/turret_fcs/comparison/optimize_ballistics_roc.py` | Vuruş olasılığı ROC / Youden J eşik optimizasyonu |
+| **Sistem** | `analysis/turret_fcs/system/python/system_identification.py` | Sentetik FOPDT/SOPDT model uydurma ve kök-yer eğrisi (`fig9`) |
+| **Sistem** | `analysis/turret_fcs/system/python/plot_system_id_fig13.py` | Canlı telemetriden gerçek backlash ve gecikme kestirimi (`fig13`) |
+| **Sistem** | `analysis/turret_fcs/system/python/plot_pipeline_latency_fig17.py` | Canlı telemetriden uçtan uca gecikme dağılımı (`fig17`) |
+| **Sistem** | `analysis/turret_fcs/system/python/run_tau_identification.py` | Gerçek servo zaman sabiti step & Bode analizi (`fig18`) |
+| **P kontrol** | `analysis/turret_fcs/controllers/p/optimize_p_controller.py` | 5 parametreli Tip-1 P Optuna TPE optimizasyonu |
+| **P kontrol** | `analysis/turret_fcs/controllers/p/p_profile_sweep.py` | 6 hedef profili × 8 P kazancı Webots taraması |
+| **RL** | `analysis/turret_fcs/controllers/rl/optimize_rl_wrapper.py` | RL sarmalayıcı taper ve yön değiştirme sönümü optimizasyonu |
+| **RL** | `analysis/turret_fcs/controllers/rl/export_rl_policy.py` | SB3 `.zip` modelini bağımsız `.npz` NumPy MLP'ye aktarır |
+| **RL** | `analysis/turret_fcs/controllers/rl/rl_diagnose.py` | Üretim RL yolu ile ham politikayı aynı tohumlarda karşılaştırır |
+| **Kalman** | `analysis/turret_fcs/kalman/optimize_kalman.py` | Süreç/ölçüm kovaryansı ve ego zaman sabiti optimizasyonu |
+| **Kalman** | `analysis/turret_fcs/kalman/generate_kalman_plots.py` | Kalman konum/hız kestirimi, inovasyon dağılımı ve doğrulama tablosu |
+| **Telemetri** | `analysis/turret_fcs/logs/inspect_logs.py` | Son telemetri CSV'sinde kilit, hata, salınım ve kesintisiz kilit serisi raporu |
+| **Telemetri** | `analysis/turret_fcs/logs/consolidate_telemetry_logs.py` | Parçalı logları birleştirme ve KPI özeti |
+| **Devriye** | `analysis/turret_fcs/patrol/plot_patrol_log.py` | Lissajous devriye yörüngesi ve servo adımları (`fig15`) |
+| **Basket Analiz** | `analysis/turret_basket/run_all_basket_analyses.py` | Tüm 7 adet 300 DPI Basket doğrulama grafiğini (`fig1..fig7`) üretir |
 
 ### 6.7 Webots dijital ikizi
 
@@ -573,47 +572,40 @@ Hata azalışı pozitif (`progress_gain = 1.9134`); hata karesi (`0.0368`), kont
 
 ## 9. Performans ve Doğrulama
 
-### 9.1 Gerçek donanım telemetrisi
+### 9.1 Donanım Karakterizasyonu ve Sistem Tanılama
 
-Aşağıdaki değerler, P ve RL modlarının birlikte kullanıldığı 4.383 karelik saha oturumundan (`turret_fcs/logs/2026-10-25/telemetry_test_20261025_054723.csv`) hesaplanmıştır. Oturum 146.06 saniye, ortalama 37.9 FPS'dir.
+Fiziksel taret üzerinde kontrolcüden bağımsız donanım karakterizasyonu tamamlanmıştır:
 
-| Metrik | Oturum toplamı |
-| :--- | :---: |
-| Kare sayısı | 4.383 |
-| Hedef tespit oranı | %76.2 (3.338 kare) |
-| Genel kilit oranı | %42.3 |
-| Tespit sırasında kilit oranı | %55.5 |
-| Ortalama vuruş olasılığı | %71.5 |
-| En uzun kesintisiz kilit | 322 kare (10.71 s) |
+| Bileşen / Özellik | Ölçülen Değer | Kaynak / Analiz |
+| :--- | :---: | :--- |
+| MG996R servo FOPDT/SOPDT uyumu | `K = 0.9353`, `tau = 17.2 ms` (nominal `30.0 ms`), `R² = 0.9931` | `system_id_turret.m` (`40.06 s`, `30.0 Hz`) |
+| Mekanik dişli boşluğu (backlash) | `0.88°` (tekil) / `1.61°` (±0.805° muhafazakâr sınır) | `plot_system_id_fig13.py`, `config.py` |
+| Uçtan uca taşıma gecikmesi | `9.1 ms` medyan PC döngüsü / `90.0 ms` toplam hat | `plot_pipeline_latency_fig17.py` |
+| YOLOv8n EVT güven eşikleri | Arama `0.30`, kilitli takip histerezisi `0.16` | `optimize_selector_evt.py` |
 
-### 9.2 Mod bazında karşılaştırma
+### 9.2 v3.2 Kontrollü Kontrolcü Karşılaştırması (50-Tohum & Webots)
 
-| Metrik | P Kontrolcü | RL Kontrolcü |
-| :--- | ---: | ---: |
-| Kare sayısı | 2.616 | 1.767 |
-| Hedef tespit karesi | 2.074 | 1.264 |
-| Kilit oranı (tespit sırasında) | %52.1 | %59.7 |
-| Pan RMS hatası | 3.66° | 3.37° |
-| Tilt RMS hatası | 3.31° | 2.14° |
-| Bileşke RMS hatası | 4.94° | 3.99° |
-| Ortalama mutlak hata | 3.50° | 2.71° |
-| Medyan hata | 1.96° | 1.71° |
-| En uzun kesintisiz kilit | 322 kare (10.71 s) | 137 kare (4.55 s) |
-| Pan komut yön değişimi | %0.19 | %0.55 |
+Güncel **v3.2** kontrolcülerin (`Tip-1 P`, `Delay-Aligned P+DOB Trial #108` ve `15-D Simetrik PPO Trial #99`) kontrollü dijital ikiz doğrulama sonuçları:
 
-> Bu tablo aynı saha oturumunun P ve RL bölümlerini gösterir; hedef profilleri, operatör müdahaleleri ve angajman anları bölümler arasında aynı değildir. Kontrollü kontrolcü karşılaştırması için `turret_fcs/analysis/comparison/generate_benchmark_plots.py` kullanılmalıdır.
+| Doğrulama Paketi | Karşılaştırılan Kontrolcüler | Temel Bulgular |
+| :--- | :--- | :--- |
+| 50 deterministik tohum (`TurretEnv`, Tohum 100–149) | `Tip-1 P` vs `15-D Simetrik PPO` | Medyan hata `56.79 -> 45.71 px` (`%19.5` iyileşme), RMS `80.80 -> 69.28 px`, kilit oranı `%47.67 -> %71.23` (`1.5x`) |
+| 9-senaryo Webots (`Turret FCS`) | `Tip-1 P` vs `P + Gecikme-Hizalı DOB (#108)` | Optuna maliyet `11.100 -> 3.811`, hareketli kilit artışı `3x–9.5x`, statik yön değişimi `%0.00` |
+| Simulink Dijital İkiz (`turret_digital_twin`) | `Tip-1 P` kapalı çevrim (`10.0 s`) | Kararlı durum RMS `1.761°`, MAE `1.618°`, yön değişim hızı `0.35 Hz` (`< 2.0 Hz`) |
+
+> Güncel v3.2 kontrolcülerin nihai kapalı çevrim fiziksel saha doğrulaması bitirme projesi final test fazında gerçekleştirilecektir; kontrollü simülasyon kıyaslaması için `analysis/turret_fcs/comparison/generate_benchmark_plots.py` kullanılır.
 
 ### 9.3 P ve PPO RL benzetim karşılaştırması
 
-![P Kontrolcü vs PPO RL Benchmark](turret_fcs/analysis/figures/python/python_fig11_p_vs_rl_final_benchmark.png)
+![P Kontrolcü vs PPO RL Benchmark](analysis/turret_fcs/figures/python/python_fig11_p_vs_rl_final_benchmark.png)
 
 Benzetim, 1-3 kare arasinda rastgelelestirilmis tasima gecikmesi ve dinamik eyleyici lag'i altinda dort tohumla calistirilir. Guncel figurde FCS kilit kapisi (<= 1.70 deg) altinda P kontrolcu %36.8, PPO RL %50.2 kilit orani uretir (RL %13.4 onde). Genis takip kapisinda (<= 2.95 deg) basari P icin %60.4, RL icin %64.0'tur. Pan RMS hatasi P icin 4.02 deg, RL icin 4.06 deg; tilt RMS hatasi P icin 1.97 deg, RL icin 1.74 deg'dir (RL tilt ekseninde %12.0 iyilesme saglar).
 
 ### 9.4 Kontrol ve kararlılık figürleri (Python & MATLAB)
 
-Tüm analiz grafikleri `turret_fcs/analysis/figures/` altında `python/` ve `matlab/` olarak gruplanmıştır.
+Tüm analiz grafikleri `analysis/turret_*/figures/` altında `python/` ve `matlab/` olarak gruplanmıştır.
 
-#### Python doğrulama figürleri (`turret_fcs/analysis/figures/python/`)
+#### Python doğrulama figürleri (`analysis/turret_fcs/figures/python/`)
 
 | Figür | Gösterdiği |
 | :--- | :--- |
@@ -638,15 +630,15 @@ Tüm analiz grafikleri `turret_fcs/analysis/figures/` altında `python/` ve `mat
 | `python_fig19_old_vs_new_controllers.png` | Önceki vs güncel kontrolcü evrimi (`P`, `P+DOB` gecikme-hizalı, `15-D Simetrik PPO RL`) |
 | `python_fig20_current_p_pdob_rl_comparison.png` | Güncel `P vs P+DOB vs RL` 5-senaryo kapsamlı performans karşılaştırması |
 
-#### Dart Görevi doğrulama figürleri (`turret_dart/analysis/figures/python/`)
+#### Dart Görevi doğrulama figürleri (`analysis/turret_dart/figures/python/`)
 
 | Figür | Gösterdiği |
 | :--- | :--- |
 | `python_fig1_dart_windage_ilc_convergence.png` | 20-dilim hedefleme (`BULL`, `T20`, `D16`) ve yan rüzgar altında 2B ILC yakınsaması |
-| `python_fig2_dart_ballistics_policy_and_speed.png` | RL balistik eğim karar eğrisi ve sabit ~10 m/s hızın rüzgar/düşüş avantajı |
+| `python_fig2_dart_ballistics_policy_and_speed.png` | Direkt karesel RK4 balistik eğim karar eğrisi ve sabit ~10 m/s hızın rüzgar/düşüş avantajı |
 | `python_fig3_post_frame_alignment_backlash.png` | MG996R servo kayması altında hizalamasız vs FFT alt-piksel hizalamalı `post_frame` tespiti |
 
-#### MATLAB & Simulink figürleri (`turret_fcs/analysis/figures/matlab/`)
+#### MATLAB & Simulink figürleri (`analysis/turret_fcs/figures/matlab/`)
 
 | Figür | Gösterdiği |
 | :--- | :--- |
@@ -657,53 +649,53 @@ Tüm analiz grafikleri `turret_fcs/analysis/figures/` altında `python/` ve `mat
 | `matlab_fig5_simulink_simulation_result.png` | Simulink dijital ikiz kapalı çevrim doğrulaması |
 | `matlab_fig6_hil_test_result.png` | Hardware-in-the-Loop canlı STM32 takip testi |
 
-![20 Derece Basamak Yanıtı](turret_fcs/analysis/figures/python/python_fig1_tuned_step_and_control_effort.png)
+![20 Derece Basamak Yanıtı](analysis/turret_fcs/figures/python/python_fig1_tuned_step_and_control_effort.png)
 
-![Faz Düzlemi Portresi](turret_fcs/analysis/figures/python/python_fig2_tuned_phase_plane_portrait.png)
+![Faz Düzlemi Portresi](analysis/turret_fcs/figures/python/python_fig2_tuned_phase_plane_portrait.png)
 
-![Bode Kararlılık Analizi](turret_fcs/analysis/figures/python/python_fig3_tuned_bode_stability.png)
+![Bode Kararlılık Analizi](analysis/turret_fcs/figures/python/python_fig3_tuned_bode_stability.png)
 
-![Dinamik Takip](turret_fcs/analysis/figures/python/python_fig4_tuned_dynamic_tracking.png)
+![Dinamik Takip](analysis/turret_fcs/figures/python/python_fig4_tuned_dynamic_tracking.png)
 
-![Lissajous Devriye](turret_fcs/analysis/figures/python/python_fig5_tuned_lissajous_coverage.png)
+![Lissajous Devriye](analysis/turret_fcs/figures/python/python_fig5_tuned_lissajous_coverage.png)
 
-![Balistik Karakteristik](turret_fcs/analysis/figures/python/python_fig6_tuned_ballistic_characteristics.png)
+![Balistik Karakteristik](analysis/turret_fcs/figures/python/python_fig6_tuned_ballistic_characteristics.png)
 
-![Sabit Hedef Kilit Kararlılığı](turret_fcs/analysis/figures/python/python_fig7_sim_still_lock.png)
+![Sabit Hedef Kilit Kararlılığı](analysis/turret_fcs/figures/python/python_fig7_sim_still_lock.png)
 
-![Manevralı Hedef Takibi](turret_fcs/analysis/figures/python/python_fig8_sim_moving_tracking.png)
+![Manevralı Hedef Takibi](analysis/turret_fcs/figures/python/python_fig8_sim_moving_tracking.png)
 
-![Sistem Tanımlama](turret_fcs/analysis/figures/python/python_fig9_system_identification.png)
+![Sistem Tanımlama](analysis/turret_fcs/figures/python/python_fig9_system_identification.png)
 
-![Kalman Doğrulama](turret_fcs/analysis/figures/python/python_fig10_kalman_tracking_performance.png)
+![Kalman Doğrulama](analysis/turret_fcs/figures/python/python_fig10_kalman_tracking_performance.png)
 
-![P vs RL Final Benchmark](turret_fcs/analysis/figures/python/python_fig11_p_vs_rl_final_benchmark.png)
+![P vs RL Final Benchmark](analysis/turret_fcs/figures/python/python_fig11_p_vs_rl_final_benchmark.png)
 
-![Hedef Güven Eşiği EVT Optimizasyonu](turret_fcs/analysis/figures/python/python_fig12_selector_evt_optimization.png)
+![Hedef Güven Eşiği EVT Optimizasyonu](analysis/turret_fcs/figures/python/python_fig12_selector_evt_optimization.png)
 
-![Gerçek Donanım Sistem Tanılaması](turret_fcs/analysis/figures/python/python_fig13_system_id_real_hardware.png)
+![Gerçek Donanım Sistem Tanılaması](analysis/turret_fcs/figures/python/python_fig13_system_id_real_hardware.png)
 
-![Balistik ROC Eğrisi](turret_fcs/analysis/figures/python/python_fig14_ballistics_roc_optimization.png)
+![Balistik ROC Eğrisi](analysis/turret_fcs/figures/python/python_fig14_ballistics_roc_optimization.png)
 
-![Kinematik Devriye Telemetrisi](turret_fcs/analysis/figures/python/python_fig15_patrol_kinematic_telemetry.png)
+![Kinematik Devriye Telemetrisi](analysis/turret_fcs/figures/python/python_fig15_patrol_kinematic_telemetry.png)
 
-![Monte Carlo Dayanıklılık Analizi](turret_fcs/analysis/figures/python/python_fig16_robustness_monte_carlo.png)
+![Monte Carlo Dayanıklılık Analizi](analysis/turret_fcs/figures/python/python_fig16_robustness_monte_carlo.png)
 
-![Boru Hattı Gecikme Dağılımı](turret_fcs/analysis/figures/python/python_fig17_pipeline_latency_breakdown.png)
+![Boru Hattı Gecikme Dağılımı](analysis/turret_fcs/figures/python/python_fig17_pipeline_latency_breakdown.png)
 
-![Gerçek Zaman Sabiti Karşılaştırması](turret_fcs/analysis/figures/python/python_fig18_real_tau_comparison.png)
+![Gerçek Zaman Sabiti Karşılaştırması](analysis/turret_fcs/figures/python/python_fig18_real_tau_comparison.png)
 
-![MATLAB Sistem Tanımlama](turret_fcs/analysis/figures/matlab/matlab_fig1_system_id_result.png)
+![MATLAB Sistem Tanımlama](analysis/turret_fcs/figures/matlab/matlab_fig1_system_id_result.png)
 
-![MATLAB Kök-Yer Eğrisi](turret_fcs/analysis/figures/matlab/matlab_fig2_stability_root_locus.png)
+![MATLAB Kök-Yer Eğrisi](analysis/turret_fcs/figures/matlab/matlab_fig2_stability_root_locus.png)
 
-![MATLAB Bode ve Nyquist Analizi](turret_fcs/analysis/figures/matlab/matlab_fig3_stability_bode_nyquist.png)
+![MATLAB Bode ve Nyquist Analizi](analysis/turret_fcs/figures/matlab/matlab_fig3_stability_bode_nyquist.png)
 
-![MATLAB Adım Tepkisi](turret_fcs/analysis/figures/matlab/matlab_fig4_stability_step_response.png)
+![MATLAB Adım Tepkisi](analysis/turret_fcs/figures/matlab/matlab_fig4_stability_step_response.png)
 
-![MATLAB Simulink Dijital İkiz Doğrulaması](turret_fcs/analysis/figures/matlab/matlab_fig5_simulink_simulation_result.png)
+![MATLAB Simulink Dijital İkiz Doğrulaması](analysis/turret_fcs/figures/matlab/matlab_fig5_simulink_simulation_result.png)
 
-![MATLAB HIL Testi](turret_fcs/analysis/figures/matlab/matlab_fig6_hil_test_result.png)
+![MATLAB HIL Testi](analysis/turret_fcs/figures/matlab/matlab_fig6_hil_test_result.png)
 
 ---
 
@@ -734,7 +726,7 @@ setup_env.bat
 venv\Scripts\python.exe -m pytest -q
 ```
 
-72 test; P kontrolcü, Kalman aday geri oynatma, gecikme-hizalı ayrıştırılmış DOB (`estimate` + `record_applied`) Tip-1 fiziği, kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, Webots `O` tuşu DOB geçişi, Webots tuning, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, BasketManager eğik menzil trigonometrisi, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, UART, HUD) sözleşmelerini donanım olmadan doğrular.
+87 test; P kontrolcü, Kalman aday geri oynatma, gecikme-hizalı ayrıştırılmış DOB (`estimate` + `record_applied`) Tip-1 fiziği, kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, Webots `O` tuşu DOB geçişi, Webots tuning, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, BasketManager eğik menzil trigonometrisi, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, UART, HUD) sözleşmelerini donanım olmadan doğrular.
 
 ### 10.4 Sistemi başlatma
 
@@ -853,25 +845,22 @@ Komut `best.pt` ve `yolov8n.pt` dosyalarını SHA256 doğrulamasıyla `weights/`
 
 ```bash
 # Son telemetri kaydını incele
-venv\Scripts\python.exe turret_fcs\analysis\logs\inspect_logs.py
-
-# Belirli bir kaydı incele
-venv\Scripts\python.exe turret_fcs\analysis\logs\inspect_logs.py turret_fcs\logs\2026-10-25\telemetry_test_20261025_054723.csv
+venv\Scripts\python.exe analysis\turret_fcs\logs\inspect_logs.py
 
 # Kontrol ve kararlılık figürlerini üret
-venv\Scripts\python.exe turret_fcs\analysis\comparison\plot_tuned_system.py
+venv\Scripts\python.exe analysis\turret_fcs\comparison\plot_tuned_system.py
 
 # Sistem tanımlama figürünü üret
-venv\Scripts\python.exe turret_fcs\analysis\system\python\system_identification.py
+venv\Scripts\python.exe analysis\turret_fcs\system\python\system_identification.py
 
 # Kalman doğrulama figürünü üret
-venv\Scripts\python.exe turret_fcs\analysis\kalman\generate_kalman_plots.py
+venv\Scripts\python.exe analysis\turret_fcs\kalman\generate_kalman_plots.py
 
 # P vs RL benzetim benchmark'ını üret
-venv\Scripts\python.exe turret_fcs\analysis\comparison\generate_benchmark_plots.py
+venv\Scripts\python.exe analysis\turret_fcs\comparison\generate_benchmark_plots.py
 
 # Mimari, akış ve donanım SVG şemalarını üret
-venv\Scripts\python.exe turret_fcs\analysis\comparison\generate_readme_diagrams.py
+venv\Scripts\python.exe analysis\turret_fcs\comparison\generate_readme_diagrams.py
 ```
 
 ### 12.3 RL politikasını yeniden eğitme
@@ -881,7 +870,7 @@ venv\Scripts\python.exe turret_fcs\analysis\comparison\generate_readme_diagrams.
 venv\Scripts\python.exe turret_fcs\rl\train_rl.py
 
 # SB3 modelini bağımsız NumPy MLP'ye aktar
-venv\Scripts\python.exe turret_fcs\analysis\controllers\rl\export_rl_policy.py
+venv\Scripts\python.exe analysis\turret_fcs\controllers\rl\export_rl_policy.py
 ```
 
 Eğitim çıktısı `turret_fcs/rl/models/` altına yazılır. Üretim çıkarımı `.npz` dosyasını kullanır; PyTorch veya Stable-Baselines3 kurulu olmasa da RL modu çalışır.
@@ -892,8 +881,23 @@ Eğitim çıktısı `turret_fcs/rl/models/` altına yazılır. Üretim çıkarı
 
 ```text
 turret-multimission/
-├── .github/workflows/ci.yml          # Python 3.10-3.12 + Windows test ve ruff matrisi
-├── tests/                            # 72 Pytest birim/entegrasyon testi
+├── .github/workflows/ci.yml          # Python 3.10-3.12 + Windows test, ruff ve ARM GCC firmware matrisi
+├── analysis/                         # Üç görev için doğrulama, benchmark, log ve figür araçları
+│   ├── README.md                     # Analiz paketi dizini
+│   ├── thesis_style.py               # Ortak 300 DPI IEEE / tez Matplotlib stili
+│   ├── turret_fcs/                   # FCS Python & MATLAB analiz betikleri ve figürleri
+│   ├── turret_basket/                # Basket 7 adet 300 DPI figür ve Optuna analizleri
+│   └── turret_dart/                  # Dart 3 adet 300 DPI figür üreticisi
+├── docs/                             # Üç görev için teknik dokümantasyon, CAD, SVG ve raporlar
+│   ├── README.md                     # Dokümantasyon dizini
+│   ├── turret_fcs/                   # FCS firmware, reproducibility, CAD ve SVG varlıkları
+│   ├── turret_basket/                # Basket kılavuzları ve SVG varlıkları
+│   ├── turret_dart/                  # Dart kılavuzu ve SVG varlıkları
+│   └── reports/                      # Bölüm bitirme ara rapor taslakları
+├── main.bat                          # Tek pencerede canlı görev geçişli başlatıcı (F1/F2/F3)
+├── mission_launcher.py               # Ortak kamera + STM32 üzerinde F1/F2/F3 canlı mod değiştirici
+├── stm32/                            # Tüm 3 görev için tek ortak STM32F401RE firmware (turret_multimission.bin)
+├── tests/                            # Kategorize testler (fcs, basket, dart, platform, webots)
 ├── turret_fcs/                       # Görev 1: Hava Savunma Atış Kontrol Sistemi
 │   ├── main.bat                      # Gerçek zamanlı FCS başlatıcı
 │   ├── config.py                     # FCS SSOT konfigürasyonu
@@ -915,10 +919,7 @@ turret-multimission/
 │   ├── patrol_generator.py           # Figure-8 devriye yörüngesi
 │   ├── weights.py                    # YOLO ağırlık yöneticisi
 │   ├── logs/                         # Saha telemetri CSV, meta.json ve olay günlükleri
-│   ├── analysis/                     # Doğrulama, benchmark, log ve figür araçları
-│   ├── docs/                         # Dokümantasyon, CAD ve varlıklar
 │   ├── rl/                           # Gymnasium ortamı, eğitim motoru ve modeller
-│   ├── stm32/                        # STM32F401RE CubeIDE firmware projesi
 │   └── yolo/                         # Veri toplama ve etiketleme araçları
 ├── turret_basket/                    # Görev 2: Bardak İçi Dart Basket Görevi (Cup Basket Challenge)
 │   ├── main.bat                      # Basket görevi başlatıcı
@@ -932,10 +933,7 @@ turret-multimission/
 │   ├── basket_comm.py                # Basket STM32 UART iletişimi
 │   ├── basket_hud.py                 # Basket taktik HUD
 │   ├── presenter.py                  # Basket sunum katmanı
-│   ├── analysis/                     # 7 adet 300 DPI doğrulama figürü ve analiz betikleri
-│   ├── docs/                         # Basket dokümantasyonu (README, firmware, reproducibility)
 │   ├── rl/                           # Kupa Gymnasium ortamı (2B ağız geçişi + PPO) ve modeller
-│   ├── stm32/                        # Basket için optimize edilmiş STM32 firmware
 │   └── yolo/                         # Bardak tespit modeli (CupDetector)
 ├── turret_dart/                      # Görev 3: Dart Tahtası 20-Dilim & Bullseye Görevi
 │   ├── main.bat                      # Dart görevi başlatıcı
@@ -948,7 +946,6 @@ turret-multimission/
 │   ├── engagement.py                 # Dart atış FSM
 │   ├── dart_comm.py                  # Dart STM32 UART iletişimi
 │   ├── dart_hud.py                   # Dart taktik HUD (hedef dilim, rüzgar, 2B trim)
-│   ├── analysis/                     # 3 adet 300 DPI Dart doğrulama figürü ve analiz betiği
 │   ├── assets/                       # 1:1 basılabilir 38 cm dart tahtası (PDF & 300 DPI PNG)
 │   ├── rl/                           # Dartboard Gymnasium ortamı ve modeller
 │   └── yolo/                         # Hibrit CV + YOLO DartDetector & FFT hizalamalı darbe tespiti
@@ -968,25 +965,32 @@ turret-multimission/
 ├── weights/                          # YOLO model ağırlıkları (best.pt, yolov8n.pt)
 ├── setup_env.bat                     # Sanal ortam ve paket kurulumu
 ├── pyproject.toml                    # Paket ve pytest yapılandırması
+├── pyrightconfig.json                # Pyright tip ve modül yolu yapılandırması
+├── ruff.toml                         # Ruff lint yapılandırması
 ├── CITATION.cff                      # Akademik atıf üstverisi
+├── CHANGELOG.md                      # Sürüm ve değişiklik geçmişi
+├── AGENTS.md                         # Teknik hafıza ve mimari kararlar arşivi
+├── README.md                         # Proje ana dokümantasyonu
 └── LICENSE                           # MIT
 ```
 ---
 
-## 14. Dokümantasyon
+## 14. Dokümantasyon ve Proje Hafızası
 
-- [FCS Firmware kılavuzu](turret_fcs/docs/firmware.md): STM32CubeIDE kurulumu, pinout, flaşlama ve güvenlik bekçileri.
-- [FCS Tekrar üretilebilirlik kılavuzu](turret_fcs/docs/reproducibility.md): testler, RL eğitimi, benchmark ve figür üretimi.
-- [FCS Analiz araçları](turret_fcs/analysis/README.md): betikler, dizin hiyerarşisi ve ürettikleri çıktılar.
-- [Basket Görevi kılavuzu](turret_basket/docs/README.md): Cup Basket Challenge görevi mimarisi ve çalıştırma.
-- [Basket Firmware kılavuzu](turret_basket/docs/firmware.md): Basket STM32 yapılandırması ve pinout.
-- [Basket Tekrar üretilebilirlik kılavuzu](turret_basket/docs/reproducibility.md): Basket ortamı, Optuna TPE eğitimi ve doğrulama.
-- [Dart Görevi kılavuzu](turret_dart/docs/README.md): 20-dilim hedefleme, 2B rüzgar telafisi (ILC) ve FFT darbe tespiti.
-
+- [Proje Teknik Hafızası & Karar Günlüğü (AGENTS.md)](AGENTS.md)
+- [Değişiklik Geçmişi (CHANGELOG.md)](CHANGELOG.md)
+- [Analiz ve Doğrulama Araçları](analysis/README.md) ([FCS](analysis/turret_fcs/README.md) | [Basket](analysis/turret_basket/README.md))
+- [Teknik Dokümantasyon Dizini](docs/README.md)
+- [FCS Firmware Kılavuzu](docs/turret_fcs/firmware.md): STM32CubeIDE kurulumu, pinout, flaşlama ve güvenlik bekçileri.
+- [FCS Tekrar Üretilebilirlik Kılavuzu](docs/turret_fcs/reproducibility.md): testler, RL eğitimi, benchmark ve figür üretimi.
+- [Basket Görevi Kılavuzu](docs/turret_basket/README.md): Cup Basket Challenge görevi mimarisi ve çalıştırma.
+- [Basket Firmware Kılavuzu](docs/turret_basket/firmware.md): Basket STM32 yapılandırması ve pinout.
+- [Basket Tekrar Üretilebilirlik Kılavuzu](docs/turret_basket/reproducibility.md): Basket ortamı, Optuna TPE eğitimi ve doğrulama.
+- [Dart Görevi Kılavuzu](docs/turret_dart/README.md): 20-dilim hedefleme, 2B rüzgar telafisi (ILC) ve FFT darbe tespiti.
 
 ---
 
-## 15. Lisans, Atıf ve Güvenlik
+## 15. Lisans ve Telif Hakkı
 
 Bu proje [MIT Lisansı](LICENSE) kapsamında lisanslanmıştır. Yıldız Teknik Üniversitesi Kontrol ve Otomasyon Mühendisliği Bölümü Bitirme Çalışması ve Tasarım Projesi kapsamında geliştirilmiştir.
 

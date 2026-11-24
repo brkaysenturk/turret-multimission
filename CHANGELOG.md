@@ -1,9 +1,20 @@
 # Changelog
 
-All notable changes to the Turret FCS (Autonomous Air Defense Turret Fire Control System) project will be documented in this file.
+All notable changes to the Turret Multi-Mission (Modular Autonomous Turret Platform) project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [3.2.0] - 2026-11-23
+
+### Added
+- **Unified STM32F401RE Firmware (`stm32/`) & Multi-Mission Root Launcher (`main.bat`, `mission_launcher.py`):** Consolidated mission firmwares into a single shared STM32 project (`turret_multimission.bin`) and added live `F1`/`F2`/`F3` mission switching over a shared camera and serial port.
+- **Categorized Test Suite (`tests/{fcs,basket,dart,platform,webots}/`):** Expanded contract tests (`87 passed`) covering 2-axis LiDAR gating, decaying in-flight observer, centered backlash, and unified multi-mission invariants.
+
+### Changed
+- **Root-Level `analysis/` & `docs/` Structure:** Consolidated mission analysis suites under `analysis/turret_{fcs,basket,dart}/` (with shared `analysis/thesis_style.py`) and mission documentation under `docs/turret_{fcs,basket,dart}/` + `docs/reports/`.
 
 ---
 

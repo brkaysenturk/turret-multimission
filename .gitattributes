@@ -1,15 +1,37 @@
-# Set default behavior, in case users don't have core.autocrlf set.
+# Auto detect text files and perform LF normalization
 * text=auto
 
-# Explicitly mark binary files
+# Source code
+*.c text eol=lf
+*.h text eol=lf
+*.cpp text eol=lf
+*.hpp text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.svg text eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
 *.png binary
 *.jpg binary
 *.jpeg binary
 *.ico binary
+*.pdf binary
 *.stl binary
 *.zip binary
 *.npz binary
 *.pt binary
+*.dxf binary
+*.doc binary
+*.docx binary
+*.xlsx binary
 
 # 3D assets line endings
 *.obj text eol=lf
@@ -17,28 +39,16 @@
 
 # GitHub Linguist language statistics
 # Treat vendor HAL / CMSIS drivers as third-party vendored code
-turret_fcs/stm32/Drivers/** linguist-vendored
-turret_basket/stm32/Drivers/** linguist-vendored
+stm32/Drivers/** linguist-vendored
 
 # STM32CubeIDE generated startup/linker/boilerplate files: keep in repo, exclude from language stats
-turret_fcs/stm32/Core/Startup/** linguist-generated
-turret_basket/stm32/Core/Startup/** linguist-generated
-turret_fcs/stm32/Core/Src/syscalls.c linguist-generated
-turret_fcs/stm32/Core/Src/sysmem.c linguist-generated
-turret_fcs/stm32/Core/Src/system_stm32f4xx.c linguist-generated
-turret_fcs/stm32/Core/Src/stm32f4xx_hal_msp.c linguist-generated
-turret_fcs/stm32/Core/Src/stm32f4xx_it.c linguist-generated
-turret_fcs/stm32/Core/Inc/stm32f4xx_hal_conf.h linguist-generated
-turret_fcs/stm32/Core/Inc/stm32f4xx_it.h linguist-generated
-turret_fcs/stm32/*.ld linguist-generated
-turret_fcs/stm32/*.ioc linguist-generated
-
-turret_basket/stm32/Core/Src/syscalls.c linguist-generated
-turret_basket/stm32/Core/Src/sysmem.c linguist-generated
-turret_basket/stm32/Core/Src/system_stm32f4xx.c linguist-generated
-turret_basket/stm32/Core/Src/stm32f4xx_hal_msp.c linguist-generated
-turret_basket/stm32/Core/Src/stm32f4xx_it.c linguist-generated
-turret_basket/stm32/Core/Inc/stm32f4xx_hal_conf.h linguist-generated
-turret_basket/stm32/Core/Inc/stm32f4xx_it.h linguist-generated
-turret_basket/stm32/*.ld linguist-generated
-turret_basket/stm32/*.ioc linguist-generated
+stm32/Core/Startup/** linguist-generated
+stm32/Core/Src/syscalls.c linguist-generated
+stm32/Core/Src/sysmem.c linguist-generated
+stm32/Core/Src/system_stm32f4xx.c linguist-generated
+stm32/Core/Src/stm32f4xx_hal_msp.c linguist-generated
+stm32/Core/Src/stm32f4xx_it.c linguist-generated
+stm32/Core/Inc/stm32f4xx_hal_conf.h linguist-generated
+stm32/Core/Inc/stm32f4xx_it.h linguist-generated
+stm32/*.ld linguist-generated
+stm32/*.ioc linguist-generated

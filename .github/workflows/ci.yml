@@ -1,4 +1,4 @@
-name: Turret FCS CI
+name: Turret Multi-Mission CI
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
 
     - name: Lint (ruff)
       run: |
-        python -m ruff check turret_fcs turret_basket turret_dart tests webots
+        python -m ruff check mission_launcher.py turret_fcs turret_basket turret_dart analysis tests webots
 
     - name: Run Test Suite
       env:
@@ -71,11 +71,11 @@ jobs:
 
     - name: Lint (ruff)
       shell: cmd
-      run: venv\Scripts\python.exe -m ruff check turret_fcs turret_basket turret_dart tests webots
+      run: venv\Scripts\python.exe -m ruff check mission_launcher.py turret_fcs turret_basket turret_dart analysis tests webots
 
     - name: Verify package imports
       shell: cmd
-      run: venv\Scripts\python.exe -c "import turret_fcs, turret_basket, turret_dart; from turret_fcs.main import main; print('package imports OK')"
+      run: venv\Scripts\python.exe -c "import mission_launcher, turret_fcs, turret_basket, turret_dart; from turret_fcs.main import main; print('package imports OK')"
 
     - name: Run Test Suite
       shell: cmd
@@ -85,7 +85,7 @@ jobs:
         MPLBACKEND: Agg
       run: venv\Scripts\python.exe -m pytest tests/ -q
 
-  firmware-build:
+  firmware:
     runs-on: ubuntu-latest
 
     steps:
@@ -96,19 +96,17 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y gcc-arm-none-eabi
 
-    - name: Compile STM32F401RE Firmware Sources (turret_fcs & turret_basket)
+    - name: Compile Unified STM32F401RE Firmware Sources
       run: |
-        for proj in turret_fcs/stm32 turret_basket/stm32; do
-          echo "=== Building $proj ==="
-          for src in "$proj"/Core/Src/*.c; do
-            arm-none-eabi-gcc -mcpu=cortex-m4 -std=gnu11 -g3 -DDEBUG -DUSE_HAL_DRIVER -DSTM32F401xE -c \
-              -I"$proj/Core/Inc" \
-              -I"$proj/Drivers/STM32F4xx_HAL_Driver/Inc" \
-              -I"$proj/Drivers/STM32F4xx_HAL_Driver/Inc/Legacy" \
-              -I"$proj/Drivers/CMSIS/Device/ST/STM32F4xx/Include" \
-              -I"$proj/Drivers/CMSIS/Include" \
-              -O0 -ffunction-sections -fdata-sections -Wall -Werror \
-              -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb \
-              "$src" -o /tmp/$(basename "$src" .c).o
-          done
+        echo "=== Building unified stm32 ==="
+        for src in stm32/Core/Src/*.c; do
+          arm-none-eabi-gcc -mcpu=cortex-m4 -std=gnu11 -g3 -DDEBUG -DUSE_HAL_DRIVER -DSTM32F401xE -c \
+            -I"stm32/Core/Inc" \
+            -I"stm32/Drivers/STM32F4xx_HAL_Driver/Inc" \
+            -I"stm32/Drivers/STM32F4xx_HAL_Driver/Inc/Legacy" \
+            -I"stm32/Drivers/CMSIS/Device/ST/STM32F4xx/Include" \
+            -I"stm32/Drivers/CMSIS/Include" \
+            -O0 -ffunction-sections -fdata-sections -Wall -Werror \
+            -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb \
+            "$src" -o /tmp/$(basename "$src" .c).o
         done
