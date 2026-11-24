@@ -160,7 +160,7 @@ def main():
             )
             if engagement.last_abort_reason:
                 launcher.stop_flywheels()
-                hud.log_event(f"[FIRE ABORTED] {engagement.last_abort_reason}", color=(0, 0, 255))
+                hud.log_event(f"[WARN] {engagement.last_abort_reason}", color=(0, 0, 255))
                 engagement.last_abort_reason = None
 
             # Volan ve Solenoid Kenar Tetik Gecisleri
@@ -178,7 +178,7 @@ def main():
                         engagement.abort()
                         launcher.stop_flywheels()
                         hud.log_event(
-                            f"[FIRE ABORTED] HIT PROB LOW ({fcs.hit_probability:.1f}% < {CONFIG.lock.min_hit_probability_pct:.0f}%)",
+                            f"[WARN] HIT PROB LOW ({fcs.hit_probability:.1f}% < {CONFIG.lock.min_hit_probability_pct:.0f}%)",
                             color=(0, 0, 255),
                         )
                         eng_state = engagement.update(
@@ -219,7 +219,11 @@ def main():
             if is_estop:
                 hw.set_neutral()
             else:
-                hw.apply_delta_commands(pan_cmd, tilt_cmd)
+                hw.apply_delta_commands(
+                    pan_cmd,
+                    tilt_cmd,
+                    is_firing=bool(eng_state.is_physical_firing or eng_state.slew_factor > 0.0),
+                )
 
             # Telemetri Kaydi (Schema v2)
             if telemetry:
@@ -280,7 +284,6 @@ def main():
                     allow_dob_toggle=True,
                 )
                 if should_exit:
-                    hud.log_event("[SYS] WEBOTS SESSION TERMINATED", color=(180, 180, 180))
                     break
                 if is_estop and not prev_estop:
                     launcher.stop_flywheels()

@@ -81,7 +81,7 @@ class DartEngagement:
         self.active_fire_speed = float(fire_speed)
         self.active_fire_tilt = float(fire_tilt)
         self.applied_super_elevation = float(super_elevation)
-        return True, f"SHOT INITIATED: {self.applied_super_elevation:+.1f} deg @ {self.active_fire_speed:.1f} m/s"
+        return True, f"SHOT INITIATED: {self.applied_super_elevation:+.1f} DEG @ {self.active_fire_speed:.1f} M/S"
 
     def abort(self):
         """Atis sekansini derhal sonlandirir."""

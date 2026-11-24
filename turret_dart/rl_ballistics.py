@@ -1,22 +1,24 @@
 """
 ================================================================================
-DART CHALLENGE: 2. MODEL - BALISTIK EGIM, HIZ & 2B RUZGAR TELAFISI MOTORU
+DART CHALLENGE: 2. ASAMA - DIREKT KARESEL RK4 BALISTIK & 2B RUZGAR TELAFISI
 ================================================================================
 ToF LiDAR menziline ve hedef kot farkina gore:
-1. RL Balistik politikasi (dart_ballistic_policy.npz) ile duz/hizli atis icin
-   mutlak egim acisi ve volan hizini hesaplar.
-2. 2B Online Geri Besleme: Onceki atisin yatay (ruzgar/sapma) ve dikey sapmasini
-   ogrenerek sonraki atislarda otomatik pan/tilt ince duzeltmesi (windage +
-   elevation trim) uygular.
+1. Karesel hava direncli (1.25 g sunger dart) direkt RK4 + 20 adimli ikili arama
+   cozucusu ile duz/hizli atis icin kesin egim acisi ve volan hizini hesaplar.
+   (Webots 3B namlu ucu dogrulamasi icin kapali form 3B cozucu modu desteklenir.)
+2. 2B Online Geri Besleme (ILC): Onceki atisin yatay (ruzgar/sapma) ve dikey
+   sapmasini ogrenerek sonraki atislarda otomatik pan/tilt ince duzeltmesi
+   (windage + elevation trim) uygular.
 ================================================================================
 """
 
 import math
 from pathlib import Path
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, Tuple
 import numpy as np
 
 from turret_dart.config import CONFIG
+from turret_dart.rl.dart_env import solve_rk4_dart_trajectory
 
 
 class LaunchParameters(NamedTuple):
@@ -24,71 +26,166 @@ class LaunchParameters(NamedTuple):
     speed_mps: float
 
 
-class RLBallistics:
-    """2. Model: Dart tahtasi mesafesine ve 2B ruzgar geri beslemesine gore balistik motor."""
+def solve_rk4_launch(
+    dist_m: float,
+    delta_z_m: float,
+    tilt_min: float = CONFIG.rl.tilt_offset_min_deg,
+    tilt_max: float = CONFIG.rl.tilt_offset_max_deg,
+    speed_min: float = CONFIG.rl.speed_min_mps,
+    speed_max: float = CONFIG.rl.speed_max_mps,
+    nominal_speed_mps: float = 10.0,
+    k_drag: Optional[float] = None,
+    gravity: Optional[float] = None,
+    dt_search: float = 0.002,
+) -> Tuple[float, float]:
+    """
+    Karesel hava direncli RK4 yorunge integrasyonu uzerinde ikili arama (bisection)
+    ile hedefi vuran atis acisi ve volan cikis hizini kesin olarak cozer.
+    """
+    eff_k_drag = float(CONFIG.ballistics.drag_k if k_drag is None else k_drag)
+    eff_gravity = float(CONFIG.ballistics.gravity if gravity is None else gravity)
+    nominal_v = float(np.clip(nominal_speed_mps, speed_min, speed_max))
 
-    def __init__(self, models_dir: Optional[Path] = None, model_name: str = "dart_ballistic_policy.npz"):
-        if models_dir is None:
-            models_dir = Path(__file__).resolve().parent / "rl" / "models"
-        self.models_dir = Path(models_dir)
+    def eval_y(th_deg: float, v0: float) -> float:
+        y, *_ = solve_rk4_dart_trajectory(
+            dist_m=dist_m,
+            v0=v0,
+            theta_launch_rad=math.radians(th_deg),
+            target_rel_y=delta_z_m,
+            g=eff_gravity,
+            k_drag=eff_k_drag,
+            dt=dt_search,
+        )
+        return y
+
+    th_low = float(tilt_min) + 0.5
+    th_high = float(tilt_max) - 0.5
+    if th_low > th_high:
+        th_low, th_high = float(tilt_min), float(tilt_max)
+
+    y_low = eval_y(th_low, nominal_v)
+    y_high = eval_y(th_high, nominal_v)
+    if y_low <= delta_z_m <= y_high:
+        for _ in range(20):
+            th_mid = 0.5 * (th_low + th_high)
+            if eval_y(th_mid, nominal_v) < delta_z_m:
+                th_low = th_mid
+            else:
+                th_high = th_mid
+        return float(0.5 * (th_low + th_high)), nominal_v
+
+    if delta_z_m > y_high:
+        fixed_th = th_high
+        v_low, v_high = nominal_v, float(speed_max)
+    else:
+        fixed_th = th_low
+        v_low, v_high = float(speed_min), nominal_v
+
+    for _ in range(20):
+        v_mid = 0.5 * (v_low + v_high)
+        if eval_y(fixed_th, v_mid) < delta_z_m:
+            v_low = v_mid
+        else:
+            v_high = v_mid
+    return float(fixed_th), float(0.5 * (v_low + v_high))
+
+
+def eval_webots_3d_z(dist_m: float, th_deg: float, v0: float) -> float:
+    """Webots 3B namlu ucu (spawn_dart: +0.075m ileri, +0.0256m yukari) dikey isabet Z hesabi."""
+    b = 0.05
+    g = 9.81
+    th = math.radians(th_deg)
+    cos_th = math.cos(th)
+    sin_th = math.sin(th)
+    r_spawn = 0.075 * cos_th - 0.0256 * sin_th
+    sz_launch = 1.0131 + 0.075 * sin_th + 0.0256 * cos_th
+    d_flight = max(0.50, dist_m - r_spawn)
+    vx0 = v0 * cos_th
+    vz0 = v0 * sin_th
+    arg = 1.0 - b * d_flight / max(1e-3, vx0)
+    if arg <= 0.0:
+        return -10.0
+    t = -(1.0 / b) * math.log(arg)
+    return sz_launch + ((vz0 + g / b) / b) * (1.0 - math.exp(-b * t)) - (g / b) * t
+
+
+def solve_webots_3d_launch(
+    dist_m: float,
+    delta_z_m: float,
+    tilt_min: float = -4.5,
+    tilt_max: float = 27.0,
+    speed_min: float = 4.0,
+    speed_max: float = 12.0,
+    nominal_speed_mps: float = 10.0,
+) -> Tuple[float, float]:
+    """Webots dijital ikizindeki 3B namlu ucu kinematigi icin kesin atis acisi ve hizini cozer."""
+    target_z = 1.0451 + delta_z_m
+    nominal_v = float(np.clip(nominal_speed_mps, speed_min, speed_max))
+
+    th_low, th_high = float(tilt_min), float(tilt_max)
+    z_low = eval_webots_3d_z(dist_m, th_low, nominal_v)
+    z_high = eval_webots_3d_z(dist_m, th_high, nominal_v)
+    if z_low <= target_z <= z_high:
+        for _ in range(35):
+            th_mid = 0.5 * (th_low + th_high)
+            if eval_webots_3d_z(dist_m, th_mid, nominal_v) < target_z:
+                th_low = th_mid
+            else:
+                th_high = th_mid
+        return float(0.5 * (th_low + th_high)), nominal_v
+
+    if target_z > z_high:
+        fixed_th = th_high
+        v_low, v_high = nominal_v, float(speed_max)
+    else:
+        fixed_th = th_low
+        v_low, v_high = float(speed_min), nominal_v
+
+    for _ in range(35):
+        v_mid = 0.5 * (v_low + v_high)
+        if eval_webots_3d_z(dist_m, fixed_th, v_mid) < target_z:
+            v_low = v_mid
+        else:
+            v_high = v_mid
+    return float(fixed_th), float(0.5 * (v_low + v_high))
+
+
+class RLBallistics:
+    """2. Asama: Direkt karesel RK4 cozucu ve 2B ruzgar geri beslemeli balistik motoru."""
+
+    def __init__(
+        self,
+        models_dir: Optional[Path] = None,
+        model_name: str = "hardware_rk4",
+        mode: Optional[str] = None,
+    ):
+        self.models_dir = Path(models_dir) if models_dir is not None else None
         self.model_name = model_name
-        self.tilt_min = CONFIG.rl.tilt_offset_min_deg
-        self.tilt_max = CONFIG.rl.tilt_offset_max_deg
-        self.speed_min = CONFIG.rl.speed_min_mps
-        self.speed_max = CONFIG.rl.speed_max_mps
+        if mode is not None:
+            resolved_mode = mode.lower().strip()
+            self.mode = "webots" if resolved_mode == "webots" else "hardware"
+        else:
+            self.mode = "webots" if "webots" in str(model_name).lower() else "hardware"
+
+        if self.mode == "webots":
+            self.tilt_min = -5.0
+            self.tilt_max = 28.0
+        else:
+            self.tilt_min = float(CONFIG.rl.tilt_offset_min_deg)
+            self.tilt_max = float(CONFIG.rl.tilt_offset_max_deg)
+
+        self.speed_min = float(CONFIG.rl.speed_min_mps)
+        self.speed_max = float(CONFIG.rl.speed_max_mps)
         self.default_parallax_margin_deg = CONFIG.ballistics.parallax_pitch_margin_deg
-        self.predict_fn = self._load_model()
 
         # 2B kapali cevrim atis-arasi kalibrasyon: mesafeden bagimsiz etkin yan ruzgar (m/s) + dikey trim
         self.effective_wind_mps = 0.0
         self.feedback_tilt_trim_deg = 0.0
         self.feedback_pan_trim_deg = 0.0
 
-    def _load_model(self):
-        """Hizli ve bagimsiz NumPy MLP Balistik Politika yukleyicisi."""
-        model_npz = self.models_dir / self.model_name
-        model_zip = self.models_dir / "dart_ballistic_policy.zip"
-
-        if model_npz.exists():
-            try:
-                data = np.load(str(model_npz), allow_pickle=False)
-                w1, b1, w2, b2, w3, b3 = (
-                    data["w1"],
-                    data["b1"],
-                    data["w2"],
-                    data["b2"],
-                    data["w3"],
-                    data["b3"],
-                )
-                if "tilt_min" in data:
-                    self.tilt_min = float(data["tilt_min"])
-                if "tilt_max" in data:
-                    self.tilt_max = float(data["tilt_max"])
-                if "speed_min" in data:
-                    self.speed_min = float(data["speed_min"])
-                if "speed_max" in data:
-                    self.speed_max = float(data["speed_max"])
-
-                def predict_npz(obs: np.ndarray) -> np.ndarray:
-                    h1 = np.tanh(np.dot(w1, obs) + b1)
-                    h2 = np.tanh(np.dot(w2, h1) + b2)
-                    return np.clip(np.dot(w3, h2) + b3, -1.0, 1.0)
-
-                return predict_npz
-            except Exception:
-                pass
-
-        if model_zip.exists():
-            try:
-                from stable_baselines3 import PPO
-
-                sb3_model = PPO.load(str(model_zip), device="cpu")
-                return lambda obs: sb3_model.predict(obs, deterministic=True)[0]
-            except Exception:
-                pass
-
-        # Fallback: Nominal duz atis yaklasimi
-        return lambda obs: np.array([-0.55, 0.50], dtype=np.float32)
+        # 1 mm kuantalama taban-cozum onbellegi (ILC trimi onbellekten sonra uygulanir)
+        self._cache_key: Optional[Tuple[int, int]] = None
+        self._cache_base: Optional[Tuple[float, float]] = None
 
     def reset_feedback(self):
         """2B atis-arasi geri bildirim duzeltmelerini (tilt + etkin yan ruzgar trim) sifirlar."""
@@ -139,20 +236,37 @@ class RLBallistics:
             self.feedback_pan_trim_deg = self.compute_pan_trim_deg(safe_dist, safe_v)
 
     def compute_launch_parameters(self, dist_m: float, delta_z_m: float = 0.0) -> LaunchParameters:
-        """Menzile ve hedef kot farkina gore atis egimini ve volan hizini hesaplar."""
-        norm_dist = np.clip((dist_m - 2.05) / 1.05, -1.0, 1.0)
-        norm_h = np.clip(delta_z_m / 0.45, -1.0, 1.0)
-        obs = np.array([norm_dist, norm_h], dtype=np.float32)
-        act = self.predict_fn(obs)
+        """Menzile ve hedef kot farkina gore atis egimini ve volan hizini kesin fiziksel cozucuyle hesaplar."""
+        safe_dist = max(0.30, float(dist_m))
+        safe_dz = float(delta_z_m)
+        cache_key = (round(safe_dist * 1000.0), round(safe_dz * 1000.0))
 
-        tilt_center = 0.5 * (self.tilt_min + self.tilt_max)
-        tilt_span = 0.5 * (self.tilt_max - self.tilt_min)
-        speed_center = 0.5 * (self.speed_min + self.speed_max)
-        speed_span = 0.5 * (self.speed_max - self.speed_min)
+        if cache_key == self._cache_key and self._cache_base is not None:
+            base_tilt, base_speed = self._cache_base
+        else:
+            if self.mode == "webots":
+                base_tilt, base_speed = solve_webots_3d_launch(
+                    dist_m=safe_dist,
+                    delta_z_m=safe_dz,
+                    tilt_min=-4.5,
+                    tilt_max=27.0,
+                    speed_min=self.speed_min,
+                    speed_max=self.speed_max,
+                )
+            else:
+                base_tilt, base_speed = solve_rk4_launch(
+                    dist_m=safe_dist,
+                    delta_z_m=safe_dz,
+                    tilt_min=self.tilt_min,
+                    tilt_max=self.tilt_max,
+                    speed_min=self.speed_min,
+                    speed_max=self.speed_max,
+                )
+            self._cache_key = cache_key
+            self._cache_base = (base_tilt, base_speed)
 
-        raw_tilt = tilt_center + float(act[0]) * tilt_span + self.feedback_tilt_trim_deg
-        target_tilt_offset = float(np.clip(raw_tilt, self.tilt_min, self.tilt_max))
-        target_speed_mps = float(np.clip(speed_center + float(act[1]) * speed_span, self.speed_min, self.speed_max))
+        target_tilt_offset = float(np.clip(base_tilt + self.feedback_tilt_trim_deg, self.tilt_min, self.tilt_max))
+        target_speed_mps = float(np.clip(base_speed, self.speed_min, self.speed_max))
         return LaunchParameters(target_tilt_offset, target_speed_mps)
 
     def compute_super_elevation(
@@ -160,6 +274,9 @@ class RLBallistics:
         tilt_offset_deg: float,
         parallax_margin_deg: Optional[float] = None,
     ) -> float:
-        """Model 2'nin hesapladigi mutlak atis egim acisini mekanik sinirlarla dondurur."""
+        """Hesaplanan mutlak atis egim acisini mekanik sinirlarla dondurur."""
         margin = self.default_parallax_margin_deg if parallax_margin_deg is None else parallax_margin_deg
         return float(np.clip(tilt_offset_deg + margin, self.tilt_min, self.tilt_max))
+
+
+RK4Ballistics = RLBallistics

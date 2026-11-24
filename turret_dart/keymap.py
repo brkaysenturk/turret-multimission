@@ -22,6 +22,7 @@ def process_key_event(
     manager: DartManager,
     hud: DartHUD,
     input_fn: Optional[Callable[[str], str]] = None,
+    allow_wind_keys: bool = True,
 ) -> bool:
     """Operator klavye girdisini isler."""
     if key_code == -1 or key_code == 255:
@@ -56,7 +57,7 @@ def process_key_event(
         return False
 
     if key_code in (ord("q"), ord("Q"), 27):
-        hud.log_event("[SYS] SESSION TERMINATED (EXIT)", (180, 180, 180))
+        hud.log_event("[SYS] SESSION TERMINATED", (180, 180, 180))
         return True
 
     if key_code in (ord("y"), ord("Y")):
@@ -96,18 +97,18 @@ def process_key_event(
             hud.log_event("[TARGET] TYPE TARGET (e.g. T20, D16, BULL) + ENTER / ESC", (255, 215, 0))
         return False
 
-    # W / X / Z: Ruzgar bozucusu telemetri/ayar (+0.5 / -0.5 / 0.0 m/s)
-    if key_code in (ord("w"), ord("W")):
+    # W / X / Z: Ruzgar bozucusu telemetri/ayar (yalnizca simulasyonda allow_wind_keys=True iken)
+    if allow_wind_keys and key_code in (ord("w"), ord("W")):
         manager.wind_mps = float(np.clip(round(manager.wind_mps + 0.5, 2), -3.0, 3.0))
         hud.log_event(f"[WIND] CROSSWIND: {manager.wind_mps:+.1f} m/s", (0, 191, 255))
         return False
 
-    if key_code in (ord("x"), ord("X")):
+    if allow_wind_keys and key_code in (ord("x"), ord("X")):
         manager.wind_mps = float(np.clip(round(manager.wind_mps - 0.5, 2), -3.0, 3.0))
         hud.log_event(f"[WIND] CROSSWIND: {manager.wind_mps:+.1f} m/s", (0, 191, 255))
         return False
 
-    if key_code in (ord("z"), ord("Z")):
+    if allow_wind_keys and key_code in (ord("z"), ord("Z")):
         manager.wind_mps = 0.0
         hud.log_event("[WIND] CROSSWIND: 0.0 m/s (CALM)", (180, 180, 180))
         return False

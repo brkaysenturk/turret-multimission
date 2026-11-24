@@ -94,9 +94,12 @@ class FCSCommunicator:
             if getattr(p, "vid", None) == 0x0483 or "0483:" in hwid or "stlink" in desc or "stm" in desc or "stmicroelectronics" in desc:
                 return p.device
 
-        # 3. Sistemde tek COM portu varsa onu sec
+        # 3. Sistemde tek bir USB seri port varsa (anakart COM1 / Bluetooth haric)
         if len(ports) == 1:
-            return ports[0].device
+            lone = ports[0]
+            hwid_l = (getattr(lone, "hwid", "") or "").lower()
+            if getattr(lone, "vid", None) is not None or "usb" in hwid_l:
+                return lone.device
 
         # 4. Genel USB-Serial donusturuculer (rastgele COM1/Bluetooth secilmez)
         for p in ports:
@@ -122,6 +125,7 @@ class FCSCommunicator:
                 if self.ser and self.ser.is_open:
                     self.ser.close()
                 self.ser = serial.Serial(target_port, self.baudrate, timeout=0.02, write_timeout=0.04)
+                self.port = target_port
                 self._rx_buffer.clear()
             return True
         except Exception:

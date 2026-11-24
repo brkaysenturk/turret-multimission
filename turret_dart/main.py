@@ -3,8 +3,9 @@
 DART CHALLENGE: GERCEK DONANIM ANA YONETICISI (MAIN)
 ================================================================================
 STM32F401RE tareti ve Logitech C270 kamerasini otonom tespit edip baglayarak
-dart tahtasinin merkezine (bullseye) kilitlenen, 2-asamali yapay zeka ile
-atis yapan ve puan okuyan ana uretim betigi.
+dart tahtasinin merkezine (bullseye) kilitlenen, 15-D PPO takip + direkt
+karesel RK4 balistik cozucu + 2B online ILC ile atis yapan ve puan okuyan
+ana uretim betigi.
 ================================================================================
 """
 
@@ -41,7 +42,7 @@ def main():
         model_path=str(models_dir / "dart_tracker_policy.npz"),
         params_path=str(models_dir / "dart_tracker_params.json"),
     )
-    ballistics = RLBallistics(models_dir)
+    ballistics = RLBallistics()
     engagement = DartEngagement()
 
     manager = DartManager(
@@ -75,7 +76,7 @@ def main():
     else:
         hud.log_event("[LIDAR] TF-LUNA STANDBY / WAITING", hud.C_AMBER)
 
-    hud.log_event("[RL] BULLSEYE TRACKER & BALLISTICS READY", hud.C_CYAN)
+    hud.log_event("[RL] PPO TRACKER + RK4 & 2D ONLINE ILC ACTIVE", hud.C_CYAN)
 
     prev_stm_open = comm.is_port_open
     prev_luna_online = comm.is_luna_online
@@ -126,7 +127,7 @@ def main():
             cv2.imshow(WINDOW_NAME, rendered)
             key = cv2.waitKey(1) & 0xFF
 
-            if process_key_event(key_code=key, manager=manager, hud=hud):
+            if process_key_event(key_code=key, manager=manager, hud=hud, allow_wind_keys=False):
                 break
 
     finally:

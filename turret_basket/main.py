@@ -65,13 +65,46 @@ def main():
     cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
 
     hud.log_event("[SYS] TURRET BASKET ONLINE", hud.C_GREEN)
-    hud.log_event("[RL] 2-STAGE HIERARCHICAL AGENTS READY", hud.C_CYAN)
+    if cam.isOpened():
+        cam_tag = "LOGI C270" if "c270" in cam.cam_name.lower() else cam.cam_name
+        hud.log_event(f"[CAM] {cam_tag} ONLINE (1280x720@30FPS)", hud.C_GREEN)
+    else:
+        hud.log_event("[CAM] CAMERA OFFLINE / NOT FOUND", hud.C_RED)
 
+    if comm.is_port_open:
+        hud.log_event(f"[STM32] {comm.port} CONNECTED (115200 BAUD)", hud.C_GREEN)
+    else:
+        hud.log_event("[STM32] OFFLINE (WAITING AUTO-DETECT)", hud.C_AMBER)
+
+    time.sleep(0.04)
+    if comm.is_luna_online:
+        hud.log_event("[LIDAR] TF-LUNA ONLINE (100 Hz)", hud.C_GREEN)
+    else:
+        hud.log_event("[LIDAR] TF-LUNA STANDBY / WAITING", hud.C_AMBER)
+
+    hud.log_event("[RL] RESIDUAL RL CONTROLLER ACTIVE", hud.C_CYAN)
+
+    prev_stm_open = comm.is_port_open
+    prev_luna_online = comm.is_luna_online
     prev_time = time.monotonic()
     fps = 30.0
 
     try:
         while True:
+            if comm.is_port_open != prev_stm_open:
+                prev_stm_open = comm.is_port_open
+                if prev_stm_open:
+                    hud.log_event(f"[STM32] {comm.port} CONNECTED (AUTO)", hud.C_GREEN)
+                else:
+                    hud.log_event("[STM32] CONNECTION LOST (OFFLINE)", hud.C_RED)
+
+            curr_luna = comm.is_luna_online
+            if curr_luna != prev_luna_online:
+                prev_luna_online = curr_luna
+                if curr_luna:
+                    hud.log_event("[LIDAR] TF-LUNA ONLINE", hud.C_GREEN)
+                else:
+                    hud.log_event("[LIDAR] TF-LUNA TIMEOUT / OFFLINE", hud.C_RED)
             t_mono = time.monotonic()
             dt = max(1e-4, t_mono - prev_time)
             fps = 0.9 * fps + 0.1 * (1.0 / dt)

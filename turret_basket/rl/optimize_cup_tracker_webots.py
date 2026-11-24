@@ -327,7 +327,7 @@ def main():
     if dart_file.parent.exists():
         dart_file.write_text(json.dumps(dart_params, indent=4), encoding="utf-8")
 
-    analysis_dir = PROJECT_ROOT / "turret_basket" / "analysis"
+    analysis_dir = PROJECT_ROOT / "analysis" / "turret_basket"
     analysis_dir.mkdir(parents=True, exist_ok=True)
     res_file = analysis_dir / "webots_cup_tracker_trials.json"
     res_file.write_text(

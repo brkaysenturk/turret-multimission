@@ -205,16 +205,40 @@ class BasketHUD:
         err_pan: float,
         err_tilt: float,
         target_detected: bool = False,
+        lidar_valid: bool = False,
+        lidar_strength: int = 0,
+        is_estop: bool = False,
     ):
-        """Sol ust sivil durum ve telemetri paneli (Kompakt ~205px genislik, ince 1px cerceve)."""
+        """Sol ust durum ve telemetri paneli (Turret FCS ile uyumlu renk ve menzil mantigi)."""
         h, w, _ = frame.shape
 
-        # 1. Sivillestirilmis Durum Metni ve Rengi
         status_line = f"STATUS: {status_text}"
-        dist_str = f"{dist_m:.2f} m" if dist_m > 0.05 else "--"
-        sig_str = "STRONG" if dist_m > 0.05 else "NO LOCK"
+        if not target_detected:
+            dist_str = "--"
+        elif lidar_valid and dist_m > 0.05:
+            dist_str = f"{dist_m:.2f} m"
+        else:
+            dist_str = "ACQUIRING"
+
+        if lidar_strength > 1000:
+            sig_str = "STRONG"
+        elif lidar_strength > 100:
+            sig_str = "MODERATE"
+        elif lidar_strength > 0 or lidar_valid:
+            sig_str = "WEAK"
+        else:
+            sig_str = "--"
+
         telemetry_line = f"RANGE: {dist_str}  |  SIGNAL: {sig_str}"
-        angle_err_text = f"ANGULAR ERR: [{err_pan:+.1f}, {err_tilt:+.1f}] deg"
+        if is_estop:
+            angle_err_text = "ANGULAR ERR: [HALTED] deg"
+            angle_color = self.C_RED
+        elif not target_detected:
+            angle_err_text = "ANGULAR ERR: [--.- , --.-] deg"
+            angle_color = (200, 210, 220)
+        else:
+            angle_err_text = f"ANGULAR ERR: [{err_pan:+.1f} , {err_tilt:+.1f}] deg"
+            angle_color = (0, 255, 0) if abs(err_pan) < 1.0 and abs(err_tilt) < 1.0 else (0, 191, 255)
 
         title_scale = 0.55
         sub_scale = 0.50
@@ -239,8 +263,7 @@ class BasketHUD:
             frame[py1:py2, px1:px2] = cv2.addWeighted(roi, 0.35, black_layer, 0.65, 0)
 
         box_border_color = (0, 191, 255) if target_detected else (90, 90, 90)
-        angle_color = (0, 255, 0) if abs(err_pan) < 1.0 and abs(err_tilt) < 1.0 else (200, 210, 220)
-        text_color = (255, 255, 255) if target_detected else (170, 175, 180)
+        text_color = (255, 255, 255) if target_detected else (190, 190, 190)
 
         cv2.rectangle(frame, (px1, py1), (px2, py2), box_border_color, 2)
 
@@ -344,6 +367,8 @@ class BasketHUD:
         speed_mps: float = 10.0,
         tilt_offset_deg: float = 6.0,
         center_px: Optional[Tuple[int, int]] = None,
+        lidar_valid: bool = False,
+        lidar_strength: int = 0,
     ) -> np.ndarray:
         """Kare uzerine BasketPresenter uzerinden kompakt sivil robotik tasarim dilinde HUD cizer."""
         from turret_basket.basket_manager import BasketStatus
@@ -363,5 +388,7 @@ class BasketHUD:
             speed_mps=speed_mps,
             tilt_offset_deg=tilt_offset_deg,
             center_px=center_px,
+            lidar_valid=lidar_valid,
+            lidar_strength=lidar_strength,
         )
         return BasketPresenter(self).render(frame=frame, status=status, fps=fps)

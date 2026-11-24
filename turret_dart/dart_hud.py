@@ -181,6 +181,7 @@ class DartHUD:
         target_label: str = "BULL",
         wind_mps: float = 0.0,
         pan_trim_deg: float = 0.0,
+        show_wind: bool = False,
     ):
         """Hedefe kitlendikten sonra acilan merkez Atis Izni ve Balistik Parametreleri paneli."""
         h, w, _ = frame.shape
@@ -190,9 +191,6 @@ class DartHUD:
         dist_str = f"{dist_cm} cm" if dist_cm > 0 else "-- cm"
         speed_str = f"{speed_mps:.1f} m/s"
         tilt_str = f"{tilt_offset_deg:+.1f} deg ELEVATION"
-        wind_str = f"WIND: {wind_mps:+.1f} m/s"
-        if abs(pan_trim_deg) >= 0.1:
-            wind_str += f" (TRIM {pan_trim_deg:+.1f} deg)"
 
         if firing:
             lines = [
@@ -205,9 +203,15 @@ class DartHUD:
                 (f"TARGET [{target_label}] ALIGNED - READY TO THROW", 0.44, self.C_GREEN, 1),
                 (f"DIST: {dist_str}   |   SPEED: {speed_str}", 0.38, self.C_WHITE, 1),
                 (f"PITCH: {tilt_str}", 0.36, self.C_CYAN, 1),
-                (f"{wind_str}", 0.35, self.C_AMBER if abs(wind_mps) > 1e-3 else self.C_GRAY, 1),
-                ("[Y] FIRE DART   |   [N] CANCEL", 0.36, self.C_AMBER, 1),
             ]
+            if show_wind:
+                wind_str = f"WIND: {wind_mps:+.1f} m/s"
+                if abs(pan_trim_deg) >= 0.1:
+                    wind_str += f" (TRIM {pan_trim_deg:+.1f} deg)"
+                lines.append((wind_str, 0.35, self.C_AMBER if abs(wind_mps) > 1e-3 else self.C_GRAY, 1))
+            elif abs(pan_trim_deg) >= 0.1:
+                lines.append((f"ILC PAN TRIM: {pan_trim_deg:+.1f} deg", 0.35, self.C_CYAN, 1))
+            lines.append(("[Y] FIRE DART   |   [N] CANCEL", 0.36, self.C_AMBER, 1))
 
         max_w = 0
         for text, scale, _, thick in lines:
@@ -255,16 +259,47 @@ class DartHUD:
         wind_mps: float = 0.0,
         pan_trim_deg: float = 0.0,
         tilt_trim_deg: float = 0.0,
+        lidar_valid: bool = False,
+        lidar_strength: int = 0,
+        is_estop: bool = False,
+        show_wind: bool = False,
     ):
-        """Sol ust durum ve telemetri paneli."""
+        """Sol ust durum ve telemetri paneli (Turret FCS ile uyumlu menzil ve renk mantigi)."""
         h, w, _ = frame.shape
 
         status_line = f"STATUS: {status_text}"
-        dist_str = f"{dist_m:.2f} m" if dist_m > 0.05 else "--"
-        sig_str = "STRONG" if dist_m > 0.05 else "NO LOCK"
+        if not target_detected:
+            dist_str = "--"
+        elif lidar_valid and dist_m > 0.05:
+            dist_str = f"{dist_m:.2f} m"
+        else:
+            dist_str = "ACQUIRING"
+
+        if lidar_strength > 1000:
+            sig_str = "STRONG"
+        elif lidar_strength > 100:
+            sig_str = "MODERATE"
+        elif lidar_strength > 0 or lidar_valid:
+            sig_str = "WEAK"
+        else:
+            sig_str = "--"
+
         telemetry_line = f"RANGE: {dist_str}  |  SIGNAL: {sig_str}"
-        angle_err_text = f"ANGULAR ERR: [{err_pan:+.1f}, {err_tilt:+.1f}] deg"
-        challenge_line = f"TGT: {target_label}  |  WIND: {wind_mps:+.1f} m/s"
+        if is_estop:
+            angle_err_text = "ANGULAR ERR: [HALTED] deg"
+            angle_color = self.C_RED
+        elif not target_detected:
+            angle_err_text = "ANGULAR ERR: [--.- , --.-] deg"
+            angle_color = (200, 210, 220)
+        else:
+            angle_err_text = f"ANGULAR ERR: [{err_pan:+.1f} , {err_tilt:+.1f}] deg"
+            angle_color = (0, 255, 0) if abs(err_pan) < 1.0 and abs(err_tilt) < 1.0 else (0, 191, 255)
+
+        challenge_line = (
+            f"TGT: {target_label}  |  WIND: {wind_mps:+.1f} m/s"
+            if show_wind
+            else f"TARGET: {target_label}"
+        )
         trim_line = f"2D TRIM: PAN {pan_trim_deg:+.1f} / TILT {tilt_trim_deg:+.1f} deg"
 
         title_scale = 0.55
@@ -289,9 +324,8 @@ class DartHUD:
             frame[py1:py2, px1:px2] = cv2.addWeighted(roi, 0.35, black_layer, 0.65, 0)
 
         box_border_color = (0, 191, 255) if target_detected else (90, 90, 90)
-        angle_color = (0, 255, 0) if abs(err_pan) < 1.0 and abs(err_tilt) < 1.0 else (200, 210, 220)
-        text_color = (255, 255, 255) if target_detected else (170, 175, 180)
-        chal_color = self.C_AMBER if abs(wind_mps) > 1e-3 else self.C_CYAN
+        text_color = (255, 255, 255) if target_detected else (190, 190, 190)
+        chal_color = self.C_AMBER if (show_wind and abs(wind_mps) > 1e-3) else self.C_CYAN
 
         cv2.rectangle(frame, (px1, py1), (px2, py2), box_border_color, 2)
 
@@ -376,7 +410,14 @@ class DartHUD:
         cv2.putText(frame, prompt_line, (cx - pw // 2, py1 + 28), self.font, 0.56, self.C_CYAN, 2, cv2.LINE_AA)
         cv2.putText(frame, hint_line, (cx - hw // 2, py1 + 50), self.font, 0.36, self.C_GRAY, 1, cv2.LINE_AA)
 
-    def draw_footer(self, frame: np.ndarray, is_locked: bool = False, firing: bool = False, is_estop: bool = False):
+    def draw_footer(
+        self,
+        frame: np.ndarray,
+        is_locked: bool = False,
+        firing: bool = False,
+        is_estop: bool = False,
+        show_wind: bool = False,
+    ):
         """Alt operator kontrol lejandi."""
         if firing:
             return
@@ -388,10 +429,18 @@ class DartHUD:
             footer_text = "[SPACE] RESUME SYSTEM  |  [Q / ESC] QUIT"
             footer_color = self.C_RED
         elif is_locked:
-            footer_text = "[Y] Fire | [N] Cancel | [1-6/T] Target | [W/X/Z] Wind | [SPACE] Stop | [Q] Quit"
+            footer_text = (
+                "[Y] Fire | [N] Cancel | [1-6/T] Target | [W/X/Z] Wind | [SPACE] Stop | [Q] Quit"
+                if show_wind
+                else "[Y] Fire | [N] Cancel | [1-6/T] Target | [SPACE] Stop | [Q] Quit"
+            )
             footer_color = (150, 160, 170)
         else:
-            footer_text = "[1-6/T] Target | [W/X/Z] Wind | [Y] Fire | [SPACE] Stop | [Q / ESC] Quit"
+            footer_text = (
+                "[1-6/T] Target | [W/X/Z] Wind | [Y] Fire | [SPACE] Stop | [Q / ESC] Quit"
+                if show_wind
+                else "[1-6/T] Target | [Y] Fire | [SPACE] Stop | [Q / ESC] Quit"
+            )
             footer_color = (160, 170, 180)
 
         (f_w, _), _ = cv2.getTextSize(footer_text, self.font, 0.38, 1)
@@ -427,6 +476,9 @@ class DartHUD:
         wind_mps: float = 0.0,
         pan_trim_deg: float = 0.0,
         tilt_trim_deg: float = 0.0,
+        lidar_valid: bool = False,
+        lidar_strength: int = 0,
+        show_wind: bool = False,
     ) -> np.ndarray:
         """Kare uzerine DartPresenter uzerinden HUD cizer."""
         from turret_dart.dart_manager import DartStatus
@@ -453,5 +505,7 @@ class DartHUD:
             wind_mps=wind_mps,
             pan_trim_deg=pan_trim_deg,
             tilt_trim_deg=tilt_trim_deg,
+            lidar_valid=lidar_valid,
+            lidar_strength=lidar_strength,
         )
-        return DartPresenter(self).render(frame=frame, status=status, fps=fps)
+        return DartPresenter(self).render(frame=frame, status=status, fps=fps, show_wind=show_wind)

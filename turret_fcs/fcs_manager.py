@@ -492,8 +492,9 @@ class FCSManager:
 
         active_pan = float(pan_deg + applied_lead_pan)
         active_tilt = float(tilt_deg + applied_lead_tilt)
+        is_firing_ramp = (slew > 0.0) or (abs(delta_slew_tilt) > 1e-9)
         step_limit_pan = self.p_controller.max_step_for(dt, axis="pan")
-        step_limit_tilt = self.p_controller.max_step_for(dt, axis="tilt")
+        step_limit_tilt = self.p_controller.max_step_for(dt, axis="tilt", firing=is_firing_ramp)
 
         if self.control_mode == "RL":
             if self.rl_controller is None:

@@ -160,7 +160,7 @@ def main():
     ballistics = RLBallistics()
     hud = BasketHUD()
     hud.log_event("[SYS] BASKET CHALLENGE DIGITAL TWIN READY", (0, 255, 128))
-    hud.log_event("[SYS] RL CENTERING & RESIDUAL PPO BALLISTICS ONLINE", (0, 215, 255))
+    hud.log_event("[RL] RESIDUAL RL CONTROLLER ACTIVE", (0, 215, 255))
 
     ideal_actuator = os.environ.get("WEBOTS_IDEAL_ACTUATOR", "0").strip() == "1"
     obs_delay_s = float(os.environ.get("WEBOTS_OBS_DELAY_S", str(3 * dt)))
@@ -418,7 +418,7 @@ def main():
                         hud.log_event(f"[LOCK] RANGE FROZEN: {locked_dist_m:.2f}m", (0, 255, 200))
                     dist_m = locked_dist_m
                     if not prev_locked:
-                        hud.log_event(f"[AIM] CUP ALIGNED (+{target_tilt_offset:.1f} deg)", (0, 255, 128))
+                        hud.log_event(f"[AIM] CUP ALIGNED (+{target_tilt_offset:.1f} DEG)", (0, 255, 128))
                 elif not shot_in_progress:
                     locked_dist_m = None
 
@@ -497,7 +497,7 @@ def main():
                 dart_spawned = True
                 actual_th = math.degrees(tilt_sensor.getValue()) if tilt_sensor else applied_tilt_deg
                 spawn_dart(v0_mps=active_fire_speed, launch_pitch_deg=actual_th, target_dist_m=dist_m)
-                hud.log_event(f"[THROW] DART #{total_darts} RELEASED ({active_fire_speed:.1f} m/s @ +{actual_th:.1f} deg)", (0, 255, 128))
+                hud.log_event(f"[THROW] DART #{total_darts} RELEASED ({active_fire_speed:.1f} M/S @ +{actual_th:.1f} DEG)", (0, 255, 128))
                 print(f"[FIRE] Dart #{total_darts} released! Launch Velocity: {active_fire_speed:.1f} m/s, Actual Pitch: +{actual_th:.1f} deg")
 
             if time_since_trigger > t_total_seq:
@@ -607,7 +607,9 @@ def main():
                 lock_ratio=lock_ratio,
                 speed_mps=disp_speed,
                 tilt_offset_deg=disp_tilt,
-                center_px=detection.center_px
+                center_px=detection.center_px,
+                lidar_valid=(dist_m > 0.05),
+                lidar_strength=1500 if dist_m > 0.05 else 0,
             )
             cv2.imshow(WINDOW_NAME, rendered)
 
@@ -638,7 +640,7 @@ def main():
                 is_estop = not is_estop
                 if is_estop:
                     print("[SAFETY] Safety stop engaged! Motors halted.")
-                    hud.log_event("[SYS] SAFETY STOP ENGAGED", (0, 60, 255))
+                    hud.log_event("[E-STOP] MOTORS HALTED & ZEROED", (0, 60, 255))
                     shot_in_progress = False
                     dart_spawned = False
                     lock_counter = 0
@@ -655,10 +657,12 @@ def main():
                     drive_motors(0.0, 0.0)
                 else:
                     print("[SAFETY] System resumed.")
-                    hud.log_event("[SYS] SYSTEM RESUMED", (0, 255, 128))
+                    hud.log_event("[E-STOP] DISENGAGED - RESUMING ALIGNMENT", (0, 255, 128))
 
             elif k in (ord('Y'), ord('y')):  # Y: Atisi Baslat / Authorize Fire
-                if not is_estop and not shot_in_progress:
+                if is_estop:
+                    hud.log_event("[WARN] CANNOT FIRE - E-STOP ACTIVE", (0, 60, 255))
+                elif not shot_in_progress:
                     if is_locked:
                         # Tetik aninda kameradaki kalan ince yatay (pan) hatasini ve disli boslugunu yazilimsal komut gecmisiyle telafi et
                         if detection.detected and abs(detection.err_pan_deg) < 2.0:
@@ -680,7 +684,7 @@ def main():
                         shot_in_progress = True
                         dart_spawned = False
                         shot_time = sim_t
-                        hud.log_event(f"[FIRE] SPEED: {active_fire_speed:.1f} m/s | +{applied_tilt_deg:.1f} deg", (0, 191, 255))
+                        hud.log_event(f"[AUTH] THROW INITIATED: +{applied_tilt_deg:.1f} DEG @ {active_fire_speed:.1f} M/S", (0, 191, 255))
 
                         # Volan Suruculerini Dondurulan Hiza Cikar
                         wheel_rad_s = active_fire_speed * 246.0

@@ -30,7 +30,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv
 
 from turret_env import TurretEnv
 from optimize_rl import evaluate_agent
-from turret_fcs.analysis.controllers.rl.export_rl_policy import export
+from analysis.turret_fcs.controllers.rl.export_rl_policy import export
 from turret_fcs.config import CONFIG
 
 N_ENVS = 4

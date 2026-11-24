@@ -144,11 +144,11 @@ class PController:
         lead_tilt = np.degrees(np.arctan(-d_lead_y / max(fy, 1e-6)))
         return float(lead_pan), float(lead_tilt)
 
-    def max_step_for(self, dt, axis="pan"):
-        """FPS'ten bagimsiz kare basi adim limiti (donanim ust sinirini korur)."""
+    def max_step_for(self, dt, axis="pan", firing=False):
+        """FPS'ten bagimsiz kare basi adim limiti (takip 0.75, atis rampasi 1.50 deg)."""
         dt_safe = self.normalize_dt(dt)
         rate_scale = dt_safe / CONFIG.rl.nominal_dt_s
-        if axis == "tilt":
+        if axis == "tilt" and not firing:
             return float(min(self.max_output_tilt * rate_scale, CONFIG.actuator.max_step_tilt_deg))
         return float(min(self.max_output * rate_scale, CONFIG.control.max_command_step_deg))
 

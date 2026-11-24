@@ -40,6 +40,8 @@ class BasketStatus:
     speed_mps: float
     tilt_offset_deg: float
     center_px: Optional[Tuple[int, int]] = None
+    lidar_valid: bool = False
+    lidar_strength: int = 0
 
 
 class BasketManager:
@@ -71,6 +73,8 @@ class BasketManager:
 
         self.last_valid_dist_m = CONFIG.cup.nominal_distance_m
         self.dist_m = CONFIG.cup.nominal_distance_m
+        self.lidar_valid = False
+        self.lidar_strength = 0
         self._lidar_window: deque = deque(maxlen=3)
         self.locked_dist_m: Optional[float] = None
         self.target_speed_mps = 4.4
@@ -154,7 +158,7 @@ class BasketManager:
                     time.sleep(0.003)
                 self.comm.send_command(0.0, 0.0, state=STATE_ESTOP)
             if log_cb:
-                log_cb("[E-STOP] MOTORS HALTED & ZEROED (LATCHED)", (0, 60, 255))
+                log_cb("[E-STOP] MOTORS HALTED & ZEROED", (0, 60, 255))
         else:
             if self.comm:
                 self.comm.send_command(0.0, 0.0, state=STATE_TRACKING)
@@ -173,6 +177,8 @@ class BasketManager:
         self.is_locked = False
         self.lock_ratio = 0.0
         self.locked_dist_m = None
+        self.lidar_valid = False
+        self.lidar_strength = 0
         self._lidar_window.clear()
         self.target_lost_counter = 0
         self.last_err_pan_deg = 0.0
@@ -214,9 +220,11 @@ class BasketManager:
         cup_offset = CONFIG.cup.cup_center_offset_m
         if self.comm:
             if hasattr(self.comm, "get_luna_data"):
-                dist_cm, _ = self.comm.get_luna_data()
+                dist_cm, strength = self.comm.get_luna_data()
             else:
                 dist_cm = getattr(self.comm, "distance", 0)
+                strength = getattr(self.comm, "strength", 0)
+            self.lidar_strength = int(strength)
             raw_dist_m = (dist_cm / 100.0) if dist_cm > 0 else 0.0
             compensated_dist = raw_dist_m + cup_offset if raw_dist_m > 0 else 0.0
             beam_on_cup = (
@@ -228,8 +236,14 @@ class BasketManager:
                 self._lidar_window.append(compensated_dist)
                 self.dist_m = float(np.median(self._lidar_window))
                 self.last_valid_dist_m = self.dist_m
+                self.lidar_valid = True
             else:
                 self.dist_m = self.last_valid_dist_m
+                if dist_cm <= 0 and not self.is_locked:
+                    self.lidar_valid = False
+        else:
+            self.lidar_valid = False
+            self.lidar_strength = 0
 
         # 3. Kilit Kararliligi Kontrolu (Mesafe olcekli acisal tolerans; harici sensor gerektirmez)
         dist_scale = min(1.0, max(0.55, 1.45 / max(1.20, float(self.dist_m))))
@@ -287,7 +301,7 @@ class BasketManager:
             if step.just_fired:
                 if on_event_cb:
                     on_event_cb(
-                        f"[THROW] DART FIRED ({step.active_fire_speed:.1f} m/s @ +{step.applied_super_elevation:.1f} deg)",
+                        f"[THROW] DART FIRED ({step.active_fire_speed:.1f} M/S @ +{step.applied_super_elevation:.1f} DEG)",
                         (0, 255, 128)
                     )
                 if on_shot_cb:
@@ -359,5 +373,7 @@ class BasketManager:
             speed_mps=disp_speed,
             tilt_offset_deg=disp_tilt,
             center_px=det.center_px if det.detected else None,
+            lidar_valid=self.lidar_valid,
+            lidar_strength=self.lidar_strength,
         )
 

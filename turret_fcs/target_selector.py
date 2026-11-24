@@ -309,9 +309,11 @@ class TargetSelector:
 
 
 def resolve_target_classes(names, target_name=CONFIG.selector.target_class_name):
-    """Tek sinifli ozel modelde sinifi doner; cok sinifli modelde hedef sinif adini dogrular."""
+    """Tek sinifli ozel modelde veya TensorRT engine placeholder siniflarinda [0] doner; cok sinifli modelde dogrular."""
     items = list(names.items()) if isinstance(names, dict) else list(enumerate(names))
     if len(items) == 1:
+        return [int(items[0][0])]
+    if items and all(str(name) == f"class{int(idx)}" for idx, name in items):
         return [int(items[0][0])]
     selected = [int(i) for i, name in items if str(name).casefold() == target_name.casefold()]
     if not selected:

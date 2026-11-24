@@ -55,9 +55,12 @@ class WebotsHardwareInterface:
         self.tilt_motor = self.robot.getDevice('tilt_motor')
         self.max_step_pan_deg = CONFIG.actuator.max_step_pan_deg
         self.max_step_tilt_deg = CONFIG.actuator.max_step_tilt_deg
+        self.max_step_tilt_firing_deg = CONFIG.control.max_command_step_deg
         self.max_step_deg = self.max_step_pan_deg
         self.max_pan_velocity = math.radians(self.max_step_pan_deg) / max(1e-6, self.dt)
         self.max_tilt_velocity = math.radians(self.max_step_tilt_deg) / max(1e-6, self.dt)
+        self.max_tilt_firing_velocity = math.radians(self.max_step_tilt_firing_deg) / max(1e-6, self.dt)
+        self._tilt_firing_mode = False
         self.max_velocity = self.max_pan_velocity
         if self.pan_motor:
             self.pan_motor.setVelocity(self.max_pan_velocity)
@@ -203,12 +206,23 @@ class WebotsHardwareInterface:
         eff_t = -t_deg if self.tilt_invert else t_deg
         return float(eff_p), float(eff_t)
 
-    def apply_delta_commands(self, delta_pan_deg, delta_tilt_deg):
+    def set_tilt_firing_mode(self, firing: bool):
+        """Yalnizca atis rampasinda tilt motor hizini 1.50 deg/kare tavanina cikarir."""
+        firing_flag = bool(firing)
+        if firing_flag == self._tilt_firing_mode:
+            return
+        self._tilt_firing_mode = firing_flag
+        if self.tilt_motor:
+            vel = self.max_tilt_firing_velocity if firing_flag else self.max_tilt_velocity
+            self.tilt_motor.setVelocity(vel)
+
+    def apply_delta_commands(self, delta_pan_deg, delta_tilt_deg, is_firing: bool = False):
         """
         STM32 inkremental komut biriktiricisini birebir taklit eder:
-        cmd = cmd + delta; ardindan 45 ms servo lag, 1.2 derece backlash ve
+        cmd = cmd + delta; ardindan 30 ms servo lag, 1.61 derece backlash ve
         0.1 derece kuantalama ile fiziksel servo acisini Webots motoruna yazar.
         """
+        self.set_tilt_firing_mode(is_firing)
         # 1. Uretimdeki gibi komut biriktirici (firmware current_pan += d_pan)
         self.cmd_pan_deg += float(delta_pan_deg)
         self.cmd_tilt_deg += float(delta_tilt_deg)
@@ -253,6 +267,7 @@ class WebotsHardwareInterface:
 
     def set_neutral(self):
         """Acil durumda veya kapatmada motorlari merkez (0, 0) konumuna ceker."""
+        self.set_tilt_firing_mode(False)
         self.cmd_pan_deg = 0.0
         self.cmd_tilt_deg = 0.0
         self.servo_lag_pan_deg = 0.0

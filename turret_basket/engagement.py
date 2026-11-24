@@ -81,7 +81,7 @@ class BasketEngagement:
         self.active_fire_speed = float(fire_speed)
         self.active_fire_tilt = float(fire_tilt)
         self.applied_super_elevation = float(super_elevation)
-        return True, f"THROW INITIATED: +{self.applied_super_elevation:.1f} deg & spin-up"
+        return True, f"THROW INITIATED: +{self.applied_super_elevation:.1f} DEG & SPIN-UP"
 
     def abort(self):
         """Atis sekansini derhal sonlandirir."""

@@ -31,6 +31,7 @@ from .fcs_manager import FCSManager
 from .fcs_hud import TurretHUD
 from .telemetry import TelemetryLogger
 from .config import CONFIG, FCSState
+from .protocol import FLAG_SMOOTH
 from .weights import ensure_weight_file
 from .engagement import EngagementManager
 from .presenter import HUDPresenter
@@ -199,9 +200,9 @@ def main():
                 target_present = (best_box is not None) or (fcs.frames_since_lost < 2)
                 eng_state = engagement.update(now, is_locked=fcs.is_locked, target_present=target_present)
                 if engagement.last_abort_reason:
-                    hud.log_event(f"[FIRE ABORTED] {engagement.last_abort_reason}", color=(0, 0, 255))
+                    hud.log_event(f"[WARN] {engagement.last_abort_reason}", color=(0, 0, 255))
                     if telemetry is not None:
-                        telemetry.log_event("SYS", f"[FIRE ABORTED] {engagement.last_abort_reason}")
+                        telemetry.log_event("SYS", f"[WARN] {engagement.last_abort_reason}")
                     engagement.last_abort_reason = None
                 pan_cmd, tilt_cmd = fcs.update(
                     best_box, center_x, center_y, fx, fy, dt,
@@ -233,7 +234,7 @@ def main():
                 fcs_state = FCSState.TRACKING
                 active_pan_cmd = -pan_cmd if PAN_INVERT else pan_cmd
                 active_tilt_cmd = -tilt_cmd if TILT_INVERT else tilt_cmd
-                stm.send(active_pan_cmd, active_tilt_cmd, fcs_state, speed_pwm=0)
+                stm.send(active_pan_cmd, active_tilt_cmd, int(fcs_state) | FLAG_SMOOTH, speed_pwm=0)
             else:
                 fcs_state = FCSState.TRACKING
                 active_pan_cmd = 0.0

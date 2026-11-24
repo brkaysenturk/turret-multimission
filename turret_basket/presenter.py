@@ -34,7 +34,7 @@ class BasketPresenter:
 
         # 1. Sivillestirilmis Durum Metni ve Rengi
         if status.is_estop:
-            status_text = "SAFETY STOP"
+            status_text = "EMERGENCY STOP"
             status_color = self.hud.C_RED
         elif status.firing:
             status_text = "THROWING DART"
@@ -46,8 +46,8 @@ class BasketPresenter:
             status_text = "ALIGNING CUP"
             status_color = self.hud.C_AMBER
         else:
-            status_text = "SCANNING"
-            status_color = (140, 150, 160)
+            status_text = "SEARCHING"
+            status_color = (0, 255, 0)
 
         # 2. Kupa Hedef Cercevesi ve Takip Cizgisi
         if status.cup_detected and status.bbox and not status.is_estop:
@@ -71,7 +71,7 @@ class BasketPresenter:
         reticle_color = (
             self.hud.C_RED
             if status.is_estop
-            else (self.hud.C_GREEN if status.is_locked else (self.hud.C_AMBER if status.cup_detected else (240, 215, 120)))
+            else (self.hud.C_GREEN if status.is_locked else (self.hud.C_AMBER if status.cup_detected else (0, 255, 0)))
         )
         self.hud.draw_reticle(out, cx, cy, reticle_color)
         if status.cup_detected and not status.is_estop:
@@ -91,6 +91,9 @@ class BasketPresenter:
                 err_pan=status.err_pan_deg,
                 err_tilt=status.err_tilt_deg,
                 target_detected=status.cup_detected and not status.is_estop,
+                lidar_valid=getattr(status, "lidar_valid", False),
+                lidar_strength=getattr(status, "lidar_strength", 0),
+                is_estop=status.is_estop,
             )
 
             # Sag Ust FPS

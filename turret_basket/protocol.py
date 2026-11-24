@@ -2,9 +2,9 @@
 ================================================================================
 MODUL: PC <-> STM32 IKILI PROTOKOL SOZLESMESI (TEK KAYNAK - SSOT)
 ================================================================================
-Bu modul, firmware tarafindaki `stm32/protocol.h` dosyasinin Python
-karsiligidir. Iki taraf ayni anda guncellenmelidir; aksi halde checksum tutsa
-bile alanlar kayabilir.
+Bu modul, birlesik STM32 firmware'i (`stm32/Core/Inc/protocol.h`) ile PC
+arasindaki ikili protokol sozlesmesidir. Iki taraf ayni anda guncellenmelidir;
+aksi halde checksum tutsa bile alanlar kayabilir.
 
 Komut cercevesi (PC -> STM32, 8 bayt):
     [PC_TO_STM_HEADER][pan i16][tilt i16][speed u8][state u8][checksum u8]
@@ -36,3 +36,6 @@ STATE_TRACKING = 0
 STATE_LOCKED = 1
 STATE_FIRING = 2
 STATE_ESTOP = 3
+
+STATE_MASK = 0x0F
+FLAG_SMOOTH = 0x10

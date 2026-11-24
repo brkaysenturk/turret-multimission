@@ -34,7 +34,7 @@ def process_key_event(
 
     # 1. Cikis (Q veya ESC)
     if key_code in (ord("q"), ord("Q"), 27):
-        hud.log_event("[SYS] SESSION TERMINATED (EXIT)", (180, 180, 180))
+        hud.log_event("[SYS] SESSION TERMINATED", (180, 180, 180))
         return True
 
     # 2. Atis Baslat / Authorize Throw (Y)

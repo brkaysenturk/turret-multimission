@@ -25,6 +25,7 @@ class DartPresenter:
         frame: np.ndarray,
         status: DartStatus,
         fps: float = 30.0,
+        show_wind: bool = False,
     ) -> np.ndarray:
         """Kare uzerine dengeli sivil robotik tasarim dilinde HUD cizer."""
         out = frame.copy()
@@ -32,7 +33,7 @@ class DartPresenter:
         cx, cy = w // 2, h // 2
 
         if status.is_estop:
-            status_text = "SAFETY STOP"
+            status_text = "EMERGENCY STOP"
             status_color = self.hud.C_RED
         elif status.firing:
             status_text = "FIRING DART"
@@ -44,8 +45,8 @@ class DartPresenter:
             status_text = f"ALIGNING {status.target_label}"
             status_color = self.hud.C_AMBER
         else:
-            status_text = "SCANNING"
-            status_color = (140, 150, 160)
+            status_text = "SEARCHING"
+            status_color = (0, 255, 0)
 
         # Dart tahtasi cercevesi ve secilen hedef dilim nisangahi
         if status.board_detected and status.bbox and not status.is_estop:
@@ -80,7 +81,7 @@ class DartPresenter:
         reticle_color = (
             self.hud.C_RED
             if status.is_estop
-            else (self.hud.C_GREEN if status.is_locked else (self.hud.C_AMBER if status.board_detected else (240, 215, 120)))
+            else (self.hud.C_GREEN if status.is_locked else (self.hud.C_AMBER if status.board_detected else (0, 255, 0)))
         )
         self.hud.draw_reticle(out, cx, cy, reticle_color)
         if status.board_detected and not status.is_estop:
@@ -102,6 +103,10 @@ class DartPresenter:
                 wind_mps=status.wind_mps,
                 pan_trim_deg=status.pan_trim_deg,
                 tilt_trim_deg=status.tilt_trim_deg,
+                lidar_valid=getattr(status, "lidar_valid", False),
+                lidar_strength=getattr(status, "lidar_strength", 0),
+                is_estop=status.is_estop,
+                show_wind=show_wind,
             )
 
             fps_text = f"FPS: {int(round(fps))}"
@@ -124,10 +129,17 @@ class DartPresenter:
                 target_label=status.target_label,
                 wind_mps=status.wind_mps,
                 pan_trim_deg=status.pan_trim_deg,
+                show_wind=show_wind,
             )
 
         if getattr(self.hud, "target_input_active", False):
             self.hud.draw_target_input_overlay(out)
 
-        self.hud.draw_footer(out, is_locked=status.is_locked, firing=status.firing, is_estop=status.is_estop)
+        self.hud.draw_footer(
+            out,
+            is_locked=status.is_locked,
+            firing=status.firing,
+            is_estop=status.is_estop,
+            show_wind=show_wind,
+        )
         return out

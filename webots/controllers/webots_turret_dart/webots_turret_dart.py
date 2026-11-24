@@ -155,11 +155,10 @@ def main():
 
     detector = DartDetector()
     tracker = DartTracker(params_path=tuning_json)
-    models_dir = project_root / "turret_dart" / "rl" / "models"
-    ballistics = RLBallistics(models_dir=models_dir)
+    ballistics = RLBallistics()
     hud = DartHUD()
     hud.log_event("[SYS] DARTBOARD DIGITAL TWIN READY", (0, 255, 128))
-    hud.log_event("[RL] TRACKER + QUADRATIC DRAG BALLISTICS ONLINE", (0, 215, 255))
+    hud.log_event("[RL] PPO TRACKER + RK4 & 2D ONLINE ILC ACTIVE", (0, 215, 255))
 
     ideal_actuator = os.environ.get("WEBOTS_IDEAL_ACTUATOR", "0").strip() == "1"
     obs_delay_s = float(os.environ.get("WEBOTS_OBS_DELAY_S", str(3 * dt)))
@@ -411,7 +410,7 @@ def main():
                         hud.log_event(f"[LOCK] RANGE FROZEN: {locked_dist_m:.2f}m", (0, 255, 200))
                     dist_m = locked_dist_m
                     if not prev_locked:
-                        hud.log_event(f"[AIM] {target_spec.label} LOCKED ({target_tilt_offset:+.1f} deg)", (0, 255, 128))
+                        hud.log_event(f"[AIM] {target_spec.label} LOCKED ({target_tilt_offset:+.1f} DEG)", (0, 255, 128))
                 elif not shot_in_progress:
                     locked_dist_m = None
 
@@ -483,7 +482,7 @@ def main():
                 dart_spawned = True
                 spawn_dart(v0_mps=active_fire_speed)
                 hud.log_event(
-                    f"[FIRE] DART #{total_darts} -> {target_spec.label} ({active_fire_speed:.1f} m/s @ {actual_tilt:+.1f} deg)",
+                    f"[FIRE] DART #{total_darts} -> {target_spec.label} ({active_fire_speed:.1f} M/S @ {actual_tilt:+.1f} DEG)",
                     (0, 255, 128),
                 )
 
@@ -662,6 +661,9 @@ def main():
                     dist_m, target_speed_mps, external_wind_mps=wind_mps
                 ),
                 tilt_trim_deg=ballistics.feedback_tilt_trim_deg,
+                lidar_valid=(dist_m > 0.05),
+                lidar_strength=1500 if dist_m > 0.05 else 0,
+                show_wind=True,
             )
             cv2.imshow(WINDOW_NAME, rendered)
 
@@ -725,7 +727,7 @@ def main():
             if k == 32:
                 is_estop = not is_estop
                 if is_estop:
-                    hud.log_event("[SYS] SAFETY STOP ENGAGED", (0, 60, 255))
+                    hud.log_event("[E-STOP] MOTORS HALTED & ZEROED", (0, 60, 255))
                     shot_in_progress = False
                     dart_spawned = False
                     lock_counter = 0
@@ -741,10 +743,12 @@ def main():
                     lidar_window.clear()
                     drive_motors(0.0, 0.0)
                 else:
-                    hud.log_event("[SYS] SYSTEM RESUMED", (0, 255, 128))
+                    hud.log_event("[E-STOP] DISENGAGED - RESUMING ALIGNMENT", (0, 255, 128))
 
             elif k in (ord("Y"), ord("y")):
-                if not is_estop and not shot_in_progress:
+                if is_estop:
+                    hud.log_event("[WARN] CANNOT FIRE - E-STOP ACTIVE", (0, 60, 255))
+                elif not shot_in_progress:
                     if is_locked:
                         pan_trim_now = ballistics.compute_pan_trim_deg(
                             dist_m, target_speed_mps, external_wind_mps=wind_mps
@@ -760,7 +764,7 @@ def main():
                         dart_spawned = False
                         shot_time = sim_t
                         hud.log_event(
-                            f"[FIRE] {target_spec.label} | {active_fire_speed:.1f} m/s | tilt {applied_tilt_deg:+.1f} | panTrim {pan_trim_now:+.1f}",
+                            f"[AUTH] SHOT INITIATED: {target_spec.label} | {applied_tilt_deg:+.1f} DEG @ {active_fire_speed:.1f} M/S | PAN TRIM {pan_trim_now:+.1f} DEG",
                             (0, 191, 255),
                         )
 
