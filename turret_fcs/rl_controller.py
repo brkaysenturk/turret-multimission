@@ -148,10 +148,10 @@ class RLController:
         taper_tilt_deg = R.taper_tilt_deg if taper_tilt_deg is None else taper_tilt_deg
         in_flight_damping = R.in_flight_damping if in_flight_damping is None else in_flight_damping
         cmd_accel_pan_deg_s2 = (
-            CONFIG.control.cmd_accel_pan_deg_s2 if cmd_accel_pan_deg_s2 is None else cmd_accel_pan_deg_s2
+            R.cmd_accel_pan_deg_s2 if cmd_accel_pan_deg_s2 is None else cmd_accel_pan_deg_s2
         )
         cmd_accel_tilt_deg_s2 = (
-            CONFIG.control.cmd_accel_tilt_deg_s2 if cmd_accel_tilt_deg_s2 is None else cmd_accel_tilt_deg_s2
+            R.cmd_accel_tilt_deg_s2 if cmd_accel_tilt_deg_s2 is None else cmd_accel_tilt_deg_s2
         )
         dist_min_m = R.dist_min_m if dist_min_m is None else dist_min_m
         dist_max_m = R.dist_max_m if dist_max_m is None else dist_max_m
@@ -482,10 +482,10 @@ class RLController:
             self.max_step_pan_deg, self.max_step_tilt_deg, dt_safe
         )
 
-        # Yon degistiren aksiyonu yumusat
+        # Yon degistiren aksiyonu yumusat (yalnizca gercek uygulanan adima gore terslenmede)
         damped = action.copy()
         for axis in range(self.ACT_DIM):
-            if action[axis] * self.prev_policy_action[axis] < 0.0:
+            if action[axis] * self.last_action[axis] < 0.0:
                 self._reversal_timer[axis] = self.reversal_hold_frames
             if self._reversal_timer[axis] > 0:
                 damped[axis] *= self.reversal_damping
@@ -542,6 +542,13 @@ class RLController:
                 and abs(desired_speed) < abs(previous_speed)
             ):
                 speed = desired_speed
+            elif self.asymmetric_braking and desired_speed * previous_speed < 0.0:
+                ramped = float(np.clip(
+                    desired_speed,
+                    previous_speed - accel * dt_safe,
+                    previous_speed + accel * dt_safe,
+                ))
+                speed = 0.0 if (ramped * previous_speed > 0.0) else ramped
             else:
                 speed = np.clip(
                     desired_speed,

@@ -197,6 +197,16 @@ def test_rl_asymmetric_braking_eliminates_overshoot():
     assert d_stop == 0.0
     assert rl.command_speed_pan_deg_s == 0.0
 
+    # Ters yone gecis freni: tam pozitif hizdayken ani negatif aksiyon pozitifte savrulmamali (<= 0.0)
+    rl_rev = RLController(auto_load=False, soft_deadband_enabled=False, asymmetric_braking=True)
+    rl_rev.model = _FakeModel([1.0, 0.0])
+    rl_rev.is_loaded = True
+    for _ in range(5):
+        rl_rev.predict_angles(800.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 10.0, 0.0, 0.03333)
+    rl_rev.model = _FakeModel([-1.0, 0.0])
+    d_rev_brake, _ = rl_rev.predict_angles(480.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, -10.0, 0.0, 0.03333)
+    assert d_rev_brake <= 0.0
+
     # Smith Predictor (_compensate_in_flight) cikisi sonumlerken gozlemdeki hata turevini (d_err) bozmamali:
     rl_smith = RLController(auto_load=False, soft_deadband_enabled=True, in_flight_damping=0.6875)
     rl_smith.model = fake

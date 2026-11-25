@@ -111,4 +111,4 @@ webots/worlds/*.zip
 *.onnx
 
 # Local backup models
-turret_fcs/rl/models/backup_v2-1/
+turret_fcs/rl/models/backup_*/

@@ -140,6 +140,8 @@ class TurretEnv(gym.Env):
         self.gear_dir_pan = 0.0
         self.gear_dir_tilt = 0.0
         self.prev_e_sq = None
+        self.init_err_sign = np.zeros(2, dtype=np.float32)
+        self.prev_true_err_norm = np.zeros(2, dtype=np.float32)
         self.target_pos_3d = np.zeros(3, dtype=np.float32)
         self.target_vel_3d = np.zeros(3, dtype=np.float32)
         self.last_err = np.zeros(2, dtype=np.float32)
@@ -250,6 +252,8 @@ class TurretEnv(gym.Env):
         self.gear_dir_pan = 0.0
         self.gear_dir_tilt = 0.0
         self.prev_e_sq = None
+        self.init_err_sign = np.zeros(2, dtype=np.float32)
+        self.prev_true_err_norm = np.zeros(2, dtype=np.float32)
         self.last_err = None
         self.d_err_filt = np.zeros(2, dtype=np.float32)
         self.last_action = np.zeros(2, dtype=np.float32)
@@ -292,10 +296,23 @@ class TurretEnv(gym.Env):
             self.dt = self.base_dt
             self.yolo_noise_std = 0.0
 
-        scenarios = ["near_lock", "static", "linear", "zigzag", "evasive", "circular"]
-        self.trajectory_type = str(self.np_random.choice(scenarios, p=[0.15, 0.15, 0.20, 0.22, 0.14, 0.14]))
+        scenarios = ["corner_static", "static", "near_lock", "slow_linear", "zigzag", "circular"]
+        self.trajectory_type = str(self.np_random.choice(scenarios, p=[0.30, 0.15, 0.25, 0.20, 0.05, 0.05]))
 
-        if self.trajectory_type == "near_lock":
+        if self.trajectory_type == "corner_static":
+            start_z = float(self.np_random.uniform(1.2, 3.2))
+            sign_p = float(self.np_random.choice([-1.0, 1.0]))
+            sign_t = float(self.np_random.choice([-1.0, 1.0]))
+            pan_deg = sign_p * float(self.np_random.uniform(10.0, 20.0))
+            tilt_deg = sign_t * float(self.np_random.uniform(3.0, 9.0))
+            start_x = start_z * math.tan(math.radians(pan_deg))
+            start_y = math.hypot(start_x, start_z) * math.tan(math.radians(tilt_deg))
+            pre_dir = float(self.np_random.choice([-1.0, 1.0]))
+            self.cmd_pan_deg = pre_dir * (0.5 * self.backlash_deg)
+            self.servo_lag_pan_deg = self.cmd_pan_deg
+            self.gear_dir_pan = pre_dir
+            self.target_vel_3d = np.zeros(3, dtype=np.float32)
+        elif self.trajectory_type == "near_lock":
             # Kilit yakini salinimi ve ters-yonlu disli boslugu senaryosu (0.5 - 2.5 deg ofset)
             start_z = float(self.np_random.uniform(1.0, 3.0))
             start_x = float(self.np_random.uniform(-0.08, 0.08))
@@ -307,17 +324,17 @@ class TurretEnv(gym.Env):
             self.gear_dir_pan = pre_dir
             self.target_vel_3d = np.zeros(3, dtype=np.float32)
         else:
-            start_x = float(self.np_random.uniform(-0.8, 0.8))
-            start_y = float(self.np_random.uniform(-0.3, 0.3))
-            start_z = float(self.np_random.uniform(0.8, 3.2))
+            start_x = float(self.np_random.uniform(-0.75, 0.75))
+            start_y = float(self.np_random.uniform(-0.28, 0.28))
+            start_z = float(self.np_random.uniform(1.0, 3.2))
 
         self.target_pos_3d = np.array([start_x, start_y, start_z], dtype=np.float32)
 
-        if self.trajectory_type in ("static", "near_lock"):
+        if self.trajectory_type in ("corner_static", "static", "near_lock"):
             self.target_vel_3d = np.zeros(3, dtype=np.float32)
-        elif self.trajectory_type == "linear":
-            vx = float(self.np_random.uniform(-0.6, 0.6))
-            vy = float(self.np_random.uniform(-0.2, 0.2))
+        elif self.trajectory_type == "slow_linear":
+            vx = float(self.np_random.uniform(-0.25, 0.25))
+            vy = float(self.np_random.uniform(-0.10, 0.10))
             self.target_vel_3d = np.array([vx, vy, 0.0], dtype=np.float32)
         else:
             self.target_vel_3d = np.array([0.5 * float(self.np_random.choice([-1, 1])), 0.0, 0.0], dtype=np.float32)
@@ -326,6 +343,14 @@ class TurretEnv(gym.Env):
 
         sensor_obs = self._get_sensor_obs()
         self.prev_e_sq = float(self.true_err_norm[0] ** 2 + self.true_err_norm[1] ** 2)
+        self.init_err_sign = np.array(
+            [
+                math.copysign(1.0, float(self.true_err_norm[i])) if abs(float(self.true_err_norm[i])) > 0.08 else 0.0
+                for i in (0, 1)
+            ],
+            dtype=np.float32,
+        )
+        self.prev_true_err_norm = self.true_err_norm.copy()
         self.obs_queue.clear()
         for _ in range(self.latency_steps + 1):
             self.obs_queue.append(sensor_obs.copy())
@@ -466,7 +491,18 @@ class TurretEnv(gym.Env):
         else:
             self.lock_streak = 0
 
-        reward = float(r_tracking + r_error + r_effort + r_jerk + r_bullseye)
+        # 5. Statik / kose giris senaryolarinda asim (overshoot) ve salinim (ringing) cezasi
+        r_overshoot = 0.0
+        if self.trajectory_type in ("corner_static", "static", "near_lock"):
+            for idx, err_val in enumerate((err_x_norm, err_y_norm)):
+                if self.init_err_sign[idx] != 0.0:
+                    over = max(0.0, -float(self.init_err_sign[idx]) * err_val - 0.020)
+                    r_overshoot -= 2.5 * over + 8.0 * (over ** 2)
+                if float(self.prev_true_err_norm[idx]) * err_val < 0.0 and abs(err_val) > 0.015:
+                    r_overshoot -= 0.35 * abs(err_val)
+        self.prev_true_err_norm = self.true_err_norm.copy()
+
+        reward = float(r_tracking + r_error + r_effort + r_jerk + r_bullseye + r_overshoot)
 
         terminated = False
         truncated = self.step_count >= self.max_steps

@@ -1,22 +1,22 @@
 {
     "model_name": "rl_v2-1.zip",
-    "version": "3.0-sym15d",
-    "training_timesteps": 400000,
+    "version": "3.3-static-corner",
+    "training_timesteps": 450000,
     "algorithm": "Pure Symmetric PPO (Stable-Baselines3, Odd-Function Symmetry)",
     "policy": "MlpPolicy [64, 64] + Exact Odd-Function Symmetry",
     "observation_dimension": 15,
     "action_dimension": 2,
     "hyperparameters": {
-        "lambda_u": 0.038747,
-        "mu_du": 0.299781,
-        "progress_gain": 1.9134,
-        "error_gain": 0.03681,
-        "d_err_ema_alpha": 0.5688,
-        "learning_rate": "linear schedule, 0.000577 to 5e-5 floor",
+        "lambda_u": 0.010323,
+        "mu_du": 0.710138,
+        "progress_gain": 2.1711,
+        "error_gain": 0.01986,
+        "d_err_ema_alpha": 0.7309,
+        "learning_rate": "linear schedule, 0.000575 to 5e-5 floor",
         "gamma": 0.99,
         "gae_lambda": 0.95,
         "clip_range": 0.2,
-        "ent_coef": 0.003557,
+        "ent_coef": 0.000618,
         "batch_size": 64,
         "n_steps": 2048,
         "n_epochs": 10
@@ -34,17 +34,21 @@
     "benchmarks": {
         "closed_loop_eval_50_seeds": {
             "seeds": "100..149",
-            "median_pixel_error_px": 50.17,
-            "iqr_pixel_error_px": 66.69,
-            "overall_lock_ratio": 0.246,
-            "mean_flip_pct": 3.4,
-            "median_action_jerk": 0.02897,
-            "near_lock_rms_px": 7.42,
-            "near_lock_flip_pct": 9.24
+            "median_pixel_error_px": 28.9,
+            "iqr_pixel_error_px": 41.73,
+            "overall_lock_ratio": 0.357,
+            "mean_flip_pct": 11.9,
+            "median_action_jerk": 0.06375,
+            "near_lock_rms_px": 29.64,
+            "near_lock_flip_pct": 15.52,
+            "step_overshoot_deg": 0.13,
+            "step_settle_rms_deg": 0.64,
+            "step_settle_flip_pct": 15.71,
+            "step_lock_pct": 99.7
         }
     },
     "benchmark_note": "Pure 15-D Symmetric PPO evaluated on TurretEnv v3 (3-frame delay, ZOH 30ms lag, 0.10 deg quant, 1.61 deg backlash, noise-free reward + noisy obs).",
-    "regenerated_date": "2026-11-21",
+    "regenerated_date": "2026-11-25",
     "policy_artifact": "rl_v2-1_policy.npz",
     "symmetric": true
 }

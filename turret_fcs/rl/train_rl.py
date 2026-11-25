@@ -130,8 +130,9 @@ def train(timesteps=350_000, seed=42):
     eval_seeds_50 = list(range(100, 150))
     m = evaluate_agent(model, test_seeds=eval_seeds_50, d_err_ema_alpha=d_err_ema_alpha)
     print(
-        f"[Eval 50 Seeds + 10 NearLock] med={m['median_err_px']:.2f}px | iqr={m['iqr_err_px']:.2f}px | "
-        f"lock={m['lock_ratio']*100:.2f}% | flip={m['mean_flip_pct']:.2f}% | "
+        f"[Eval 50 Seeds + 10 NearLock + 12 Corner] med={m['median_err_px']:.2f}px | "
+        f"over={m['step_overshoot_deg']:.2f}deg | st_rms={m['step_settle_rms_deg']:.2f}deg | "
+        f"st_lock={m['step_lock_pct']:.1f}% | st_flip={m['step_settle_flip_pct']:.2f}% | "
         f"NL_rms={m['near_lock_rms_px']:.2f}px | NL_flip={m['near_lock_flip_pct']:.2f}%",
         flush=True,
     )
@@ -148,7 +149,7 @@ def train(timesteps=350_000, seed=42):
         {
             "model_name": "rl_v2-1.zip",
             "policy_artifact": npz_out.name,
-            "version": "3.0-sym15d",
+            "version": "3.3-static-corner",
             "training_timesteps": int(timesteps),
             "algorithm": "Pure Symmetric PPO (Stable-Baselines3, Odd-Function Symmetry)",
             "policy": "MlpPolicy [64, 64] + Exact Odd-Function Symmetry",
@@ -190,6 +191,10 @@ def train(timesteps=350_000, seed=42):
                     "median_action_jerk": round(m["median_jerk"], 5),
                     "near_lock_rms_px": round(m["near_lock_rms_px"], 2),
                     "near_lock_flip_pct": round(m["near_lock_flip_pct"], 2),
+                    "step_overshoot_deg": round(m["step_overshoot_deg"], 2),
+                    "step_settle_rms_deg": round(m["step_settle_rms_deg"], 2),
+                    "step_settle_flip_pct": round(m["step_settle_flip_pct"], 2),
+                    "step_lock_pct": round(m["step_lock_pct"], 2),
                 },
             },
             "benchmark_note": "Pure 15-D Symmetric PPO evaluated on TurretEnv v3 (3-frame delay, ZOH 30ms lag, 0.10 deg quant, 1.61 deg backlash, noise-free reward + noisy obs).",
