@@ -49,6 +49,7 @@ class LockManager:
         self.is_locked = False
         self.lock_quality = 0.0
         self.hit_probability = 0.0
+        self.last_dynamic_threshold = float(CONFIG.lock.gate_slow_deg)
         self._prev_is_firing = False
         self._post_fire_grace_frames = 0
         self.post_fire_grace_duration_frames = CONFIG.lock.post_fire_grace_duration_frames  # 0.75 saniye @ 30 FPS kilit muafiyeti (grace period)
@@ -75,28 +76,43 @@ class LockManager:
         speed_deg_s = float(np.hypot(vx_deg_s, vy_deg_s))
         return vx_deg_s, vy_deg_s, speed_deg_s
 
-    def compute_dynamic_threshold(self, target_velocity, fx=None, fy=None, target_pos_deg=None):
+    def compute_dynamic_threshold(
+        self,
+        target_velocity,
+        fx=None,
+        fy=None,
+        target_pos_deg=None,
+        dist_m=None,
+        box_dim=None,
+    ):
         """
-        Tip-1 P kontrolcunun teorik takip hatasi yasasina bagli pruzsuz kilit kapisi:
-        e_ss = deadband + (omega / Kv)
-        Burada Kv = Kp_pan * 30.0 = 5.859 s^-1, deadband = 0.85 derece.
-        Dinamik kapi, ayrik basamak sicramalari yerine hedef acisal hizina gore
-        pruzsuzce genisler; yapay kor noktalari ve kilit kopmalarini tamamen onler.
+        Mesafe, hedef %60 olumcul cekirdegi ve hedef acisal hizina gore kontrolcuden
+        bagimsiz fiziksel kilit kapisi (derece).
         """
         effective_fx = float(fx) if (fx is not None and fx > 100.0) else self.fx
         effective_fy = float(fy) if (fy is not None and fy > 100.0) else self.fy
 
-        vx_deg_s, vy_deg_s, speed_deg_s = self._compute_angular_speed(
+        _, _, speed_deg_s = self._compute_angular_speed(
             target_velocity, effective_fx, effective_fy, target_pos_deg=target_pos_deg
         )
 
-        kv = max(0.1, float(CONFIG.control.kp_pan * 30.0))
-        deadband = float(CONFIG.control.deadband_pan_deg)
-        margin = float(CONFIG.lock.dynamic_gate_margin_deg)
+        d = max(0.5, float(dist_m)) if dist_m is not None else CONFIG.ballistics.default_distance_m
+        theta_max_geom = float(np.degrees(np.arctan(CONFIG.lock.target_radius_m / d)))
+        if box_dim is not None and len(box_dim) >= 2 and box_dim[0] > 0 and box_dim[1] > 0:
+            bw, bh = float(box_dim[0]), float(box_dim[1])
+            theta_pan = float(np.degrees(np.arctan((bw * 0.60 / 2.0) / effective_fx)))
+            theta_tilt = float(np.degrees(np.arctan((bh * 0.60 / 2.0) / effective_fy)))
+            theta_core = float(min(theta_max_geom, 0.5 * (theta_pan + theta_tilt)))
+        else:
+            theta_core = 0.60 * theta_max_geom
 
-        expected_error_deg = deadband + (speed_deg_s / kv)
-        gate = expected_error_deg + margin
-        return float(np.clip(gate, CONFIG.lock.gate_slow_deg, CONFIG.lock.gate_fast_deg))
+        geom_gate = float(np.clip(
+            0.85 * theta_core,
+            CONFIG.lock.gate_slow_deg,
+            min(2.75, CONFIG.lock.gate_fast_deg),
+        ))
+        motion_margin = min(float(CONFIG.lock.dynamic_gate_margin_deg), 0.06 * speed_deg_s)
+        return float(np.clip(geom_gate + motion_margin, CONFIG.lock.gate_slow_deg, CONFIG.lock.gate_fast_deg))
 
     def compute_hit_probability(
         self,
@@ -214,17 +230,26 @@ class LockManager:
             self._post_fire_grace_frames -= 1
 
         dynamic_threshold = self.compute_dynamic_threshold(
-            target_velocity, fx=fx, fy=fy, target_pos_deg=target_pos_deg
+            target_velocity,
+            fx=fx,
+            fy=fy,
+            target_pos_deg=target_pos_deg,
+            dist_m=dist_m,
+            box_dim=box_dim,
         )
+        self.last_dynamic_threshold = dynamic_threshold
         dynamic_exit_threshold = dynamic_threshold + self.lock_exit_margin_deg
 
-        # Hedef tolerans icindeyse sayaci artir; kilitliyken histerezis bandinda sabit tut; disindaysa azalt
+        # Hedef tolerans icindeyse sayaci artir; histereziste koru; tekil sicramada kademeli, buyuk kopmada aninda dusur
         if angular_error_deg <= dynamic_threshold:
             self.stability_counter = min(self.lock_threshold_frames, self.stability_counter + 1)
         elif self.is_locked and angular_error_deg <= dynamic_exit_threshold:
             pass
+        elif self.is_locked and angular_error_deg > (dynamic_exit_threshold + 1.5):
+            self.stability_counter = 0
         else:
-            self.stability_counter = max(0, self.stability_counter - 1)
+            decay = 2 if (self.is_locked and angular_error_deg > dynamic_exit_threshold) else 1
+            self.stability_counter = max(0, self.stability_counter - decay)
 
         # Histerezisli Kilit Durumu:
         if not self.is_locked:
@@ -236,11 +261,9 @@ class LockManager:
             if in_grace_period:
                 self.stability_counter = max(self.lock_threshold_frames // 2, self.stability_counter)
             else:
-                # Hedef histerezis esiginden uzaklasirsa (> dynamic_exit_threshold) veya sayac yariya duserse kilit bozulur
-                if angular_error_deg > dynamic_exit_threshold or self.stability_counter < (self.lock_threshold_frames // 2):
+                # Kademeli dusus veya buyuk sicrama sonunda sayac esik altina duserse kilidi birak
+                if self.stability_counter < (self.lock_threshold_frames // 2):
                     self.is_locked = False
-                    if angular_error_deg > dynamic_exit_threshold:
-                        self.stability_counter = 0
 
         # Kilit oturmus ise s_track = 1.0, kilitlenme asamasindaysa ilerleme orani
         stability_progress = 1.0 if self.is_locked else (
@@ -268,5 +291,6 @@ class LockManager:
         self.is_locked = False
         self.lock_quality = 0.0
         self.hit_probability = 0.0
+        self.last_dynamic_threshold = float(CONFIG.lock.gate_slow_deg)
         self._prev_is_firing = False
         self._post_fire_grace_frames = 0

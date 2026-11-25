@@ -187,7 +187,7 @@ class TargetSelector:
             if not (self.min_aspect_ratio < raw_w / float(raw_h) < self.max_aspect_ratio):
                 continue
 
-            cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+            cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
             dist_sq_last = None
             if self.last_target_center is not None:
                 dist_sq_last = (
@@ -251,7 +251,11 @@ class TargetSelector:
         if self._pending is not None:
             consistent = [
                 c for c in searching
-                if c["track_id"] == self._pending["track_id"]
+                if (
+                    c["track_id"] == self._pending["track_id"]
+                    or c["track_id"] is None
+                    or self._pending["track_id"] is None
+                )
                 and c["class_id"] == self._pending["class_id"]
                 and (((c["center"][0] - self._pending["center"][0]) / sx) ** 2
                      + ((c["center"][1] - self._pending["center"][1]) / sy) ** 2) <= gate ** 2

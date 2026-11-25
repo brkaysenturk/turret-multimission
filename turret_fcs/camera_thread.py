@@ -253,12 +253,13 @@ class CameraThread:
                         copied_frame = self.frame.copy()
                         fid = self.frame_id
                         self._last_delivered_id = fid
+                        self.new_frame_event.clear()
                         return (True, copied_frame, fid) if return_id else (True, copied_frame)
+                    self.new_frame_event.clear()
                 remaining = deadline - time.monotonic()
                 if remaining <= 0.0:
                     return (False, None, 0) if return_id else (False, None)
                 self.new_frame_event.wait(timeout=min(0.100, remaining))
-                self.new_frame_event.clear()
 
         with self.lock:
             is_stale = (time.monotonic() - self.last_frame_time) > timeout

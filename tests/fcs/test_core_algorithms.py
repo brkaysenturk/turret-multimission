@@ -41,7 +41,9 @@ def _packet(distance_cm, strength, pan_deg, tilt_deg):
 def test_target_selector_tracking_and_spatial_gating():
     """TargetSelector kisa sureli hedef kaybi histerezisi, mekansal kapi ve guven agirlikli secimi dogrular."""
     # 1. Histerezis ve kisa sureli kayip toleransi
-    sel = TargetSelector(min_conf=0.28, track_min_conf=0.16, max_lost_frames=3, spatial_gate_px=250)
+    sel = TargetSelector(
+        min_conf=0.28, track_min_conf=0.16, max_lost_frames=3, spatial_gate_px=250, acquisition_frames=1
+    )
     first = sel.select_best_target([_Box([600, 340, 640, 380], track_id=1)], 640, 360)
     assert first == (600, 340, 640, 380)
     assert sel.min_conf == 0.16
@@ -72,7 +74,7 @@ def test_target_selector_tracking_and_spatial_gating():
 
     # 3. Guven agirlikli secim: merkeze cok az daha yakin ama dusuk guvenli (0.30) sahte kutu yerine
     #    hemen yanindaki yuksek guvenli (0.95) gercek hedef secilmeli
-    sel_conf = TargetSelector(min_conf=0.28)
+    sel_conf = TargetSelector(min_conf=0.28, acquisition_frames=1)
     best_conf = sel_conf.select_best_target(
         [
             _Box([720, 340, 760, 380], conf=0.30, track_id=10),  # dx = 100 px, score = 10000 / 0.30 = 33333
@@ -85,11 +87,19 @@ def test_target_selector_tracking_and_spatial_gating():
     assert sel_conf.locked_track_id == 11
 
     # 4. 4:3 cozunurlukte en-boy orani piksel geometrisinden hesaplanmali (sx/sy carpiltmamali)
-    sel_ar = TargetSelector(min_conf=0.28, min_aspect_ratio=0.75, max_aspect_ratio=1.35)
+    sel_ar = TargetSelector(min_conf=0.28, min_aspect_ratio=0.75, max_aspect_ratio=1.35, acquisition_frames=1)
     # 640x480 goruntude 80x80 kare kutu (gercek en-boy = 1.0); eski kodda sx=0.5, sy=0.667 -> 1.333'e yaklasirdi
     # 76x90 kutu (gercek AR=0.844 -> gecerli; sx/sy carpmasi ile 152/135=1.126 veya 90x76 -> AR=1.18 ama sx/sy=1.57 reddedilirdi!)
     box_ar = sel_ar.select_best_target([_Box([275, 202, 365, 278], conf=0.90, track_id=3)], 320, 240)
     assert box_ar == (275, 202, 365, 278)
+
+    # 5. Varsayilan 2-kare onay kapisi: tek karelik sahte tespit reddedilmeli, 2 tutarli kare onaylanmali (track_id None -> ID gecisi dahil)
+    sel_acq = TargetSelector()
+    assert sel_acq.acquisition_frames == 2
+    assert sel_acq.select_best_target([_Box([600, 340, 640, 380], conf=0.85, track_id=None)], 640, 360) is None
+    confirmed = sel_acq.select_best_target([_Box([602, 341, 642, 381], conf=0.88, track_id=7)], 640, 360)
+    assert confirmed == (602, 341, 642, 381)
+    assert sel_acq.locked_track_id == 7
 
 
 def test_uart_communication_rx_and_tx():

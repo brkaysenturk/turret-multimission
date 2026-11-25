@@ -191,7 +191,14 @@ class WebotsTelemetryLogger:
             str(fire_stage or "NONE"),
             1 if fcs.is_locked else 0,
             fcs.lock_counter,
-            round(float(fcs.lock_mgr.compute_dynamic_threshold(fcs.target_velocity)), 2),
+            round(
+                float(
+                    getattr(fcs.lock_mgr, "last_dynamic_threshold", None)
+                    if getattr(fcs.lock_mgr, "last_dynamic_threshold", None) is not None
+                    else fcs.lock_mgr.compute_dynamic_threshold(fcs.target_velocity)
+                ),
+                2,
+            ),
             round(float(fcs.hit_probability), 1),
             round(curr_p, 3),
             round(curr_t, 3),

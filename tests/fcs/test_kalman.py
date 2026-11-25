@@ -200,6 +200,34 @@ def test_kalman_cwna_substep_and_ego_variance_nis_gate():
     assert est.slack[0] > 0.0
     assert step_rev[0] == 0.0
 
+    # Kismi geri donuste bosluk tam 1.61 deg olarak sifirlanmaz (merkezli histerezis)
+    est_partial = ServoMotionEstimator(delay_frames=0)
+    est_partial.command(2.0, 0.0)
+    for _ in range(10):
+        est_partial.advance(0.033, 1411.0, 1411.0)
+    est_partial.command(-0.3, 0.0)
+    est_partial.advance(0.033, 1411.0, 1411.0)
+    est_partial.command(0.1, 0.0)
+    est_partial.advance(0.033, 1411.0, 1411.0)
+    assert est_partial.slack[0] < 0.8 * CONFIG.actuator.backlash_deg
+
+    # 3-kare gecikmeli ego modeli + sabit hedef donusunde hayalet hiz uretilmemeli
+    from collections import deque
+
+    kf_del = KalmanFilter()
+    est_del = ServoMotionEstimator(delay_frames=3)
+    pose_q = deque([0.0, 0.0, 0.0], maxlen=4)
+    target_world_deg = 12.0
+    for k in range(25):
+        est_del.command(0.8 if k < 12 else 0.0, 0.0)
+        _, shift, var = est_del.advance(0.033, 1411.0, 1411.0)
+        pose_q.append(float(est_del.reported[0]))
+        obs_pan = pose_q.popleft()
+        bx = 640.0 + float(np.tan(np.radians(target_world_deg - obs_pan))) * 1411.0
+        kf_del.update((bx, 360.0), dt=0.033, ego_dx=float(shift[0]), ego_dy=float(shift[1]), ego_var_x=float(var[0]), ego_var_y=float(var[1]))
+    assert abs(kf_del.raw_vx) < 25.0
+    assert kf_del.smooth_vx == 0.0
+
     shift_center = rotated_pixel_shift((0.0, 0.0), 1.0, 0.0, 1411.0, 1411.0)
     shift_edge = rotated_pixel_shift((500.0, 0.0), 1.0, 0.0, 1411.0, 1411.0)
     assert abs(shift_edge[0]) > abs(shift_center[0])

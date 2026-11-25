@@ -22,6 +22,7 @@ TASARIM KARARLARI:
 ================================================================================
 """
 
+from collections import deque
 import numpy as np
 
 from .config import CONFIG
@@ -299,9 +300,10 @@ def rotated_pixel_shift(point, pan_deg, tilt_deg, fx, fy):
 
 
 class ServoMotionEstimator:
-    """Pan/tilt eksenlerinde 1. derece servo gecikmesi, yon donus boslugu (slack) ve olu bolge modeli."""
+    """Pan/tilt eksenlerinde 1. derece servo gecikmesi, merkezli bosluk ve kamera gecikme hizalamasi."""
 
-    def __init__(self):
+    def __init__(self, delay_frames: int = 0):
+        self.delay_frames = max(0, int(delay_frames))
         self.reset()
 
     def reset(self, pan=0.0, tilt=0.0):
@@ -309,8 +311,16 @@ class ServoMotionEstimator:
         self.drive = self.target.copy()
         self.position = self.target.copy()
         self.reported = self.target.copy()
+        self.observed = self.target.copy()
         self.direction = np.zeros(2, dtype=float)
         self.slack = np.zeros(2, dtype=float)
+        self._delay_queue = deque(
+            [
+                (np.zeros(2, dtype=float), np.zeros(2, dtype=float))
+                for _ in range(self.delay_frames)
+            ],
+            maxlen=max(1, self.delay_frames),
+        )
 
     def command(self, pan_step, tilt_step):
         """Uygulanan motor komut adimini hedef aciya ekler."""
@@ -322,36 +332,49 @@ class ServoMotionEstimator:
         )
 
     def advance(self, dt, fx, fy, tau=None):
-        """dt suresi boyunca servo hareketini, disli boslugunu ve piksel varyansini ilerletir."""
+        """dt suresi boyunca servo hareketini, merkezli disli boslugunu ve kamera gecikmeli ego kaymasini hesaplar."""
         dt = max(1e-4, float(dt))
         tau = CONFIG.control.ego_tau_s if tau is None else max(1e-6, float(tau))
         delta = (self.target - self.drive) * (-np.expm1(-dt / tau))
         self.drive += delta
 
+        half_bl = 0.5 * float(CONFIG.actuator.backlash_deg)
         for axis in range(2):
             if abs(delta[axis]) < 1e-12:
                 continue
             direction = float(np.sign(delta[axis]))
-            if self.direction[axis] != 0.0 and direction != self.direction[axis]:
-                self.slack[axis] = CONFIG.actuator.backlash_deg
             self.direction[axis] = direction
-            takeup = min(abs(delta[axis]), self.slack[axis])
-            self.slack[axis] -= takeup
-            self.position[axis] += direction * (abs(delta[axis]) - takeup)
+            if half_bl <= 0.0:
+                self.position[axis] = self.drive[axis]
+                self.slack[axis] = 0.0
+            else:
+                diff = self.drive[axis] - self.position[axis]
+                if diff > half_bl:
+                    self.position[axis] = self.drive[axis] - half_bl
+                elif diff < -half_bl:
+                    self.position[axis] = self.drive[axis] + half_bl
+                self.slack[axis] = max(0.0, half_bl - direction * (self.drive[axis] - self.position[axis]))
 
-        step = self.position - self.reported
-        step = np.where(abs(step) >= CONFIG.actuator.servo_deadband_deg, step, 0.0)
-        self.reported += step
+        raw_step = self.position - self.reported
+        raw_step = np.where(abs(raw_step) >= CONFIG.actuator.servo_deadband_deg, raw_step, 0.0)
+        self.reported += raw_step
 
         focal = np.array([float(fx), float(fy)], dtype=float)
-        shift = focal * np.tan(np.radians(step)) * (-1.0, 1.0)
-
         # Hareket ve disli boslugu alimi sirasinda artan yer degistirme belirsizligi
         # konum kovaryansi olarak Kalman'a enjekte edilir; boylece sahte ivme sanilmaz.
         active = abs(delta) > 1e-8
         std_deg = CONFIG.control.ego_motion_uncertainty_ratio * abs(delta)
         std_deg += active * CONFIG.actuator.servo_deadband_deg
         std_deg += active * CONFIG.control.ego_backlash_uncertainty_ratio * self.slack
-        variance = (focal * np.radians(std_deg)) ** 2
+        raw_var = (focal * np.radians(std_deg)) ** 2
+
+        if self.delay_frames > 0:
+            step, variance = self._delay_queue[0]
+            self._delay_queue.append((raw_step.copy(), raw_var.copy()))
+        else:
+            step, variance = raw_step, raw_var
+
+        self.observed += step
+        shift = focal * np.tan(np.radians(step)) * (-1.0, 1.0)
         return step, shift, variance
 
