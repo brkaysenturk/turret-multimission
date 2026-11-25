@@ -33,14 +33,14 @@ K_val = 0.985;              % Aktuator kazanci
 tau_val = 0.0300;           % 30.0 ms servo zaman sabiti (CONFIG.mount.servo_tau)
 theta_val = 0.0900;         % 90.0 ms tasiyici gecikme (3 tam kare @ 30 FPS)
 backlash_val = 1.61;        % 1.61 deg MG996R mekanik disli boslugu (CONFIG.actuator.backlash_deg)
-cmd_accel_val = 556.58;     % 556.58 deg/s^2 Pan ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2)
+cmd_accel_val = 414.84;     % 414.84 deg/s^2 Pan ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2)
 
-Kp_val = 0.1921;            % Uretim Pan kare basi kazanc (CONFIG.control.kp_pan)
-deadband_val = 0.766;       % Pan yumusak olu bolgesi (CONFIG.control.deadband_pan_deg)
+Kp_val = 0.1728;            % Uretim Pan kare basi kazanc (CONFIG.control.kp_pan)
+deadband_val = 0.4562;      % Pan yumusak olu bolgesi (CONFIG.control.deadband_pan_deg)
 
 % FCS Oransal Kazanci (Ayrik 30 FPS komutundan surekli zaman hizina donusum: Kp_cont = Kp_frame * 30)
 fps_val = 30.0;
-Kp_cont = Kp_val * fps_val; % 0.1921 * 30 = 5.763 s^-1
+Kp_cont = Kp_val * fps_val; % 0.1728 * 30 = 5.184 s^-1
 
 fprintf('>>> Model Parametreleri (Uretim CONFIG.py ile %100 Uyumlu):\n');
 fprintf('  * Kp (Ayrik): %.4f deg/kare, Kp (Surekli): %.3f s^-1\n', Kp_val, Kp_cont);

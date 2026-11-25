@@ -21,8 +21,6 @@ void Luna_RxCallback(UART_HandleTypeDef *huart);
 void Luna_HandleError(void);
 
 void Luna_GetReading(uint16_t *dist_out, uint16_t *strength_out);
-uint16_t Luna_GetDistance(void);
-uint16_t Luna_GetStrength(void);
 
 #endif /* __LUNA_READ_H */
 

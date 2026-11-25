@@ -1,31 +1,31 @@
 {
   "system": "Turret FCS",
-  "timestamp": "2026-11-24",
+  "timestamp": "2026-11-25",
   "control": {
-    "kp_pan_frame": 0.1921,
-    "kp_tilt_frame": 0.1669,
-    "kv_pan_continuous_1_s": 5.763576357635763,
-    "kv_tilt_continuous_1_s": 5.007500750075008,
-    "deadband_pan_deg": 0.766,
-    "deadband_tilt_deg": 0.53,
-    "taper_pan_deg": 0.462,
-    "taper_tilt_deg": 0.2789,
+    "kp_pan_frame": 0.1728,
+    "kp_tilt_frame": 0.1836,
+    "kv_pan_continuous_1_s": 5.184518451845185,
+    "kv_tilt_continuous_1_s": 5.50855085508551,
+    "deadband_pan_deg": 0.4562,
+    "deadband_tilt_deg": 0.4659,
+    "taper_pan_deg": 0.2828,
+    "taper_tilt_deg": 0.5668,
     "max_output_frame_deg": 1.5,
     "max_slew_velocity_deg_s": 45.00450045004501,
     "max_step_tilt_deg": 0.75,
     "max_slew_velocity_tilt_deg_s": 22.502250225022504,
-    "crossover_freq_w_gc_rad_s": 5.68,
-    "phase_margin_pm_deg": 45.6,
+    "crossover_freq_w_gc_rad_s": 5.12,
+    "phase_margin_pm_deg": 49.9,
     "phase_crossover_w_pc_rad_s": 11.59,
-    "gain_margin_gm_db": 6.6,
+    "gain_margin_gm_db": 7.5,
     "bode_theoretical_exact_model": {
       "model_description": "Analytical L(s): exact pure delay (90.0 ms) + ZOH half-frame (16.7 ms) + 1st-order servo lag (tau = 30.0 ms)",
-      "crossover_freq_w_gc_rad_s": 5.68,
-      "phase_margin_pm_deg": 45.6,
+      "crossover_freq_w_gc_rad_s": 5.12,
+      "phase_margin_pm_deg": 49.9,
       "phase_crossover_w_pc_rad_s": 11.59,
-      "gain_margin_gm_db": 6.6
+      "gain_margin_gm_db": 7.5
     },
-    "settling_time_20deg_s": 0.66,
+    "settling_time_20deg_s": 0.8,
     "overshoot_pct": 0.0
   },
   "ballistics": {
@@ -44,10 +44,10 @@
     "sampling_dt_s": 0.03333
   },
   "settling": {
-    "pan_settle_s_20deg": 0.66,
-    "tilt_settle_s_20deg": 1.28,
+    "pan_settle_s_20deg": 0.8,
+    "tilt_settle_s_20deg": 1.18,
     "pan_overshoot_pct_20deg": 0.0,
-    "pan_ss_error_deg": 0.61,
-    "tilt_ss_error_deg": 0.52
+    "pan_ss_error_deg": 0.42,
+    "tilt_ss_error_deg": 0.42
   }
 }

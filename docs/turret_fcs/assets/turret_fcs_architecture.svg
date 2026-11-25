@@ -75,8 +75,8 @@
 <rect x="1172" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="1188" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Lock Manager</text>
 <text x="1188" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">LockManager</text>
-<text x="1188" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 10 frames / 0.33 s stability</text>
-<text x="1188" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Dynamic gate 1.70 - 2.95 deg</text>
+<text x="1188" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 7 frames / 0.23 s stability</text>
+<text x="1188" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Dynamic gate 1.50 - 2.95 deg</text>
 <text x="1188" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- +0.60 deg exit hysteresis</text>
 <text x="1188" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2D Gaussian hit probability (ncx2, min 25%)</text>
 <text x="1540" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">lock_manager.py</text>
@@ -86,25 +86,25 @@
 <rect x="48" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="64" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">P Controller + Decoupled DOB</text>
 <text x="64" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">Type-1 P, single EMA, asymmetric braking + in-flight damping</text>
-<text x="64" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Kp 0.1921/0.1669 | DB 0.77/0.53 deg</text>
-<text x="64" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- DOB (Trial #108): gain 0.84, tau 82.5 ms (3f)</text>
-<text x="64" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Accel 557/212 deg/s^2 | Step 1.50/0.75 deg</text>
+<text x="64" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Kp 0.1728/0.1836 | DB 0.46/0.47 deg</text>
+<text x="64" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- DOB disabled (pure Type-1 P only)</text>
+<text x="64" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Accel 415/187 deg/s^2 | Step 1.50/0.75 deg</text>
 <text x="504" y="760" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">p_controller.py / dob.py</text>
 <rect x="542" y="604" width="322" height="166" rx="10" ry="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3" opacity="1.0"/>
 <rect x="542" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#475569" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="558" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Operator Mode Selection</text>
-<text x="558" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#475569" font-weight="bold" text-anchor="start" opacity="1.0">[M] P/RL | [O] Webots P-DOB toggle</text>
+<text x="558" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#475569" font-weight="bold" text-anchor="start" opacity="1.0">[M] P/RL | [O] P-DOB toggle</text>
 <text x="558" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- P (+DOB): precision, low jitter</text>
 <text x="558" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- RL: agile tracking (15-D PPO)</text>
-<text x="558" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [O]: bumpless DOB toggle in Webots P</text>
+<text x="558" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [O]: bumpless DOB toggle in P mode</text>
 <text x="850" y="760" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">keymap.py</text>
 <rect x="890" y="604" width="664" height="166" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
 <rect x="890" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="906" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">RL Controller - Agile Tracking</text>
 <text x="906" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">Pure PPO | 15-64-64-2 NumPy MLP (Symmetric)</text>
 <text x="906" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 15-D obs: err(2), d_err(2), dist(1), action(t-1..4), gear_dir(2)</text>
-<text x="906" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Wrapper (#99): DB 0.34/0.33, taper 0.46/0.28 deg</text>
-<text x="906" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Reversal damping 0.41 (3f), in-flight 0.13, no P blend</text>
+<text x="906" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Wrapper (#110): DB 0.34/0.30, taper 0.28/0.57 deg</text>
+<text x="906" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Reversal damping 0.96 (3f), in-flight 0.31, no P blend</text>
 <text x="1540" y="760" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">rl_controller.py</text>
 <rect x="28" y="818" width="1544" height="260" rx="14" ry="14" fill="#ECFEFF" stroke="#67E8F9" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
 <text x="46" y="844" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#0E7490" font-weight="bold" text-anchor="start" opacity="1.0">4. EMBEDDED CONTROLLER, ACTUATION AND OPERATOR INTERFACE</text>
@@ -115,8 +115,8 @@
 <text x="64" y="921" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 8-byte TX / 10-byte RX binary protocol</text>
 <text x="64" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 100 Hz telemetry + patrol micro-interpolator</text>
 <text x="64" y="955" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 300 ms heartbeat + 800 ms IWDG + HardFault cutoff</text>
-<text x="64" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Time-based Pan 45 / Tilt 22.5 deg/s servo limit</text>
-<text x="482" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">turret_fcs/stm32</text>
+<text x="64" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 60 deg/s firmware ceiling (PC: 45 / 22.5 deg/s)</text>
+<text x="482" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">stm32</text>
 <rect x="516" y="854" width="476" height="198" rx="10" ry="10" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.3" opacity="1.0"/>
 <rect x="516" y="854" width="5" height="198" rx="2.5" ry="2.5" fill="#B91C1C" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="532" y="880" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Actuators &amp; Launcher</text>
@@ -131,7 +131,7 @@
 <text x="1028" y="880" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">HUD, Telemetry &amp; Logging</text>
 <text x="1028" y="900" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">MIL-STD Tactical Interface</text>
 <text x="1028" y="921" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Reticle, lock bar, LEAD vector, hit probability</text>
-<text x="1028" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- P (+DOB) / RL mode banner, [O] Webots DOB &amp; event log</text>
+<text x="1028" y="938" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- P (+DOB) / RL mode banner, [O] DOB toggle &amp; event log</text>
 <text x="1028" y="955" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 35-column CSV (schema 2.1) + meta.json + _events.csv</text>
 <text x="1028" y="972" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Webots digital twin: 96 ms delay, 30 ms ZOH lag, backlash</text>
 <text x="1540" y="1042" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">fcs_hud.py / telemetry.py</text>

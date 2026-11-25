@@ -130,11 +130,6 @@ void Launcher_Flywheel_SetDuty(uint8_t duty_255)
     }
 }
 
-uint8_t Launcher_Flywheel_GetDuty(void)
-{
-    return configured_duty_pct;
-}
-
 void Launcher_Flywheel_Enable(bool enable)
 {
     if (enable)

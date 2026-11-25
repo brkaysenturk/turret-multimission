@@ -47,7 +47,6 @@ class CameraConfig:
 class HardwareConfig:
     """STM32 ve servo mekanik parametreleri."""
     baudrate: int = 115200
-    stlink_vcp_keyword: str = "STMicroelectronics STLink Virtual COM Port"
     manual_port: Optional[str] = None
 
     # Donanimsal Aci Limitleri (Mekanik 0 - 180 derece)
@@ -80,7 +79,6 @@ class CupTargetConfig:
     mouth_diameter_m: float = 0.090   # 9.0 cm ağız dış çapı (3.5 inç)
     inner_mouth_diameter_m: float = 0.086 # 8.6 cm karton/plastik iç ağız açıklığı
     height_m: float = 0.140           # 14.0 cm yükseklik (5.5 inç)
-    base_diameter_m: float = 0.060     # 6.0 cm konik taban çapı
     target_distance_min_m: float = 1.0
     target_distance_max_m: float = 3.0
 
@@ -133,7 +131,6 @@ class RLConfig:
     speed_max_mps: float = 12.0          # Max dart hizi (Uzak mesafe firlatma: 12.0 m/s)
 
     basket_reward: float = 100.0
-    proximity_scale: float = 20.0
     speed_penalty_weight: float = 0.03   # Enerji tasarrufu: gereksiz yuksek devir cezasi
 
 

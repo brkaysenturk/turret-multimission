@@ -343,7 +343,7 @@ ax_bode_m.set_ylim(-45, 35)
 style_axes(ax_bode_m)
 ax_bode_m.grid(True, which="both", color="#D8DEE9", linestyle="--", linewidth=0.6, alpha=0.75)
 
-ax_bode_p.semilogx(w_bode, phase_deg, color=COLOR_TILT, linewidth=2.2, label="Open-Loop Phase ∠L(jω)")
+ax_bode_p.semilogx(w_bode, phase_deg, color=COLOR_TILT, linewidth=2.2, label="Open-Loop Phase arg(L(jω))")
 ax_bode_p.axhline(-180, color=COLOR_ACCENT, linestyle="--", linewidth=1.3, label="Critical Stability Limit (-180°)")
 ax_bode_p.axvline(w_gc, color=COLOR_TRACK, linestyle="--", linewidth=1.5)
 ax_bode_p.plot(w_gc, phase_at_gc, "o", color=COLOR_TRACK, markersize=6)
@@ -703,7 +703,7 @@ for i in range(N_dyn):
     err_deg = math.degrees(math.atan2(meas_px_screen - cx_opt, FX_OPTICS))
     cmd_p, _ = _dyn_ctrl.compute_p(err_deg, 0.0, dt=dt)
 
-    _kf_px, _kf_py, kf_vx, _kf_vy = _kf.update((meas_px_screen, 360.0), dt=dt, ego_dx=ego_step_px)
+    _kf_px, _kf_py, kf_vx, _kf_vy = _kf.update((meas_px_screen, 360.0), dt=dt, ego_dx=-ego_step_px)
     kalman_vx[i] = kf_vx
 
     cmd_dyn_acc += np.clip(cmd_p, -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)

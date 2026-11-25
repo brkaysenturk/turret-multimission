@@ -59,7 +59,7 @@
 <rect x="310" y="858" width="5" height="86" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="326" y="884" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">7. Stage 1: Cup lock-on policy (RLTracker)</text>
 <text x="326" y="909" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 15-D Symmetric PPO 15-64-64-2 NumPy MLP (cup_tracker_policy.npz)</text>
-<text x="326" y="926" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Optuna #1: zero-overshoot (0.06 deg) d_pan/d_tilt increments</text>
+<text x="326" y="926" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Optuna #8: zero-overshoot (0.001 deg) d_pan/d_tilt increments</text>
 <path d="M 590 576 L 590 630" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
 <rect x="596.0" y="596" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
 <text x="620" y="609.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">YES</text>

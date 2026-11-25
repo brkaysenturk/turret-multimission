@@ -5,7 +5,7 @@
 % ceker ve FCS takip performansini akademik metriklerle raporlar:
 % 
 % 1) Takip Hatasi RMS ve Tepe (Peak) Degeri
-% 2) Kilitlenme Orani (% Lock Time - Hatanin +/- 0.85 deg altinda kaldigi sure)
+% 2) Kilitlenme Orani (% Lock Time - Hatanin +/- 0.46 deg altinda kaldigi sure)
 % 3) Yerlesme Zamani (Settling Time) ve Asim (Overshoot)
 % 4) Mekanik Titresim / Avlanma (Hunting) Denetimi
 % 5) 300 DPI Akademik Performans Grafigi
@@ -19,7 +19,7 @@ fprintf('====================================================================\n\
 
 script_dir = fileparts(mfilename('fullpath'));
 curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs'), 'dir')
+while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
     parent = fileparts(curr);
     if strcmp(parent, curr), break; end
     curr = parent;
@@ -68,7 +68,7 @@ y_act = squeeze(sim_out.sim_actual_deg.Data);
 y_err = squeeze(sim_out.sim_error_deg.Data);
 
 % Deadband esigi (CONFIG.control.deadband_pan_deg)
-deadband = 0.766; % Pan toleransi (derece)
+deadband = 0.4562; % Pan toleransi (derece)
 
 % ------------------------------------------------------------------------------
 % PERFORMANS METRIKLERININ HESAPLANMASI

@@ -48,17 +48,16 @@ SCENARIOS = [
     (3.00, +0.18, 3.0, 1.1),  # 300 cm: Maksimum menzil, dar aci, hassas kilit
 ]
 
-# Onceki 0-gecikmeli Webots Trial #7 Baseline Parametreleri (Trial 0)
+# Mevcut cup_tracker_params.json Baseline Parametreleri (Trial 0)
 BASELINE_PARAMS = {
-    "deadband_pan_deg": 0.1656,
-    "deadband_tilt_deg": 0.2336,
-    "taper_pan_deg": 0.4478,
-    "taper_tilt_deg": 0.5126,
-    "in_flight_damping": 0.3475,
-    "reversal_damping": 0.4115,
-    "cmd_accel_pan_deg_s2": 259.92,
-    "cmd_accel_tilt_deg_s2": 145.12,
-    "aim_mouth_ratio": 0.10,
+    "deadband_pan_deg": 0.095,
+    "deadband_tilt_deg": 0.09,
+    "taper_pan_deg": 1.35,
+    "taper_tilt_deg": 0.60,
+    "in_flight_damping": 1.08,
+    "reversal_damping": 0.4499,
+    "cmd_accel_pan_deg_s2": 196.88,
+    "cmd_accel_tilt_deg_s2": 121.88,
 }
 
 SEARCH_SPACE = {
@@ -67,10 +66,9 @@ SEARCH_SPACE = {
     "taper_pan_deg": (0.40, 3.80),
     "taper_tilt_deg": (0.40, 2.80),
     "in_flight_damping": (0.30, 1.75),
-    "reversal_damping": (0.20, 0.85),
-    "cmd_accel_pan_deg_s2": (90.0, 320.0),
+    "reversal_damping": (0.20, 0.98),
+    "cmd_accel_pan_deg_s2": (90.0, 420.0),
     "cmd_accel_tilt_deg_s2": (70.0, 240.0),
-    "aim_mouth_ratio": (0.06, 0.15),
 }
 
 
@@ -244,34 +242,34 @@ def main():
 
     study = optuna.create_study(direction="minimize", sampler=optuna.samplers.TPESampler(seed=42, multivariate=True))
     study.enqueue_trial(BASELINE_PARAMS)
-    # 96ms gecikmeli Python tesisinde bulunan sifir-overshoot adayini Trial 1 olarak ekle
+    # Trial #14 icin yuksek reversal_damping adayini Trial 1 olarak ekle
     study.enqueue_trial({
-        "deadband_pan_deg": 0.1110,
-        "deadband_tilt_deg": 0.0985,
-        "taper_pan_deg": 1.6500,
-        "taper_tilt_deg": 0.6500,
-        "in_flight_damping": 1.2704,
-        "reversal_damping": 0.4499,
-        "cmd_accel_pan_deg_s2": 196.88,
-        "cmd_accel_tilt_deg_s2": 121.88,
-        "aim_mouth_ratio": 0.1000,
+        "deadband_pan_deg": 0.10,
+        "deadband_tilt_deg": 0.10,
+        "taper_pan_deg": 1.00,
+        "taper_tilt_deg": 0.60,
+        "in_flight_damping": 1.00,
+        "reversal_damping": 0.90,
+        "cmd_accel_pan_deg_s2": 260.0,
+        "cmd_accel_tilt_deg_s2": 160.0,
     })
-    # Asiri sonumlu (overdamped) adayini Trial 2 olarak ekle
+    # Muhafazakar asiri sonumlu (overdamped) adayini Trial 2 olarak ekle
     study.enqueue_trial({
-        "deadband_pan_deg": 0.1400,
-        "deadband_tilt_deg": 0.1400,
-        "taper_pan_deg": 3.1000,
-        "taper_tilt_deg": 1.8500,
-        "in_flight_damping": 1.4800,
-        "reversal_damping": 0.3500,
-        "cmd_accel_pan_deg_s2": 145.00,
-        "cmd_accel_tilt_deg_s2": 105.00,
-        "aim_mouth_ratio": 0.1000,
+        "deadband_pan_deg": 0.12,
+        "deadband_tilt_deg": 0.12,
+        "taper_pan_deg": 2.00,
+        "taper_tilt_deg": 1.20,
+        "in_flight_damping": 1.35,
+        "reversal_damping": 0.75,
+        "cmd_accel_pan_deg_s2": 160.0,
+        "cmd_accel_tilt_deg_s2": 110.0,
     })
     trial_history = []
 
     def objective(trial: optuna.Trial) -> float:
         params = {k: trial.suggest_float(k, *SEARCH_SPACE[k]) for k in SEARCH_SPACE}
+        params["aim_mouth_ratio"] = 0.10
+        params["d_err_ema_alpha"] = 0.7309
         t_start = time.time()
         cost, metrics = evaluate_trial_all_scenarios(params, trial.number)
         elapsed = time.time() - t_start
@@ -313,6 +311,7 @@ def main():
     out_dir = Path(__file__).resolve().parent / "models"
     out_dir.mkdir(parents=True, exist_ok=True)
     best_params_out = dict(study.best_params)
+    best_params_out["d_err_ema_alpha"] = 0.7309
     best_params_out["aim_mouth_ratio"] = 0.10
     best_file = out_dir / "cup_tracker_params_webots.json"
     active_file = out_dir / "cup_tracker_params.json"
@@ -323,9 +322,10 @@ def main():
     dart_params = dict(best_params_out)
     dart_params.pop("aim_mouth_ratio", None)
     dart_params["aim_center_ratio"] = 0.5
-    dart_file = PROJECT_ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_params.json"
-    if dart_file.parent.exists():
-        dart_file.write_text(json.dumps(dart_params, indent=4), encoding="utf-8")
+    dart_dir = PROJECT_ROOT / "turret_dart" / "rl" / "models"
+    if dart_dir.exists():
+        (dart_dir / "dart_tracker_params.json").write_text(json.dumps(dart_params, indent=4), encoding="utf-8")
+        (dart_dir / "dart_tracker_params_webots.json").write_text(json.dumps(dart_params, indent=4), encoding="utf-8")
 
     analysis_dir = PROJECT_ROOT / "analysis" / "turret_basket"
     analysis_dir.mkdir(parents=True, exist_ok=True)

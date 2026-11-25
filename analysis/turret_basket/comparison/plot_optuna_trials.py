@@ -78,11 +78,11 @@ def plot_fig6_optuna_convergence():
     ax1.scatter([0], [costs[0]], color=PALETTE["crimson"], s=105, zorder=5, label=f"Trial 0 (Baseline: {costs[0]:.2f})")
     ax1.scatter([best_idx], [costs[best_idx]], color=PALETTE["teal"], s=130, zorder=6, label=f"Trial {best_idx} (Optimal: {costs[best_idx]:.2f}, {cost_pct_diff:+.1f}%)")
 
-    x_annot = max(0.5, best_idx - max(1.5, n_trials * 0.25))
+    x_annot = min(n_trials - 4.8, best_idx + 1.3)
     ax1.annotate(
         f"Optimal Point: Trial {best_idx}\nCost = {costs[best_idx]:.2f}",
         xy=(best_idx, costs[best_idx]),
-        xytext=(x_annot, costs[best_idx] + 0.35),
+        xytext=(x_annot, costs[best_idx] - 0.15),
         arrowprops=dict(arrowstyle="->", color=PALETTE["teal"], lw=1.4, shrinkA=2, shrinkB=4),
         fontsize=8.5,
         fontweight="bold",
@@ -93,6 +93,7 @@ def plot_fig6_optuna_convergence():
     ax1.set_title("Minimax Robust Cost Progression")
     ax1.set_xlabel("Optuna Trial Index")
     ax1.set_ylabel("Objective Cost (Lower is Better)")
+    ax1.set_ylim(2.0, max(costs) * 1.26)
     ax1.legend(loc="upper right", fontsize=8.5)
     style_axes(ax1)
 
@@ -127,7 +128,8 @@ def plot_fig6_optuna_convergence():
     ax3.set_title("Lock Retention Rate and Range Robustness")
     ax3.set_xlabel("Optuna Trial Index")
     ax3.set_ylabel("Locked Time Ratio (%)")
-    ax3.set_ylim(70, 105)
+    ax3.set_ylim(70, 102)
+    ax3.set_yticks([70, 75, 80, 85, 90, 95, 100])
     ax3.legend(loc="lower right", fontsize=8.5)
     style_axes(ax3)
 

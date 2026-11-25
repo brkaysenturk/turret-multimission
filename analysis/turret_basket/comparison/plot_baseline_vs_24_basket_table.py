@@ -150,7 +150,11 @@ for idx, item in enumerate(metrics_data):
     ax.set_title(item["title"], fontsize=11.5, pad=8)
     ax.set_ylabel(item["unit"], fontsize=9.8)
     y_max = max(item["base"], item["optuna"])
-    ax.set_ylim(0, y_max * 1.24 if y_max > 0 else 1.0)
+    if "Percentage" in item["unit"]:
+        ax.set_ylim(0, 114)
+        ax.set_yticks([0, 20, 40, 60, 80, 100])
+    else:
+        ax.set_ylim(0, y_max * 1.24 if y_max > 0 else 1.0)
     style_axes(ax, grid_axis="y")
 
     for bar, val in zip(bars, [item["base"], item["optuna"]], strict=False):

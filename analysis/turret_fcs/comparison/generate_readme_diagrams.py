@@ -347,11 +347,11 @@ def architecture() -> None:
     svg.card(
         542, 604, 322, 166,
         "Operator Mode Selection",
-        "[M] P/RL | [O] Webots P-DOB toggle",
+        "[M] P/RL | [O] P-DOB toggle",
         [
             "P (+DOB): precision, low jitter",
             "RL: agile tracking (15-D PPO)",
-            "[O]: bumpless DOB toggle in Webots P",
+            "[O]: bumpless DOB toggle in P mode",
         ],
         "#64748b", tag="keymap.py",
     )
@@ -361,7 +361,7 @@ def architecture() -> None:
         "Pure PPO | 15-64-64-2 NumPy MLP (Symmetric)",
         [
             "15-D obs: err(2), d_err(2), dist(1), action(t-1..4), gear_dir(2)",
-            f"Wrapper (#99): DB {C.rl.deadband_pan_deg:.2f}/{C.rl.deadband_tilt_deg:.2f}, taper {C.rl.taper_pan_deg:.2f}/{C.rl.taper_tilt_deg:.2f} deg",
+            f"Wrapper (#110): DB {C.rl.deadband_pan_deg:.2f}/{C.rl.deadband_tilt_deg:.2f}, taper {C.rl.taper_pan_deg:.2f}/{C.rl.taper_tilt_deg:.2f} deg",
             f"Reversal damping {C.rl.reversal_damping:.2f} (3f), in-flight {C.rl.in_flight_damping:.2f}, no P blend",
         ],
         "#7c3aed", tag="rl_controller.py",
@@ -377,9 +377,9 @@ def architecture() -> None:
             f"{CMD_FRAME_LEN}-byte TX / {TLM_FRAME_LEN}-byte RX binary protocol",
             "100 Hz telemetry + patrol micro-interpolator",
             "300 ms heartbeat + 800 ms IWDG + HardFault cutoff",
-            "Time-based Pan 45 / Tilt 22.5 deg/s servo limit",
+            "60 deg/s firmware ceiling (PC: 45 / 22.5 deg/s)",
         ],
-        "#0e7490", tag="turret_fcs/stm32",
+        "#0e7490", tag="stm32",
     )
     svg.card(
         516, 854, 476, 198,
@@ -399,7 +399,7 @@ def architecture() -> None:
         "MIL-STD Tactical Interface",
         [
             "Reticle, lock bar, LEAD vector, hit probability",
-            "P (+DOB) / RL mode banner, [O] Webots DOB & event log",
+            "P (+DOB) / RL mode banner, [O] DOB toggle & event log",
             "35-column CSV (schema 2.1) + meta.json + _events.csv",
             "Webots digital twin: 96 ms delay, 30 ms ZOH lag, backlash",
         ],
@@ -485,7 +485,7 @@ def flowchart() -> None:
         "Aim point = measured center + velocity * lead_time",
     ], "#0f766e")
     step(954, 86, "8. Controller execution + logging", [
-        "[P+DOB] ([O] Webots toggle) or [RL] 15-D Symmetric PPO",
+        "[P+DOB] ([O] toggle) or [RL] 15-D Symmetric PPO",
         "Asymmetric braking + accel limit + DOB.record_applied()",
     ], "#b45309")
     svg.arrow([(590, 566), (590, 620)], "#7c3aed", label="YES", label_at=(620, 596))
@@ -586,7 +586,7 @@ def hardware() -> None:
     svg.card(48, 630, 330, 174, "Pan / Tilt Servos", "MG996R", [
         "50 Hz PWM (TIM3 CH1 / CH2)",
         f"Pan {C.mount.pan_limit_min:.0f}/+{C.mount.pan_limit_max:.0f} deg, Tilt {C.mount.tilt_limit_min:.0f}/+{C.mount.tilt_limit_max:.0f} deg (+45 Basket)",
-        "Pan 45 / Tilt 22.5 deg/s slew limit",
+        "PC 45/22.5 deg/s (STM32 60 deg/s max)",
         "0.1 deg resolution + patrol micro-interp.",
     ], "#15803d")
     svg.card(408, 630, 330, 174, "Dual Flywheel", "FF-180 x 2 + TB6612FNG", [
@@ -603,7 +603,7 @@ def hardware() -> None:
     ], "#15803d")
     svg.card(1098, 630, 296, 174, "Operator Interface", "HUD + keyboard", [
         "Reticle, lock bar, LEAD, p_hit",
-        "[M] P/RL, [O] Webots DOB, [P] patrol",
+        "[M] P/RL, [O] P-DOB, [P] patrol",
         "[Y] fire, [N] abort, [Space] E-stop",
         "35-col CSV + meta.json + _events.csv",
     ], "#b45309")
@@ -697,7 +697,7 @@ def basket_architecture() -> None:
         "15-64-64-2 Symmetric PPO | cup_tracker_policy.npz",
         [
             "Aligns cup mouth to optical boresight (err -> 0)",
-            f"Webots Optuna #1: DB {db_p:.3f}/{db_t:.3f} deg, taper {tp_p:.2f}/{tp_t:.2f} deg",
+            f"Webots Optuna #8: DB {db_p:.3f}/{db_t:.3f} deg, taper {tp_p:.2f}/{tp_t:.2f} deg",
             f"In-flight damping {inf_d:.2f} (tau 145 ms), reversal {rev_d:.2f}",
             f"Accel {acc_p:.0f}/{acc_t:.0f} deg/s^2, max {BC.hardware.max_step_deg:.2f} deg (45 deg/s)",
         ],
@@ -868,7 +868,7 @@ def basket_flowchart() -> None:
     ], "#0f766e")
     step(858, 86, "7. Stage 1: Cup lock-on policy (RLTracker)", [
         "15-D Symmetric PPO 15-64-64-2 NumPy MLP (cup_tracker_policy.npz)",
-        "Optuna #1: zero-overshoot (0.06 deg) d_pan/d_tilt increments",
+        "Optuna #8: zero-overshoot (0.001 deg) d_pan/d_tilt increments",
     ], "#0f766e")
     svg.arrow([(590, 576), (590, 630)], "#7c3aed", label="YES", label_at=(620, 606))
     svg.arrow([(590, 714), (590, 744)], "#0f766e")
@@ -983,7 +983,7 @@ def dart_architecture() -> None:
         "15-64-64-2 Symmetric PPO | dart_tracker_policy.npz",
         [
             "20-sector polar offset centering (BULL, T20, D16...)",
-            f"Optuna #1: DB {db_p:.3f}/{db_t:.3f} deg, taper {tp_p:.2f}/{tp_t:.2f} deg",
+            f"Optuna #8: DB {db_p:.3f}/{db_t:.3f} deg, taper {tp_p:.2f}/{tp_t:.2f} deg",
             f"In-flight {inf_d:.2f} (tau 145 ms), reversal {rev_d:.2f}",
             "1-6 quick sectors & [T] console custom sector/score input",
         ],
@@ -1045,15 +1045,15 @@ def dart_architecture() -> None:
     svg.band(28, 818, 1544, 260, "4. SHARED EMBEDDED CONTROLLER, ACTUATION AND DART HUD", "#0891b2")
     svg.card(
         48, 854, 460, 198,
-        "STM32F401RE (turret_basket.bin)",
+        "STM32F401RE (turret_multimission.bin)",
         "ARM Cortex-M4 @ 84 MHz | 115200 Baud UART",
         [
-            f"100% shared {CMD_FRAME_LEN}B TX / {TLM_FRAME_LEN}B RX protocol with turret_basket",
+            f"Unified {CMD_FRAME_LEN}B TX / {TLM_FRAME_LEN}B RX protocol (all 3 missions)",
             f"Tilt {DC.hardware.tilt_min_deg:.0f} - {DC.hardware.tilt_max_deg:.0f} deg, Pan {DC.hardware.pan_min_deg:.0f} - {DC.hardware.pan_max_deg:.0f} deg",
             "TIM1_CH2N 20 kHz dynamic flywheel + HardFault cutoff",
             "250 ms atomic LiDAR timeout + 300 ms PC WDG",
         ],
-        "#0891b2", tag="dart_comm.py / turret_basket/stm32",
+        "#0891b2", tag="dart_comm.py / stm32",
     )
     svg.card(
         528, 854, 470, 198,
@@ -1094,7 +1094,7 @@ def dart_architecture() -> None:
     svg.arrow([(460, 854), (460, 814), (1050, 814), (1050, 854)], "#0891b2", label="UART telemetry", label_at=(763, 804))
     svg.arrow([(768, 532), (768, 836), (1286, 836), (1286, 854)], "#b45309", label="score & 2D ILC", label_at=(1042, 834))
 
-    svg.text(40, 1104, "Note: All numerical values are sourced from turret_dart/config.py (CONFIG); shares STM32 firmware turret_basket.bin.", size=10.5, color=NOTE)
+    svg.text(40, 1104, "Note: All numerical values are sourced from turret_dart/config.py (CONFIG); shares STM32 firmware turret_multimission.bin.", size=10.5, color=NOTE)
     svg.save(DART_ASSETS / "turret_dart_architecture.svg")
 
 
@@ -1117,7 +1117,7 @@ def dart_flowchart() -> None:
     svg.text(center, 116, "START: Load system, 20-sector map & models", size=13, color="#065F46", weight="bold", anchor="middle")
 
     step(166, 86, "1. Hardware initialization", [
-        f"Initialize C270 camera, STM32 ({DC.hardware.baudrate} Baud, turret_basket.bin), and TF-Luna",
+        f"Initialize C270 camera, STM32 ({DC.hardware.baudrate} Baud, turret_multimission.bin), and TF-Luna",
         "Load DartDetector (person=0 banned), 15-D RLTracker, and Direct RK4 RLBallistics",
     ], "#0ea5e9")
     step(282, 74, "2. Frame capture & sector selection", [
@@ -1152,7 +1152,7 @@ def dart_flowchart() -> None:
     ], "#0f766e")
     step(858, 86, "7. Stage 1: Sector centering (RLTracker)", [
         "15-D Symmetric PPO 15-64-64-2 NumPy MLP (dart_tracker_policy.npz)",
-        "Generate d_pan/d_tilt via Optuna #1 wrapper (zero-overshoot lock)",
+        "Generate d_pan/d_tilt via Optuna #8 wrapper (zero-overshoot lock)",
     ], "#0f766e")
     svg.arrow([(590, 576), (590, 630)], "#7c3aed", label="YES", label_at=(620, 606))
     svg.arrow([(590, 714), (590, 744)], "#0f766e")

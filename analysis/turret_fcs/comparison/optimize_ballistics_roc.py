@@ -95,7 +95,8 @@ def run_monte_carlo_ballistics(n_sims=50000):
     ax1.set_xlabel("Lock Tolerance Gate (°)")
     ax1.set_ylabel("Percentage (%)")
     ax1.set_xlim(0.55, 4.05)
-    ax1.set_ylim(-2, 105)
+    ax1.set_ylim(-2, 104)
+    ax1.set_yticks([0, 20, 40, 60, 80, 100])
     ax1.legend(loc="lower right", fontsize=8.6)
     style_axes(ax1)
 
@@ -123,8 +124,11 @@ def run_monte_carlo_ballistics(n_sims=50000):
     ax2.set_title("2. Lock-Gate Pareto Trade-off (Capture Rate vs Hit Precision)")
     ax2.set_xlabel("Firing Opportunity / Capture Rate (%)")
     ax2.set_ylabel("Conditional Hit Precision (%)")
-    ax2.set_xlim(0, 103)
-    ax2.set_ylim(max(50.0, float(np.min(hits_y)) - 8.0), 102)
+    ax2.set_xlim(0, 102)
+    ax2.set_xticks([0, 20, 40, 60, 80, 100])
+    y_min = max(50.0, float(np.min(hits_y)) - 8.0)
+    ax2.set_ylim(y_min, 100.8)
+    ax2.set_yticks([t for t in range(int(np.ceil(y_min / 2.0) * 2), 101, 2)])
     ax2.legend(loc="lower left", fontsize=8.6)
     style_axes(ax2)
 

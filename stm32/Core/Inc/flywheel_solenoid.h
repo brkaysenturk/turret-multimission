@@ -47,7 +47,6 @@ void Launcher_Update(void);                 // Non-blocking durum makinesi ve so
 void Launcher_Flywheel_Enable(bool enable); // Motorlari soft-start ile ac / kapat
 bool Launcher_IsFlywheelActive(void);       // Volanlar donuyor ve yeterli devre ulasti mi?
 void Launcher_Flywheel_SetDuty(uint8_t duty_255); // Nominal duty degistirme (0..255)
-uint8_t Launcher_Flywheel_GetDuty(void);
 
 /*
  * Atis tahrigini baslatir. Volanlar hazir degilse atisi REDDEDER (false).

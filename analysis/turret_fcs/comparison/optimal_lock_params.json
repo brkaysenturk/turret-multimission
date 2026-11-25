@@ -1,6 +1,6 @@
 {
-  "gate_slow_deg": 1.7,
-  "gate_medium_deg": 2.33,
+  "gate_slow_deg": 1.5,
+  "gate_medium_deg": 2.22,
   "gate_fast_deg": 2.95,
   "threshold_low_speed_px_s": 150.0,
   "threshold_high_speed_px_s": 350.0,

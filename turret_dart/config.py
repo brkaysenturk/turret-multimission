@@ -48,7 +48,6 @@ class CameraConfig:
 class HardwareConfig:
     """STM32 ve servo mekanik parametreleri."""
     baudrate: int = 115200
-    stlink_vcp_keyword: str = "STMicroelectronics STLink Virtual COM Port"
     manual_port: Optional[str] = None
 
     # Donanimsal Aci Limitleri (Mekanik 0 - 180 derece)
@@ -135,7 +134,6 @@ class RLConfig:
     speed_max_mps: float = 12.0          # Max dart hizi
 
     bullseye_reward: float = 100.0
-    proximity_scale: float = 25.0
     speed_penalty_weight: float = 0.02
 
 

@@ -145,17 +145,3 @@ void Luna_GetReading(uint16_t *dist_out, uint16_t *strength_out)
     if (strength_out != NULL) *strength_out = s;
 }
 
-uint16_t Luna_GetDistance(void)
-{
-    uint16_t d = 0u;
-    Luna_GetReading(&d, NULL);
-    return d;
-}
-
-uint16_t Luna_GetStrength(void)
-{
-    uint16_t s = 0u;
-    Luna_GetReading(NULL, &s);
-    return s;
-}
-

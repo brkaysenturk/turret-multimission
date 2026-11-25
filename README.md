@@ -76,7 +76,7 @@ Sistem, tek bir operatörün hava sahasını izlemesine ve yalnızca güvenli ki
 4. **Köprüler:** Hedef 1-5 kare boyunca kaybolursa, ego-telafili `predict_only` tahminiyle yörünge kısa süreliğine sürdürülür.
 5. **Önler:** LiDAR menzili, mermi hızı ve sistem gecikmesi kullanılarak uçuş süresi, kinematik lead ve yerçekimi süper-elevasyonu hesaplanır.
 6. **Yönlendirir:** Operatörün seçtiği P (hassas kilit) veya RL (çevik takip) modu, pan/tilt için artımlı açı komutu üretir.
-7. **Kilitler:** Dinamik eşik, 10 karelik kararlılık ve histerezis ile kilit doğrulanır; 2B Gauss modeliyle anlık vuruş olasılığı hesaplanır.
+7. **Kilitler:** Mesafe ve hedef çekirdeğine duyarlı dinamik eşik (`1.50°..2.75°`), 7 karelik kararlılık ve histerezis ile kilit doğrulanır; 2B Gauss modeliyle anlık vuruş olasılığı hesaplanır.
 8. **Ateşler:** Operatör `[Y]` tuşuna bastığında SPINUP, SETTLE, FIRING, RECOVER ve EVAL aşamaları sırayla çalışır.
 9. **Korur:** 300 ms heartbeat, 800 ms bağımsız watchdog, mandallı E-stop, zaman tabanlı hız sınırı ve donanımsal pull-down ile güvenli duruma geçer.
 
@@ -101,7 +101,7 @@ Sistem, tek bir operatörün hava sahasını izlemesine ve yalnızca güvenli ki
 | **Menzil** | Benewake TF-Luna ToF LiDAR, 850 nm, 0.2 - 8.0 m, 100 Hz UART | Uçuş süresi ve balistik düşüş için gerçek mesafe |
 | **Kestirim** | Sabit hızlı (CV) Kalman, Joseph formu, 100 px sıçrama ve %99.9 Ki-kare kapısı, aday geri oynatma | Hedef konumu ve dünya referanslı hız |
 | **Kontrol** | Tip-1 P ve saf PPO RL (`turret_fcs`); Cup Mouth Tracker + Sinir Ağı Balistiği (`turret_basket`) | Pan/tilt açı ve süper-elevasyon komutu |
-| **Kilit** | Dinamik eşik, 10 kare kararlılık, 2B Gauss vuruş olasılığı | Atış izni ve kilit kalitesi |
+| **Kilit** | Mesafe duyarlı dinamik eşik, 7 kare kararlılık, 2B Gauss vuruş olasılığı | Atış izni ve kilit kalitesi |
 | **Gömülü denetleyici** | STM32F401RE Nucleo, ARM Cortex-M4 @ 84 MHz | 100 Hz servo/LiDAR döngüsü, güvenlik bekçileri |
 | **Eyleyiciler** | MG996R servolar, çift FF-180 volan, JF-0530B solenoid | Taret yönlendirme ve dart fırlatma |
 | **Arayüz** | MIL-STD taktik HUD + Telemetri şeması 2.1 | Operatör kararı ve mühendislik kaydı |
@@ -138,7 +138,7 @@ Sistem dört katmandan oluşur. Üst katmanlar karar üretir, alt katmanlar bu k
 | **TESPİT** | YOLO güven eşiğini geçen aday var | Track ID, alan, en-boy oranı, uzamsal kapı ve güven ağırlığı denetimi | Takip edilecek hedef kutusu |
 | **TAKİP** | Hedef seçildi | Kalman kestirimi, ego telafisi, LiDAR kapılama, lead ve süper-elevasyon | Pan/tilt açı komutu |
 | **KISA KAYIP** | Tespit 1-5 kare kaçtı | Ego-telafili `predict_only` ile yörünge ilerletilir | Tahmini takip komutu |
-| **KİLİT** | 10 kare kararlılık + dinamik eşik | Vuruş olasılığı, histerezis ve HUD kilit göstergesi | Atış izni beklenir |
+| **KİLİT** | 7 kare kararlılık + mesafe duyarlı dinamik eşik | Vuruş olasılığı, histerezis ve HUD kilit göstergesi | Atış izni beklenir |
 | **ANGAJMAN** | Operatör `[Y]` onayı | SPINUP, SETTLE, FIRING, RECOVER, EVAL | Dart fırlatma ve değerlendirme |
 | **E-STOP** | `[Space]`, B1 butonu veya kritik hata | Mandallı durdurma; motorlar merkeze hız sınırlı iner | Tüm komutlar kilitli |
 
@@ -190,7 +190,7 @@ Sistem dört katmandan oluşur. Üst katmanlar karar üretir, alt katmanlar bu k
 | Fonksiyon | Pin | Arayüz | Not |
 | :--- | :--- | :--- | :--- |
 | Pan servo | `PB4` | TIM3_CH1, 50 Hz PWM | 570 - 2470 µs, 15° - 165° |
-| Tilt servo | `PB5` | TIM3_CH2, 50 Hz PWM | 570 - 2470 µs, 65° - 115° |
+| Tilt servo | `PB5` | TIM3_CH2, 50 Hz PWM | 570 - 2470 µs, 65° - 135° |
 | Volan PWM | `PB0` | TIM1_CH2N, 20 kHz PWM | TB6612FNG PWMA+PWMB (150 ms soft-start) |
 | Solenoid tetik | `PB1` | GPIO output | Optokuplör / MOSFET |
 | TF-Luna RX/TX | `PA10` / `PA9` | USART1, 115200 | 100 Hz ToF |
@@ -277,7 +277,7 @@ Atışın güvenlik kapılarını ve zaman çizelgesini yönetir. `trigger()` ya
 
 #### `keymap.py` — Operatör girişi
 
-`ESC/Q`, `Space`, `M`, `O` (yalnızca Webots `P` modunda DOB aç/kapat), `P`, `R`, `Y` ve `N` tuşlarını işler. E-stop mandallıdır: ilk basışta devriye kapanır, FCS sıfırlanır, angajman iptal edilir; ikinci basışta sistem yeniden devreye alınır. `M` tuşu P/RL modunu değiştirir; `Y` yalnızca kilit, menzil ve vuruş olasılığı kapıları açıksa angajman başlatır.
+`ESC/Q`, `Space`, `M`, `O` (gerçek donanımda ve Webots'ta `P` modunda DOB aç/kapat; varsayılan `dob_enabled = False`), `P`, `R`, `Y` ve `N` tuşlarını işler. E-stop mandallıdır: ilk basışta devriye kapanır, FCS sıfırlanır, angajman iptal edilir; ikinci basışta sistem yeniden devreye alınır. `M` tuşu P/RL modunu değiştirir (aktif atış sekansı sırasında `M` ve `O` tuşları kilitlidir); `Y` yalnızca kilit, menzil ve vuruş olasılığı kapıları açıksa angajman başlatır.
 
 **Ne sağlar:** Operatörün sistem üzerindeki tüm yetkisini tek bir denetlenebilir giriş noktasında toplar.
 
@@ -291,7 +291,7 @@ OpenCV `VideoCapture` nesnesini ayrı bir daemon thread içinde çalıştırır.
 
 #### `target_selector.py` — Hedef önceliklendirme
 
-YOLO kutularını güven, alan, en-boy oranı ve nisangah mesafesine göre filtreler. Kilitli hedefin ByteTrack kimliğini korur; kimlik atlaması şüpheliyse 173 px'lik uzamsal kapı uygular. Hedef kaybolduğunda `max_lost_frames` (5 kare) boyunca histerezisi korur. Arama modunda `conf >= 0.30`, kilitli takipte `conf >= 0.16` eşiği kullanılır. Son konuma yakınlık ve ekran merkezine yakınlık, güven skoruyla ağırlıklandırılır (`dist_sq / max(conf, 0.1)`).
+YOLO kutularını güven, alan, en-boy oranı ve nisangah mesafesine göre filtreler; float kutu merkezi `(x1 + x2) / 2.0` kullanır. Yeni adaylarda tek karelik sahte tespitleri elemek için `acquisition_frames = 2` (ByteTrack kimlik ısınması destekli) uygular, kilitli hedefin kimliğini korur ve kimlik atlaması şüpheliyse 173 px'lik uzamsal kapı açar. Hedef kaybolduğunda `max_lost_frames` (5 kare) boyunca histerezisi korur. Arama modunda `conf >= 0.30`, kilitli takipte `conf >= 0.16` eşiği kullanılır. Son konuma yakınlık ve ekran merkezine yakınlık, güven skoruyla ağırlıklandırılır (`dist_sq / max(conf, 0.1)`).
 
 **Ne sağlar:** Sahte tespitleri ve hedef kimliği sıçramalarını eler; kısa kayıplarda takibi düşürmez.
 
@@ -305,7 +305,7 @@ YOLO kutularını güven, alan, en-boy oranı ve nisangah mesafesine göre filtr
 
 #### `kalman_filter.py` — CV Kalman filtresi
 
-Durum vektörü `[x, y, vx, vy]`, ölçüm `[x, y]` şeklindedir. Sabit hızlı model, tek süreç gürültüsü `sigma_a = 478.19 px/s^2` ve tek ölçüm gürültüsü `r_var = 63.21 px^2` ile çalışır. Kovaryans güncellemesi Joseph formundadır. Taretin son motor komutundan üretilen ego kayması kestirim adımına eklenir; böylece hız durumu dünya referanslı kalır.
+Durum vektörü `[x, y, vx, vy]`, ölçüm `[x, y]` şeklindedir. Sabit hızlı model, tek süreç gürültüsü `sigma_a = 478.19 px/s^2` ve tek ölçüm gürültüsü `r_var = 63.21 px^2` ile çalışır. Kovaryans güncellemesi Joseph formundadır. Taretin son motor komutundan üretilen ego kayması `ServoMotionEstimator` içinde kamera taşıma gecikmesine 3 kare (`ego_delay_frames = 3`) faz hizalı ve merkezli `+/- 0.805°` dişli boşluğu histerezisi ile hesaplanıp kestirim adımına eklenir; böylece hız durumu dünya referanslı kalır.
 
 Tek karelik 100 px üstü sahte kutu sıçramasında veya %99.9 Ki-kare istatistiksel inovasyon kapısında ölçüm durumu bozmaz; filtre yalnızca tahminle (`predict-only`) ilerletilir. Aynı yeni bölgede 3 tutarlı ölçüm görülürse ilk sıçrama karesinden itibaren aday ölçümler geri oynatılır (`replay`) ve hız vektörü sıfırlanmadan yeni hedefe geçilir. Çıkışta 30-60 px/s yumuşak hız ölü bölgesi vardır.
 
@@ -313,7 +313,7 @@ Tek karelik 100 px üstü sahte kutu sıçramasında veya %99.9 Ki-kare istatist
 
 #### `lock_manager.py` — Kilit ve vuruş olasılığı
 
-Hedef hızına göre dinamik kilit eşiği uygular: 150 px/s altında 1.70°, 150-350 px/s arasında 2.25°, üstünde 2.95°. Çıkış eşiği +0.60° histerezisli, kararlılık sayacı 10 karedir. Atış sonrası 22 karelik (0.75 s) kilit muafiyeti tanır.
+Mesafe ve hedef çekirdeğine duyarlı fiziksel dinamik kilit eşiği uygular: `0.85 * theta_core` değeri `[1.50°, 2.75°]` aralığına sıkıştırılır ve hedef açısal hızına bağlı `<= +0.40°` dinamik marj eklenir. Çıkış eşiği `+0.60°` histerezislidir; kararlılık sayacı 7 karedir ve 1 karelik YOLO zıplamalarına karşı yumuşak sönüm (`decay = 2`, `> exit + 1.5°` sapmada anında bırakma) uygular. Atış sonrası 22 karelik (0.75 s) kilit muafiyeti tanır.
 
 Vuruş olasılığında hedefin yalnızca %60'lık ölümcül çekirdeği kullanılır; bu çekirdek fiziksel hedef yarıçapıyla üstten sınırlanır. Toplam belirsizlik, silah saçılımı (1.25°) ve `0.35 * omega * (t_flight + 0.0900 s)` hareket teriminin geometrik toplamıdır. Sonuç, takip kararlılık sayacı (`s_track`) ve dinamik kapı aşımı (`s_gate`) ile modüle edilir; böylece taret hedefe yönelirken sahte %99 vuruş olasılığı oluşmaz.
 
@@ -321,21 +321,21 @@ Vuruş olasılığında hedefin yalnızca %60'lık ölümcül çekirdeği kullan
 
 #### `p_controller.py` — Hassas kilit kontrolcüsü
 
-Tek EMA (alpha = 0.9475) ile olcum gurultusunu yumusatir. Yumusak olu bolge (pan 0.766 deg, tilt 0.530 deg) icinde motoru sifirlar; disinda Kp * (|e| - db) ile oransal komut uretir. Pan Kp = 0.1921, tilt Kp = 0.1669 degerindedir. Komut, pan 556.58 deg/s^2 ve tilt 211.81 deg/s^2 ivme sinirina ve kare basina 1.50 deg / 0.75 deg adim sinirina tabidir. Ki ve Kd yoktur; asimetrik frenleme (asymmetric braking) ve ucus suresi tahmincisi (in-flight damping = 0.6875) ile asim ve salinim engellenir.
+Tek EMA (`alpha = 0.9768`) ile ölçüm gürültüsünü yumuşatır (`Trial #371`). Yumuşak ölü bölge (`pan 0.4562°`, `tilt 0.4659°`) içinde motoru sıfırlar; dışında `Kp * (|e| - db)` ile oransal komut üretir. `Pan Kp = 0.1728`, `tilt Kp = 0.1836` değerindedir. Komut, `pan 414.84 deg/s^2` ve `tilt 187.31 deg/s^2` ivme sınırına ve kare başına `1.50° / 0.75°` adım sınırına tabidir. Ki ve Kd yoktur; sıfır geçişli ters yön frenlemesi dahil asimetrik frenleme (`asymmetric_braking`) ve uçuş süresi tahmincisi (`in_flight_damping = 0.7083`) ile aşım ve salınım engellenir.
 
 **Ne sağlar:** Statik ve yavaş hedeflerde düşük titreşimli, öngörülebilir ve mekanik olarak nazik bir kilit sağlar.
 
 #### `dob.py` — Gecikme-hizalı Tip-1 Disturbance Observer
 
-Kamera-servo taşıma gecikmesine (3 kare ~ 96 ms) hizalı komut geçmişi (`record_applied`) ile hedef hızı/bozucu kestirimi yapar ve P kontrolcüsüne ileri besleme sağlar. Trial #108 parametreleriyle (`dob_gain = 0.8403`, `dob_tau_s = 0.0825 s`, `max_dob_speed_deg_s = 26.30 deg/s`, yumuşak hız ölü bölgesi `3.10–4.98 deg/s`, `3.5 deg` step-jump koruması) çalışır. Webots ortamında `P` modundayken `[O]` tuşuyla `set_enabled()` üzerinden darbesiz açılıp kapatılabilir.
+Kamera-servo taşıma gecikmesine (3 kare ~ 96 ms) hizalı komut geçmişi (`record_applied`) ile hedef hızı/bozucu kestirimi yapar ve P kontrolcüsüne ileri besleme sağlar. Varsayılan olarak Saf P düzeninde kapalıdır (`dob_enabled = False`); Trial #108 parametreleriyle (`dob_gain = 0.8403`, `dob_tau_s = 0.0825 s`, `max_dob_speed_deg_s = 26.30 deg/s`, yumuşak hız ölü bölgesi `3.10–4.98 deg/s`, `3.5°` step-jump koruması) hem gerçek donanımda hem Webots ortamında `P` modundayken `[O]` tuşuyla `set_enabled()` üzerinden darbesiz açılıp kapatılabilir.
 
 **Ne sağlar:** Statik hedefte `0.00%` ek yön değişimi ile hareketli hedeflerde rampa gecikmesini azaltır.
 
 #### `rl_controller.py` — Çevik takip kontrolcüsü
 
-15-D Simetrik PPO politikasını Stable-Baselines3 veya PyTorch gerektirmeyen 15-64-64-2 NumPy MLP ile çalıştırır (`rl_v2-1_policy.npz`). Gözlem 15 boyuttur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)` (`d_err_ema_alpha = 0.5688`), normalize mesafe, son 4 adımın normalize eylem geçmişi ve dişli yönü (`gear_dir`). Yoldaki komut sönümü `in_flight_damping = 0.1287` ile taşınır.
+15-D Simetrik PPO politikasını (`Trial #14` 450k + 2-eksen wrapper `Trial #110`) Stable-Baselines3 veya PyTorch gerektirmeyen 15-64-64-2 NumPy MLP ile çalıştırır (`rl_v2-1_policy.npz`). Gözlem 15 boyuttur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)` (`d_err_ema_alpha = 0.7309`), normalize mesafe, son 4 adımın normalize eylem geçmişi ve dişli yönü (`gear_dir`). Yoldaki komut sönümü `in_flight_damping = 0.3110` ile taşınır.
 
-Çıkışta bağımsız açısal yumuşak ölü bölge (`pan 0.3378 deg`, `tilt 0.3297 deg`), Hermite taper (`pan 0.4620 deg`, `tilt 0.2789 deg`), 3 karelik (~90 ms) yön değiştirme sönümü (`reversal_damping = 0.4117`), tilt ekseninde `0.75 deg` donanımsal tavan, fiziksel hız uzayında asimetrik frenleme (`asymmetric_braking`) ve P ile uyumlu ivme/adım sınırları uygulanır. P harmanı yoktur; politika doğrudan motor adımı üretir.
+Çıkışta bağımsız açısal yumuşak ölü bölge (`pan 0.3388°`, `tilt 0.3025°`), Hermite taper (`pan 0.2828°`, `tilt 0.5668°`), 3 karelik (~90 ms) yön değiştirme sönümü (`reversal_damping = 0.9610`), tilt ekseninde `0.75°` donanımsal tavan, sıfır geçişli ters yön frenlemeli `asymmetric_braking` ve ayrıştırılmış RL ivme sınırları (`RLConfig.cmd_accel_pan/tilt = 414.84 / 187.31 deg/s^2`) uygulanır. P harmanı yoktur; politika doğrudan motor adımı üretir. (Aynı `Trial #14` politikası `turret_basket` ve `turret_dart` 1. aşama takipçilerinde de `d_err_ema_alpha = 0.7309` ile kullanılır; Webots 6-mesafe wrapper `Trial #8` ile doğrulanmıştır.)
 
 **Ne sağlar:** Hızlı manevralarda taşıma gecikmesini eylem geçmişiyle telafi ederek kilidi korur; merkezde mikro titreşimi sönümler.
 
@@ -354,7 +354,7 @@ PC ile STM32 arasında 115200 Baud, tam çift yönlü, ikili paket protokolü ku
 - **TX (PC → STM32), 8 bayt:** `0xAA`, pan ×10 (int16), tilt ×10 (int16), volan hız PWM (uint8), durum (uint8), checksum (uint8).
 - **RX (STM32 → PC), 10 bayt:** `0x55`, mesafe (uint16), sinyal gücü (uint16), pan ×10 (int16), tilt ×10 (int16), checksum (uint8).
 
-Port seçimi sırasıyla açıkça verilen port, ST-Link/USB VID `0483` ve tek USB seri port olarak yapılır. RX tarafında kalıcı tampon, 0x55 başlığına yeniden senkronizasyon ve checksum döngüsü vardır. 0.1° altı komutlar eksen bazlı artık biriktiriciyle korunur.
+Port seçimi sırasıyla açıkça verilen port, ST-Link/USB VID `0483` ve tek USB seri port olarak yapılır. `send()` çevrimdışı durumda ana kontrol döngüsünü kilitlemez (yeniden bağlanma yalnızca arka plan okuma thread'inde çalışır ve bağlantı yenilendiğinde/koptuğunda artıklar sıfırlanır). RX tarafında kalıcı tampon, `0x55` başlığına yeniden senkronizasyon ve checksum döngüsü vardır. `0.1°` altı komutlar eksen bazlı artık biriktiriciyle korunur.
 
 **Ne sağlar:** Gürültülü seri hatta paket bölünmesi veya bayt kaybı olsa bile komut ve telemetrinin güvenilir biçimde akmasını sağlar.
 
@@ -372,7 +372,7 @@ Her kare için 35 kolonlu CSV yazar: kare kimliği, zaman, dt, işlem gecikmesi,
 
 #### `patrol_generator.py` — Otonom arama
 
-Hedef kaybolduğunda 1.5 saniye son konumu korur, ardından 20°/s hızla kesintisiz merkeze döner. Merkeze yaklaşınca 12 saniyelik C1 smoothstep başlangıçlı, pan ±45° ve tilt ±16° genliğinde 1:2 frekanslı Lissajous figure-8 taramasına geçer (STM32 üzerinde 100 Hz mikro-interpolasyon ile pürüzsüz sürülür). Her karedeki adım tavanı STM32 hız sınırı (`45°/s * dt`) ile uyumlu ölçeklenir; aktif tarama sırasında 1-2 karelik hareket bulanıklığı sahte tespitleri (`confirm_frames = 3`) tarama zamanını ve durumunu sıfırlamaz.
+Hedef kaybolduğunda 1.5 saniye son konumu korur, ardından 20°/s hızla kesintisiz merkeze döner; ayrıca atış sonrası (`FIRING` / `RECOVER`) balon patlayıp hedef kaybolduğunda da (`RTB CENTER`) STM32 `FLAG_SMOOTH` üzerinden yumuşakça tam `(0°, 0°)` merkezine geri döner. Merkeze yaklaşınca 12 saniyelik C1 smoothstep başlangıçlı, pan +/-45° ve tilt +/-16° genliğinde 1:2 frekanslı Lissajous figure-8 taramasına geçer (STM32 üzerinde 100 Hz mikro-interpolasyon ile pürüzsüz sürülür). Her karedeki adım tavanı STM32 hız sınırı ile uyumlu ölçeklenir; aktif tarama sırasında 1-2 karelik hareket bulanıklığı sahte tespitleri (`confirm_frames = 3`) tarama zamanını ve durumunu sıfırlamaz.
 
 **Ne sağlar:** Hedef yokken hava sahasını sürekli, duraksamasız ve mekanik olarak güvenli biçimde tarar.
 
@@ -439,7 +439,7 @@ Gerçek plant kısıtlarını modeller: 1.61° ölçülmüş merkezli dişli bo�
 | `Core/Inc/protocol.h` | PC-STM32 çerçeve uzunluğu, başlık, ölçek ve durum kodlarının C tarafındaki tek kaynağı |
 | `Core/Src/main.c` | 100 Hz ana döngü, IWDG beslemesi, heartbeat, B1 mandallı E-stop, servo park ve durum yönlendirmesi |
 | `Core/Src/fcs_comm.c` | 8 bayt komut ayrıştırma (hız dahil), 10 bayt telemetri, checksum, E-stop çift paket doğrulaması, kayan pencere yeniden senkronizasyonu |
-| `Core/Src/servo_driver.c` | 50 Hz PWM üretimi, açı sınırları, zaman tabanlı 45°/s hız sınırı, yumuşak merkez dönüşü |
+| `Core/Src/servo_driver.c` | 50 Hz PWM üretimi, açı sınırları, zaman tabanlı 60°/s hız tavanı (45°/s PC hız sınırı + 11 ms döngü jitter payı), yumuşak merkez dönüşü |
 | `Core/Src/luna_read.c` | TF-Luna UART çerçeve ayrıştırma ve mesafe/sinyal güncellemesi |
 | `Core/Src/flywheel_solenoid.c` | Volan enable ve 80 ms / 150 ms non-blocking solenoid durum makinesi |
 
@@ -549,12 +549,12 @@ Hata azalışı pozitif (`progress_gain = 1.9134`); hata karesi (`0.0368`), kont
 | :--- | :--- | :--- |
 | **STM32 donanım** | Bağımsız IWDG, nom. 800 ms | Firmware kilitlenirse MCU reset atar; pinler tekrar 0 V'a çekilir |
 | **STM32 yazılım** | 300 ms heartbeat | PC komutu kesilirse volan ve solenoid anında kapatılır |
-| **STM32 yazılım** | 2000 ms servo park | PC kalıcı olarak yoksa servolar 45°/s ile merkeze indirilir |
+| **STM32 yazılım** | 2000 ms servo park | PC kalıcı olarak yoksa servolar 60°/s ile merkeze indirilir |
 | **STM32 protokol** | E-stop çift paket | E-stop yalnızca üst üste iki geçerli pakette kabul edilir |
 | **STM32 UART** | Kayan pencere | Checksum hatasında tampon bir sonraki `0xAA` başlığına kaydırılır; geçerli paket kaybı önlenir |
 | **STM32 buton** | B1 mandallı E-stop | Butona basınca PC komutları yok sayılır, launcher kesilir, servolar parka alınır; tekrar basınca açılır |
-| **STM32 servo** | Zaman tabanlı 45°/s | PC FPS'i artsa bile taret hızı sabit kalır |
-| **STM32 servo** | Açı limitleri | Pan 15° - 165°, tilt 65° - 115° yazılımsal olarak sınırlanır |
+| **STM32 servo** | Zaman tabanlı 60°/s tavan | PC 45°/s hız sınırını korur; 11 ms döngü jitter payı ile FPS artsa bile taret hızı güvenli kalır |
+| **STM32 servo** | Açı limitleri | Pan 15° - 165°, tilt 65° - 135° yazılımsal olarak sınırlanır |
 | **STM32 ateşleme** | Volan hazır kapısı | Volan enerjili değilse `Launcher_TriggerFire()` atışı reddeder |
 | **STM32 ateşleme** | 80 ms / 150 ms zamanlayıcı | Çift dart ve solenoid aşırı ısınması engellenir |
 | **Elektriksel** | Pull-down + izolasyon | Açılış/reset anında fırlatıcı hatları 0 V; solenoid optokuplörle izole |
@@ -587,7 +587,7 @@ Fiziksel taret üzerinde kontrolcüden bağımsız donanım karakterizasyonu tam
 
 ### 9.2 v3.4 Kontrollü Kontrolcü Karşılaştırması (50-Tohum & Webots)
 
-Güncel **v3.4** kontrolcülerin (`Tip-1 P`, `Delay-Aligned P+DOB Trial #108` ve `15-D Simetrik PPO Trial #99`) kontrollü dijital ikiz doğrulama sonuçları:
+Güncel **v3.4** kontrolcülerin (`Saf Tip-1 P Trial #371`, `Delay-Aligned P+DOB Trial #108` ve `15-D Simetrik PPO Trial #14 + Trial #110`) kontrollü dijital ikiz doğrulama sonuçları ve saha hazırlık özeti:
 
 | Doğrulama Paketi | Karşılaştırılan Kontrolcüler | Temel Bulgular |
 | :--- | :--- | :--- |

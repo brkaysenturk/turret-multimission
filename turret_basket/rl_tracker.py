@@ -37,14 +37,15 @@ class RLTracker:
             except Exception:
                 pass
 
-        self.deadband_pan_deg = float(params.get("deadband_pan_deg", 0.1656))
-        self.deadband_tilt_deg = float(params.get("deadband_tilt_deg", 0.2336))
-        self.taper_pan_deg = float(params.get("taper_pan_deg", 0.4478))
-        self.taper_tilt_deg = float(params.get("taper_tilt_deg", 0.5126))
-        self.in_flight_damping = float(params.get("in_flight_damping", 0.3475))
-        self.reversal_damping = float(params.get("reversal_damping", 0.4115))
-        self.cmd_accel_pan_deg_s2 = float(params.get("cmd_accel_pan_deg_s2", 259.92))
-        self.cmd_accel_tilt_deg_s2 = float(params.get("cmd_accel_tilt_deg_s2", 145.12))
+        self.deadband_pan_deg = float(params.get("deadband_pan_deg", 0.0656))
+        self.deadband_tilt_deg = float(params.get("deadband_tilt_deg", 0.1440))
+        self.taper_pan_deg = float(params.get("taper_pan_deg", 0.5169))
+        self.taper_tilt_deg = float(params.get("taper_tilt_deg", 2.5824))
+        self.in_flight_damping = float(params.get("in_flight_damping", 0.6752))
+        self.reversal_damping = float(params.get("reversal_damping", 0.7168))
+        self.cmd_accel_pan_deg_s2 = float(params.get("cmd_accel_pan_deg_s2", 192.8647))
+        self.cmd_accel_tilt_deg_s2 = float(params.get("cmd_accel_tilt_deg_s2", 158.4116))
+        self.d_err_ema_alpha = float(params.get("d_err_ema_alpha", 0.7309))
 
         # turret_fcs'in 15-D Saf Simetrik PPO RLController sinifi (sifir-overshoot statik ayar)
         self.rl = RLController(
@@ -57,6 +58,7 @@ class RLTracker:
             reversal_damping=self.reversal_damping,
             cmd_accel_pan_deg_s2=self.cmd_accel_pan_deg_s2,
             cmd_accel_tilt_deg_s2=self.cmd_accel_tilt_deg_s2,
+            d_err_ema_alpha=self.d_err_ema_alpha,
             soft_deadband_enabled=True,
         )
         self._inflight_pan_deg = 0.0

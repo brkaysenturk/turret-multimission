@@ -63,7 +63,7 @@
 <rect x="310" y="954" width="560" height="86" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
 <rect x="310" y="954" width="5" height="86" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="326" y="980" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">8. Controller execution + logging</text>
-<text x="326" y="1005" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [P+DOB] ([O] Webots toggle) or [RL] 15-D Symmetric PPO</text>
+<text x="326" y="1005" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- [P+DOB] ([O] toggle) or [RL] 15-D Symmetric PPO</text>
 <text x="326" y="1022" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Asymmetric braking + accel limit + DOB.record_applied()</text>
 <path d="M 590 566 L 590 620" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
 <rect x="596.0" y="586" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
@@ -120,5 +120,5 @@
 <path d="M 330 1664 L 280 1664 L 280 340 L 310 340" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-475569)"/>
 <rect x="256.0" y="1540" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1" opacity="1.0"/>
 <text x="280" y="1553.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#475569" font-weight="bold" text-anchor="middle" opacity="1.0">loop</text>
-<text x="40" y="1818" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Lock criteria: 10-frame stability + dynamic gate (1.70-2.95 deg) + hysteresis. Firing is gated on confirmed lock and valid range.</text>
+<text x="40" y="1818" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Lock criteria: 7-frame stability + dynamic gate (1.50-2.95 deg) + hysteresis. Firing is gated on confirmed lock and valid range.</text>
 </svg>
