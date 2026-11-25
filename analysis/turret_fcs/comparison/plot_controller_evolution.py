@@ -10,7 +10,7 @@ Iki akademik grafik uretir:
    yeni 15-D Saf Simetrik PPO RL) kontrolculerini birebir ayni gercek donanim
    plantinda (90 ms gecikme + 30 ms ZOH lag + 1.61 deg merkezlenmis backlash
    + 0.10 deg quant + 3.5 px YOLO gurultusu) 5 senaryo x 5 tohumda karsilastirir.
-2) python_fig20_current_p_pdob_rl_comparison.png:
+2) python_fig20_current_p_pvff_rl_comparison.png:
    Guncel P, Guncel P+DOB ve Guncel 15-D Simetrik RL'i hem 5-senaryo donanim
    plantinda hem de gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose)
    olcumlerinde yan yana karsilastirir.

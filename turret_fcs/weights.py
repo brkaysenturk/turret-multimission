@@ -17,7 +17,7 @@ from typing import Optional
 
 REPO_OWNER = "brkaysenturk"
 REPO_NAME = "turret-multimission"
-DEFAULT_RELEASE_TAG = "v3.4"
+DEFAULT_RELEASE_TAG = "v4.0"
 RELEASE_URL_TEMPLATE = "https://github.com/{owner}/{repo}/releases/download/{tag}/{filename}"
 DEFAULT_TIMEOUT_SEC = 30.0
 

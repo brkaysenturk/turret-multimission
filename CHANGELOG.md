@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-11-26
+
+### Added
+- **Kalman Velocity Feedforward (`turret_fcs/velocity_ff.py`):** Replaced the laggy `dob.py` disturbance observer with an ego-compensated Kalman velocity feedforward (`[F]` bumpless toggle in P mode) featuring feedback separation (`PController.record_applied(..., vff_pan, vff_tilt)`), an `18.0 deg/s` tilt cap, and Webots Optuna `Trial #70` parameters (`vff_gain = 0.8369`, soft speed deadband `5.1243–9.7589 deg/s`, `max_vff_speed_deg_s = 20.2070 deg/s`).
+- **4-Quadrant Klein Symmetry, ZOH Gear Direction & Passive Braking (`turret_fcs/rl_controller.py`):** Added zero-retrain `Z_2 x Z_2` 4-quadrant symmetry projection, `TurretEnv`-aligned ZOH `gear_dir`, and near-zone passive `0.0` braking in `RLController` (`rob9 = 103.318`, `mean_rms = 3.242 deg`, `mean_lock = 55.9%`).
+- **Persistent Parallel Webots Optuna Runtime & Suite (`analysis/turret_fcs/webots_optuna_runtime.py`, `analysis/run_all_webots_optuna.py`, `analysis/plot_webots_optuna_before_after.py`):** Added SQLite WAL multi-worker Webots Optuna infrastructure and end-to-end before/after comparison plotters.
+- **Audit Regression Suite & Printable Dartboards (`tests/platform/test_audit_regressions.py`, `turret_dart/assets/`):** Expanded automated suite to `95` passing tests and added calibrated A2 (`38 cm`) and A3 (`29 cm`) printable dartboards.
+
+### Changed
+- **Full 5-Controller Webots CAD v10 Recalibration:** Retuned and verified all 5 controllers live on Webots R2025a: FCS Pure P (`Trial #103`, `rob9 = 153.343`, `P0 flip = 0.00%`), FCS P+VFF (`Trial #70`, `rob9 = 126.145`, `P0 flip = 0.00%`), FCS RL (`Trial #5`, `rob9 = 103.318`), Basket Cup Tracker (`Trial #158`, `cost: 1.544 -> 1.507`, `lock: 96.87% -> 99.48%`, `flip = 0.00%`), and Dart Bullseye Tracker (`Trial #94`, `cost: 10.998 -> 10.136`, `lock: 41.68% -> 53.65%`, `settling: 1.393 -> 1.275 s`).
+- **MATLAB R2025b, Python Plots & 7 SVG Diagrams:** Regenerated `matlab_fig2..6` and `turret_digital_twin.slx` (`GM = 10.24 dB`, `PM = 60.12 deg`, Simulink SS `RMS = 1.881 deg`, `MAE = 1.672 deg`), all Python figures, and all 7 tri-mission SVG diagrams synced with `v4.0` SSOT.
+
+### Fixed
+- **Basket 3D CAD v10 Geometry & Extreme-Elevation Bisection (`turret_basket/rl/cup_env.py`, `basket_manager.py`, `webots_turret_basket.py`):** Unified 3D pivot-camera/muzzle geometry (`compute_basket_3d_geometry`) across real managers and Webots, fixed `_solve_speed_for_tilt` bisection when `x_rim is None`, and enforced mandatory `lidar_valid` fire gating.
+- **Dart Quadratic Crosswind RK4 & 2D Monotonic ILC (`turret_dart/rl_ballistics.py`, `dart_manager.py`, `webots_turret_dart.py`):** Upgraded lateral windage solver from linear approximation to quadratic RK4 air drag with monotonic two-sided ILC trim inversion and `compute_dart_3d_geometry` SSOT parity.
+- **STM32F401RE Hardware Safety (`stm32/Core/Src/`):** Preserved E-STOP latch across `FIRING -> TRACKING` transitions (`fcs_comm.c`), added `TIM_BDTR_OSSR`/`TIM_BDTR_OSSI` outputs on fault shutdown (`stm32f4xx_it.c`, `flywheel_solenoid.c`), fixed `b1_has_edge` tick-0 boot initialization (`main.c`), and enforced `NVIC_PRIORITYGROUP_4` (`stm32f4xx_hal_msp.c`).
+
 ## [3.4.0] - 2026-11-25
 
 ### Added
