@@ -28,6 +28,8 @@ DEFAULTS = {
     "rl_deadband_pan_deg": CONFIG.rl.deadband_pan_deg,
     "rl_deadband_tilt_deg": CONFIG.rl.deadband_tilt_deg,
     "rl_in_flight_damping": CONFIG.rl.in_flight_damping,
+    "rl_cmd_accel_pan_deg_s2": CONFIG.rl.cmd_accel_pan_deg_s2,
+    "rl_cmd_accel_tilt_deg_s2": CONFIG.rl.cmd_accel_tilt_deg_s2,
     "reversal_damping": CONFIG.rl.reversal_damping,
     "taper_pan_deg": CONFIG.rl.taper_pan_deg,
     "taper_tilt_deg": CONFIG.rl.taper_tilt_deg,
@@ -54,6 +56,8 @@ LIMITS = {
     "rl_deadband_pan_deg": (0.20, 1.50),
     "rl_deadband_tilt_deg": (0.20, 1.50),
     "rl_in_flight_damping": (0.0, 1.20),
+    "rl_cmd_accel_pan_deg_s2": (50.0, 1000.0),
+    "rl_cmd_accel_tilt_deg_s2": (50.0, 1000.0),
     "reversal_damping": (0.10, 1.00),
     "taper_pan_deg": (0.10, 3.50),
     "taper_tilt_deg": (0.10, 3.50),
@@ -172,9 +176,13 @@ def apply_tuning(fcs, tuning):
         elif "deadband_tilt_deg" in tuning and "rl_deadband_tilt_deg" not in tuning:
             rl.deadband_tilt_deg = float(tuning["deadband_tilt_deg"])
 
-        if "cmd_accel_pan_deg_s2" in tuning:
+        if "rl_cmd_accel_pan_deg_s2" in tuning:
+            rl.cmd_accel_pan_deg_s2 = float(tuning["rl_cmd_accel_pan_deg_s2"])
+        elif "cmd_accel_pan_deg_s2" in tuning:
             rl.cmd_accel_pan_deg_s2 = float(tuning["cmd_accel_pan_deg_s2"])
-        if "cmd_accel_tilt_deg_s2" in tuning:
+        if "rl_cmd_accel_tilt_deg_s2" in tuning:
+            rl.cmd_accel_tilt_deg_s2 = float(tuning["rl_cmd_accel_tilt_deg_s2"])
+        elif "cmd_accel_tilt_deg_s2" in tuning:
             rl.cmd_accel_tilt_deg_s2 = float(tuning["cmd_accel_tilt_deg_s2"])
         if "reversal_damping" in tuning:
             rl.reversal_damping = float(tuning["reversal_damping"])

@@ -178,13 +178,20 @@ class PController:
         desired_speed = float(np.clip(desired_speed, -max_speed, max_speed))
 
         # Oneri 1 (Asimetrik Frenleme): Ayni yonde yavaslarken veya olu bolge icinde
-        # dururken (desired_speed == 0) ivme siniri uygulamadan aninda frenle.
+        # dururken aninda frenle; ters yone geciste ise ayni karede once 0.0'a frenle.
         if (
             self.asymmetric_braking
             and desired_speed * previous_speed >= 0.0
             and abs(desired_speed) < abs(previous_speed)
         ):
             speed = desired_speed
+        elif self.asymmetric_braking and desired_speed * previous_speed < 0.0:
+            ramped = float(np.clip(
+                desired_speed,
+                previous_speed - accel_deg_s2 * dt,
+                previous_speed + accel_deg_s2 * dt,
+            ))
+            speed = 0.0 if (ramped * previous_speed > 0.0) else ramped
         else:
             speed = float(np.clip(
                 desired_speed,

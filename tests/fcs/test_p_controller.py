@@ -29,8 +29,12 @@ def test_p_controller_kinematics_deadband_and_limits():
     p.reset()
     assert (p.actual_pan, p.actual_tilt, p.smooth_cmd_pan, p.smooth_cmd_tilt) == (0.0, 0.0, 0.0, 0.0)
 
-    # 3. Olu bolge ici (0.50 deg): sifir hareket
-    assert p.compute_p(0.50, 0.50, dt=0.03333) == (0.0, 0.0)
+    # 3. Olu bolge ici (%80 deadband): sifir hareket
+    assert p.compute_p(
+        0.8 * CONFIG.control.deadband_pan_deg,
+        0.8 * CONFIG.control.deadband_tilt_deg,
+        dt=0.03333,
+    ) == (0.0, 0.0)
 
     # 4. Buyuk basamak: doyum sinirina kadar kirpilir (Pan 1.50, Tilt 0.75)
     limit_pan = p.max_step_for(0.03333, axis="pan")
@@ -97,13 +101,15 @@ def test_p_controller_target_lost_reset_prevents_wrong_direction_motion():
     u_new, _ = p.compute_p(-10.0, 0.0, dt=dt)
     assert u_new < 0.0, "Hedef kaybi sonrasi ilk komut hedefin oldugu yone (negatif) olmali!"
 
-    # 4. Karsilastirma: on_target_lost cagrilmasaydi pozitif bellek nedeniyle komut ters yone devam ederdi
+    # 4. Karsilastirma: on_target_lost cagrilmasaydi asimetrik terslenme freni pozitifte kalirdi (u_leaky == 0.0)
+    #    ve ilk karede hedef yonune (-10.0) aktif olarak donemezdi
     p_leaky = PController()
     for _ in range(10):
         p_leaky.compute_p(10.0, 0.0, dt=dt)
     # on_target_lost cagrilmadi, dogrudan -10.0 verildi:
     u_leaky, _ = p_leaky.compute_p(-10.0, 0.0, dt=dt)
-    assert u_leaky > 0.0, "Bellek sifirlanmazsa ivme siniri nedeniyle komut ters yone (pozitif) devam eder"
+    assert u_leaky == 0.0, "Asimetrik terslenme freni yanlis yonde asimi kesmek icin aninda 0.0 donmeli"
+    assert u_new < u_leaky, "Hedef kaybi sonrasi komut bellegi sifirlandigi icin aktif olarak negatife inebilmeli"
 
 
 
@@ -127,11 +133,20 @@ def test_p_controller_asymmetric_braking_and_in_flight_damping():
     u_without_smith, _ = p_no_smith.compute_p(1.40, 0.0, dt=dt)
     assert u_with_smith < u_without_smith
 
-    # 3. Oneri 1 (Asimetrik Frenleme): Hedef merkeze (0.50 deg, olu bolge ici) girdigi karede
+    # 3. Oneri 1 (Asimetrik Frenleme): Hedef olu bolge icine girdigi karede
     #    ivme sinirina takilip fazladan +0.98 deg gitmek yerine ANINDA 0.0 donmeli!
-    u_stop, _ = p_no_smith.compute_p(0.50, 0.0, dt=dt)
+    u_stop, _ = p_no_smith.compute_p(0.8 * CONFIG.control.deadband_pan_deg, 0.0, dt=dt)
     assert u_stop == 0.0
     assert p_no_smith.command_speed_pan_deg_s == 0.0
+
+    # 4. Ters yone gecis freni: +45 deg/s ile gelirken hedef negatif tarafa gecerse pozitif asim yasaklanmali
+    p_rev = PController(asymmetric_braking=True, in_flight_damping=0.0)
+    for _ in range(5):
+        u_fwd, _ = p_rev.compute_p(20.0, 0.0, dt=dt)
+    assert u_fwd == pytest.approx(1.50, abs=1e-4)
+    u_rev_brake, _ = p_rev.compute_p(-2.0, 0.0, dt=dt)
+    assert u_rev_brake == 0.0
+    assert p_rev.command_speed_pan_deg_s == 0.0
 
 
 def test_p_controller_gravity_and_parallax_compensation():

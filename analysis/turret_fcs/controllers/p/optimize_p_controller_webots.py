@@ -80,7 +80,7 @@ P_SPACE = {
 }
 
 RL_BASELINE = {
-    "in_flight_damping": CONFIG.rl.in_flight_damping,
+    "rl_in_flight_damping": CONFIG.rl.in_flight_damping,
     "reversal_damping": CONFIG.rl.reversal_damping,
     "taper_pan_deg": CONFIG.rl.taper_pan_deg,
     "taper_tilt_deg": CONFIG.rl.taper_tilt_deg,
@@ -89,7 +89,7 @@ RL_BASELINE = {
 }
 
 RL_SPACE = {
-    "in_flight_damping": (0.00, 0.70),
+    "rl_in_flight_damping": (0.00, 0.70),
     "reversal_damping": (0.30, 1.00),
     "taper_pan_deg": (0.20, 1.50),
     "taper_tilt_deg": (0.20, 1.50),
