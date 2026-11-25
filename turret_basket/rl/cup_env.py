@@ -179,27 +179,15 @@ def simulate_cup_shot(
     return is_basket, horiz_miss_m, x_at_rim, vy_at_rim, hit_table, hit_front_lip
 
 
-def solve_basket_baseline(
-    dist_m: float,
+def _solve_speed_for_tilt(
+    safe_dist: float,
     delta_z_m: float,
-    k_drag: float = CONFIG.ballistics.drag_k,
-    g: float = CONFIG.ballistics.gravity,
-) -> Tuple[float, float]:
-    """
-    Karesel suruklemeli RK4 uzerinden bardagin on dudagini temiz asip
-    agiz duzlemini tam merkez bolgesinde (dist_m - 0.006 m) kesen fiziksel
-    taban (base_tilt_deg, base_speed_mps) ciftini ikili arama ile cozer.
-    """
-    safe_dist = max(0.40, float(dist_m))
-    los_deg = math.degrees(math.atan2(float(delta_z_m), safe_dist))
-    base_tilt_deg = float(
-        np.clip(
-            max(25.0 - (safe_dist - 1.2) * 1.2, los_deg + 19.0),
-            max(20.0, CONFIG.rl.tilt_offset_min_deg),
-            min(40.0, CONFIG.rl.tilt_offset_max_deg),
-        )
-    )
-    theta_rad = math.radians(base_tilt_deg)
+    tilt_deg: float,
+    k_drag: float,
+    g: float,
+) -> Tuple[float, float, bool, float]:
+    """Verilen sabit atis acisi icin karesel RK4 uzerinden en uygun volan hizini ikili arama ile bulur."""
+    theta_rad = math.radians(tilt_deg)
     target_x = safe_dist - 0.006  # Merkezden 6 mm onde: hem tam merkez hem x=dist'te agiz icinde
 
     v_low = float(CONFIG.rl.speed_min_mps)
@@ -221,7 +209,65 @@ def solve_basket_baseline(
         else:
             v_high = v_mid
 
-    return base_tilt_deg, float(0.5 * (v_low + v_high))
+    best_v = float(0.5 * (v_low + v_high))
+    is_basket, miss_m, _, _, _, _ = simulate_cup_shot(
+        dist_m=safe_dist,
+        v0=best_v,
+        theta_launch_rad=theta_rad,
+        table_rel_y=float(delta_z_m) - 0.50,
+        rim_rel_y=float(delta_z_m),
+        g=g,
+        k_drag=k_drag,
+        dt=0.002,
+    )
+    return float(tilt_deg), best_v, is_basket, float(miss_m)
+
+
+def solve_basket_baseline(
+    dist_m: float,
+    delta_z_m: float,
+    k_drag: float = CONFIG.ballistics.drag_k,
+    g: float = CONFIG.ballistics.gravity,
+) -> Tuple[float, float]:
+    """
+    Karesel suruklemeli RK4 uzerinden bardagin on dudagini temiz asip
+    agiz duzlemini tam merkez bolgesinde (dist_m - 0.006 m) kesen fiziksel
+    taban (base_tilt_deg, base_speed_mps) ciftini ikili arama ile cozer.
+    """
+    safe_dist = max(0.40, float(dist_m))
+    los_deg = math.degrees(math.atan2(float(delta_z_m), safe_dist))
+    base_tilt_deg = float(
+        np.clip(
+            max(25.0 - (safe_dist - 1.2) * 1.2, los_deg + 19.0),
+            max(20.0, CONFIG.rl.tilt_offset_min_deg),
+            min(40.0, CONFIG.rl.tilt_offset_max_deg),
+        )
+    )
+    best_tilt, best_v, ok, best_miss = _solve_speed_for_tilt(
+        safe_dist, delta_z_m, base_tilt_deg, k_drag, g
+    )
+    if ok and best_miss <= 0.025:
+        return best_tilt, best_v
+
+    # Ekstrem kot/menzil fallback: aci adaylarini dene (normal bolgeye dokunmaz)
+    best_cand = (ok, -best_miss, best_tilt, best_v)
+    lo_t = float(CONFIG.rl.tilt_offset_min_deg)
+    hi_t = float(CONFIG.rl.tilt_offset_max_deg)
+    candidates = [
+        min(hi_t, base_tilt_deg + 4.0),
+        min(hi_t, base_tilt_deg + 8.0),
+        hi_t,
+        16.0,
+        12.0,
+        8.0,
+    ]
+    for cand_t in candidates:
+        if lo_t <= cand_t <= hi_t and abs(cand_t - base_tilt_deg) > 0.5:
+            t_c, v_c, ok_c, miss_c = _solve_speed_for_tilt(safe_dist, delta_z_m, cand_t, k_drag, g)
+            score = (ok_c, -miss_c, t_c, v_c)
+            if score > best_cand:
+                best_cand = score
+    return float(best_cand[2]), float(best_cand[3])
 
 
 class BallisticBasketEnv(gym.Env):
@@ -322,7 +368,7 @@ class BallisticBasketEnv(gym.Env):
 
         # Simetrik unimodal odul + reziduel regularizasyonu
         residual_pen = float(2.0 * (act[0] ** 2 + act[1] ** 2))
-        speed_penalty = float(0.02 * (launch_speed ** 2))
+        speed_penalty = float(CONFIG.rl.speed_penalty_weight * (launch_speed ** 2))
         proximity = 60.0 * math.exp(-0.5 * (horiz_miss_m / 0.040) ** 2) - 40.0 * horiz_miss_m
 
         if hit_table or hit_front_lip:

@@ -35,6 +35,7 @@ class CupDetection:
     err_pan_deg: float = 0.0    # Açısal yatay nişan hatası (derece)
     err_tilt_deg: float = 0.0   # Açısal dikey nişan hatası (derece)
     class_name: str = "cup"
+    is_coasting: bool = False
 
 
 class CupDetector:
@@ -110,6 +111,7 @@ class CupDetector:
                     best_box = xyxy
 
         # Tespit varsa EMA ile pürüzsüzleştir
+        is_coasting = False
         if best_box is not None:
             self.lost_frames = 0
             curr_box = np.array(best_box, dtype=np.float32)
@@ -128,6 +130,7 @@ class CupDetector:
                 x1, y1, x2, y2 = self.smooth_box.tolist()
                 conf = self.conf_thresh
                 detected = True
+                is_coasting = True
             else:
                 self.smooth_box = None
                 return CupDetection(detected=False)
@@ -168,5 +171,6 @@ class CupDetector:
             err_y_norm=float(err_y_norm),
             err_pan_deg=float(err_pan_deg),
             err_tilt_deg=float(err_tilt_deg),
-            class_name="cup"
+            class_name="cup",
+            is_coasting=is_coasting,
         )

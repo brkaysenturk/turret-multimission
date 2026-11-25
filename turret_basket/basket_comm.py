@@ -60,13 +60,14 @@ class FCSCommunicator:
         self.strength = 0       # TF-Luna sinyal gucu
         self.pan_angle = 0.0    # Merkezden goreli derece (-75 .. +75)
         self.tilt_angle = 0.0   # Merkezden goreli derece (-25 .. +25)
-        self.last_rx_time = 0.0
+        self.last_rx_time = -1e9
 
         # Kuantalama biriktiricisi
         self._accum_pan = 0.0
         self._accum_tilt = 0.0
 
         self.running = True
+        self._connect()
         self.thread = threading.Thread(target=self._rx_worker, daemon=True)
         self.thread.start()
 
@@ -81,11 +82,12 @@ class FCSCommunicator:
         if not ports:
             return None
 
-        # 1. Kullanici acikca port verdiyse ve mevcutsa onu sec
+        # 1. Kullanici acikca port verdiyse yalnizca onu kullan (baska porta dusme)
         if self.port:
             for p in ports:
                 if p.device.upper() == self.port.upper():
                     return p.device
+            return None
 
         # 2. STMicroelectronics VID: 0483 veya ST-Link
         for p in ports:
@@ -127,6 +129,8 @@ class FCSCommunicator:
                 self.ser = serial.Serial(target_port, self.baudrate, timeout=0.02, write_timeout=0.04)
                 self.port = target_port
                 self._rx_buffer.clear()
+                self._accum_pan = 0.0
+                self._accum_tilt = 0.0
             return True
         except Exception:
             with self._lock:
@@ -183,52 +187,50 @@ class FCSCommunicator:
         if not math.isfinite(spd_val):
             spd_val = 0.0
 
-        # Sifir komutta artigi her kosulda temizle
-        if abs(pan_val) < _ZERO_CMD_EPS:
-            self._accum_pan = 0.0
-        if abs(tilt_val) < _ZERO_CMD_EPS:
-            self._accum_tilt = 0.0
-
         with self._lock:
             if not self.ser or not self.ser.is_open:
+                if abs(pan_val) < _ZERO_CMD_EPS:
+                    self._accum_pan = 0.0
+                if abs(tilt_val) < _ZERO_CMD_EPS:
+                    self._accum_tilt = 0.0
                 return False
 
-        if abs(pan_val) < _ZERO_CMD_EPS:
-            pan_ticks = 0
-        else:
-            self._accum_pan += pan_val
-            pan_ticks = int(round(self._accum_pan * ANGLE_SCALE))
-            self._accum_pan -= (pan_ticks / ANGLE_SCALE)
-            pan_ticks = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, pan_ticks))
+            if abs(pan_val) < _ZERO_CMD_EPS:
+                self._accum_pan = 0.0
+                pan_ticks = 0
+            else:
+                self._accum_pan += pan_val
+                pan_ticks = int(round(self._accum_pan * ANGLE_SCALE))
+                self._accum_pan -= (pan_ticks / ANGLE_SCALE)
+                pan_ticks = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, pan_ticks))
 
-        if abs(tilt_val) < _ZERO_CMD_EPS:
-            tilt_ticks = 0
-        else:
-            self._accum_tilt += tilt_val
-            tilt_ticks = int(round(self._accum_tilt * ANGLE_SCALE))
-            self._accum_tilt -= (tilt_ticks / ANGLE_SCALE)
-            tilt_ticks = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, tilt_ticks))
+            if abs(tilt_val) < _ZERO_CMD_EPS:
+                self._accum_tilt = 0.0
+                tilt_ticks = 0
+            else:
+                self._accum_tilt += tilt_val
+                tilt_ticks = int(round(self._accum_tilt * ANGLE_SCALE))
+                self._accum_tilt -= (tilt_ticks / ANGLE_SCALE)
+                tilt_ticks = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, tilt_ticks))
 
-        spd_byte = int(max(0, min(255, round(spd_val)))) & 0xFF
-
-        try:
-            payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, pan_ticks, tilt_ticks, spd_byte, int(state) & 0xFF)
-            checksum = sum(payload) & 0xFF
-            packet = payload + bytes([checksum])
-            with self._lock:
-                if self.ser and self.ser.is_open:
-                    self.ser.write(packet)
-                    return True
-            return False
-        except Exception:
-            with self._lock:
+            spd_byte = int(max(0, min(255, round(spd_val)))) & 0xFF
+            try:
+                payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, pan_ticks, tilt_ticks, spd_byte, int(state) & 0xFF)
+                checksum = sum(payload) & 0xFF
+                packet = payload + bytes([checksum])
+                self.ser.write(packet)
+                return True
+            except Exception:
                 try:
                     if self.ser:
                         self.ser.close()
                 except Exception:
                     pass
                 self.ser = None
-            return False
+                self._rx_buffer.clear()
+                self._accum_pan = 0.0
+                self._accum_tilt = 0.0
+                return False
 
     def trigger_fire(self):
         """80 ms solenoid darbesi ile dart firlatmasini tetikler."""

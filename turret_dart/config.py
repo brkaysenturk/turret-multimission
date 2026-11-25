@@ -61,6 +61,7 @@ class HardwareConfig:
 
     # Adim limitleri (kare basina max servo hareketi)
     max_step_deg: float = 1.50   # 30 FPS'te 45 derece/saniye
+    backlash_deg: float = 1.61   # MG996R disli boslugu (SSOT)
 
     # Yon Inversiyonu (turret_fcs / turret_basket ile %100 uyumlu)
     pan_invert: bool = True
@@ -107,6 +108,7 @@ class BallisticsConfig:
     cross_area_m2: float = 1.131e-4      # 12 mm cap (pi * 0.006^2, 3 gorev SSOT)
     air_density: float = 1.225           # kg/m^3
     gravity: float = 9.80665
+    wind_side_drag_k: float = 0.53       # 72x13mm sunger dart yanal yan-ruzgar karesel surukleme sabiti (1/m, SSOT)
     camera_to_muzzle_z_m: float = 0.0570 # CAD v10: Namlu ekseni kameranin 57 mm yukarisindadir
     firing_pulse_s: float = 0.080        # 80 ms solenoid itme darbesi
     spinup_time_s: float = 0.50          # 500 ms devirlenme ve atis acisina cikis

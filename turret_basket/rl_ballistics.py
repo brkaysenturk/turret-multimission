@@ -9,8 +9,9 @@ bilesimiyle bardağa yuksek isabetli atis egimini ve volan hizini hesaplar.
 ================================================================================
 """
 
+import math
 from pathlib import Path
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, Tuple
 import numpy as np
 
 from turret_basket.config import CONFIG
@@ -19,6 +20,34 @@ from turret_basket.rl.cup_env import (
     RESIDUAL_TILT_SPAN_DEG,
     solve_basket_baseline,
 )
+
+
+def compute_basket_3d_geometry(
+    dist_m: float,
+    cam_tilt_deg: float,
+    err_tilt_deg: float = 0.0,
+    target_tilt_hint_deg: float = 23.5,
+    mouth_rim_offset_m: float = 0.011,
+) -> Tuple[float, float]:
+    """
+    CAD v10 tam 3B sensor fuzyonu ile namlu ucu balistik menzili (d_flight)
+    ve namludan kupa agzina dikey kot farkini (delta_z_m) hesaplar.
+    """
+    cam_tilt_rad = math.radians(float(cam_tilt_deg))
+    los_tilt_rad = math.radians(float(cam_tilt_deg) + float(err_tilt_deg))
+    # Kamera lensinin tilt eksenine (pivot) gore konumu: (+0.055m ileri, -0.0314m asagi)
+    y_cam = 0.055 * math.cos(cam_tilt_rad) + 0.0314 * math.sin(cam_tilt_rad)
+    z_cam_rel_pivot = 0.055 * math.sin(cam_tilt_rad) - 0.0314 * math.cos(cam_tilt_rad)
+    # dist_m = raw_lidar + 0.055m sensor on cikintisi + 0.045m kupa yaricapi
+    r_from_cam = max(0.30, float(dist_m) - 0.055)
+    y_cup = y_cam + r_from_cam * math.cos(los_tilt_rad)
+    z_rim_rel_pivot = z_cam_rel_pivot + r_from_cam * math.sin(los_tilt_rad) + float(mouth_rim_offset_m)
+    th_est = math.radians(float(target_tilt_hint_deg) if float(target_tilt_hint_deg) > 5.0 else 23.5)
+    r_muzzle = 0.075 * math.cos(th_est) - 0.0256 * math.sin(th_est)
+    z_muzzle_rel_pivot = 0.075 * math.sin(th_est) + 0.0256 * math.cos(th_est)
+    d_flight = max(0.50, y_cup - r_muzzle)
+    delta_z_m = z_rim_rel_pivot - z_muzzle_rel_pivot
+    return float(d_flight), float(delta_z_m)
 
 
 class LaunchParameters(NamedTuple):

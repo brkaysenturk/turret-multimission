@@ -60,6 +60,7 @@ class HardwareConfig:
 
     # Adim limitleri (kare basina max servo hareketi)
     max_step_deg: float = 1.50   # 30 FPS'te 45 derece/saniye
+    backlash_deg: float = 1.61   # MG996R disli boslugu (SSOT)
 
     # Yon Inversiyonu (turret_fcs ile %100 uyumlu)
     pan_invert: bool = True

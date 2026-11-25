@@ -16,18 +16,20 @@ from dataclasses import dataclass
 import math
 from typing import Dict, Optional, Tuple
 
+from turret_dart.config import CONFIG
+
 
 # Standart saat yonunde dart tahtasi dilim siralamasi (20 tam tepede = 90 deg)
 DARTBOARD_NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
 
-# turret_dart/config.py ve dartboard_38cm_print.pdf ile birebir 1:1 olculer (metre)
-R_BOARD_M = 0.190
-R_DOUBLE_OUT_M = 0.140
-R_DOUBLE_IN_M = 0.128
-R_TRIPLE_OUT_M = 0.090
-R_TRIPLE_IN_M = 0.078
-R_OUTER_BULL_M = 0.032
-R_INNER_BULL_M = 0.015
+# turret_dart/config.py (SSOT) ve dartboard_38cm_a2_print.pdf ile birebir 1:1 olculer (metre)
+R_BOARD_M = CONFIG.board.board_radius_m
+R_DOUBLE_OUT_M = CONFIG.board.double_ring_radius_m
+R_DOUBLE_IN_M = R_DOUBLE_OUT_M - 0.012
+R_TRIPLE_OUT_M = CONFIG.board.triple_ring_radius_m
+R_TRIPLE_IN_M = R_TRIPLE_OUT_M - 0.012
+R_OUTER_BULL_M = CONFIG.board.outer_bull_radius_m
+R_INNER_BULL_M = CONFIG.board.bullseye_radius_m
 
 # Halka orta yaricaplari (nisan merkezleri)
 R_DOUBLE_MID_M = 0.5 * (R_DOUBLE_IN_M + R_DOUBLE_OUT_M)   # 13.4 cm

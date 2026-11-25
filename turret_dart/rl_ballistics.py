@@ -90,23 +90,70 @@ def solve_rk4_launch(
     return float(fixed_th), float(0.5 * (v_low + v_high))
 
 
+def compute_dart_3d_geometry(
+    dist_m: float,
+    cam_tilt_deg: float,
+    err_tilt_deg: float = 0.0,
+    target_tilt_hint_deg: float = 2.0,
+) -> Tuple[float, float]:
+    """
+    CAD v10 3B sensor fuzyonu ile namlu ucu balistik menzili (d_flight) ve
+    namludan tahta hedef noktasina dikey kot farkini (delta_z_m) hesaplar.
+    """
+    cam_tilt_rad = math.radians(float(cam_tilt_deg))
+    los_tilt_rad = math.radians(float(cam_tilt_deg) + float(err_tilt_deg))
+    y_cam = 0.055 * math.cos(cam_tilt_rad) + 0.0314 * math.sin(cam_tilt_rad)
+    z_cam_rel_pivot = 0.055 * math.sin(cam_tilt_rad) - 0.0314 * math.cos(cam_tilt_rad)
+    r_from_cam = max(0.30, float(dist_m) - CONFIG.board.board_surface_offset_m)
+    y_board = y_cam + r_from_cam * math.cos(los_tilt_rad)
+    z_tgt_rel_pivot = z_cam_rel_pivot + r_from_cam * math.sin(los_tilt_rad)
+    th_est = math.radians(float(target_tilt_hint_deg))
+    r_muzzle = 0.075 * math.cos(th_est) - 0.0256 * math.sin(th_est)
+    z_muzzle_rel_pivot = 0.075 * math.sin(th_est) + 0.0256 * math.cos(th_est)
+    d_flight = max(0.50, y_board - r_muzzle)
+    delta_z_m = z_tgt_rel_pivot - z_muzzle_rel_pivot
+    return float(d_flight), float(delta_z_m)
+
+
+def _predict_crosswind_drift_m(wind_mps: float, dist_m: float, speed_mps: float) -> float:
+    """
+    Karesel yanal hava direnci (a_x = k_side * |w - vx| * (w - vx)) altinda
+    beklenen yatay ruzgar sapmasini (metre) analitik olarak hesaplar.
+    """
+    safe_dist = max(0.30, float(dist_m))
+    safe_v = max(1.0, float(speed_mps))
+    w = float(wind_mps)
+    w_abs = abs(w)
+    if w_abs < 1e-6:
+        return 0.0
+    v_avg = max(1.0, safe_v * math.exp(-0.5 * CONFIG.ballistics.drag_k * safe_dist))
+    t_f = safe_dist / v_avg
+    k_side = max(1e-4, float(CONFIG.ballistics.wind_side_drag_k))
+    dx = w_abs * t_f - math.log1p(k_side * w_abs * t_f) / k_side
+    return float(math.copysign(dx, w))
+
+
 def eval_webots_3d_z(dist_m: float, th_deg: float, v0: float) -> float:
-    """Webots 3B namlu ucu (spawn_dart: +0.075m ileri, +0.0256m yukari) dikey isabet Z hesabi."""
-    b = 0.05
-    g = 9.81
+    """Webots 3B namlu ucu (spawn_dart: +0.075m ileri, +0.0256m yukari) karesel RK4 dikey isabet Z hesabi."""
     th = math.radians(th_deg)
     cos_th = math.cos(th)
     sin_th = math.sin(th)
     r_spawn = 0.075 * cos_th - 0.0256 * sin_th
     sz_launch = 1.0131 + 0.075 * sin_th + 0.0256 * cos_th
-    d_flight = max(0.50, dist_m - r_spawn)
-    vx0 = v0 * cos_th
-    vz0 = v0 * sin_th
-    arg = 1.0 - b * d_flight / max(1e-3, vx0)
-    if arg <= 0.0:
+    d_flight = max(0.30, dist_m - r_spawn)
+    rel_y, _, _, _, _, hit_floor = solve_rk4_dart_trajectory(
+        dist_m=d_flight,
+        v0=v0,
+        theta_launch_rad=th,
+        target_rel_y=0.0,
+        floor_rel_y=-sz_launch,
+        g=CONFIG.ballistics.gravity,
+        k_drag=CONFIG.ballistics.drag_k,
+        dt=0.001,
+    )
+    if hit_floor:
         return -10.0
-    t = -(1.0 / b) * math.log(arg)
-    return sz_launch + ((vz0 + g / b) / b) * (1.0 - math.exp(-b * t)) - (g / b) * t
+    return float(sz_launch + rel_y)
 
 
 def solve_webots_3d_launch(
@@ -193,18 +240,22 @@ class RLBallistics:
         self.feedback_tilt_trim_deg = 0.0
         self.feedback_pan_trim_deg = 0.0
 
+    def reset_wind_feedback(self):
+        """Dis ruzgar degistiginde ogrenilen yatay ruzgar trimini sifirlar (dikey trimi korur)."""
+        self.effective_wind_mps = 0.0
+        self.feedback_pan_trim_deg = 0.0
+
     def compute_pan_trim_deg(
         self,
         dist_m: float,
         speed_mps: float = CONFIG.ballistics.default_speed_mps,
         external_wind_mps: float = 0.0,
     ) -> float:
-        """Etkin ogrenilen yan ruzgar ve telemetri ruzgarindan mesafeye olcekli pan trim acisi uretir."""
+        """Etkin ogrenilen yan ruzgar ve telemetri ruzgarindan karesel yan-surukleme pan trim acisi uretir."""
         safe_dist = max(0.50, float(dist_m))
         safe_v = max(1.0, float(speed_mps))
-        k_side = 2.0 * max(1e-4, float(CONFIG.ballistics.drag_k))
         total_wind = float(self.effective_wind_mps) + float(external_wind_mps)
-        dx_wind = 0.5 * k_side * total_wind * (safe_dist ** 2) / safe_v
+        dx_wind = _predict_crosswind_drift_m(total_wind, safe_dist, safe_v)
         trim_deg = -math.degrees(math.atan2(dx_wind, safe_dist))
         return float(np.clip(trim_deg, -12.0, 12.0))
 
@@ -216,11 +267,12 @@ class RLBallistics:
         horizontal_err_m: float = 0.0,
         pan_gain: float = 0.75,
         speed_mps: Optional[float] = None,
+        external_wind_mps: float = 0.0,
     ):
         """
         Onceki atisin 2B sapmasina (vertical_err_m = vurulan_z - hedef_z,
         horizontal_err_m = vurulan_x - hedef_x) gore dikey aci trimi ve
-        mesafeden bagimsiz etkin yan ruzgar (effective_wind_mps) kestirimini gunceller.
+        karesel yan-surukleme modelini tersleyerek etkin yan ruzgar kestirimini gunceller.
         """
         safe_dist = max(0.50, float(dist_m))
         safe_v = max(1.0, float(CONFIG.ballistics.default_speed_mps if speed_mps is None else speed_mps))
@@ -229,11 +281,20 @@ class RLBallistics:
             np.clip(self.feedback_tilt_trim_deg - gain * err_tilt_deg, -6.0, 6.0)
         )
         if abs(float(horizontal_err_m)) > 1e-5:
-            k_side = 2.0 * max(1e-4, float(CONFIG.ballistics.drag_k))
-            drift_per_mps = max(1e-4, 0.5 * k_side * (safe_dist ** 2) / safe_v)
-            dv_wind = float(horizontal_err_m) / drift_per_mps
-            self.effective_wind_mps = float(np.clip(self.effective_wind_mps + pan_gain * dv_wind, -10.0, 10.0))
-            self.feedback_pan_trim_deg = self.compute_pan_trim_deg(safe_dist, safe_v)
+            cur_total = float(self.effective_wind_mps) + float(external_wind_mps)
+            target_dx = _predict_crosswind_drift_m(cur_total, safe_dist, safe_v) + float(pan_gain) * float(horizontal_err_m)
+            w_lo, w_hi = -10.0, 10.0
+            for _ in range(18):
+                w_mid = 0.5 * (w_lo + w_hi)
+                if _predict_crosswind_drift_m(w_mid, safe_dist, safe_v) < target_dx:
+                    w_lo = w_mid
+                else:
+                    w_hi = w_mid
+            new_total = 0.5 * (w_lo + w_hi)
+            self.effective_wind_mps = float(np.clip(new_total - float(external_wind_mps), -10.0, 10.0))
+            self.feedback_pan_trim_deg = self.compute_pan_trim_deg(
+                safe_dist, safe_v, external_wind_mps=external_wind_mps
+            )
 
     def compute_launch_parameters(self, dist_m: float, delta_z_m: float = 0.0) -> LaunchParameters:
         """Menzile ve hedef kot farkina gore atis egimini ve volan hizini kesin fiziksel cozucuyle hesaplar."""

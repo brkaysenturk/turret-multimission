@@ -23,6 +23,7 @@ def process_key_event(
     hud: DartHUD,
     input_fn: Optional[Callable[[str], str]] = None,
     allow_wind_keys: bool = True,
+    now: Optional[float] = None,
 ) -> bool:
     """Operator klavye girdisini isler."""
     if key_code == -1 or key_code == 255:
@@ -61,7 +62,8 @@ def process_key_event(
         return True
 
     if key_code in (ord("y"), ord("Y")):
-        manager.trigger_throw(now=time.time(), log_cb=hud.log_event)
+        t_now = time.monotonic() if now is None else float(now)
+        manager.trigger_throw(now=t_now, log_cb=hud.log_event)
         return False
 
     if key_code in (32, ord("e"), ord("E")):
@@ -100,16 +102,22 @@ def process_key_event(
     # W / X / Z: Ruzgar bozucusu telemetri/ayar (yalnizca simulasyonda allow_wind_keys=True iken)
     if allow_wind_keys and key_code in (ord("w"), ord("W")):
         manager.wind_mps = float(np.clip(round(manager.wind_mps + 0.5, 2), -3.0, 3.0))
+        if hasattr(manager.ballistics, "reset_wind_feedback"):
+            manager.ballistics.reset_wind_feedback()
         hud.log_event(f"[WIND] CROSSWIND: {manager.wind_mps:+.1f} m/s", (0, 191, 255))
         return False
 
     if allow_wind_keys and key_code in (ord("x"), ord("X")):
         manager.wind_mps = float(np.clip(round(manager.wind_mps - 0.5, 2), -3.0, 3.0))
+        if hasattr(manager.ballistics, "reset_wind_feedback"):
+            manager.ballistics.reset_wind_feedback()
         hud.log_event(f"[WIND] CROSSWIND: {manager.wind_mps:+.1f} m/s", (0, 191, 255))
         return False
 
     if allow_wind_keys and key_code in (ord("z"), ord("Z")):
         manager.wind_mps = 0.0
+        if hasattr(manager.ballistics, "reset_wind_feedback"):
+            manager.ballistics.reset_wind_feedback()
         hud.log_event("[WIND] CROSSWIND: 0.0 m/s (CALM)", (180, 180, 180))
         return False
 

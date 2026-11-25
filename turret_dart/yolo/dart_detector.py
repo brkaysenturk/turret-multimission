@@ -55,6 +55,7 @@ class DartDetection:
     err_tilt_deg: float = 0.0   # Acisal dikey nisan hatasi (derece)
     board_radius_px: float = 0.0
     class_name: str = "dartboard"
+    is_coasting: bool = False
 
 
 @dataclass
@@ -277,8 +278,10 @@ class DartDetector:
                         yolo_conf = conf
                         yolo_box = boxes.xyxy[i].cpu().numpy().tolist()
 
-        # 2. Esmerkezli Bullseye CV Algilama (YOLO varsa ROI ile sinirlanir)
+        # 2. Esmerkezli Bullseye CV Algilama (YOLO varsa ROI dene, basarisizsa tam kare yedegi)
         cv_res = self._detect_concentric_board_cv(frame, roi=yolo_box)
+        if cv_res is None and yolo_box is not None:
+            cv_res = self._detect_concentric_board_cv(frame, roi=None)
 
         best_box = None
         best_conf = 0.0
@@ -297,6 +300,7 @@ class DartDetector:
             best_box = yolo_box
             best_conf = yolo_conf
 
+        is_coasting = False
         if best_box is not None:
             self.lost_frames = 0
             curr_box = np.array(best_box, dtype=np.float32)
@@ -314,6 +318,7 @@ class DartDetector:
                 x1, y1, x2, y2 = self.smooth_box.tolist()
                 conf = self.conf_thresh
                 detected = True
+                is_coasting = True
             else:
                 self.smooth_box = None
                 self.smooth_center = None
@@ -354,6 +359,7 @@ class DartDetector:
             err_tilt_deg=float(err_tilt_deg),
             board_radius_px=float(board_radius_px),
             class_name="dartboard",
+            is_coasting=is_coasting,
         )
 
     @staticmethod

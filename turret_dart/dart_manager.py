@@ -26,7 +26,7 @@ from turret_dart.dartboard_targets import (
 from turret_dart.protocol import STATE_TRACKING, STATE_LOCKED, STATE_FIRING, STATE_ESTOP
 from turret_dart.yolo.dart_detector import DartDetector, DartDetection
 from turret_dart.rl_tracker import RLTracker
-from turret_dart.rl_ballistics import RLBallistics
+from turret_dart.rl_ballistics import RLBallistics, compute_dart_3d_geometry
 from turret_dart.engagement import DartEngagement, EngagementStep
 from turret_dart.dart_comm import FCSCommunicator
 
@@ -113,6 +113,10 @@ class DartManager:
         self.pre_shot_bbox: Optional[Tuple[int, int, int, int]] = None
         self.pre_shot_center: Optional[Tuple[int, int]] = None
         self.shot_dist_m = CONFIG.board.nominal_distance_m
+        self._last_horiz_dist_m = CONFIG.board.nominal_distance_m
+        self._post_impact_ready_time: Optional[float] = None
+        self._post_impact_event_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None
+        self._post_impact_shot_cb: Optional[Callable[[int, str], None]] = None
 
     def compute_flywheel_pwm(self, speed_mps: float) -> float:
         """FF-180 + TB6612FNG firlatma hizi (m/s) -> 20 kHz PWM duty (80 - 255) eslemesi."""
@@ -136,8 +140,13 @@ class DartManager:
                 log_cb("[WARN] CANNOT FIRE - BOARD NOT LOCKED", (0, 60, 255))
             return False
 
+        if not self.lidar_valid:
+            if log_cb:
+                log_cb("[WARN] CANNOT FIRE - LIDAR RANGE INVALID", (0, 60, 255))
+            return False
+
         wind_pan_trim = self.ballistics.compute_pan_trim_deg(
-            dist_m=self.dist_m,
+            dist_m=self._last_horiz_dist_m,
             speed_mps=self.target_speed_mps,
             external_wind_mps=self.wind_mps,
         )
@@ -157,17 +166,25 @@ class DartManager:
         self.pre_shot_frame = self._last_locked_frame
         self.pre_shot_bbox = self._last_locked_bbox
         self.pre_shot_center = self._last_locked_center
-        self.shot_dist_m = self.dist_m
+        self.shot_dist_m = self._last_horiz_dist_m
+        self._post_impact_ready_time = None
 
         current_tilt = 0.0
         if self.comm:
             if hasattr(self.comm, "get_servo_angles"):
                 _, hw_tilt = self.comm.get_servo_angles()
                 if hw_tilt is not None:
-                    current_tilt = hw_tilt
+                    current_tilt = -hw_tilt if CONFIG.hardware.tilt_invert else hw_tilt
             else:
-                current_tilt = self.comm.tilt_angle
+                raw_t = float(getattr(self.comm, "tilt_angle", 0.0))
+                current_tilt = -raw_t if CONFIG.hardware.tilt_invert else raw_t
         super_elev = self.ballistics.compute_super_elevation(self.target_tilt_offset)
+        half_bl = 0.5 * float(getattr(CONFIG.hardware, "backlash_deg", 0.0))
+        if half_bl > 0.0:
+            if super_elev > current_tilt + 0.5:
+                super_elev = min(CONFIG.rl.tilt_offset_max_deg, super_elev + half_bl)
+            elif super_elev < current_tilt - 0.5:
+                super_elev = max(CONFIG.rl.tilt_offset_min_deg, super_elev - half_bl)
 
         ok, reason = self.engagement.trigger(
             now=now,
@@ -188,6 +205,9 @@ class DartManager:
         if self.engagement.is_active:
             self.engagement.abort()
             self.pre_shot_frame = None
+            self._post_impact_ready_time = None
+            self._post_impact_event_cb = None
+            self._post_impact_shot_cb = None
             if log_cb:
                 log_cb("[ABORT] SHOT CANCELLED", (0, 60, 255))
 
@@ -255,6 +275,9 @@ class DartManager:
         self.pending_pan_trim_deg = 0.0
         self._applied_pan_trim_deg = 0.0
         self.pre_shot_frame = None
+        self._post_impact_ready_time = None
+        self._post_impact_event_cb = None
+        self._post_impact_shot_cb = None
         self.abort_throw()
         if log_cb:
             log_cb("[RESET] SYSTEM FILTERS & FEEDBACK FLUSHED", (255, 215, 0))
@@ -277,12 +300,14 @@ class DartManager:
             if hasattr(self.comm, "get_servo_angles"):
                 _, hw_tilt = self.comm.get_servo_angles()
                 if hw_tilt is not None:
-                    current_tilt = hw_tilt
+                    current_tilt = -hw_tilt if CONFIG.hardware.tilt_invert else hw_tilt
                     has_tilt_feedback = True
             else:
-                current_tilt = float(getattr(self.comm, "tilt_angle", 0.0))
+                raw_t = float(getattr(self.comm, "tilt_angle", 0.0))
+                current_tilt = -raw_t if CONFIG.hardware.tilt_invert else raw_t
 
         det: DartDetection = self.detector.detect(frame, tilt_deg=current_tilt)
+        det_fresh = det.detected and not getattr(det, "is_coasting", False)
 
         # Secilen hedef dilimin (BULL, T20, D16 vb.) piksel ve acisal hata hesabi (dinamik focal + yukari pozitif)
         aim_px = det.center_px
@@ -307,7 +332,7 @@ class DartManager:
             raw_dist_m = (dist_cm / 100.0) if dist_cm > 0 else 0.0
             compensated_dist = raw_dist_m + board_offset if raw_dist_m > 0 else 0.0
             beam_on_board = (
-                det.detected
+                det_fresh
                 and abs(err_pan_deg) < 2.5
                 and abs(err_tilt_deg) < 2.5
             )
@@ -328,7 +353,7 @@ class DartManager:
         dist_scale = min(1.0, max(0.55, 1.50 / max(1.20, float(self.dist_m))))
         eff_lock_pan_deg = CONFIG.board.lock_tolerance_pan_deg * dist_scale
         eff_lock_tilt_deg = CONFIG.board.lock_tolerance_tilt_deg * dist_scale
-        if det.detected:
+        if det_fresh:
             self.last_err_pan_deg = err_pan_deg
             is_close = (
                 abs(err_pan_deg) < eff_lock_pan_deg
@@ -348,23 +373,79 @@ class DartManager:
             if self.locked_dist_m is None:
                 self.locked_dist_m = self.dist_m
             self.dist_m = self.locked_dist_m
-            if det.detected and not self.engagement.is_active:
+            if det_fresh and not self.engagement.is_active:
                 self._last_locked_frame = frame.copy()
                 self._last_locked_bbox = det.bbox
                 self._last_locked_center = det.center_px
         elif not self.engagement.is_active:
             self.locked_dist_m = None
 
-        # 2. Asama (Direkt Karesel RK4 Balistik Cozucu)
-        # TF-Luna egik mesafe (slant range) olcer: yatay = r * cos(tilt), dikey = r * sin(tilt) - 0.0570 * cos(tilt)
+        # 2. Asama (Direkt Karesel RK4 Balistik Cozucu + CAD v10 3B namlu ucu kinematigi)
         if not self.engagement.is_active:
-            tilt_rad = math.radians(current_tilt)
-            horiz_dist_m = max(0.30, self.dist_m * math.cos(tilt_rad))
-            delta_z_camera = self.dist_m * math.sin(tilt_rad)
-            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m * math.cos(tilt_rad)
-            launch_params = self.ballistics.compute_launch_parameters(horiz_dist_m, delta_z_m=delta_z_m)
+            err_t_now = float(err_tilt_deg) if det.detected else 0.0
+            d_flight, delta_z_m = compute_dart_3d_geometry(
+                self.dist_m,
+                current_tilt,
+                err_tilt_deg=err_t_now,
+                target_tilt_hint_deg=self.target_tilt_offset,
+            )
+            launch_params = self.ballistics.compute_launch_parameters(d_flight, delta_z_m=delta_z_m)
+            d_flight_ref, delta_z_ref = compute_dart_3d_geometry(
+                self.dist_m,
+                current_tilt,
+                err_tilt_deg=err_t_now,
+                target_tilt_hint_deg=launch_params.tilt_offset_deg,
+            )
+            if abs(d_flight_ref - d_flight) > 1e-4 or abs(delta_z_ref - delta_z_m) > 1e-4:
+                launch_params = self.ballistics.compute_launch_parameters(d_flight_ref, delta_z_m=delta_z_ref)
+                d_flight = d_flight_ref
+            self._last_horiz_dist_m = d_flight
             self.target_tilt_offset = launch_params.tilt_offset_deg
             self.target_speed_mps = launch_params.speed_mps
+
+        # RECOVER donusu sonrasi ~150 ms mekanik oturma beklemesi bitince darbe/puan okumasini gerceklestir
+        if (
+            not self.engagement.is_active
+            and self._post_impact_ready_time is not None
+            and now >= self._post_impact_ready_time
+        ):
+            if self.pre_shot_frame is not None and self.pre_shot_bbox is not None:
+                impact = self.detector.detect_impact(
+                    self.pre_shot_frame,
+                    frame,
+                    self.pre_shot_bbox,
+                    bullseye_px=self.pre_shot_center,
+                    post_bullseye_px=(det.center_px if det.detected else None),
+                )
+                if impact.hit_detected:
+                    hit_score, hit_ring = score_board_impact_2d(impact.dx_m, impact.dy_m)
+                    self.last_score = hit_score
+                    self.total_score += hit_score
+                    self.last_ring = hit_ring
+                    self.ballistics.record_shot_feedback(
+                        impact.dy_m - self.target_spec.dz_m,
+                        self.shot_dist_m,
+                        horizontal_err_m=(impact.dx_m - self.target_spec.dx_m),
+                        speed_mps=self.engagement.active_fire_speed,
+                        external_wind_mps=self.wind_mps,
+                    )
+                    target_err_m = math.hypot(
+                        impact.dx_m - self.target_spec.dx_m,
+                        impact.dy_m - self.target_spec.dz_m,
+                    )
+                    cb_shot = on_shot_cb or self._post_impact_shot_cb
+                    cb_evt = on_event_cb or self._post_impact_event_cb
+                    if cb_shot:
+                        cb_shot(hit_score, hit_ring)
+                    if cb_evt:
+                        cb_evt(
+                            f"[SCORE] {hit_ring}: +{hit_score} PTS (tgt {self.target_spec.label} | err {target_err_m*100:.1f} cm)",
+                            (0, 255, 128) if hit_score >= 25 else (255, 215, 0),
+                        )
+            self.pre_shot_frame = None
+            self._post_impact_ready_time = None
+            self._post_impact_event_cb = None
+            self._post_impact_shot_cb = None
 
         # Hareket ve Atis Yonetimi
         if self.is_estop:
@@ -387,38 +468,11 @@ class DartManager:
                     )
 
             if step.is_finished:
-                # Atis bittiginde vurus farki ile tek 20-dilim puanlamasi ve ruzgar ILC geri bildirimi
+                # RECOVER donusunde servo oturma suresi (+150 ms) sonra vurus farki okunur
                 if self.pre_shot_frame is not None and self.pre_shot_bbox is not None:
-                    impact = self.detector.detect_impact(
-                        self.pre_shot_frame,
-                        frame,
-                        self.pre_shot_bbox,
-                        bullseye_px=self.pre_shot_center,
-                        post_bullseye_px=(det.center_px if det.detected else None),
-                    )
-                    if impact.hit_detected:
-                        hit_score, hit_ring = score_board_impact_2d(impact.dx_m, impact.dy_m)
-                        self.last_score = hit_score
-                        self.total_score += hit_score
-                        self.last_ring = hit_ring
-                        self.ballistics.record_shot_feedback(
-                            impact.dy_m - self.target_spec.dz_m,
-                            self.shot_dist_m,
-                            horizontal_err_m=(impact.dx_m - self.target_spec.dx_m),
-                            speed_mps=self.engagement.active_fire_speed,
-                        )
-                        target_err_m = math.hypot(
-                            impact.dx_m - self.target_spec.dx_m,
-                            impact.dy_m - self.target_spec.dz_m,
-                        )
-                        if on_shot_cb:
-                            on_shot_cb(hit_score, hit_ring)
-                        if on_event_cb:
-                            on_event_cb(
-                                f"[SCORE] {hit_ring}: +{hit_score} PTS (tgt {self.target_spec.label} | err {target_err_m*100:.1f} cm)",
-                                (0, 255, 128) if hit_score >= 25 else (255, 215, 0),
-                            )
-                self.pre_shot_frame = None
+                    self._post_impact_ready_time = now + 0.15
+                    self._post_impact_event_cb = on_event_cb
+                    self._post_impact_shot_cb = on_shot_cb
                 self.tracker.reset()
                 self.locked_dist_m = None
                 self.lock_counter = 0
@@ -430,7 +484,11 @@ class DartManager:
                     on_event_cb("[SYS] RECOVERED - READY FOR NEXT SHOT", (255, 215, 0))
 
             pan_trim = 0.0
-            max_step = CONFIG.hardware.max_step_deg
+            dt_safe = max(0.005, min(0.10, float(dt)))
+            max_step = min(
+                CONFIG.hardware.max_step_deg,
+                CONFIG.hardware.max_step_deg * (dt_safe / (1.0 / 30.0)),
+            )
             if abs(self.pending_pan_trim_deg) > 1e-4 and step.cmd_state == STATE_LOCKED:
                 pan_trim = float(np.clip(self.pending_pan_trim_deg, -max_step, max_step))
                 self.pending_pan_trim_deg -= pan_trim
@@ -498,7 +556,7 @@ class DartManager:
             target_label=self.target_spec.label,
             wind_mps=self.wind_mps,
             pan_trim_deg=self.ballistics.compute_pan_trim_deg(
-                self.dist_m, self.target_speed_mps, external_wind_mps=self.wind_mps
+                self._last_horiz_dist_m, self.target_speed_mps, external_wind_mps=self.wind_mps
             ),
             tilt_trim_deg=self.ballistics.feedback_tilt_trim_deg,
             lidar_valid=self.lidar_valid,

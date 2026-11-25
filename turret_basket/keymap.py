@@ -9,6 +9,7 @@ mekanizmalarini tetikler.
 """
 
 import time
+from typing import Optional
 from turret_basket.basket_manager import BasketManager
 from turret_basket.basket_hud import BasketHUD
 
@@ -17,6 +18,7 @@ def process_key_event(
     key_code: int,
     manager: BasketManager,
     hud: BasketHUD,
+    now: Optional[float] = None,
 ) -> bool:
     """
     Operator klavye girdisini isler.
@@ -39,7 +41,8 @@ def process_key_event(
 
     # 2. Atis Baslat / Authorize Throw (Y)
     if key_code in (ord("y"), ord("Y")):
-        manager.trigger_throw(now=time.time(), log_cb=hud.log_event)
+        t_now = time.monotonic() if now is None else float(now)
+        manager.trigger_throw(now=t_now, log_cb=hud.log_event)
         return False
 
     # 3. E-Stop Acil Durum Freni (SPACE veya E) - Mandalli

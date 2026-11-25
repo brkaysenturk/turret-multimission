@@ -8,7 +8,6 @@ ve Atis Angajman Durum Makinesini tek bir merkezde koordine eder.
 ================================================================================
 """
 
-import math
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -19,7 +18,7 @@ from turret_basket.config import CONFIG
 from turret_basket.protocol import STATE_TRACKING, STATE_LOCKED, STATE_FIRING, STATE_ESTOP
 from turret_basket.yolo.cup_detector import CupDetector, CupDetection
 from turret_basket.rl_tracker import RLTracker
-from turret_basket.rl_ballistics import RLBallistics
+from turret_basket.rl_ballistics import RLBallistics, compute_basket_3d_geometry
 from turret_basket.engagement import BasketEngagement, EngagementStep
 from turret_basket.basket_comm import FCSCommunicator
 
@@ -105,6 +104,11 @@ class BasketManager:
                 log_cb("[WARN] CANNOT FIRE - CUP NOT LOCKED", (0, 60, 255))
             return False
 
+        if not self.lidar_valid:
+            if log_cb:
+                log_cb("[WARN] CANNOT FIRE - LIDAR RANGE INVALID", (0, 60, 255))
+            return False
+
         # Tetik aninda kameradaki kalan ince yatay (pan) hatasini spin-up suresinde sifirlamak uzere mandalla (sensor gerektirmez)
         if abs(self.last_err_pan_deg) < 2.0:
             self.pending_pan_trim_deg = float(
@@ -118,10 +122,17 @@ class BasketManager:
             if hasattr(self.comm, "get_servo_angles"):
                 _, hw_tilt = self.comm.get_servo_angles()
                 if hw_tilt is not None:
-                    current_tilt = hw_tilt
+                    current_tilt = -hw_tilt if CONFIG.hardware.tilt_invert else hw_tilt
             else:
-                current_tilt = self.comm.tilt_angle
+                raw_t = float(getattr(self.comm, "tilt_angle", 0.0))
+                current_tilt = -raw_t if CONFIG.hardware.tilt_invert else raw_t
         super_elev = self.ballistics.compute_super_elevation(self.target_tilt_offset)
+        half_bl = 0.5 * float(getattr(CONFIG.hardware, "backlash_deg", 0.0))
+        if half_bl > 0.0:
+            if super_elev > current_tilt + 0.5:
+                super_elev = min(40.0, super_elev + half_bl)
+            elif super_elev < current_tilt - 0.5:
+                super_elev = max(CONFIG.rl.tilt_offset_min_deg, super_elev - half_bl)
 
         ok, reason = self.engagement.trigger(
             now=now,
@@ -206,13 +217,15 @@ class BasketManager:
             if hasattr(self.comm, "get_servo_angles"):
                 _, hw_tilt = self.comm.get_servo_angles()
                 if hw_tilt is not None:
-                    current_tilt = hw_tilt
+                    current_tilt = -hw_tilt if CONFIG.hardware.tilt_invert else hw_tilt
                     has_tilt_feedback = True
             else:
-                current_tilt = float(getattr(self.comm, "tilt_angle", 0.0))
+                raw_t = float(getattr(self.comm, "tilt_angle", 0.0))
+                current_tilt = -raw_t if CONFIG.hardware.tilt_invert else raw_t
 
         # 2. Kupa Tespiti (YOLOv8, anlik egime gore dinamik agiz perspektif standardizasyonu)
         det: CupDetection = self.detector.detect(frame, tilt_deg=current_tilt)
+        det_fresh = det.detected and not getattr(det, "is_coasting", False)
 
         # 3. Lidar Menzil Kapilama (Pan <= 3.0 deg + 3-kare medyan filtresi)
         # LiDAR taret merkezinden 5.5cm onde, kupa on yuzu ise merkezinden 4.5cm ondedir.
@@ -228,7 +241,7 @@ class BasketManager:
             raw_dist_m = (dist_cm / 100.0) if dist_cm > 0 else 0.0
             compensated_dist = raw_dist_m + cup_offset if raw_dist_m > 0 else 0.0
             beam_on_cup = (
-                det.detected
+                det_fresh
                 and abs(det.err_pan_deg) < 1.15
                 and abs(det.err_tilt_deg) < 1.35
             )
@@ -249,7 +262,7 @@ class BasketManager:
         dist_scale = min(1.0, max(0.55, 1.45 / max(1.20, float(self.dist_m))))
         eff_lock_pan_deg = CONFIG.cup.lock_tolerance_pan_deg * dist_scale
         eff_lock_tilt_deg = CONFIG.cup.lock_tolerance_tilt_deg * dist_scale
-        if det.detected:
+        if det_fresh:
             self.last_err_pan_deg = float(det.err_pan_deg)
             is_close = (
                 abs(det.err_pan_deg) < eff_lock_pan_deg
@@ -273,15 +286,24 @@ class BasketManager:
         elif not self.engagement.is_active:
             self.locked_dist_m = None
 
-        # 4. Model 2 (RLBallistics) Balistik Cikarim
-        # TF-Luna egik mesafe (slant range) olcer; yatay mesafe = r * cos(tilt),
-        # dikey kot farki = r * sin(tilt) - camera_to_muzzle_z_m * cos(tilt) (CAD v10: 0.0570 m).
+        # 4. Model 2 (RLBallistics) Balistik Cikarim (CAD v10 3B namlu ucu kinematigi)
         if not self.engagement.is_active:
-            tilt_rad = math.radians(current_tilt)
-            horiz_dist_m = max(0.30, self.dist_m * math.cos(tilt_rad))
-            delta_z_camera = self.dist_m * math.sin(tilt_rad)
-            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m * math.cos(tilt_rad)
-            launch_params = self.ballistics.compute_launch_parameters(horiz_dist_m, delta_z_m=delta_z_m)
+            err_t_now = float(det.err_tilt_deg) if det.detected else 0.0
+            d_flight, delta_z_m = compute_basket_3d_geometry(
+                self.dist_m,
+                current_tilt,
+                err_tilt_deg=err_t_now,
+                target_tilt_hint_deg=self.target_tilt_offset,
+            )
+            launch_params = self.ballistics.compute_launch_parameters(d_flight, delta_z_m=delta_z_m)
+            d_flight_ref, delta_z_ref = compute_basket_3d_geometry(
+                self.dist_m,
+                current_tilt,
+                err_tilt_deg=err_t_now,
+                target_tilt_hint_deg=launch_params.tilt_offset_deg,
+            )
+            if abs(d_flight_ref - d_flight) > 1e-4 or abs(delta_z_ref - delta_z_m) > 1e-4:
+                launch_params = self.ballistics.compute_launch_parameters(d_flight_ref, delta_z_m=delta_z_ref)
             self.target_tilt_offset = launch_params.tilt_offset_deg
             self.target_speed_mps = launch_params.speed_mps
 

@@ -36,12 +36,13 @@ class RLTracker:
             except Exception:
                 pass
 
-        self.deadband_pan_deg = float(params.get("deadband_pan_deg", 0.0656))
-        self.deadband_tilt_deg = float(params.get("deadband_tilt_deg", 0.1440))
-        self.taper_pan_deg = float(params.get("taper_pan_deg", 0.5169))
-        self.taper_tilt_deg = float(params.get("taper_tilt_deg", 2.5824))
-        self.in_flight_damping = float(params.get("in_flight_damping", 0.6752))
-        self.reversal_damping = float(params.get("reversal_damping", 0.7168))
+        # Fallback varsayilanlari: Webots Dart Tracker Optuna TPE Trial #94
+        self.deadband_pan_deg = float(params.get("deadband_pan_deg", 0.3549))
+        self.deadband_tilt_deg = float(params.get("deadband_tilt_deg", 0.1350))
+        self.taper_pan_deg = float(params.get("taper_pan_deg", 0.1432))
+        self.taper_tilt_deg = float(params.get("taper_tilt_deg", 0.4148))
+        self.in_flight_damping = float(params.get("in_flight_damping", 1.3793))
+        self.reversal_damping = float(params.get("reversal_damping", 0.2711))
         self.cmd_accel_pan_deg_s2 = float(params.get("cmd_accel_pan_deg_s2", 192.8647))
         self.cmd_accel_tilt_deg_s2 = float(params.get("cmd_accel_tilt_deg_s2", 158.4116))
         self.d_err_ema_alpha = float(params.get("d_err_ema_alpha", 0.7309))
@@ -113,12 +114,9 @@ class RLTracker:
         else:
             err_tilt_eff = err_tilt
 
-        cx_eff = float(center_x) + math.tan(math.radians(err_pan_eff)) * fx
-        cy_eff = float(center_y) - math.tan(math.radians(err_tilt_eff)) * fy
-
         d_pan, d_tilt = self.rl.predict_angles(
-            bx=cx_eff,
-            by=cy_eff,
+            bx=float(cx),
+            by=float(cy),
             center_x=float(center_x),
             center_y=float(center_y),
             screen_w=float(screen_w),
@@ -129,16 +127,19 @@ class RLTracker:
             curr_pan_deg=err_pan_eff,
             curr_tilt_deg=err_tilt_eff,
             dt=dt_s,
+            record_history=False,
         )
-        if abs(err_pan_eff) > self.deadband_pan_deg and d_pan * err_pan_eff >= 0.0:
-            fine_p = 0.16 * (abs(err_pan_eff) - self.deadband_pan_deg)
+        dt_scale = dt_s / (1.0 / 30.0)
+        if self.rl._reversal_timer[0] == 0 and abs(err_pan_eff) > self.deadband_pan_deg and d_pan * err_pan_eff >= 0.0:
+            fine_p = 0.16 * (abs(err_pan_eff) - self.deadband_pan_deg) * dt_scale
             if abs(d_pan) < fine_p:
-                d_pan = math.copysign(min(fine_p, 0.25), err_pan_eff)
-        if abs(err_tilt_eff) > self.deadband_tilt_deg and d_tilt * err_tilt_eff >= 0.0:
-            fine_t = 0.16 * (abs(err_tilt_eff) - self.deadband_tilt_deg)
+                d_pan = math.copysign(min(fine_p, 0.25 * dt_scale), err_pan_eff)
+        if self.rl._reversal_timer[1] == 0 and abs(err_tilt_eff) > self.deadband_tilt_deg and d_tilt * err_tilt_eff >= 0.0:
+            fine_t = 0.16 * (abs(err_tilt_eff) - self.deadband_tilt_deg) * dt_scale
             if abs(d_tilt) < fine_t:
-                d_tilt = math.copysign(min(fine_t, 0.20), err_tilt_eff)
+                d_tilt = math.copysign(min(fine_t, 0.20 * dt_scale), err_tilt_eff)
 
+        self.rl.record_applied(d_pan, d_tilt, dt_s)
         self._inflight_pan_deg += float(d_pan)
         self._inflight_tilt_deg += float(d_tilt)
 

@@ -19,7 +19,7 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from turret_dart.config import CONFIG
-from turret_dart.protocol import STATE_TRACKING
+from turret_dart.protocol import STATE_ESTOP, STATE_TRACKING
 from turret_dart.dart_comm import FCSCommunicator
 from turret_dart.camera_thread import CameraThread
 from turret_dart.yolo.dart_detector import DartDetector
@@ -80,7 +80,7 @@ def main():
 
     prev_stm_open = comm.is_port_open
     prev_luna_online = comm.is_luna_online
-    prev_time = time.time()
+    prev_time = time.monotonic()
     fps = 30.0
 
     try:
@@ -100,40 +100,39 @@ def main():
                 else:
                     hud.log_event("[LIDAR] TF-LUNA TIMEOUT / OFFLINE", hud.C_RED)
 
-            t_now = time.time()
-            dt = max(1e-4, t_now - prev_time)
+            t_mono = time.monotonic()
+            dt = min(0.10, max(1e-4, t_mono - prev_time))
             fps = 0.9 * fps + 0.1 * (1.0 / dt)
-            prev_time = t_now
+            prev_time = t_mono
 
             grabbed, frame = cam.read(wait_for_new=True)
-            if not grabbed or frame is None:
-                time.sleep(0.01)
-                continue
+            if grabbed and frame is not None:
+                status = manager.step(
+                    frame=frame,
+                    dt=dt,
+                    now=t_mono,
+                    on_event_cb=hud.log_event,
+                    on_shot_cb=hud.record_shot,
+                )
 
-            status = manager.step(
-                frame=frame,
-                dt=dt,
-                now=t_now,
-                on_event_cb=hud.log_event,
-                on_shot_cb=hud.record_shot,
-            )
+                rendered = presenter.render(
+                    frame=frame,
+                    status=status,
+                    fps=fps,
+                )
+                cv2.imshow(WINDOW_NAME, rendered)
+            key = cv2.waitKey(1 if (grabbed and frame is not None) else 20) & 0xFF
 
-            rendered = presenter.render(
-                frame=frame,
-                status=status,
-                fps=fps,
-            )
-
-            cv2.imshow(WINDOW_NAME, rendered)
-            key = cv2.waitKey(1) & 0xFF
-
-            if process_key_event(key_code=key, manager=manager, hud=hud, allow_wind_keys=False):
+            if process_key_event(key_code=key, manager=manager, hud=hud, allow_wind_keys=False, now=t_mono):
                 break
 
     finally:
         cam.stop()
         if comm:
-            comm.send_command(0.0, 0.0, state=STATE_TRACKING)
+            if manager.is_estop:
+                comm.send_command(0.0, 0.0, state=STATE_ESTOP)
+            else:
+                comm.send_command(0.0, 0.0, state=STATE_TRACKING)
             comm.close()
         cv2.destroyAllWindows()
 
