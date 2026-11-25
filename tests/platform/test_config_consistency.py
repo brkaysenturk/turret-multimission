@@ -7,11 +7,13 @@ from turret_fcs.lock_manager import LockManager
 from turret_fcs.kalman_filter import KalmanFilter
 from turret_fcs.rl_controller import RLController
 from turret_fcs.rl.turret_env import TurretEnv
+from turret_fcs.velocity_ff import VelocityFeedforward
 
 
 def test_config_ssot_and_component_defaults():
-    """Tum alt bilesenlerin (P, RL, Kalman, Lock, Env, Optik) CONFIG SSOT degerlerini dogru okudugunu dogrular."""
+    """Tum alt bilesenlerin (P, VFF, RL, Kalman, Lock, Env, Optik) CONFIG SSOT degerlerini dogru okudugunu dogrular."""
     p = PController()
+    vff = VelocityFeedforward()
     lm = LockManager()
     kf = KalmanFilter()
     rl = RLController(auto_load=False)
@@ -26,6 +28,11 @@ def test_config_ssot_and_component_defaults():
     assert math.isclose(p.alpha, CONFIG.control.alpha_filter, abs_tol=1e-5)
     assert math.isclose(p.cmd_accel_pan_deg_s2, CONFIG.control.cmd_accel_pan_deg_s2, abs_tol=1e-6)
     assert math.isclose(p.cmd_accel_tilt_deg_s2, CONFIG.control.cmd_accel_tilt_deg_s2, abs_tol=1e-6)
+    assert vff.enabled == CONFIG.control.vff_enabled
+    assert math.isclose(vff.gain, CONFIG.control.vff_gain, abs_tol=1e-6)
+    assert math.isclose(vff.deadband_low_deg_s, CONFIG.control.vff_deadband_low_deg_s, abs_tol=1e-6)
+    assert math.isclose(vff.deadband_high_deg_s, CONFIG.control.vff_deadband_high_deg_s, abs_tol=1e-6)
+    assert math.isclose(vff.max_speed_deg_s, CONFIG.control.max_vff_speed_deg_s, abs_tol=1e-6)
 
     # 2. LockManager & Kalman SSOT
     assert lm.lock_threshold_frames == CONFIG.lock.lock_threshold_frames

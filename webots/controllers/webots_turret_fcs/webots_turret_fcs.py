@@ -73,6 +73,7 @@ def main():
     engagement = EngagementManager()
     tuning = load_tuning()
     apply_tuning(fcs, tuning)
+    rl_tuned = (fcs.rl_controller is not None)
     ballistics = VirtualBallisticsEvaluator(bullet_speed=CONFIG.ballistics.projectile_speed_mps, supervisor=hw.robot)
     telemetry = WebotsTelemetryLogger(hw.robot) if CONFIG.telemetry_enabled else None
 
@@ -108,7 +109,7 @@ def main():
     hud.log_event("[SYS] WEBOTS TURRET FCS DIGITAL TWIN ONLINE", color=(0, 255, 128))
     hud.log_event("[CAM] C270 VIRTUAL OPTICS (1280x720, FOV: 48.8 deg)", color=(0, 255, 128))
     hud.log_event(
-        f"[CTRL] P + RL READY (DOB: {'ON' if fcs.dob.enabled else 'OFF'}, [O] Toggle)",
+        f"[CTRL] P + RL READY (VFF: {'ON' if fcs.vff.enabled else 'OFF'}, [F] Toggle)",
         color=(0, 215, 255),
     )
 
@@ -174,19 +175,38 @@ def main():
                 if eng_state.phase == "SPINUP":
                     launcher.start_spinup()
                 elif eng_state.phase == "FIRING":
-                    # Uretim doktrini ile uyumlu isabet kapisi kontrolu:
-                    # Hedef kadrajda, kilit oturmus ve isabet olasiligi esigi gecilmisse atis tetiklenir.
-                    if (
-                        not target_present
-                        or not fcs.is_locked
-                        or fcs.hit_probability < CONFIG.lock.min_hit_probability_pct
-                    ):
+                    # Uretim doktrini ile uyumlu canli isabet kapisi kontrolu:
+                    # 400 ms dondurulmus olasilik yerine anlik hedef/kilit/Gauss olasiligini denetle.
+                    live_err = math.hypot(fcs.last_pan_err_deg, fcs.last_tilt_err_deg)
+                    live_box_dim = (
+                        (float(best_box[2] - best_box[0]), float(best_box[3] - best_box[1]))
+                        if best_box is not None
+                        else None
+                    )
+                    live_prob = fcs.lock_mgr.compute_hit_probability(
+                        live_err,
+                        fcs.target_velocity,
+                        dist_m=fcs.last_valid_target_dist_m,
+                        fx=fx,
+                        fy=fy,
+                        box_dim=live_box_dim,
+                        target_pos_deg=(fcs.last_pan_err_deg, fcs.last_tilt_err_deg),
+                    )
+                    if not target_present:
+                        abort_msg = "[WARN] FIRE ABORTED (TARGET LOST)"
+                    elif not fcs.is_locked:
+                        abort_msg = "[WARN] FIRE ABORTED (LOCK LOST)"
+                    elif live_prob < CONFIG.lock.min_hit_probability_pct:
+                        abort_msg = (
+                            f"[WARN] HIT PROB LOW ({live_prob:.1f}% < {CONFIG.lock.min_hit_probability_pct:.0f}%)"
+                        )
+                    else:
+                        abort_msg = None
+
+                    if abort_msg is not None:
                         engagement.abort()
                         launcher.stop_flywheels()
-                        hud.log_event(
-                            f"[WARN] HIT PROB LOW ({fcs.hit_probability:.1f}% < {CONFIG.lock.min_hit_probability_pct:.0f}%)",
-                            color=(0, 0, 255),
-                        )
+                        hud.log_event(abort_msg, color=(0, 0, 255))
                         eng_state = engagement.update(
                             sim_t,
                             False if is_estop else fcs.is_locked,
@@ -199,8 +219,9 @@ def main():
                     launcher.stop_flywheels()
                 prev_phase = eng_state.phase
 
-            # Hakem ve Firlatici Simulasyon Guncellemeleri
-            launcher.update(sim_time=sim_t)
+            # Hakem ve Firlatici Simulasyon Guncellemeleri (E-Stop'ta yeni dart spawn edilemez)
+            if not is_estop:
+                launcher.update(sim_time=sim_t)
             ballistics.update(sim_time=sim_t)
 
             # FCS Karar ve Kontrol Dongusu (EVAL 1.5s boyunca LockManager/LiDAR dondurulmaz)
@@ -272,7 +293,7 @@ def main():
                     strength=strength,
                     is_estop=is_estop,
                     hit_feedback=ballistic_hud_data,
-                    show_dob_toggle=True,
+                    show_vff_toggle=True,
                 )
 
                 cv2.imshow(WINDOW_NAME, frame)
@@ -291,18 +312,21 @@ def main():
                     now=sim_t,
                     is_range_valid=(fcs.range_valid and fcs.range_stable),
                     log_event_cb=hud.log_event,
-                    allow_dob_toggle=True,
+                    allow_vff_toggle=True,
                 )
                 if should_exit:
                     break
+                if (not rl_tuned) and fcs.control_mode == "RL" and fcs.rl_controller is not None:
+                    apply_tuning(fcs, tuning)
+                    rl_tuned = True
                 if is_estop and not prev_estop:
-                    launcher.stop_flywheels()
+                    launcher.emergency_stop()
                     hw.set_neutral()
 
     finally:
         if telemetry:
             telemetry.save()
-        launcher.stop_flywheels()
+        launcher.emergency_stop()
         hw.set_neutral()
         if not headless:
             cv2.destroyAllWindows()

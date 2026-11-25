@@ -58,26 +58,26 @@ def test_webots_tuning_application_clamping_and_profiles(tmp_path, monkeypatch, 
         monkeypatch.setenv("WEBOTS_BALLOON_PROFILE", profile)
         assert load_tuning()["kp_pan"] == pytest.approx(value)
 
-    # 5. DOB parametrelerinin load_tuning() tarafindan korunup apply_tuning() ile aktarilmasi
-    path_dob = _write_tuning(
+    # 5. Kalman VFF parametrelerinin load_tuning() tarafindan korunup apply_tuning() ile aktarilmasi
+    path_vff = _write_tuning(
         tmp_path,
         {
-            "dob_enabled": 1.0,
-            "dob_gain": 0.65,
-            "dob_tau_s": 0.18,
-            "max_dob_speed_deg_s": 18.0,
-            "dob_deadband_low_deg_s": 1.5,
-            "dob_deadband_high_deg_s": 3.5,
+            "vff_enabled": 1.0,
+            "vff_gain": 0.65,
+            "max_vff_speed_deg_s": 18.0,
+            "vff_deadband_low_deg_s": 1.5,
+            "vff_deadband_high_deg_s": 3.5,
         },
     )
-    monkeypatch.setenv("WEBOTS_TUNING_JSON", str(path_dob))
+    monkeypatch.setenv("WEBOTS_TUNING_JSON", str(path_vff))
     monkeypatch.setenv("WEBOTS_BALLOON_PROFILE", "0")
-    loaded_dob = load_tuning()
-    assert loaded_dob["dob_gain"] == pytest.approx(0.65)
-    assert loaded_dob["dob_deadband_low_deg_s"] == pytest.approx(1.5)
-    assert loaded_dob["dob_deadband_high_deg_s"] == pytest.approx(3.5)
-    apply_tuning(fcs, loaded_dob)
-    assert fcs.dob.enabled is True
-    assert fcs.dob.gain == pytest.approx(0.65)
-    assert fcs.dob.deadband_low_deg_s == pytest.approx(1.5)
-    assert fcs.dob.deadband_high_deg_s == pytest.approx(3.5)
+    loaded_vff = load_tuning()
+    assert loaded_vff["vff_gain"] == pytest.approx(0.65)
+    assert loaded_vff["vff_deadband_low_deg_s"] == pytest.approx(1.5)
+    assert loaded_vff["vff_deadband_high_deg_s"] == pytest.approx(3.5)
+    apply_tuning(fcs, loaded_vff)
+    assert fcs.vff.enabled is True
+    assert fcs.vff.gain == pytest.approx(0.65)
+    assert fcs.vff.max_speed_deg_s == pytest.approx(18.0)
+    assert fcs.vff.deadband_low_deg_s == pytest.approx(1.5)
+    assert fcs.vff.deadband_high_deg_s == pytest.approx(3.5)

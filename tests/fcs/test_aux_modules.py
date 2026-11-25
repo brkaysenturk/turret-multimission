@@ -155,7 +155,7 @@ def test_telemetry_writes_columns(tmp_path, monkeypatch):
     import json as _json
     meta = _json.loads(logger.meta_path.read_text(encoding="utf-8"))
     sys_cfg = meta["system_config"]
-    assert "dob_enabled" in sys_cfg["control"]
+    assert "vff_enabled" in sys_cfg["control"]
     assert "rl" in sys_cfg and "deadband_pan_deg" in sys_cfg["rl"]
     assert "gate_slow_deg" in sys_cfg["lock"]
     assert sys_cfg["selector"]["acquisition_frames"] >= 1

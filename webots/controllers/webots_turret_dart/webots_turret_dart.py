@@ -40,7 +40,7 @@ from turret_dart.dartboard_targets import (
 )
 from turret_dart.yolo.dart_detector import DartDetector
 from turret_dart.dart_tracker import DartTracker
-from turret_dart.rl_ballistics import RLBallistics
+from turret_dart.rl_ballistics import RLBallistics, compute_dart_3d_geometry
 from turret_dart.dart_hud import DartHUD
 
 BOARD_FACE_LOCAL_Y = -0.012  # turret_dart.wbt front texture yuzeyi (-0.011 - 0.001)
@@ -184,8 +184,8 @@ def main():
         target_spec = PRESET_TARGETS[1]  # Varsayilan: BULL (50)
     wind_mps = float(np.clip(float(wind_env), -3.0, 3.0)) if wind_env else 0.0
 
-    # 72mm x 13mm x 1.25g sunger dart yanal surukleme katsayisi (k_side = 0.5*rho*Cd*A/m)
-    WIND_SIDE_DRAG_K = 0.53
+    # 72mm x 13mm x 1.25g sunger dart yanal surukleme katsayisi (SSOT)
+    WIND_SIDE_DRAG_K = CONFIG.ballistics.wind_side_drag_k
 
     if abs(wind_mps) > 1e-3:
         hud.log_event(f"[WIND] CROSSWIND: {wind_mps:+.1f} m/s", (0, 191, 255))
@@ -450,12 +450,16 @@ def main():
                 "cmd_tilt_deg": f"{tilt_cmd_deg:.4f}",
             })
 
-        # 2. ASAMA: Balistik Parametreleri (Uretim RLBallistics)
+        # 2. ASAMA: Balistik Parametreleri (Uretim RLBallistics + CAD v10 3B namlu ucu kinematigi)
         if not shot_in_progress:
-            tilt_rad = math.radians(tilt_cmd_deg)
-            delta_z_camera = dist_m * math.tan(tilt_rad)
-            delta_z_m = delta_z_camera - CONFIG.ballistics.camera_to_muzzle_z_m * math.cos(tilt_rad)
-            launch_params = ballistics.compute_launch_parameters(dist_m, delta_z_m=delta_z_m)
+            err_t_now = float(err_tilt_deg) if detection.detected else 0.0
+            d_flight, delta_z_m = compute_dart_3d_geometry(
+                dist_m,
+                tilt_sensor_deg,
+                err_tilt_deg=err_t_now,
+                target_tilt_hint_deg=target_tilt_offset,
+            )
+            launch_params = ballistics.compute_launch_parameters(d_flight, delta_z_m=delta_z_m)
             target_tilt_offset = launch_params.tilt_offset_deg
             target_speed_mps = launch_params.speed_mps
 
@@ -580,9 +584,10 @@ def main():
                         tgt_err_m = math.hypot(err_x_m, err_z_m)
                         ballistics.record_shot_feedback(
                             err_z_m,
-                            dist_m,
+                            d_flight,
                             horizontal_err_m=err_x_m,
                             speed_mps=active_fire_speed,
+                            external_wind_mps=wind_mps,
                         )
                         hud.record_shot(score, ring_name)
                         hud.log_event(
@@ -811,16 +816,19 @@ def main():
 
             elif k in (ord("W"), ord("w")):
                 wind_mps = float(np.clip(round(wind_mps + 0.5, 2), -3.0, 3.0))
+                ballistics.reset_wind_feedback()
                 hud.log_event(f"[WIND] CROSSWIND: {wind_mps:+.1f} m/s", (0, 191, 255))
                 print(f"[WIND] Crosswind set to {wind_mps:+.1f} m/s")
 
             elif k in (ord("X"), ord("x")):
                 wind_mps = float(np.clip(round(wind_mps - 0.5, 2), -3.0, 3.0))
+                ballistics.reset_wind_feedback()
                 hud.log_event(f"[WIND] CROSSWIND: {wind_mps:+.1f} m/s", (0, 191, 255))
                 print(f"[WIND] Crosswind set to {wind_mps:+.1f} m/s")
 
             elif k in (ord("Z"), ord("z")):
                 wind_mps = 0.0
+                ballistics.reset_wind_feedback()
                 hud.log_event("[WIND] CROSSWIND: 0.0 m/s (CALM)", (180, 180, 180))
                 print("[WIND] Crosswind cleared (0.0 m/s)")
 

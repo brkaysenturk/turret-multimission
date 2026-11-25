@@ -207,11 +207,12 @@ def test_turret_env_backlash_does_not_eat_deadband():
     assert s_obs[0] == pytest.approx(1.5)
 
 
-def test_dob_type1_physics_and_balloon_profile_json():
-    """DOB'un gecikmeli bozucuyu telafi ettigini, dt degisince bozulmadigini ve slew'dan etkilenmedigini dogrular."""
+def test_kalman_vff_physics_and_balloon_profile_json():
+    """Kalman VFF yumusak hiz olu bolgesini, isaret konvansiyonunu, tavan kirpmasini ve FCSManager entegrasyonunu dogrular."""
     import json
+    import math
     from pathlib import Path
-    from turret_fcs.dob import DisturbanceObserver
+    from turret_fcs.velocity_ff import VelocityFeedforward
     from turret_fcs.fcs_manager import FCSManager
 
     # 1. balloon_profile.json gecerli JSON olmali
@@ -219,56 +220,41 @@ def test_dob_type1_physics_and_balloon_profile_json():
     data = json.loads(profile_path.read_text(encoding="utf-8"))
     assert "active_profile" in data and len(data["profiles"]) >= 9
 
-    # 2. DOB ilk karede sifir donmeli (derivative kick yok)
-    dob = DisturbanceObserver(
-        enabled=True, gain=1.0, tau_s=0.10, max_speed_deg_s=20.0,
-        delay_frames=1, deadband_low_deg_s=0.0, deadband_high_deg_s=0.1,
+    fx = fy = 1411.0
+    dt = 0.032
+
+    # 2. VFF kapaliyken sifir adim donmeli; olu bolge altinda da sifir kalmali
+    vff = VelocityFeedforward(
+        enabled=False, gain=0.85, deadband_low_deg_s=2.5, deadband_high_deg_s=6.5, max_speed_deg_s=30.0
     )
-    assert dob.update(10.0, -5.0, 1.0, -0.5, dt=0.033) == (0.0, 0.0)
+    assert vff.compute(300.0, -200.0, fx, fy, dt) == (0.0, 0.0)
+    assert vff.set_enabled(True) is True
 
-    # 3. Sabit hedefte taret +1.0 deg hareket edip hatayi 10.0 -> 9.0 deg dusururse bozucu 0.0 olmali
-    comp_p, comp_t = dob.update(9.0, -4.5, 0.9, -0.45, dt=0.033)
-    assert comp_p == pytest.approx(0.0, abs=1e-6)
-    assert comp_t == pytest.approx(0.0, abs=1e-6)
+    # ~2.0 deg/s (< 2.5 deg/s) olu bolge icinde sifir kalmali
+    vx_small = math.radians(2.0) * fx
+    assert vff.compute(vx_small, 0.0, fx, fy, dt) == (0.0, 0.0)
 
-    # 4. Hareketli bozucu (+6 deg/s) anlamli pozitif kompanzasyon uretmeli ve dt degisiminde tutarli olmali
-    dob_vel = DisturbanceObserver(
-        enabled=True, gain=0.8, tau_s=0.10, max_speed_deg_s=20.0,
-        delay_frames=2, deadband_low_deg_s=1.0, deadband_high_deg_s=2.0,
-    )
-    dob_vel.estimate(0.0, 0.0, dt=0.033)
-    dob_vel.record_applied(0.33, 0.0, dt=0.033)  # 10 deg/s
-    dob_vel.estimate(0.0, 0.0, dt=0.033)
-    dob_vel.record_applied(0.66, 0.0, dt=0.066)  # ayni 10 deg/s ama farkli dt
-    cp_track, _ = dob_vel.estimate(0.20, 0.0, dt=0.033)  # err degisimi +6 deg/s + 10 deg/s
-    assert cp_track > 0.0
+    # 3. Pan/Tilt isaret konvansiyonu: +vx -> +pan, -vy (yukari) -> +tilt
+    vx_fast = math.radians(10.0) * fx
+    vy_up = -math.radians(10.0) * fy
+    dp, dt_cmd = vff.compute(vx_fast, vy_up, fx, fy, dt)
+    assert dp == pytest.approx(10.0 * 0.85 * dt, rel=1e-4)
+    assert dt_cmd == pytest.approx(10.0 * 0.85 * dt, rel=1e-4)
 
-    # 5. 3-kare gecikme hizalamasi ve yumusak hiz olu bolgesi testi
-    dob3 = DisturbanceObserver(
-        enabled=True, gain=0.5, tau_s=0.20, max_speed_deg_s=15.0,
-        delay_frames=3, deadband_low_deg_s=3.0, deadband_high_deg_s=6.0,
-    )
-    dob3.update(0.0, 0.0, 0.0, 0.0, dt=0.032)
-    cp, ct = dob3.update(0.05, -0.05, 0.0, 0.0, dt=0.032)
-    assert cp == 0.0 and ct == 0.0
+    # 4. Maksimum hiz siniri ve dt olceklemesi
+    vx_huge = math.radians(100.0) * fx
+    dp_cap, _ = vff.compute(vx_huge, 0.0, fx, fy, dt)
+    assert dp_cap == pytest.approx(30.0 * dt, rel=1e-4)
+    assert vff.set_enabled(False) is False
+    assert vff.last_vff_pan_deg_s == 0.0
 
-    # 6. FCSManager entegrasyonu: sabit hedefte 3-kare gecikmeli kapali cevrimde slew rampasi DOB'da sahte bozucu uretmemeli
-    from collections import deque
-
+    # 5. FCSManager entegrasyonu: sabit hedefte VFF acikken ve kapaliyken tutarli calismali
     fcs = FCSManager(control_mode="P")
-    fcs.dob.enabled = True
-    turret_hist = deque([0.0] * fcs.dob.delay_frames, maxlen=fcs.dob.delay_frames)
-    for slew in (0.2, 0.4, 0.6, 0.8, 1.0, 1.0, 1.0, 1.0):
-        cam_tilt_deg = -turret_hist[0]
-        by = 360.0 - float(np.tan(np.radians(cam_tilt_deg))) * 1411.0
-        fcs.update(
-            [630, int(round(by)) - 10, 650, int(round(by)) + 10],
-            640, 360, 1411.0, 1411.0, 0.033,
-            is_firing=True, dist_cm=250, slew_factor=slew,
-        )
-        turret_hist.append(fcs.turret_tilt_deg)
-    assert abs(fcs.dob.d_hat_tilt) < fcs.dob.deadband_low_deg_s
+    fcs.vff.set_enabled(True)
+    for _ in range(8):
+        fcs.update([630, 350, 650, 370], 640, 360, fx, fy, dt, dist_cm=250)
+    assert abs(fcs.vff.last_vff_pan_deg_s) < 1e-6
 
-    fcs.dob.enabled = False
-    dp_no_dob, _ = fcs.update([700, 350, 720, 370], 640, 360, 1411.0, 1411.0, 0.033, dist_cm=250)
-    assert fcs.p_controller.cmd_hist_pan_1 == pytest.approx(dp_no_dob)
+    fcs.vff.set_enabled(False)
+    dp_no_vff, _ = fcs.update([700, 350, 720, 370], 640, 360, fx, fy, dt, dist_cm=250)
+    assert fcs.p_controller.cmd_hist_pan_1 == pytest.approx(dp_no_vff)

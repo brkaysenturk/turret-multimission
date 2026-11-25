@@ -85,8 +85,12 @@ def test_basket_keymap_events():
     assert manager.engagement.is_active is False
     assert any("CANNOT FIRE" in msg for msg, _ in hud.event_logs)
 
-    # 4. Y (Kilitliyken atis baslatilmali)
+    # 4. Y (Kilitliyken ama lidar_valid=False iken atis reddedilmeli, lidar_valid=True ile baslatilmali)
     manager.is_locked = True
+    manager.lidar_valid = False
+    process_key_event(key_code=ord("y"), manager=manager, hud=hud)
+    assert manager.engagement.is_active is False
+    manager.lidar_valid = True
     process_key_event(key_code=ord("y"), manager=manager, hud=hud)
     assert manager.engagement.is_active is True
 

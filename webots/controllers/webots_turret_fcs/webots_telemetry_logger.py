@@ -75,6 +75,7 @@ class WebotsTelemetryLogger:
                 self.kafa_node = None
 
         self._gt_history = collections.deque(maxlen=16)
+        self._first_flush = True
 
         atexit.register(self.save)
 
@@ -136,8 +137,8 @@ class WebotsTelemetryLogger:
         cmd_p = float(hw.cmd_pan_deg)
         cmd_t = float(hw.cmd_tilt_deg)
 
-        vx = float(fcs.tracker.x[2, 0]) if hasattr(fcs.tracker, "x") else 0.0
-        vy = float(fcs.tracker.x[3, 0]) if hasattr(fcs.tracker, "x") else 0.0
+        vx = float(fcs.target_velocity[0]) if hasattr(fcs, "target_velocity") else 0.0
+        vy = float(fcs.target_velocity[1]) if hasattr(fcs, "target_velocity") else 0.0
         v_speed = float(np.hypot(vx, vy))
         sigma_a = float(getattr(fcs.tracker, "sigma_a", CONFIG.kalman.sigma_a))
 
@@ -224,11 +225,12 @@ class WebotsTelemetryLogger:
     def _flush(self):
         if not self.records:
             return
-        file_exists = self.csv_path.exists()
-        with open(self.csv_path, "a", newline="", encoding="utf-8") as f:
+        mode = "w" if self._first_flush else "a"
+        with open(self.csv_path, mode, newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
-            if not file_exists:
+            if self._first_flush:
                 writer.writerow(self.HEADERS)
+                self._first_flush = False
             writer.writerows(self.records)
         self.records = []
 

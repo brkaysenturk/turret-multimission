@@ -266,7 +266,7 @@ class WebotsHardwareInterface:
         return apply_backlash(target_angle, last_output, backlash_deg)
 
     def set_neutral(self):
-        """Acil durumda veya kapatmada motorlari merkez (0, 0) konumuna ceker."""
+        """Acil durumda veya kapatmada motorlari merkez (0, 0) konumuna ceker ve gecikme kuyrugunu temizler."""
         self.set_tilt_firing_mode(False)
         self.cmd_pan_deg = 0.0
         self.cmd_tilt_deg = 0.0
@@ -274,6 +274,8 @@ class WebotsHardwareInterface:
         self.servo_lag_tilt_deg = 0.0
         self.backlash_pan_out = 0.0
         self.backlash_tilt_out = 0.0
+        if hasattr(self, "observation_queue") and self.observation_queue is not None:
+            self.observation_queue.clear()
         if self.pan_motor:
             self.pan_motor.setPosition(0.0)
         if self.tilt_motor:

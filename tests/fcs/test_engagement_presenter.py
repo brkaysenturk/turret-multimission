@@ -130,7 +130,7 @@ def test_keymap_events_and_entrypoint_contracts():
     should_exit, _ = process_key_event(ord("q"), fcs, em, estop, 10.0, True, log_cb)
     assert should_exit is True
 
-    # 6b. Aktif atis sekansinda M ve O tuslari kilitlenmeli
+    # 6b. Aktif atis sekansinda M ve F tuslari kilitlenmeli
     fcs_busy = FCSManager(control_mode="P")
     em_busy = EngagementManager()
     assert em_busy.trigger(now=10.0, is_locked=True, is_range_valid=True, hit_probability=80.0)[0] is True
@@ -138,12 +138,12 @@ def test_keymap_events_and_entrypoint_contracts():
     process_key_event(ord("m"), fcs_busy, em_busy, False, 10.05, True, lambda m, c: busy_events.append(m))
     assert fcs_busy.control_mode == "P"
     assert any("CANNOT SWITCH MODE" in e for e in busy_events)
-    dob_before = fcs_busy.dob.enabled
+    vff_before = fcs_busy.vff.enabled
     process_key_event(
-        ord("o"), fcs_busy, em_busy, False, 10.05, True, lambda m, c: busy_events.append(m), allow_dob_toggle=True
+        ord("f"), fcs_busy, em_busy, False, 10.05, True, lambda m, c: busy_events.append(m), allow_vff_toggle=True
     )
-    assert fcs_busy.dob.enabled == dob_before
-    assert any("CANNOT TOGGLE DOB" in e for e in busy_events)
+    assert fcs_busy.vff.enabled == vff_before
+    assert any("CANNOT TOGGLE VFF" in e for e in busy_events)
 
     # 7. main.py ve turret_fcs.py AST cagri imzasi analizi
     project_root = Path(__file__).resolve().parents[2]

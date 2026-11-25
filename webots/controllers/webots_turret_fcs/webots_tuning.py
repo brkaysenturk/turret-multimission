@@ -34,13 +34,12 @@ DEFAULTS = {
     "taper_pan_deg": CONFIG.rl.taper_pan_deg,
     "taper_tilt_deg": CONFIG.rl.taper_tilt_deg,
     "d_err_ema_alpha": CONFIG.rl.d_err_ema_alpha,
-    # DOB (Disturbance Observer) parametreleri
-    "dob_enabled": 1.0 if CONFIG.control.dob_enabled else 0.0,
-    "dob_gain": CONFIG.control.dob_gain,
-    "dob_tau_s": CONFIG.control.dob_tau_s,
-    "max_dob_speed_deg_s": CONFIG.control.max_dob_speed_deg_s,
-    "dob_deadband_low_deg_s": CONFIG.control.dob_deadband_low_deg_s,
-    "dob_deadband_high_deg_s": CONFIG.control.dob_deadband_high_deg_s,
+    # Kalman Velocity Feedforward (VFF) parametreleri
+    "vff_enabled": 1.0 if CONFIG.control.vff_enabled else 0.0,
+    "vff_gain": CONFIG.control.vff_gain,
+    "max_vff_speed_deg_s": CONFIG.control.max_vff_speed_deg_s,
+    "vff_deadband_low_deg_s": CONFIG.control.vff_deadband_low_deg_s,
+    "vff_deadband_high_deg_s": CONFIG.control.vff_deadband_high_deg_s,
 }
 
 LIMITS = {
@@ -62,12 +61,11 @@ LIMITS = {
     "taper_pan_deg": (0.10, 3.50),
     "taper_tilt_deg": (0.10, 3.50),
     "d_err_ema_alpha": (0.10, 0.95),
-    "dob_enabled": (0.0, 1.0),
-    "dob_gain": (0.0, 1.0),
-    "dob_tau_s": (0.04, 0.60),
-    "max_dob_speed_deg_s": (2.0, 45.0),
-    "dob_deadband_low_deg_s": (0.0, 8.0),
-    "dob_deadband_high_deg_s": (0.2, 15.0),
+    "vff_enabled": (0.0, 1.0),
+    "vff_gain": (0.0, 1.2),
+    "max_vff_speed_deg_s": (2.0, 45.0),
+    "vff_deadband_low_deg_s": (0.0, 8.0),
+    "vff_deadband_high_deg_s": (0.2, 15.0),
 }
 
 PROFILE_LIMITS = {
@@ -193,21 +191,19 @@ def apply_tuning(fcs, tuning):
         if "d_err_ema_alpha" in tuning:
             rl.d_err_ema_alpha = float(tuning["d_err_ema_alpha"])
 
-    if hasattr(fcs, "dob") and fcs.dob is not None:
-        if "dob_enabled" in tuning:
-            fcs.dob.enabled = bool(float(tuning["dob_enabled"]) > 0.5)
-        if "dob_gain" in tuning:
-            fcs.dob.gain = float(tuning["dob_gain"])
-        if "dob_tau_s" in tuning:
-            fcs.dob.tau_s = float(tuning["dob_tau_s"])
-        if "max_dob_speed_deg_s" in tuning:
-            fcs.dob.max_speed_deg_s = float(tuning["max_dob_speed_deg_s"])
-        if "dob_deadband_low_deg_s" in tuning:
-            fcs.dob.deadband_low_deg_s = float(tuning["dob_deadband_low_deg_s"])
-        if "dob_deadband_high_deg_s" in tuning:
-            fcs.dob.deadband_high_deg_s = max(
-                fcs.dob.deadband_low_deg_s + 0.1,
-                float(tuning["dob_deadband_high_deg_s"]),
+    if hasattr(fcs, "vff") and fcs.vff is not None:
+        if "vff_enabled" in tuning:
+            fcs.vff.enabled = bool(float(tuning["vff_enabled"]) > 0.5)
+        if "vff_gain" in tuning:
+            fcs.vff.gain = float(tuning["vff_gain"])
+        if "max_vff_speed_deg_s" in tuning:
+            fcs.vff.max_speed_deg_s = float(tuning["max_vff_speed_deg_s"])
+        if "vff_deadband_low_deg_s" in tuning:
+            fcs.vff.deadband_low_deg_s = float(tuning["vff_deadband_low_deg_s"])
+        if "vff_deadband_high_deg_s" in tuning:
+            fcs.vff.deadband_high_deg_s = max(
+                fcs.vff.deadband_low_deg_s + 0.1,
+                float(tuning["vff_deadband_high_deg_s"]),
             )
 
     return tuning

@@ -130,9 +130,11 @@ def test_basket_manager_lifecycle():
     with patch.object(tilt_mgr.ballistics, "compute_launch_parameters", side_effect=_spy_launch):
         tilt_mgr.step(dummy_frame, dt=0.033, now=1.2)
 
-    tilt_rad = math.radians(-15.0)
-    expected_horiz = 2.1 * math.cos(tilt_rad)  # lidar 200cm + cup_center_offset_m (0.10m) = 2.10m
-    expected_dz = 2.1 * math.sin(tilt_rad) - CONFIG.ballistics.camera_to_muzzle_z_m * math.cos(tilt_rad)
+    from turret_basket.rl_ballistics import compute_basket_3d_geometry
+
+    expected_horiz, expected_dz = compute_basket_3d_geometry(
+        2.10, -15.0, err_tilt_deg=0.0, target_tilt_hint_deg=tilt_mgr.target_tilt_offset
+    )
     assert math.isclose(captured["horiz_dist_m"], expected_horiz, abs_tol=1e-4)
     assert math.isclose(captured["delta_z_m"], expected_dz, abs_tol=1e-4)
 
@@ -229,6 +231,8 @@ def test_basket_manager_real_system_improvements():
     assert mgr.is_locked is True
     assert mgr.locked_dist_m == 1.60
 
+    assert mgr.trigger_throw(now=4.0) is False  # lidar_valid=False iken atis reddedilmeli
+    mgr.lidar_valid = True
     ok = mgr.trigger_throw(now=4.0)
     assert ok is True
     assert math.isclose(mgr.pending_pan_trim_deg, 0.85 * 0.60, abs_tol=1e-4)

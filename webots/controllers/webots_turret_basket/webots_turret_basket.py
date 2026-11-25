@@ -35,7 +35,7 @@ from turret_fcs.config import CONFIG as FCS_CONFIG
 from turret_basket.config import CONFIG
 from turret_basket.yolo.cup_detector import CupDetector
 from turret_basket.cup_tracker import CupTracker
-from turret_basket.rl_ballistics import RLBallistics
+from turret_basket.rl_ballistics import RLBallistics, compute_basket_3d_geometry
 from turret_basket.basket_hud import BasketHUD
 
 BARREL_WORLD_Z_M = 1.0387
@@ -461,20 +461,12 @@ def main():
         # 2. ASAMA: Uretim RLBallistics (RK4 + Reziduel PPO) Balistik Cikarimi
         # Salt sensor fuzyonu (Kamera acisi + piksel hatasi + LiDAR + CAD v10 3B namlu ucu kinematigi; sifir GT hilesi)
         if not shot_in_progress:
-            cam_tilt_rad = math.radians(tilt_sensor_deg)
-            los_tilt_deg = (tilt_sensor_deg + detection.err_tilt_deg) if detection.detected else tilt_sensor_deg
-            los_tilt_rad = math.radians(los_tilt_deg)
-            # Kamera lensinin tilt eksenine (pivot) gore anlik konumu: (+0.055m ileri, -0.0314m asagi)
-            y_cam = 0.055 * math.cos(cam_tilt_rad) + 0.0314 * math.sin(cam_tilt_rad)
-            z_cam_rel_pivot = 0.055 * math.sin(cam_tilt_rad) - 0.0314 * math.cos(cam_tilt_rad)
-            # Kupa agiz kenarinin (rim) tilt eksenine gore yuksekligi (+1.1 cm aim_mouth_ratio -> agiz kenari)
-            z_rim_rel_pivot = z_cam_rel_pivot + max(0.40, dist_m - y_cam) * math.tan(los_tilt_rad) + 0.011
-            # Namlu ucunun (+0.075m ileri, +0.0256m yukari) atis acisindaki (~24 deg) konumu:
-            th_est = math.radians(target_tilt_offset if target_tilt_offset > 5.0 else 23.5)
-            r_muzzle = 0.075 * math.cos(th_est) - 0.0256 * math.sin(th_est)
-            z_muzzle_rel_pivot = 0.075 * math.sin(th_est) + 0.0256 * math.cos(th_est)
-            d_flight = max(0.50, dist_m - r_muzzle)
-            delta_z_m = z_rim_rel_pivot - z_muzzle_rel_pivot
+            d_flight, delta_z_m = compute_basket_3d_geometry(
+                dist_m,
+                tilt_sensor_deg,
+                err_tilt_deg=(detection.err_tilt_deg if detection.detected else 0.0),
+                target_tilt_hint_deg=target_tilt_offset,
+            )
             launch_params = ballistics.compute_launch_parameters(d_flight, delta_z_m=delta_z_m)
             target_tilt_offset = launch_params.tilt_offset_deg
             target_speed_mps = launch_params.speed_mps

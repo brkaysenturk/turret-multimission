@@ -82,6 +82,14 @@ class WebotsFlywheelLauncher:
             self.flywheel_right.setVelocity(0.0)
             self.is_spinning = False
 
+    def emergency_stop(self):
+        """E-Stop: volanlari keser, bekleyen dart uretimini iptal eder ve solenoidi geri ceker."""
+        self.stop_flywheels()
+        self.pending_dart_spawn = False
+        self.solenoid_state = "idle"
+        if self.solenoid:
+            self.solenoid.setPosition(0.0)
+
     def trigger(self):
         """FIRING evresinde 80 ms solenoid itme darbesini baslatir."""
         self.solenoid_trigger_time = self.robot.getTime()

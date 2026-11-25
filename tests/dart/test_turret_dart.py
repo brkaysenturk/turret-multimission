@@ -275,23 +275,18 @@ def test_dart_rl_ballistics_and_gym_env():
 
 
 def test_webots_dart_3d_muzzle_ballistics_and_ccd():
+    from turret_dart.rl_ballistics import eval_webots_3d_z
+
     webots_ai = RLBallistics(mode="webots")
 
-    b, g = 0.05, 9.81
     for dist_m in [1.30, 1.65, 2.30]:
         for delta_z_m in [-0.20, 0.0, 0.25]:
             target_z = 1.0451 + delta_z_m
             lp = webots_ai.compute_launch_parameters(dist_m=dist_m, delta_z_m=delta_z_m)
-            th_deg = float(lp.tilt_offset_deg)
-            v0 = float(lp.speed_mps)
-            th = math.radians(th_deg)
-            r_spawn = 0.075 * math.cos(th) - 0.0256 * math.sin(th)
-            sz = 1.0131 + 0.075 * math.sin(th) + 0.0256 * math.cos(th)
-            d_flight = dist_m - r_spawn
-            vx0, vz0 = v0 * math.cos(th), v0 * math.sin(th)
-            t_c = -(1.0 / b) * math.log(1.0 - b * d_flight / vx0)
-            z_c = sz + ((vz0 + g / b) / b) * (1.0 - math.exp(-b * t_c)) - (g / b) * t_c
-            assert abs(z_c - target_z) <= 0.002
+            z_at_board = eval_webots_3d_z(
+                dist_m=dist_m, th_deg=float(lp.tilt_offset_deg), v0=float(lp.speed_mps)
+            )
+            assert abs(z_at_board - target_z) <= 0.002
 
     # 20 alt adimli dartboard duzlemi CCD dogrulamasi
     board_pos = [0.0, 1.65, 1.05]
@@ -347,14 +342,17 @@ def test_dart_engagement_and_manager_lifecycle():
     assert isinstance(status, DartStatus)
     assert mgr.is_locked is True
 
+    assert mgr.trigger_throw(now=5.0) is False  # lidar_valid=False iken reddedilmeli
+    mgr.lidar_valid = True
     assert mgr.trigger_throw(now=5.0) is True
     mgr.step(pre_frame, dt=0.033, now=5.30)
 
-    # RECOVER tamamlanirken dart yapismis post kare ile skor okunmali
+    # RECOVER tamamlanip +0.15 s yerlesme suresi gecince dart yapismis post kare ile skor okunmali
     post_frame = pre_frame.copy()
     cv2.circle(post_frame, (320, 240), 6, (250, 120, 20), -1)
     scores = []
-    status_end = mgr.step(post_frame, dt=0.033, now=6.40, on_shot_cb=lambda s, r: scores.append((s, r)))
+    mgr.step(post_frame, dt=0.033, now=6.40, on_shot_cb=lambda s, r: scores.append((s, r)))
+    status_end = mgr.step(post_frame, dt=0.033, now=6.60, on_shot_cb=lambda s, r: scores.append((s, r)))
     assert status_end.total_score == 50
     assert scores == [(50, "BULLSEYE")]
 
@@ -398,6 +396,10 @@ def test_dart_hud_presenter_and_keymap():
     assert process_key_event(-1, mgr, hud) is False
     assert process_key_event(ord("q"), mgr, hud) is True
     mgr.is_locked = True
+    mgr.lidar_valid = False
+    process_key_event(ord("y"), mgr, hud)
+    assert mgr.engagement.is_active is False
+    mgr.lidar_valid = True
     process_key_event(ord("y"), mgr, hud)
     assert mgr.engagement.is_active is True
     process_key_event(ord("n"), mgr, hud)

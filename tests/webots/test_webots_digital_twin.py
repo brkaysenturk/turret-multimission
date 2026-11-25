@@ -173,7 +173,7 @@ def test_webots_worlds_tilt_limits_and_portable_runtime_ini():
     assert "webots/controllers/*/runtime.ini" in gitignore
 
 
-def test_webots_dob_o_key_toggle_in_p_mode_only():
+def test_webots_vff_f_key_toggle_in_p_mode_only():
     from turret_fcs.engagement import EngagementManager
     from turret_fcs.fcs_manager import FCSManager
     from turret_fcs.keymap import process_key_event
@@ -185,37 +185,31 @@ def test_webots_dob_o_key_toggle_in_p_mode_only():
     def log_cb(msg, color=(255, 255, 255)):
         logs.append((msg, color))
 
-    # 1. allow_dob_toggle=False (varsayilan / gercek donanim): 'O'/'o' yok sayilir
-    initial_enabled = fcs.dob.enabled
-    process_key_event(ord("o"), fcs, eng, False, 1.0, True, log_event_cb=log_cb)
-    process_key_event(ord("O"), fcs, eng, False, 1.1, True, log_event_cb=log_cb)
-    assert fcs.dob.enabled is initial_enabled
+    # 1. allow_vff_toggle=False: 'F'/'f' yok sayilir
+    initial_enabled = fcs.vff.enabled
+    process_key_event(ord("f"), fcs, eng, False, 1.0, True, log_event_cb=log_cb)
+    process_key_event(ord("F"), fcs, eng, False, 1.1, True, log_event_cb=log_cb)
+    assert fcs.vff.enabled is initial_enabled
     assert logs == []
 
-    # 2. allow_dob_toggle=True ve P modunda: darbesiz gecis (gecikme kuyrugu korunur, d_hat sifirlanir)
-    fcs.dob.set_enabled(True)
-    fcs.dob.record_applied(0.6, 0.3, 0.032)
-    fcs.dob.d_hat_pan = 4.5
-    fcs.dob.d_hat_tilt = -2.0
-    fcs.dob._initialized = True
-    expected_v_pan = 0.6 / 0.032
+    # 2. allow_vff_toggle=True ve P modunda: darbesiz gecis (last_vff sifirlanir)
+    fcs.vff.set_enabled(True)
+    fcs.vff.last_vff_pan_deg_s = 4.5
+    fcs.vff.last_vff_tilt_deg_s = -2.0
 
-    process_key_event(ord("o"), fcs, eng, False, 1.2, True, log_event_cb=log_cb, allow_dob_toggle=True)
-    assert fcs.dob.enabled is False
-    assert fcs.dob.d_hat_pan == 0.0
-    assert fcs.dob.d_hat_tilt == 0.0
-    assert fcs.dob._initialized is False
-    assert math.isclose(fcs.dob._v_pan_queue[-1], expected_v_pan, rel_tol=1e-6)
+    process_key_event(ord("f"), fcs, eng, False, 1.2, True, log_event_cb=log_cb, allow_vff_toggle=True)
+    assert fcs.vff.enabled is False
+    assert fcs.vff.last_vff_pan_deg_s == 0.0
+    assert fcs.vff.last_vff_tilt_deg_s == 0.0
     assert "DISABLED" in logs[-1][0]
 
-    process_key_event(ord("O"), fcs, eng, False, 1.3, True, log_event_cb=log_cb, allow_dob_toggle=True)
-    assert fcs.dob.enabled is True
-    assert fcs.dob.estimate(1.5, -0.5, 0.032) == (0.0, 0.0)
+    process_key_event(ord("F"), fcs, eng, False, 1.3, True, log_event_cb=log_cb, allow_vff_toggle=True)
+    assert fcs.vff.enabled is True
     assert "ENABLED" in logs[-1][0]
 
-    # 3. RL modunda O tusu DOB durumunu degistirmemeli
+    # 3. RL modunda F tusu VFF durumunu degistirmemeli
     fcs.control_mode = "RL"
-    prev_dob = fcs.dob.enabled
-    process_key_event(ord("o"), fcs, eng, False, 1.4, True, log_event_cb=log_cb, allow_dob_toggle=True)
-    assert fcs.dob.enabled is prev_dob
+    prev_vff = fcs.vff.enabled
+    process_key_event(ord("f"), fcs, eng, False, 1.4, True, log_event_cb=log_cb, allow_vff_toggle=True)
+    assert fcs.vff.enabled is prev_vff
     assert "ONLY AVAILABLE IN P MODE" in logs[-1][0]
