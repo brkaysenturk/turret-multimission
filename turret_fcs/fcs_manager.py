@@ -14,7 +14,7 @@ GOREVLER VE ALGORITMALAR:
 4. Dinamik Kilit Yonetimi (Lock Manager): Histerezisli kilit penceresi ve analitik
    Gauss isabet olasiligi hesabi ile atis izni kontrolu.
 5. Mod Yonetimi ve Kontrolculer: Fiziksel hiz-ivme sinirli Tip-1 P Kontrolcu (Hassas Kilit)
-   veya 9-Boyutlu PPO RL Kontrolcu (Cevik Takip).
+   veya 15-Boyutlu PPO RL Kontrolcu (Cevik Takip).
 6. Sakin Figure-8 (Lissajous) Devriye: Hedef kayboldugunda 1.5 sn bekleme, merkeze donus ve 2 eksenli sekiz motifi tarama.
 ================================================================================
 """
@@ -41,7 +41,7 @@ class FCSManager:
     def __init__(self, control_mode="P", max_lost_frames=CONFIG.selector.max_lost_frames, patrol_enabled=False):
         self.selector = TargetSelector()
         self.tracker = KalmanFilter()
-        self.ego_model = ServoMotionEstimator()
+        self.ego_model = ServoMotionEstimator(delay_frames=CONFIG.control.ego_delay_frames)
         self.lock_mgr = LockManager()
         self.p_controller = PController()
         self.patrol = PatrolGenerator()
@@ -57,6 +57,8 @@ class FCSManager:
         self.frames_since_lost = 0
         self.consecutive_target_frames = 0
         self.is_coasting = False
+        self._post_shot_rtb_armed = False
+        self.is_returning_to_center = False
 
         self.target_velocity = np.array([0.0, 0.0], dtype=float)
         self.pred_center = np.array([0.0, 0.0], dtype=float)
@@ -377,8 +379,8 @@ class FCSManager:
         self.consecutive_target_frames += 1
         self.is_coasting = False
         x1, y1, x2, y2 = best_box
-        bx = (x1 + x2) // 2
-        by = (y1 + y2) // 2
+        bx = (x1 + x2) / 2.0
+        by = (y1 + y2) / 2.0
         box_dim = (float(x2 - x1), float(y2 - y1))
 
         # Devriye modulune hedefin son bilinen taret koordinatlarini bildir
@@ -595,6 +597,12 @@ class FCSManager:
             self.ego_model.reset(self.turret_pan_deg, self.turret_tilt_deg)
             self.prev_applied_lead_pan = 0.0
             self.prev_applied_lead_tilt = 0.0
+            if self._post_shot_rtb_armed:
+                self._post_shot_rtb_armed = False
+                self.is_returning_to_center = True
+
+        if self.is_returning_to_center:
+            return self._step_return_to_center(dt)
 
         if self.patrol_enabled:
             d_p, d_t, self.patrol_status = self.patrol.update(
@@ -607,11 +615,68 @@ class FCSManager:
         self.last_cmd_tilt = 0.0
         return 0.0, 0.0
 
-    def update(self, best_box, center_x, center_y, fx, fy, dt, is_firing=False, dist_cm=None, slew_factor=0.0):
+    def _step_return_to_center(self, dt):
+        """Atis sonrasi balon kayboldugunda tareti yumusakca merkez (0, 0) acisina dondurur."""
+        err_pan = -self.turret_pan_deg
+        err_tilt = -self.turret_tilt_deg
+        dist = float(np.hypot(err_pan, err_tilt))
+        if dist <= 0.05:
+            self.is_returning_to_center = False
+            if self.patrol_enabled:
+                self.patrol.state = "SCANNING"
+                self.patrol.scan_time = 0.0
+                self.patrol.accum_pan = 0.0
+                self.patrol.accum_tilt = 0.0
+                self.patrol.current_pan = self.turret_pan_deg
+                self.patrol.current_tilt = self.turret_tilt_deg
+                self.patrol._scan_start_pan = self.turret_pan_deg
+                self.patrol._scan_start_tilt = self.turret_tilt_deg
+                d_p, d_t, self.patrol_status = self.patrol.update(
+                    dt, current_pan=self.turret_pan_deg, current_tilt=self.turret_tilt_deg
+                )
+                return self._integrate_command(d_p, d_t)
+            self.patrol_status = "STANDBY"
+            self.last_cmd_pan = 0.0
+            self.last_cmd_tilt = 0.0
+            return 0.0, 0.0
+
+        max_step_pan = self.patrol._rate_scaled_slew(dt, axis="pan")
+        max_step_tilt = self.patrol._rate_scaled_slew(dt, axis="tilt")
+        slow_factor = max(0.35, min(1.0, dist / 2.5))
+        step = min(self.patrol.return_speed_dps * slow_factor * dt, max_step_pan)
+        frac = min(1.0, step / max(1e-6, dist))
+        if dist <= max(step, 0.25) and abs(err_pan) <= max_step_pan and abs(err_tilt) <= max_step_tilt:
+            d_p = float(err_pan)
+            d_t = float(err_tilt)
+        else:
+            d_p = float(np.clip(err_pan * frac, -max_step_pan, max_step_pan))
+            d_t = float(np.clip(err_tilt * frac, -max_step_tilt, max_step_tilt))
+
+        self.patrol_status = f"RTB CENTER ({dist:.1f} deg)"
+        return self._integrate_command(d_p, d_t)
+
+    def update(
+        self,
+        best_box,
+        center_x,
+        center_y,
+        fx,
+        fy,
+        dt,
+        is_firing=False,
+        dist_cm=None,
+        slew_factor=0.0,
+        fire_phase=None,
+    ):
         """Hedef kutusuna gore takip, balistik, kilit ve motor komut adimini (d_pan, d_tilt) hesaplar."""
         dt = self.p_controller.normalize_dt(dt)
         self._image_center = (float(center_x), float(center_y))
+        if fire_phase in ("FIRING", "RECOVER"):
+            self._post_shot_rtb_armed = True
         if best_box is not None:
+            self.is_returning_to_center = False
+            if fire_phase not in ("FIRING", "RECOVER", "EVAL"):
+                self._post_shot_rtb_armed = False
             bx, by, pan_deg, tilt_deg, d_m = self._update_tracking_and_ballistics(
                 best_box, center_x, center_y, fx, fy, dt, is_firing, dist_cm
             )
@@ -653,6 +718,8 @@ class FCSManager:
         self.frames_since_lost = 0
         self.consecutive_target_frames = 0
         self.is_coasting = False
+        self._post_shot_rtb_armed = False
+        self.is_returning_to_center = False
         self.patrol_status = "STANDBY"
         self._reset_lidar_range()
         self.last_valid_target_dist_m = float(CONFIG.ballistics.default_distance_m)

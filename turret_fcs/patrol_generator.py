@@ -14,7 +14,7 @@ taramasi yapmasini saglar:
    - 1.5 saniye icinde hedef donmezse, taret sakin ve orta duzey bir hizla (20°/s)
      merkez (0°, 0°) noktasina doner.
 
-3. LISSAJOUS SEKIZ (FIGURE-8) HAVA SAHASI TARAMASI (Pan: +/- 45°, Tilt: +/- 16°, 8.0s Periyot):
+3. LISSAJOUS SEKIZ (FIGURE-8) HAVA SAHASI TARAMASI (Pan: +/- 45°, Tilt: +/- 16°, 12.0s Periyot):
    - Merkeze ulasinca hem yatay hem dikey eksenleri harmonik frekanslarda (1:2 oraninda)
      calistirarak gokyuzunde genis bir sonsuzluk / sekiz motifi (Figure-8) taramasi yapar.
    - Merkezden sekiz motifine gecerken yumusak bir gecis ile acilir (sifir jerk/vuruntu).

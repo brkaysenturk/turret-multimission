@@ -130,6 +130,21 @@ def test_keymap_events_and_entrypoint_contracts():
     should_exit, _ = process_key_event(ord("q"), fcs, em, estop, 10.0, True, log_cb)
     assert should_exit is True
 
+    # 6b. Aktif atis sekansinda M ve O tuslari kilitlenmeli
+    fcs_busy = FCSManager(control_mode="P")
+    em_busy = EngagementManager()
+    assert em_busy.trigger(now=10.0, is_locked=True, is_range_valid=True, hit_probability=80.0)[0] is True
+    busy_events = []
+    process_key_event(ord("m"), fcs_busy, em_busy, False, 10.05, True, lambda m, c: busy_events.append(m))
+    assert fcs_busy.control_mode == "P"
+    assert any("CANNOT SWITCH MODE" in e for e in busy_events)
+    dob_before = fcs_busy.dob.enabled
+    process_key_event(
+        ord("o"), fcs_busy, em_busy, False, 10.05, True, lambda m, c: busy_events.append(m), allow_dob_toggle=True
+    )
+    assert fcs_busy.dob.enabled == dob_before
+    assert any("CANNOT TOGGLE DOB" in e for e in busy_events)
+
     # 7. main.py ve turret_fcs.py AST cagri imzasi analizi
     project_root = Path(__file__).resolve().parents[2]
     required_kws = {
@@ -184,6 +199,24 @@ def test_hud_presenter_render():
         fps=30.0,
         dist_cm=250,
         strength=1200,
+        is_estop=False,
+        hit_feedback=None,
+    )
+    assert frame.shape == (720, 1280, 3)
+
+    # 3. Atis sonrasi merkeze donus (RTB) durumunda render hatasiz calismali
+    fcs.is_returning_to_center = True
+    fcs.patrol_status = "RTB CENTER (8.5 deg)"
+    presenter.render(
+        frame=frame,
+        fcs=fcs,
+        engagement_state=state,
+        target_box=None,
+        center_x=640,
+        center_y=360,
+        fps=30.0,
+        dist_cm=0,
+        strength=0,
         is_estop=False,
         hit_feedback=None,
     )

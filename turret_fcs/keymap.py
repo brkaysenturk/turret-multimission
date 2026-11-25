@@ -40,6 +40,9 @@ def process_key_event(
 
     # 2. Kontrol Modu Gecisi (M)
     if key_code in (ord("m"), ord("M")):
+        if getattr(engagement, "is_firing_sequence", False):
+            log("[MODE] CANNOT SWITCH MODE DURING ENGAGEMENT", color=(0, 0, 255))
+            return False, is_estop
         if fcs.control_mode == "P":
             if getattr(fcs, "rl_controller", None) is None:
                 fcs._init_rl()
@@ -122,8 +125,11 @@ def process_key_event(
         engagement.abort()
         log("[TRACKER] SYSTEM FILTERS FLUSHED", color=(0, 215, 255))
 
-    # 8. Disturbance Observer Ac/Kapat (O - Yalnizca Webots & P Modu)
+    # 8. Disturbance Observer Ac/Kapat (O - P Modu)
     elif allow_dob_toggle and key_code in (ord("o"), ord("O")):
+        if getattr(engagement, "is_firing_sequence", False):
+            log("[DOB] CANNOT TOGGLE DOB DURING ENGAGEMENT", color=(0, 0, 255))
+            return False, is_estop
         if fcs.control_mode != "P":
             log("[DOB] ONLY AVAILABLE IN P MODE (PRESS M)", color=(180, 180, 180))
         else:

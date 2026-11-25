@@ -33,8 +33,8 @@
 // Zaman Tabanli Hiz Siniri (derece/saniye).
 // PC kare basina delta gonderir; FPS artarsa ayni delta daha sik gelir ve
 // efektif hiz artar. Bu sinir sozlesmeyi firmware tarafinda zorunlu kilar.
-#define MAX_RATE_PAN_DPS   45.0f   // 1.50 deg/kare @ 30 FPS
-#define MAX_RATE_TILT_DPS  45.0f   // 1.50 deg/kare @ 30 FPS (atis rampasi & super-elevasyon)
+#define MAX_RATE_PAN_DPS   60.0f   // 1.50 deg/kare @ 30 FPS + 11 ms dongu jitter marji
+#define MAX_RATE_TILT_DPS  60.0f   // 1.50 deg/kare @ 30 FPS + 11 ms dongu jitter marji (atis rampasi & super-elevasyon)
 
 // Yumusak merkez (E-stop / PC baglantisi koptugunda)
 #define SERVO_CENTER_DEG   90.0f

@@ -61,8 +61,8 @@ def test_config_ssot_and_component_defaults():
     assert math.isclose(rl.reversal_damping, CONFIG.rl.reversal_damping, abs_tol=1e-6)
     assert math.isclose(rl.taper_pan_deg, CONFIG.rl.taper_pan_deg, abs_tol=1e-6)
     assert math.isclose(rl.taper_tilt_deg, CONFIG.rl.taper_tilt_deg, abs_tol=1e-6)
-    assert math.isclose(rl.cmd_accel_pan_deg_s2, CONFIG.control.cmd_accel_pan_deg_s2, abs_tol=1e-6)
-    assert math.isclose(rl.cmd_accel_tilt_deg_s2, CONFIG.control.cmd_accel_tilt_deg_s2, abs_tol=1e-6)
+    assert math.isclose(rl.cmd_accel_pan_deg_s2, CONFIG.rl.cmd_accel_pan_deg_s2, abs_tol=1e-6)
+    assert math.isclose(rl.cmd_accel_tilt_deg_s2, CONFIG.rl.cmd_accel_tilt_deg_s2, abs_tol=1e-6)
     assert math.isclose(rl.dist_min_m, CONFIG.rl.dist_min_m, abs_tol=1e-6)
     assert math.isclose(rl.dist_max_m, CONFIG.rl.dist_max_m, abs_tol=1e-6)
     assert math.isclose(rl.deadband_pan_deg, CONFIG.rl.deadband_pan_deg, abs_tol=1e-6)
@@ -188,4 +188,5 @@ def test_python_and_c_protocol_headers_match():
     }
     assert math.isclose(servo_macros["TILT_MAX_DEG"], 135.0, abs_tol=1e-5)
     assert math.isclose(servo_macros["MAX_STEP_TILT_DEG"], 1.5, abs_tol=1e-5)
-    assert math.isclose(servo_macros["MAX_RATE_TILT_DPS"], 45.0, abs_tol=1e-5)
+    assert math.isclose(servo_macros["MAX_RATE_PAN_DPS"], 60.0, abs_tol=1e-5)
+    assert math.isclose(servo_macros["MAX_RATE_TILT_DPS"], 60.0, abs_tol=1e-5)

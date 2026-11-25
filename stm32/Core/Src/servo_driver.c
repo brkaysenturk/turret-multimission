@@ -8,7 +8,7 @@
  *
  * GUVENLIK:
  * - Pan 15..165 derece, tilt 65..135 derece araligina kilitlidir.
- * - Her pakette adim siniri (MAX_STEP_DEG) ve zaman tabanli 45 derece/s
+ * - Her pakette adim siniri (MAX_STEP_DEG) ve zaman tabanli 60 derece/s
  *   hiz siniri birlikte uygulanir; PC FPS'i artarsa taret hizlanmaz.
  * - E-stop ve link kaybinda Servo_HomeStep() ile basamaksiz merkeze donulur.
  * ==============================================================================
@@ -232,7 +232,7 @@ bool Servo_HomeStep(void)
     }
 
     // Ayni hiz sinirlayicisindan gecer: E-stop artik servo uzerinde basamak
-    // olusturmaz, merkeze ~45 derece/s ile yumusak iner.
+    // olusturmaz, merkeze ~60 derece/s ile yumusak iner.
     Servo_ApplyCorrection(d_pan, d_tilt);
     return false;
 }

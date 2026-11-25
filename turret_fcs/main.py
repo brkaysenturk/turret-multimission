@@ -10,8 +10,8 @@ TEMEL GOREVLER VE AKIS:
 1. Donanim Baslatma: Logitech C270 kamera (DirectShow) ve STM32 (USB VID 0483) otomatik algilama.
 2. Derin Ogrenme Cikarimi: Egitilmis YOLOv8 modeli ile balon tespiti (best.pt).
 3. Kontrol Modlari (Klavyeden 'M' ile gecis):
-   - "P": P (tek EMA, ivme sinirli, yumusak olu bolgeli Tip-1 P).
-   - "RL": RL (11 boyutlu saf PPO, NumPy cikarim).
+   - "P": P (tek EMA, ivme sinirli, yumusak olu bolgeli Tip-1 P; 'O' ile DOB).
+   - "RL": RL (15 boyutlu saf simetrik PPO, NumPy cikarim).
 4. Akilli Devriye (Klavyeden 'P' ile gecis):
    - Hedef kayboldugunda 1.5 sn bekleme, merkeze donus ve 2 eksenli figure-8 tarama.
 5. E-STOP (Bosluk Tusu): Acil durumda aninda motor durdurma ve devriye kilitleme.
@@ -209,6 +209,7 @@ def main():
                     is_firing=eng_state.is_physical_firing,
                     dist_cm=dist_cm,
                     slew_factor=eng_state.slew_factor,
+                    fire_phase=eng_state.phase,
                 )
                 target_detected = best_box is not None
 
@@ -221,15 +222,21 @@ def main():
                 stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
                 if hw_pan is not None and hw_tilt is not None:
                     fcs.sync_turret_pose(eff_hw_pan, eff_hw_tilt, force=True)
-            elif target_detected or fcs.is_coasting or eng_state.is_physical_firing:
+            elif target_detected or fcs.is_coasting:
                 fcs_state = eng_state.fcs_fire_cmd_state
-                if target_detected or fcs.is_coasting:
-                    active_pan_cmd = -pan_cmd if PAN_INVERT else pan_cmd
-                    active_tilt_cmd = -tilt_cmd if TILT_INVERT else tilt_cmd
-                else:
-                    active_pan_cmd = 0.0
-                    active_tilt_cmd = 0.0
+                active_pan_cmd = -pan_cmd if PAN_INVERT else pan_cmd
+                active_tilt_cmd = -tilt_cmd if TILT_INVERT else tilt_cmd
                 stm.send(active_pan_cmd, active_tilt_cmd, fcs_state, speed_pwm=flywheel_speed)
+            elif fcs.is_returning_to_center:
+                fcs_state = FCSState.TRACKING
+                active_pan_cmd = -pan_cmd if PAN_INVERT else pan_cmd
+                active_tilt_cmd = -tilt_cmd if TILT_INVERT else tilt_cmd
+                stm.send(active_pan_cmd, active_tilt_cmd, int(fcs_state) | FLAG_SMOOTH, speed_pwm=0)
+            elif eng_state.is_physical_firing:
+                fcs_state = eng_state.fcs_fire_cmd_state
+                active_pan_cmd = 0.0
+                active_tilt_cmd = 0.0
+                stm.send(0.0, 0.0, fcs_state, speed_pwm=flywheel_speed)
             elif fcs.patrol_enabled:
                 fcs_state = FCSState.TRACKING
                 active_pan_cmd = -pan_cmd if PAN_INVERT else pan_cmd
@@ -245,7 +252,12 @@ def main():
 
             # 4. Telemetri kaydi (mantiksal taret ekseni isaret konvansiyonunda)
             if telemetry is not None:
-                has_motion_cmd = target_detected or fcs.is_coasting or fcs.patrol_enabled
+                has_motion_cmd = (
+                    target_detected
+                    or fcs.is_coasting
+                    or fcs.is_returning_to_center
+                    or fcs.patrol_enabled
+                )
                 telemetry.log_frame(
                     dt=dt,
                     fps=fps,
@@ -278,6 +290,7 @@ def main():
                 strength=strength,
                 is_estop=is_estop,
                 hit_feedback=hit_feedback,
+                show_dob_toggle=True,
             )
 
             cv2.imshow(WINDOW_NAME, frame)
@@ -297,6 +310,7 @@ def main():
                 now=now,
                 is_range_valid=(fcs.range_valid and fcs.range_stable),
                 log_event_cb=emit_event,
+                allow_dob_toggle=True,
             )
             if should_exit:
                 break

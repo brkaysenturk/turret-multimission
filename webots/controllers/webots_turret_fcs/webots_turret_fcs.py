@@ -8,8 +8,8 @@ ince donanim adaptoru ve ana calistiricisidir.
 
 CALISMA ZAMANI SOZLESMESI:
 - Tesis Dogrulugu: Inkremental aci integrasyonu (theta += delta_theta), 46.9 deg/s limit (1.50 deg / 0.032 s).
-- Kontrolcu: Uretim FCSManager; varsayilan P (Kp=0.2439/0.1487).
-- RL: saf PPO, 9-64-64-2 NumPy politika; P harmani yok.
+- Kontrolcu: Uretim FCSManager; varsayilan Saf P (CONFIG.control).
+- RL: saf simetrik PPO, 15-64-64-2 NumPy politika; P harmani yok.
 - Mod Yapisi: Ayrik 'P' veya 'RL'; WEBOTS_CONTROL_MODE ile baslangic modu secilir.
 - Zaman Tabani: Saf simulasyon zamani (sim_t = hw.get_time()).
 - Atis Emniyeti: 'Y' yalnizca kilitli, menzili dogrulanmis ve sekans bostayken atesler.
@@ -48,6 +48,7 @@ from turret_fcs.fcs_hud import TurretHUD
 from turret_fcs.engagement import EngagementManager
 from turret_fcs.presenter import HUDPresenter
 from turret_fcs.keymap import process_key_event
+from turret_fcs.target_selector import resolve_target_classes
 
 from webots_hardware_interface import WebotsHardwareInterface
 from webots_flywheel_launcher import WebotsFlywheelLauncher
@@ -86,6 +87,9 @@ def main():
     if engine_path.exists() and engine_path.stat().st_size > 1000:
         model_path = engine_path
     model = YOLO(str(model_path), task="detect")
+    allowed_class_ids = None
+    if getattr(model, "names", None):
+        allowed_class_ids = resolve_target_classes(model.names)
 
     WINDOW_NAME = "Turret FCS - Webots Digital Twin"
     if not headless:
@@ -138,7 +142,9 @@ def main():
                     verbose=False,
                 )
                 boxes = results[0].boxes if len(results) > 0 else []
-                best_box = fcs.select_best_target(boxes, center_x, center_y, dt=hw.dt)
+                best_box = fcs.select_best_target(
+                    boxes, center_x, center_y, dt=hw.dt, allowed_class_ids=allowed_class_ids
+                )
                 if best_box is not None:
                     jitter_px = float(os.environ.get("WEBOTS_BBOX_JITTER", "3.0"))
                     if jitter_px > 0.0:
@@ -206,6 +212,7 @@ def main():
                     is_firing=eng_state.is_physical_firing,
                     dist_cm=dist_cm,
                     slew_factor=eng_state.slew_factor,
+                    fire_phase=eng_state.phase,
                 )
 
             # Volanlar sadece fiziksel atis sekansinda calisir; EVAL ve bosta kapali tutulur
@@ -222,7 +229,10 @@ def main():
                 hw.apply_delta_commands(
                     pan_cmd,
                     tilt_cmd,
-                    is_firing=bool(eng_state.is_physical_firing or eng_state.slew_factor > 0.0),
+                    is_firing=bool(
+                        (eng_state.is_physical_firing or eng_state.slew_factor > 0.0)
+                        and not fcs.is_returning_to_center
+                    ),
                 )
 
             # Telemetri Kaydi (Schema v2)

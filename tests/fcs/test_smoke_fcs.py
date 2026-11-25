@@ -59,13 +59,13 @@ def test_fcs_ballistic_slew_and_lead():
     fcs = FCSManager(control_mode="P")
     for i in range(30):
         world_pan_deg = 6.0 * 0.033 * i
-        bx = 640.0 + float(np.tan(np.radians(world_pan_deg - fcs.ego_model.reported[0]))) * 1411.0
+        bx = 640.0 + float(np.tan(np.radians(world_pan_deg - fcs.ego_model.observed[0]))) * 1411.0
         target_box = [bx - 20, 340, bx + 20, 380]
         fcs.update(target_box, 640, 360, 1411.0, 1411.0, 0.033, dist_cm=200)
 
     lead_time = fcs.lead_time
-    measured_x = (target_box[0] + target_box[2]) // 2
-    measured_y = (target_box[1] + target_box[3]) // 2
+    measured_x = (target_box[0] + target_box[2]) / 2.0
+    measured_y = (target_box[1] + target_box[3]) / 2.0
     assert fcs.pred_center == pytest.approx(
         [measured_x + fcs.target_velocity[0] * lead_time,
          measured_y + fcs.target_velocity[1] * lead_time],
@@ -82,7 +82,7 @@ def test_fcs_ballistic_slew_and_lead():
         assert fcs.patrol_status == "COASTING"
     assert any(abs(c) > 0.0 for c in coast_cmds)
     world_pan_reacq = 6.0 * 0.033 * 33
-    bx_reacquired = 640.0 + float(np.tan(np.radians(world_pan_reacq - fcs.ego_model.reported[0]))) * 1411.0
+    bx_reacquired = 640.0 + float(np.tan(np.radians(world_pan_reacq - fcs.ego_model.observed[0]))) * 1411.0
     fcs.update([bx_reacquired - 20, 340, bx_reacquired + 20, 380], 640, 360, 1411.0, 1411.0, 0.033, dist_cm=200)
     assert fcs.is_coasting is False
     assert fcs.target_velocity[0] == pytest.approx(vel_before_dropout, rel=0.08)
@@ -179,5 +179,56 @@ def test_patrol_continuous_return_dt_slew_and_transient_immunity():
     for _ in range(3):
         fcs.update(box, 640, 360, 1100.0, 1100.0, 1.0 / 30.0, dist_cm=200)
     assert fcs.patrol.state == "WAITING"
+
+
+def test_post_shot_return_to_center():
+    """Balon atisi sonrasi hedef kaybolunca (0, 0) merkeze donusu ve diger senaryolari dogrular."""
+    dt = 1.0 / 30.0
+    box = [630, 350, 650, 370]
+
+    # 1. FIRING sonrasi hedef kaybi -> (0, 0) merkeze yumusak tam donus (patrol_enabled=False)
+    fcs = FCSManager(control_mode="P", patrol_enabled=False)
+    fcs.sync_turret_pose(12.0, 6.0, force=True)
+    fcs.update(box, 640, 360, 1100.0, 1100.0, dt, is_firing=True, dist_cm=200, fire_phase="FIRING")
+    fcs.update(box, 640, 360, 1100.0, 1100.0, dt, is_firing=True, dist_cm=200, fire_phase="RECOVER")
+
+    # Coasting suresi (max_lost_frames) gecince RTB devreye girmeli ve (0, 0)'a ulasmali
+    for _ in range(90):
+        fcs.update(None, 640, 360, 1100.0, 1100.0, dt, is_firing=False, dist_cm=200, fire_phase="RECOVER")
+        if not fcs.is_returning_to_center and fcs.frames_since_lost > fcs.max_lost_frames:
+            break
+    assert fcs.is_returning_to_center is False
+    assert fcs.turret_pan_deg == pytest.approx(0.0, abs=1e-6)
+    assert fcs.turret_tilt_deg == pytest.approx(0.0, abs=1e-6)
+
+    # 2. Iska atis: hedef EVAL sonrasinda gorunur kalmaya devam ederse RTB silinmeli
+    fcs_miss = FCSManager(control_mode="P", patrol_enabled=False)
+    fcs_miss.sync_turret_pose(10.0, 4.0, force=True)
+    fcs_miss.update(box, 640, 360, 1100.0, 1100.0, dt, is_firing=True, dist_cm=200, fire_phase="FIRING")
+    fcs_miss.update(box, 640, 360, 1100.0, 1100.0, dt, is_firing=False, dist_cm=200, fire_phase="EVAL")
+    fcs_miss.update(box, 640, 360, 1100.0, 1100.0, dt, is_firing=False, dist_cm=200, fire_phase=None)
+    for _ in range(fcs_miss.max_lost_frames + 3):
+        fcs_miss.update(None, 640, 360, 1100.0, 1100.0, dt, is_firing=False, dist_cm=200)
+    assert fcs_miss.is_returning_to_center is False
+    assert fcs_miss.turret_pan_deg != pytest.approx(0.0, abs=1.0)
+
+    # 3. Atis oncesi SPINUP iptali RTB kurmamali
+    fcs_abort = FCSManager(control_mode="P", patrol_enabled=False)
+    fcs_abort.sync_turret_pose(10.0, 4.0, force=True)
+    fcs_abort.update(box, 640, 360, 1100.0, 1100.0, dt, is_firing=True, dist_cm=200, fire_phase="SPINUP")
+    for _ in range(fcs_abort.max_lost_frames + 3):
+        fcs_abort.update(None, 640, 360, 1100.0, 1100.0, dt, is_firing=False, dist_cm=200)
+    assert fcs_abort.is_returning_to_center is False
+
+    # 4. Merkeze donerken yeni hedef cikarsa RTB iptal edilip hemen takibe gecilmeli
+    fcs_reacq = FCSManager(control_mode="P", patrol_enabled=False)
+    fcs_reacq.sync_turret_pose(12.0, 6.0, force=True)
+    fcs_reacq.update(box, 640, 360, 1100.0, 1100.0, dt, is_firing=True, dist_cm=200, fire_phase="FIRING")
+    for _ in range(fcs_reacq.max_lost_frames + 3):
+        fcs_reacq.update(None, 640, 360, 1100.0, 1100.0, dt, is_firing=False, dist_cm=200)
+    assert fcs_reacq.is_returning_to_center is True
+    fcs_reacq.update(box, 640, 360, 1100.0, 1100.0, dt, is_firing=False, dist_cm=200)
+    assert fcs_reacq.is_returning_to_center is False
+
 
 

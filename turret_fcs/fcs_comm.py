@@ -162,6 +162,9 @@ class FCSCommunicator:
                         write_timeout=0.04,
                     )
                     self._rx_buffer.clear()
+                    self.residue_pan = 0.0
+                    self.residue_tilt = 0.0
+                    self.has_servo_telemetry = False
                 self.port = target_port
                 return True
             except (serial.SerialException, OSError):
@@ -194,6 +197,10 @@ class FCSCommunicator:
                     pass
                 finally:
                     self.ser = None
+            self._rx_buffer.clear()
+            self.residue_pan = 0.0
+            self.residue_tilt = 0.0
+            self.has_servo_telemetry = False
 
     def send(self, pan_angle: float, tilt_angle: float, fcs_state: int, speed_pwm: int = 0):
         """Taret hedef acilarini, motor hizini ve durumunu binary paket olarak gonderir.
@@ -204,12 +211,8 @@ class FCSCommunicator:
             fcs_state: Sistem durumu (TRACKING, LOCKED, FIRING, ESTOP).
             speed_pwm: TB6612FNG PWM duty degeri (0..255). 0 ise STM32 varsayilani (217 = ~%85) kullanilir.
         """
-        now = time.monotonic()
         if not self.is_connected:
-            if (now - self.last_reconnect_attempt) > self.reconnect_interval:
-                self.connect()
-            if not self.is_connected:
-                return
+            return
 
         pan_val = float(pan_angle)
         tilt_val = float(tilt_angle)
@@ -262,19 +265,20 @@ class FCSCommunicator:
                     return
 
                 packet = self._rx_buffer[:TLM_FRAME_LEN]
-                calc_csum = (STM_TO_PC_HEADER + sum(packet[1:9])) & 0xFF
-                if calc_csum != packet[9]:
+                payload_end = TLM_FRAME_LEN - 1
+                calc_csum = (STM_TO_PC_HEADER + sum(packet[1:payload_end])) & 0xFF
+                if calc_csum != packet[payload_end]:
                     del self._rx_buffer[0]
                     continue
 
-                dist, strength, p_raw, t_raw = struct.unpack(TLM_FORMAT, bytes(packet[1:9]))
+                dist, strength, p_raw, t_raw = struct.unpack(TLM_FORMAT, bytes(packet[1:payload_end]))
                 self.distance = dist
                 self.strength = strength
                 self.servo_pan_deg = (p_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
                 self.servo_tilt_deg = (t_raw / ANGLE_SCALE) - ANGLE_OFFSET_DEG
                 self.has_servo_telemetry = True
                 self.last_valid_time = time.monotonic()
-                del self._rx_buffer[:10]
+                del self._rx_buffer[:TLM_FRAME_LEN]
 
     def _binary_reader_worker(self):
         """STM32'den gelen 10 baytlik ikili telemetri paketlerini okur."""

@@ -79,9 +79,15 @@ class HUDPresenter:
                 )
 
         else:
-            # Hedef yok: Arama / Devriye durumlari
+            # Hedef yok: Merkeze Donus / Arama / Devriye durumlari
             reticle_color = (0, 255, 0)
-            if getattr(fcs, "patrol_enabled", False):
+            if getattr(fcs, "is_returning_to_center", False):
+                status_text = f"STATUS: {getattr(fcs, 'patrol_status', 'RTB CENTER')}"
+                status_color = (0, 215, 255)
+                t_pan = getattr(fcs, "turret_pan_deg", 0.0)
+                t_tilt = getattr(fcs, "turret_tilt_deg", 0.0)
+                angle_err_text = f"TURRET POSE:   [{t_pan:+.1f} , {t_tilt:+.1f}] deg"
+            elif getattr(fcs, "patrol_enabled", False):
                 status_text = f"PATROL: {getattr(fcs, 'patrol_status', 'STANDBY')}"
                 status_color = (0, 255, 0)
                 t_pan = getattr(fcs, "turret_pan_deg", 0.0)

@@ -41,6 +41,27 @@ def test_lock_hysteresis_and_firmware_states():
         assert locked_hyst is True
         assert cnt_hyst == lm_hyst.lock_threshold_frames
 
+    # 1.6. Mesafe duyarli fiziksel kilit kapisi (yakin mesafede genis, uzakta siki)
+    thr_15 = lm_hyst.compute_dynamic_threshold([0.0, 0.0], dist_m=1.5)
+    thr_20 = lm_hyst.compute_dynamic_threshold([0.0, 0.0], dist_m=2.0)
+    thr_30 = lm_hyst.compute_dynamic_threshold([0.0, 0.0], dist_m=3.0)
+    assert thr_15 > thr_20 > thr_30
+    assert thr_30 == pytest.approx(1.50, abs=0.05)
+    assert thr_20 == pytest.approx(2.19, abs=0.05)
+    assert thr_15 == pytest.approx(2.75, abs=0.05)
+
+    # 1.7. Tek karelik hafif cikista kilit immediately dusmemeli; buyuk kopmada aninda birakmali
+    lm_spike = LockManager()
+    for _ in range(lm_spike.lock_threshold_frames):
+        lm_spike.update(angular_error_deg=0.4, target_velocity=[0.0, 0.0], dist_m=2.0)
+    exit_2m = lm_spike.last_dynamic_threshold + lm_spike.lock_exit_margin_deg
+    locked_1f, cnt_1f, _ = lm_spike.update(angular_error_deg=exit_2m + 0.3, target_velocity=[0.0, 0.0], dist_m=2.0)
+    assert locked_1f is True
+    assert cnt_1f == lm_spike.lock_threshold_frames - 2
+    locked_big, cnt_big, _ = lm_spike.update(angular_error_deg=exit_2m + 2.0, target_velocity=[0.0, 0.0], dist_m=2.0)
+    assert locked_big is False
+    assert cnt_big == 0
+
     # 2. Atis esnasinda ve hemen sonrasinda grace period: kilit dusmemeli
     lm.update(angular_error_deg=5.0, target_velocity=[0.0, 0.0], is_firing=True)
     assert lm.is_locked
@@ -107,6 +128,37 @@ def test_telemetry_writes_columns(tmp_path, monkeypatch):
     with open(logger.csv_path, newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
         rows = list(reader)
+
+    # 2.7. FCSCommunicator bagli degilken send() senkron connect() cagirmamali ve disconnect artiklari sifirlamali
+    import threading as _th
+    comm_off = object.__new__(fcs_comm_mod.FCSCommunicator)
+    comm_off._lock = _th.Lock()
+    comm_off._connect_lock = _th.Lock()
+    comm_off.ser = None
+    comm_off.last_reconnect_attempt = 0.0
+    comm_off.reconnect_interval = 2.0
+    comm_off._rx_buffer = bytearray(b"123")
+    comm_off.residue_pan = 0.4
+    comm_off.residue_tilt = -0.3
+    comm_off.has_servo_telemetry = True
+    called_connect = []
+    monkeypatch.setattr(comm_off, "connect", lambda: called_connect.append(True))
+    comm_off.send(1.0, 1.0, 0)
+    assert called_connect == []
+    comm_off._disconnect_port()
+    assert len(comm_off._rx_buffer) == 0
+    assert comm_off.residue_pan == 0.0
+    assert comm_off.residue_tilt == 0.0
+    assert comm_off.has_servo_telemetry is False
+
+    # 2.8. Telemetri .meta.json guncel kontrol, RL, kilit ve secici alanlarini icermeli
+    import json as _json
+    meta = _json.loads(logger.meta_path.read_text(encoding="utf-8"))
+    sys_cfg = meta["system_config"]
+    assert "dob_enabled" in sys_cfg["control"]
+    assert "rl" in sys_cfg and "deadband_pan_deg" in sys_cfg["rl"]
+    assert "gate_slow_deg" in sys_cfg["lock"]
+    assert sys_cfg["selector"]["acquisition_frames"] >= 1
 
     for col in (
         "box_w", "box_h", "fire_stage", "range_valid",
