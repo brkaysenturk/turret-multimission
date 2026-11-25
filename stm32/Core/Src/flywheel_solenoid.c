@@ -70,6 +70,8 @@ void Launcher_Init(void)
     HAL_TIM_PWM_ConfigChannel(&htim_flywheel, &oc, TIM_CHANNEL_2);
 
     TIM_BreakDeadTimeConfigTypeDef bdt = {0};
+    bdt.OffStateRunMode = TIM_OSSR_ENABLE;
+    bdt.OffStateIDLEMode = TIM_OSSI_ENABLE;
     bdt.AutomaticOutput = TIM_AUTOMATICOUTPUT_DISABLE;
     HAL_TIMEx_ConfigBreakDeadTime(&htim_flywheel, &bdt);
 

@@ -36,12 +36,18 @@ static void accept_command(int16_t p, int16_t t, uint8_t spd, uint8_t state)
     float dt = (float)t / PROTO_ANGLE_SCALE;
     uint8_t base_state = (uint8_t)(state & PROTO_STATE_MASK);
     uint8_t prev_base = (uint8_t)(cmd_state & PROTO_STATE_MASK);
-    if (new_cmd_flag && base_state != PROTO_STATE_ESTOP && prev_base != PROTO_STATE_ESTOP)
+    if (new_cmd_flag && prev_base == PROTO_STATE_ESTOP && base_state != PROTO_STATE_ESTOP)
+    {
+        /* Okunmamis E-STOP ana dongu tuketene kadar mandalli kalir; normal paket ustune yazamaz. */
+        return;
+    }
+    if (new_cmd_flag && base_state != PROTO_STATE_ESTOP)
     {
         cmd_pan += dp;
         cmd_tilt += dt;
         cmd_speed = spd;
-        if (prev_base != PROTO_STATE_FIRING)
+        /* FIRING sirasinda LOCKED gelirse atisi koru; TRACKING iptali veya yeni durum gecebilsin. */
+        if (prev_base != PROTO_STATE_FIRING || base_state == PROTO_STATE_TRACKING)
         {
             cmd_state = state;
         }

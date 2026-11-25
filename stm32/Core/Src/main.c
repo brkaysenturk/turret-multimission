@@ -537,11 +537,13 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
   */
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
+  static volatile bool b1_has_edge = false;
   if (GPIO_Pin == B1_Pin)
   {
     uint32_t now = HAL_GetTick();
-    if (b1_last_edge_ms == 0u || (now - b1_last_edge_ms) >= 250u)
+    if (!b1_has_edge || (now - b1_last_edge_ms) >= 250u)
     {
+      b1_has_edge = true;
       b1_last_edge_ms = now;
       b1_press_event = true;
     }
@@ -559,8 +561,9 @@ void Error_Handler(void)
   __disable_irq();
   // Donanim Guvenligi: TIM1 PWM cikisini (PB0 AF pin) ve solenoidi (PB1) aninda kes
   TIM1->CCR2 = 0u;
+  TIM1->BDTR |= TIM_BDTR_OSSI;
   TIM1->BDTR &= ~(TIM_BDTR_MOE | TIM_BDTR_AOE);
-  GPIOB->BSRR = (uint32_t)GPIO_PIN_1 << 16u;
+  GPIOB->BSRR = ((uint32_t)(GPIO_PIN_0 | GPIO_PIN_1)) << 16u;
 
   // Watchdog bilincli olarak BESLENMEZ: IWDG ~800 ms icinde reset atar,
   // boylece cihaz kalici olarak kilitli kalmaz; acilista pinler tekrar LOW'a cekilir.

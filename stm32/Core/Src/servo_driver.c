@@ -43,7 +43,7 @@ static uint32_t AngleToPulse(float angle)
 {
     if (angle < 0.0f) angle = 0.0f;
     if (angle > 180.0f) angle = 180.0f;
-    return (uint32_t)(SERVO_MIN_PULSE + (angle * (SERVO_MAX_PULSE - SERVO_MIN_PULSE) / 180.0f));
+    return (uint32_t)(SERVO_MIN_PULSE + (angle * (SERVO_MAX_PULSE - SERVO_MIN_PULSE) / 180.0f) + 0.5f);
 }
 
 static void WritePanHardware(float angle_deg)
@@ -222,6 +222,12 @@ void Servo_ApplyCorrection(float d_pan, float d_tilt)
 
 bool Servo_HomeStep(void)
 {
+    smooth_active = false;
+    smooth_step_pan = 0.0f;
+    smooth_step_tilt = 0.0f;
+    smooth_target_pan = current_pan;
+    smooth_target_tilt = current_tilt;
+
     float d_pan = SERVO_CENTER_DEG - current_pan;
     float d_tilt = SERVO_CENTER_DEG - current_tilt;
 
