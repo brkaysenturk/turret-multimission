@@ -401,17 +401,27 @@ class UnifiedMissionLauncher:
             return False
 
         old_mission = self.active_mission
+        cur_bundle = self.bundles.get(old_mission)
+        cur_estop = False
+        if cur_bundle is not None:
+            cur_estop = bool(
+                cur_bundle.is_estop if old_mission == "FCS" else getattr(cur_bundle.manager, "is_estop", False)
+            )
+        if cur_estop:
+            if cur_bundle is not None:
+                cur_bundle.hud.log_event("[WARN] RELEASE E-STOP BEFORE SWITCHING MISSION", (0, 0, 255))
+            return False
+
+        # Gecis oncesi (YOLO senkron yuklenmeden evvel) aktif angajmani, volanlari ve hareketi hemen kes
+        self._cleanup_outgoing(old_mission)
+        self.stm.send(0.0, 0.0, FCSState.TRACKING, speed_pwm=0)
+
         try:
             next_bundle = self._ensure_mission(target_mission)
         except Exception as exc:
-            cur_bundle = self.bundles.get(old_mission)
             if cur_bundle is not None:
                 cur_bundle.hud.log_event(f"[MISSION ERR] {target_mission}: {exc}", (0, 0, 255))
             return False
-
-        self._cleanup_outgoing(old_mission)
-        # Gecis aninda volanlari ve hareketi hemen sifirla
-        self.stm.send(0.0, 0.0, FCSState.TRACKING, speed_pwm=0)
 
         if target_mission == "FCS":
             hw_pan, hw_tilt = self.stm.get_servo_angles()
@@ -489,6 +499,7 @@ class UnifiedMissionLauncher:
                 is_firing=eng_state.is_physical_firing,
                 dist_cm=dist_cm,
                 slew_factor=eng_state.slew_factor,
+                fire_phase=eng_state.phase,
             )
             target_detected = best_box is not None
 
@@ -498,15 +509,19 @@ class UnifiedMissionLauncher:
             self.stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
             if eff_hw_pan is not None and eff_hw_tilt is not None:
                 fcs.sync_turret_pose(eff_hw_pan, eff_hw_tilt, force=True)
-        elif target_detected or fcs.is_coasting or eng_state.is_physical_firing:
+        elif target_detected or fcs.is_coasting:
             fcs_state = eng_state.fcs_fire_cmd_state
-            if target_detected or fcs.is_coasting:
-                active_pan_cmd = -pan_cmd if pan_invert else pan_cmd
-                active_tilt_cmd = -tilt_cmd if tilt_invert else tilt_cmd
-            else:
-                active_pan_cmd = 0.0
-                active_tilt_cmd = 0.0
+            active_pan_cmd = -pan_cmd if pan_invert else pan_cmd
+            active_tilt_cmd = -tilt_cmd if tilt_invert else tilt_cmd
             self.stm.send(active_pan_cmd, active_tilt_cmd, fcs_state, speed_pwm=flywheel_speed)
+        elif fcs.is_returning_to_center:
+            fcs_state = FCSState.TRACKING
+            active_pan_cmd = -pan_cmd if pan_invert else pan_cmd
+            active_tilt_cmd = -tilt_cmd if tilt_invert else tilt_cmd
+            self.stm.send(active_pan_cmd, active_tilt_cmd, int(fcs_state) | FLAG_SMOOTH, speed_pwm=0)
+        elif eng_state.is_physical_firing:
+            fcs_state = eng_state.fcs_fire_cmd_state
+            self.stm.send(0.0, 0.0, fcs_state, speed_pwm=flywheel_speed)
         elif fcs.patrol_enabled:
             fcs_state = FCSState.TRACKING
             active_pan_cmd = -pan_cmd if pan_invert else pan_cmd
@@ -518,7 +533,12 @@ class UnifiedMissionLauncher:
 
         target_box_tuple = tuple(best_box[:4]) if best_box is not None else None
         if telemetry is not None:
-            has_motion_cmd = target_detected or fcs.is_coasting or fcs.patrol_enabled
+            has_motion_cmd = (
+                target_detected
+                or fcs.is_coasting
+                or fcs.is_returning_to_center
+                or fcs.patrol_enabled
+            )
             telemetry.log_frame(
                 dt=dt,
                 fps=fps,
@@ -550,6 +570,7 @@ class UnifiedMissionLauncher:
             strength=strength,
             is_estop=bundle.is_estop,
             hit_feedback=hit_feedback,
+            show_vff_toggle=True,
         )
         return frame
 
@@ -733,7 +754,7 @@ class UnifiedMissionLauncher:
                     if self.active_mission == "FCS":
                         rendered = self._step_fcs(active_bundle, frame, frame_id, dt, fps_avg, now_mono)
                     else:
-                        rendered = self._step_challenge(active_bundle, frame, dt, fps_avg, time.time())
+                        rendered = self._step_challenge(active_bundle, frame, dt, fps_avg, now_mono)
                 else:
                     if curr_cam:
                         frame = make_standby_frame()
@@ -757,6 +778,7 @@ class UnifiedMissionLauncher:
                         if bundle.telemetry is not None:
                             bundle.telemetry.log_event("SYS", msg)
 
+                    prev_estop = active_bundle.is_estop
                     should_exit, active_bundle.is_estop = fcs_process_key_event(
                         key_code=key_code,
                         fcs=active_bundle.fcs,
@@ -765,19 +787,27 @@ class UnifiedMissionLauncher:
                         now=now_mono,
                         is_range_valid=(active_bundle.fcs.range_valid and active_bundle.fcs.range_stable),
                         log_event_cb=emit_event,
+                        allow_vff_toggle=True,
                     )
+                    if active_bundle.is_estop and not prev_estop:
+                        self.stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
+                        if self.stm.is_connected:
+                            time.sleep(0.003)
+                        self.stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
                 elif self.active_mission == "DART":
                     should_exit = active_bundle.process_key_fn(
                         key_code=key_code,
                         manager=active_bundle.manager,
                         hud=active_bundle.hud,
                         allow_wind_keys=False,
+                        now=now_mono,
                     )
                 else:
                     should_exit = active_bundle.process_key_fn(
                         key_code=key_code,
                         manager=active_bundle.manager,
                         hud=active_bundle.hud,
+                        now=now_mono,
                     )
 
                 if should_exit:
@@ -786,7 +816,19 @@ class UnifiedMissionLauncher:
             fcs_bundle = self.bundles.get("FCS")
             if fcs_bundle is not None and fcs_bundle.telemetry is not None:
                 fcs_bundle.telemetry.close()
-            self.stm.send(0.0, 0.0, STATE_TRACKING, speed_pwm=0)
+            cur_bundle = self.bundles.get(self.active_mission)
+            cur_estop = False
+            if cur_bundle is not None:
+                cur_estop = bool(
+                    cur_bundle.is_estop if self.active_mission == "FCS" else getattr(cur_bundle.manager, "is_estop", False)
+                )
+            if cur_estop:
+                self.stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
+                if self.stm.is_connected:
+                    time.sleep(0.003)
+                self.stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
+            else:
+                self.stm.send(0.0, 0.0, STATE_TRACKING, speed_pwm=0)
             self.stm.close()
             self.cap.stop()
             cv2.destroyAllWindows()

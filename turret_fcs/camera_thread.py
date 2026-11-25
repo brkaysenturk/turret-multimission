@@ -201,6 +201,11 @@ class CameraThread:
             self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
         self.grabbed, self.frame = self.cap.read()
+        for _ in range(2):
+            if self.grabbed:
+                break
+            time.sleep(0.02)
+            self.grabbed, self.frame = self.cap.read()
         self.last_frame_time = time.monotonic()
         self.frame_id = 0
         self._last_delivered_id = 0
@@ -287,8 +292,11 @@ class CameraThread:
     def release(self):
         self.running = False
         self.new_frame_event.set()
+        thread_exited = True
         if self.thread and self.thread.is_alive():
             self.thread.join(timeout=0.5)
-        with self.lock:
-            if self.cap is not None and self.cap.isOpened():
-                self.cap.release()
+            thread_exited = not self.thread.is_alive()
+        if thread_exited:
+            with self.lock:
+                if self.cap is not None and self.cap.isOpened():
+                    self.cap.release()

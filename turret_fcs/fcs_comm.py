@@ -84,7 +84,8 @@ class FCSCommunicator:
         self.servo_pan_deg = 0.0
         self.servo_tilt_deg = 0.0
         self.has_servo_telemetry = False
-        self.last_valid_time = 0.0
+        self.last_valid_time = -1e9
+        self._tx_timeout_streak = 0
 
         # Kuantalama Artik Biriktiricisi (0.1 deg alti adimlari korur)
         self.residue_pan = 0.0
@@ -222,33 +223,41 @@ class FCSCommunicator:
             tilt_val = 0.0
 
         # Her eksen kendi kuantalama artiklarini tasir; sifir komut o ekseni sifirlar.
-        if abs(pan_val) < _ZERO_CMD_EPS:
-            self.residue_pan = 0.0
-            p = 0
-        else:
-            total_p = pan_val * ANGLE_SCALE + self.residue_pan
-            p_step = int(round(total_p))
-            self.residue_pan = total_p - p_step
-            p = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, p_step))
-
-        if abs(tilt_val) < _ZERO_CMD_EPS:
-            self.residue_tilt = 0.0
-            t = 0
-        else:
-            total_t = tilt_val * ANGLE_SCALE + self.residue_tilt
-            t_step = int(round(total_t))
-            self.residue_tilt = total_t - t_step
-            t = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, t_step))
-
         spd = max(0, min(255, int(speed_pwm)))
         state = int(fcs_state) & 0xFF
         try:
-            payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, p, t, spd, state)
-            checksum = sum(payload) & 0xFF
             with self._lock:
+                if abs(pan_val) < _ZERO_CMD_EPS:
+                    self.residue_pan = 0.0
+                    p = 0
+                else:
+                    total_p = pan_val * ANGLE_SCALE + self.residue_pan
+                    p_step = int(round(total_p))
+                    self.residue_pan = total_p - p_step
+                    p = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, p_step))
+
+                if abs(tilt_val) < _ZERO_CMD_EPS:
+                    self.residue_tilt = 0.0
+                    t = 0
+                else:
+                    total_t = tilt_val * ANGLE_SCALE + self.residue_tilt
+                    t_step = int(round(total_t))
+                    self.residue_tilt = total_t - t_step
+                    t = max(-_INT16_STEP_LIMIT, min(_INT16_STEP_LIMIT, t_step))
+
+                payload = struct.pack(CMD_FORMAT, PC_TO_STM_HEADER, p, t, spd, state)
+                checksum = sum(payload) & 0xFF
                 if self.ser and self.ser.is_open:
                     self.ser.write(payload + bytes([checksum]))
-        except (serial.SerialException, serial.SerialTimeoutException, OSError):
+                    self._tx_timeout_streak = 0
+        except serial.SerialTimeoutException:
+            streak = getattr(self, "_tx_timeout_streak", 0) + 1
+            self._tx_timeout_streak = streak
+            if streak >= 3:
+                self._tx_timeout_streak = 0
+                self._disconnect_port()
+        except (serial.SerialException, OSError):
+            self._tx_timeout_streak = 0
             self._disconnect_port()
 
     def _consume_rx_buffer(self):

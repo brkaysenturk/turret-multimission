@@ -148,7 +148,7 @@ class LockManager:
             theta_tilt = float(np.degrees(np.arctan((bh * 0.60 / 2.0) / effective_fy)))
             theta_target = float(min(theta_max_geom, 0.5 * (theta_pan + theta_tilt)))
         else:
-            theta_target = theta_max_geom
+            theta_target = 0.60 * theta_max_geom
 
         theta_target = max(0.10, theta_target)
 
@@ -257,8 +257,9 @@ class LockManager:
             if self.stability_counter >= self.lock_threshold_frames:
                 self.is_locked = True
         else:
-            # Atis sonrasi taret merkeze donerken (grace period) kilidi erken ve sahte sekilde dusurme
-            if in_grace_period:
+            # Atis sonrasi taret merkeze donerken (grace period) kucuk/orta kaymada kilidi tut;
+            # cok buyuk ayrilmada sahte kilit tasima.
+            if in_grace_period and angular_error_deg <= (dynamic_exit_threshold + 3.0):
                 self.stability_counter = max(self.lock_threshold_frames // 2, self.stability_counter)
             else:
                 # Kademeli dusus veya buyuk sicrama sonunda sayac esik altina duserse kilidi birak

@@ -18,7 +18,7 @@ def process_key_event(
     now: float,
     is_range_valid: bool,
     log_event_cb: Optional[Callable[[str, Tuple[int, int, int]], None]] = None,
-    allow_dob_toggle: bool = False,
+    allow_vff_toggle: bool = False,
 ) -> Tuple[bool, bool]:
     """
     Operator tus kodunu isler.
@@ -50,8 +50,8 @@ def process_key_event(
                 fcs.control_mode = "RL"
                 if hasattr(fcs, "p_controller") and fcs.p_controller is not None:
                     fcs.p_controller.reset()
-                if hasattr(fcs, "dob") and fcs.dob is not None:
-                    fcs.dob.reset()
+                if hasattr(fcs, "vff") and fcs.vff is not None:
+                    fcs.vff.reset()
                 fcs.rl_controller.reset()
                 log("[MODE] RL CONTROLLER ACTIVE", color=(0, 215, 255))
             else:
@@ -61,14 +61,17 @@ def process_key_event(
             fcs.control_mode = "P"
             if hasattr(fcs, "p_controller") and fcs.p_controller is not None:
                 fcs.p_controller.reset()
-            if hasattr(fcs, "dob") and fcs.dob is not None:
-                fcs.dob.reset()
+            if hasattr(fcs, "vff") and fcs.vff is not None:
+                fcs.vff.reset()
             if getattr(fcs, "rl_controller", None) is not None:
                 fcs.rl_controller.reset()
             log("[MODE] P CONTROLLER ACTIVE", color=(0, 215, 255))
 
     # 3. Akilli Devriye Modu (P)
     elif key_code in (ord("p"), ord("P")):
+        if is_estop and not getattr(fcs, "patrol_enabled", False):
+            log("[PATROL] CANNOT ENABLE DURING E-STOP", color=(0, 0, 255))
+            return False, is_estop
         fcs.patrol_enabled = not fcs.patrol_enabled
         if fcs.patrol_enabled:
             p_text = "ENABLED"
@@ -115,7 +118,23 @@ def process_key_event(
 
     # 6. Kilit Birakma / Manuel Devre Disi (N)
     elif key_code in (ord("n"), ord("N")):
+        saved_pose = (
+            getattr(fcs, "turret_pan_deg", 0.0),
+            getattr(fcs, "turret_tilt_deg", 0.0),
+            getattr(fcs, "hw_pan_deg", 0.0),
+            getattr(fcs, "hw_tilt_deg", 0.0),
+            getattr(fcs, "_has_initial_hw_sync", False),
+        )
         fcs.reset()
+        (
+            fcs.turret_pan_deg,
+            fcs.turret_tilt_deg,
+            fcs.hw_pan_deg,
+            fcs.hw_tilt_deg,
+            fcs._has_initial_hw_sync,
+        ) = saved_pose
+        if hasattr(fcs, "ego_model") and fcs.ego_model is not None:
+            fcs.ego_model.reset(fcs.turret_pan_deg, fcs.turret_tilt_deg)
         engagement.abort()
         log("[LOCK] TARGET DISENGAGED BY OPERATOR", color=(180, 180, 180))
 
@@ -125,25 +144,25 @@ def process_key_event(
         engagement.abort()
         log("[TRACKER] SYSTEM FILTERS FLUSHED", color=(0, 215, 255))
 
-    # 8. Disturbance Observer Ac/Kapat (O - P Modu)
-    elif allow_dob_toggle and key_code in (ord("o"), ord("O")):
+    # 8. Kalman Velocity Feedforward Ac/Kapat (F - P Modu)
+    elif allow_vff_toggle and key_code in (ord("f"), ord("F")):
         if getattr(engagement, "is_firing_sequence", False):
-            log("[DOB] CANNOT TOGGLE DOB DURING ENGAGEMENT", color=(0, 0, 255))
+            log("[VFF] CANNOT TOGGLE VFF DURING ENGAGEMENT", color=(0, 0, 255))
             return False, is_estop
         if fcs.control_mode != "P":
-            log("[DOB] ONLY AVAILABLE IN P MODE (PRESS M)", color=(180, 180, 180))
+            log("[VFF] ONLY AVAILABLE IN P MODE (PRESS M)", color=(180, 180, 180))
         else:
-            dob = getattr(fcs, "dob", None)
-            if dob is not None:
-                next_state = not bool(dob.enabled)
-                if hasattr(dob, "set_enabled"):
-                    dob.set_enabled(next_state)
+            vff = getattr(fcs, "vff", None)
+            if vff is not None:
+                next_state = not bool(vff.enabled)
+                if hasattr(vff, "set_enabled"):
+                    vff.set_enabled(next_state)
                 else:
-                    dob.enabled = next_state
-                    dob.reset()
-                if dob.enabled:
-                    log("[DOB] OBSERVER ENABLED (P+DOB)", color=(0, 255, 128))
+                    vff.enabled = next_state
+                    vff.reset()
+                if vff.enabled:
+                    log("[VFF] KALMAN FF ENABLED (P+VFF)", color=(0, 255, 128))
                 else:
-                    log("[DOB] OBSERVER DISABLED (PURE P)", color=(0, 215, 255))
+                    log("[VFF] KALMAN FF DISABLED (PURE P)", color=(0, 215, 255))
 
     return False, is_estop

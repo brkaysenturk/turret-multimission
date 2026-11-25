@@ -10,7 +10,7 @@ TEMEL GOREVLER VE AKIS:
 1. Donanim Baslatma: Logitech C270 kamera (DirectShow) ve STM32 (USB VID 0483) otomatik algilama.
 2. Derin Ogrenme Cikarimi: Egitilmis YOLOv8 modeli ile balon tespiti (best.pt).
 3. Kontrol Modlari (Klavyeden 'M' ile gecis):
-   - "P": P (tek EMA, ivme sinirli, yumusak olu bolgeli Tip-1 P; 'O' ile DOB).
+   - "P": P (tek EMA, ivme sinirli, yumusak olu bolgeli Tip-1 P; 'F' ile Kalman FF).
    - "RL": RL (15 boyutlu saf simetrik PPO, NumPy cikarim).
 4. Akilli Devriye (Klavyeden 'P' ile gecis):
    - Hedef kayboldugunda 1.5 sn bekleme, merkeze donus ve 2 eksenli figure-8 tarama.
@@ -290,7 +290,7 @@ def main():
                 strength=strength,
                 is_estop=is_estop,
                 hit_feedback=hit_feedback,
-                show_dob_toggle=True,
+                show_vff_toggle=True,
             )
 
             cv2.imshow(WINDOW_NAME, frame)
@@ -302,6 +302,7 @@ def main():
                 if telemetry is not None:
                     telemetry.log_event("SYS", msg)
 
+            prev_estop = is_estop
             should_exit, is_estop = process_key_event(
                 key_code=key,
                 fcs=fcs,
@@ -310,12 +311,24 @@ def main():
                 now=now,
                 is_range_valid=(fcs.range_valid and fcs.range_stable),
                 log_event_cb=emit_event,
-                allow_dob_toggle=True,
+                allow_vff_toggle=True,
             )
+            if is_estop and not prev_estop:
+                stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
+                if stm.is_connected:
+                    time.sleep(0.003)
+                stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
             if should_exit:
                 break
 
     finally:
+        if is_estop:
+            stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
+            if stm.is_connected:
+                time.sleep(0.003)
+            stm.send(0.0, 0.0, FCSState.ESTOP, speed_pwm=0)
+        else:
+            stm.send(0.0, 0.0, FCSState.TRACKING, speed_pwm=0)
         if telemetry is not None:
             telemetry.close()
         stm.close()

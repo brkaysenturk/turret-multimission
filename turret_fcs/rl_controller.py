@@ -43,6 +43,26 @@ def make_symmetry_sign_mask(obs_dim: int) -> np.ndarray:
     return mask
 
 
+def make_axis_symmetry_masks(obs_dim: int):
+    """
+    4-kadran Klein-grubu (Z_2 x Z_2) ayna simetrisi maskeleri:
+    (pan_mask, tilt_mask, both_mask).
+    Herhangi bir yeniden egitim gerektirmeden tam sag/sol + yukari/asagi simetri
+    ve sifir eksenler-arasi sizma (cross-axis leakage = 0.0000) garanti eder.
+    """
+    dim = int(obs_dim)
+    pan_mask = np.ones(dim, dtype=np.float32)
+    tilt_mask = np.ones(dim, dtype=np.float32)
+    for idx in (0, 2, 5, 7, 9, 11, 13):
+        if idx < dim:
+            pan_mask[idx] = -1.0
+    for idx in (1, 3, 6, 8, 10, 12, 14):
+        if idx < dim:
+            tilt_mask[idx] = -1.0
+    both_mask = pan_mask * tilt_mask
+    return pan_mask, tilt_mask, both_mask
+
+
 def rate_scaled_step_limits(max_step_pan_deg, max_step_tilt_deg, dt,
                             nominal_dt=CONFIG.rl.nominal_dt_s, max_output_deg=None):
     """Kare basi adim limitini dt'ye gore olcekler (egitimle ayni semantik)."""
@@ -88,7 +108,7 @@ class _NumpyPolicy:
         if self.obs_dim != expected_dim or any(w.shape != shape or not np.all(np.isfinite(w))
                                                for w, shape in shapes):
             raise ValueError(f"npz katman boyutlari uyumsuz: w1={self.w1.shape}, obs_dim={self.obs_dim}")
-        self._sign_mask = make_symmetry_sign_mask(self.obs_dim)
+        self._pan_mask, self._tilt_mask, self._sign_mask = make_axis_symmetry_masks(self.obs_dim)
 
     def _forward_raw(self, x: np.ndarray) -> np.ndarray:
         h = np.tanh(x @ self.w1.T + self.b1)
@@ -98,28 +118,32 @@ class _NumpyPolicy:
     def predict(self, obs, deterministic=True):
         x = np.asarray(obs, dtype=np.float32).reshape(self.obs_dim)
         if self.symmetric:
-            action = 0.5 * (self._forward_raw(x) - self._forward_raw(x * self._sign_mask))
+            a00 = self._forward_raw(x)
+            a10 = self._forward_raw(x * self._pan_mask) * np.array([-1.0, 1.0], dtype=np.float32)
+            a01 = self._forward_raw(x * self._tilt_mask) * np.array([1.0, -1.0], dtype=np.float32)
+            a11 = -self._forward_raw(x * self._sign_mask)
+            action = np.clip(0.25 * (a00 + a10 + a01 + a11), -1.0, 1.0)
         else:
             action = self._forward_raw(x)
         return action.astype(np.float32), None
 
 
 class _SymmetricSB3Policy:
-    """SB3 .zip modellerine .npz ile %100 esdeger tek-fonksiyon simetrisi uygular."""
+    """SB3 .zip modellerine .npz ile %100 esdeger 4-kadran Klein simetrisi uygular."""
 
     def __init__(self, sb3_model, obs_dim: int):
         self._model = sb3_model
         self.obs_dim = int(obs_dim)
         self.symmetric = True
-        self._sign_mask = make_symmetry_sign_mask(self.obs_dim)
+        self._pan_mask, self._tilt_mask, self._sign_mask = make_axis_symmetry_masks(self.obs_dim)
 
     def predict(self, obs, deterministic=True):
         x = np.asarray(obs, dtype=np.float32).reshape(self.obs_dim)
-        a_pos, _ = self._model.predict(x, deterministic=deterministic)
-        a_neg, _ = self._model.predict(x * self._sign_mask, deterministic=deterministic)
-        action = 0.5 * (
-            np.asarray(a_pos, dtype=np.float32) - np.asarray(a_neg, dtype=np.float32)
-        )
+        a00 = np.asarray(self._model.predict(x, deterministic=deterministic)[0], dtype=np.float32)
+        a10 = np.asarray(self._model.predict(x * self._pan_mask, deterministic=deterministic)[0], dtype=np.float32) * np.array([-1.0, 1.0], dtype=np.float32)
+        a01 = np.asarray(self._model.predict(x * self._tilt_mask, deterministic=deterministic)[0], dtype=np.float32) * np.array([1.0, -1.0], dtype=np.float32)
+        a11 = -np.asarray(self._model.predict(x * self._sign_mask, deterministic=deterministic)[0], dtype=np.float32)
+        action = 0.25 * (a00 + a10 + a01 + a11)
         return np.clip(action, -1.0, 1.0).astype(np.float32), None
 
 
@@ -170,6 +194,8 @@ class RLController:
         self.max_step_pan_deg = CONFIG.actuator.max_step_pan_deg
         self.max_step_tilt_deg = CONFIG.actuator.max_step_tilt_deg
         self.backlash_deg = float(CONFIG.actuator.backlash_deg)
+        self.servo_deadband_deg = float(CONFIG.actuator.servo_deadband_deg)
+        self.servo_tau = float(CONFIG.mount.servo_tau)
         self.dist_min_m = float(dist_min_m)
         self.dist_max_m = float(dist_max_m)
 
@@ -185,6 +211,8 @@ class RLController:
         self.gear_dir_tilt = 0.0
         self._bl_cmd_pan = 0.0
         self._bl_cmd_tilt = 0.0
+        self._bl_lag_pan = 0.0
+        self._bl_lag_tilt = 0.0
         self._bl_out_pan = 0.0
         self._bl_out_tilt = 0.0
         self.has_prev_target = False
@@ -283,6 +311,8 @@ class RLController:
         self.gear_dir_tilt = 0.0
         self._bl_cmd_pan = 0.0
         self._bl_cmd_tilt = 0.0
+        self._bl_lag_pan = 0.0
+        self._bl_lag_tilt = 0.0
         self._bl_out_pan = 0.0
         self._bl_out_tilt = 0.0
         self.has_prev_target = False
@@ -446,27 +476,47 @@ class RLController:
         else:
             self.prev_policy_action = self._pending_policy_action.copy()
 
-        self._bl_cmd_pan += d_pan_deg
-        self._bl_cmd_tilt += d_tilt_deg
+        self._bl_cmd_pan = float(np.clip(
+            self._bl_cmd_pan + d_pan_deg,
+            CONFIG.mount.pan_limit_min,
+            CONFIG.mount.pan_limit_max,
+        ))
+        self._bl_cmd_tilt = float(np.clip(
+            self._bl_cmd_tilt + d_tilt_deg,
+            CONFIG.mount.tilt_limit_min,
+            CONFIG.mount.tilt_limit_max,
+        ))
+        if self.servo_deadband_deg > 0.0:
+            q_pan = round(self._bl_cmd_pan / self.servo_deadband_deg) * self.servo_deadband_deg
+            q_tilt = round(self._bl_cmd_tilt / self.servo_deadband_deg) * self.servo_deadband_deg
+        else:
+            q_pan, q_tilt = self._bl_cmd_pan, self._bl_cmd_tilt
+
+        alpha_zoh = 1.0 - math.exp(-dt_safe / max(1e-4, self.servo_tau))
+        self._bl_lag_pan += alpha_zoh * (q_pan - self._bl_lag_pan)
+        self._bl_lag_tilt += alpha_zoh * (q_tilt - self._bl_lag_tilt)
+
         half_bl = 0.5 * self.backlash_deg
         if half_bl > 0.0:
-            if self._bl_cmd_pan - self._bl_out_pan > half_bl:
-                self._bl_out_pan = self._bl_cmd_pan - half_bl
+            if self._bl_lag_pan - self._bl_out_pan > half_bl:
+                self._bl_out_pan = self._bl_lag_pan - half_bl
                 self.gear_dir_pan = 1.0
-            elif self._bl_cmd_pan - self._bl_out_pan < -half_bl:
-                self._bl_out_pan = self._bl_cmd_pan + half_bl
+            elif self._bl_lag_pan - self._bl_out_pan < -half_bl:
+                self._bl_out_pan = self._bl_lag_pan + half_bl
                 self.gear_dir_pan = -1.0
-            if self._bl_cmd_tilt - self._bl_out_tilt > half_bl:
-                self._bl_out_tilt = self._bl_cmd_tilt - half_bl
+            if self._bl_lag_tilt - self._bl_out_tilt > half_bl:
+                self._bl_out_tilt = self._bl_lag_tilt - half_bl
                 self.gear_dir_tilt = 1.0
-            elif self._bl_cmd_tilt - self._bl_out_tilt < -half_bl:
-                self._bl_out_tilt = self._bl_cmd_tilt + half_bl
+            elif self._bl_lag_tilt - self._bl_out_tilt < -half_bl:
+                self._bl_out_tilt = self._bl_lag_tilt + half_bl
                 self.gear_dir_tilt = -1.0
         else:
-            if abs(d_pan_deg) > 1e-4:
-                self.gear_dir_pan = float(math.copysign(1.0, d_pan_deg))
-            if abs(d_tilt_deg) > 1e-4:
-                self.gear_dir_tilt = float(math.copysign(1.0, d_tilt_deg))
+            if abs(self._bl_lag_pan - self._bl_out_pan) > 1e-4:
+                self.gear_dir_pan = float(math.copysign(1.0, self._bl_lag_pan - self._bl_out_pan))
+            if abs(self._bl_lag_tilt - self._bl_out_tilt) > 1e-4:
+                self.gear_dir_tilt = float(math.copysign(1.0, self._bl_lag_tilt - self._bl_out_tilt))
+            self._bl_out_pan = self._bl_lag_pan
+            self._bl_out_tilt = self._bl_lag_tilt
 
     def apply_action(self, action, bx, by, center_x, center_y, screen_w, screen_h,
                      dt, curr_pan_deg=None, curr_tilt_deg=None, record_history=True):
@@ -523,6 +573,15 @@ class RLController:
 
             d_pan_deg *= taper_pan
             d_tilt_deg *= taper_tilt
+
+            # Tip-1 konum servosunda yaklasma bolgesinde ters isaretli frenleme yerine
+            # pasif durdurma (0.0): statik hedefte gereksiz backlash/flip dongusunu keser.
+            passive_pan_zone = self.deadband_pan_deg + max(1.5, 2.5 * self.taper_pan_deg)
+            passive_tilt_zone = self.deadband_tilt_deg + max(1.5, 2.5 * self.taper_tilt_deg)
+            if err_pan * d_pan_deg < 0.0 and abs_pan <= passive_pan_zone:
+                d_pan_deg = 0.0
+            if err_tilt * d_tilt_deg < 0.0 and abs_tilt <= passive_tilt_zone:
+                d_tilt_deg = 0.0
 
             self._in_deadband = (abs_pan <= self.deadband_pan_deg and abs_tilt <= self.deadband_tilt_deg)
             if self._in_deadband:

@@ -53,7 +53,7 @@ class EngagementManager:
         self.recovery_time_s = float(recovery_time_s)
         self.eval_display_time_s = float(eval_display_time_s)
 
-        self.fire_start_time = 0.0
+        self.fire_start_time: Optional[float] = None
         self.is_firing_sequence = False
         self.spinup_duration = self.spinup_time_s
         self.last_abort_reason: Optional[str] = None
@@ -83,7 +83,7 @@ class EngagementManager:
 
     def abort(self):
         """Atisi veya angajmani aninda iptal eder."""
-        self.fire_start_time = 0.0
+        self.fire_start_time = None
         self.is_firing_sequence = False
 
     def update(
@@ -93,7 +93,7 @@ class EngagementManager:
         target_present: Optional[bool] = None,
     ) -> EngagementState:
         """Anlik zamana gore atis durum makinesini gunceller."""
-        if not self.is_firing_sequence or self.fire_start_time <= 0:
+        if not self.is_firing_sequence or self.fire_start_time is None:
             default_state = FCSState.TRACKING
             return EngagementState(
                 phase=None,
@@ -113,10 +113,9 @@ class EngagementManager:
         t_recover = t_pulse + self.recovery_time_s
         t_total = t_recover + self.eval_display_time_s
 
-        # Atis oncesi (SPINUP / SETTLE / FIRING) hedef kadrajdan tamamen kaybolursa atisi iptal et.
-        # Not: Balon hareket ederken onleme (lead) ile takipte hedef gorunur kalir; bu kapi yalnizca
-        # hedefin gercekten kacip gorunmez oldugu durumlarda bosluga atesi engeller.
-        if t_fire < t_pulse and target_present is False:
+        # Atis oncesi (SPINUP / SETTLE) hedef kadrajdan tamamen kaybolursa atisi iptal et.
+        # FIRING (80 ms darbe) sirasinda iptal etmek yerine RECOVER asamasina temiz gecilir.
+        if t_fire < t_settle and target_present is False:
             self.abort()
             self.last_abort_reason = "TARGET LOST BEFORE FIRE"
             return EngagementState(

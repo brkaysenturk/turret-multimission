@@ -138,23 +138,38 @@ def compute_rk4_super_elevation(
         theta = 0.5 * math.asin(sin_2theta)
 
     if k <= 1e-6:
-        # Surukleme kapali ise dogrudan vakum cozumu
-        t_vac = d / (v0 * math.cos(theta))
+        # Surukleme kapali ise target_y dahil tam vakum cozumu
+        a_q = 0.5 * g * (d * d) / v_sq
+        disc = (d * d) - 4.0 * a_q * (float(target_y) + a_q)
+        if disc >= 0.0 and a_q > 1e-9:
+            tan_th = (d - math.sqrt(disc)) / (2.0 * a_q)
+            theta = max(math.radians(-15.0), min(math.radians(44.0), math.atan(tan_th)))
+        else:
+            theta = math.radians(44.0)
+        t_vac = d / max(1e-3, v0 * math.cos(theta))
         return float(math.degrees(theta)), float(t_vac)
 
     # Shooting (Atis) Dongusu: Secant / Newton adimi
     t_flight = d / v0
+    updated_on_last = False
     for _ in range(max_iter):
         t_flight, err_y = solve_rk4_trajectory(
             dist_m=d, v0=v0, theta_rad=theta, g=g, k=k, target_y=target_y, dt=0.001
         )
         if abs(err_y) < tol_m:
+            updated_on_last = False
             break
         # d_err/d_theta turevi yaklasik olarak d / cos(theta) mertebesindedir
         d_theta = err_y / max(0.5, d)
         theta -= d_theta
         # Mekanik limitler dahilinde kirp (-15 ile +35 derece araligi)
         theta = max(math.radians(-15.0), min(math.radians(35.0), theta))
+        updated_on_last = True
+
+    if updated_on_last:
+        t_flight, _ = solve_rk4_trajectory(
+            dist_m=d, v0=v0, theta_rad=theta, g=g, k=k, target_y=target_y, dt=0.001
+        )
 
     return float(math.degrees(theta)), float(t_flight)
 

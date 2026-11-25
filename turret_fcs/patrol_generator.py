@@ -88,7 +88,7 @@ class PatrolGenerator:
         """
         Calculates the next patrol step (delta_pan, delta_tilt) and status text.
         """
-        dt = 0.033 if (dt is None or dt <= 0.0) else float(dt)
+        dt = 0.033 if (dt is None or not np.isfinite(float(dt)) or float(dt) <= 0.0) else float(dt)
         curr_p = self.current_pan if current_pan is None else float(current_pan)
         curr_t = self.current_tilt if current_tilt is None else float(current_tilt)
         max_step_pan = self._rate_scaled_slew(dt, axis="pan")

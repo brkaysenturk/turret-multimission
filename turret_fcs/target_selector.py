@@ -132,6 +132,8 @@ class TargetSelector:
     def _register_loss(self, dt=1.0 / 30.0):
         self.lost_counter += 1
         self.lost_time_s += dt
+        self._pending = None
+        self._pending_count = 0
         if self.lost_counter > self.max_lost_frames:
             self.reset()
         self.last_target_conf = 0.0
@@ -280,6 +282,16 @@ class TargetSelector:
             self._pending_count = 0
             return self._accept(candidate)
 
+        if self.last_target_center is not None:
+            self.lost_counter += 1
+            self.lost_time_s += dt
+            if self.lost_counter > self.max_lost_frames:
+                self.locked_track_id = None
+                self.locked_class_id = None
+                self.last_target_center = None
+                self.last_target_box = None
+                self.lost_counter = 0
+                self.lost_time_s = 0.0
         self.last_target_conf = 0.0
         return None
 

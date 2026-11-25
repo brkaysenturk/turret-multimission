@@ -127,6 +127,7 @@ class TelemetryLogger:
         try:
             res = subprocess.run(
                 ["git", "rev-parse", "--short", "HEAD"],
+                cwd=str(Path(__file__).resolve().parents[1]),
                 capture_output=True,
                 text=True,
                 timeout=2,
@@ -164,9 +165,11 @@ class TelemetryLogger:
                     "in_flight_damping": CONFIG.control.in_flight_damping,
                     "cmd_accel_pan_deg_s2": CONFIG.control.cmd_accel_pan_deg_s2,
                     "cmd_accel_tilt_deg_s2": CONFIG.control.cmd_accel_tilt_deg_s2,
-                    "dob_enabled": CONFIG.control.dob_enabled,
-                    "dob_gain": CONFIG.control.dob_gain,
-                    "dob_tau_s": CONFIG.control.dob_tau_s,
+                    "vff_enabled": CONFIG.control.vff_enabled,
+                    "vff_gain": CONFIG.control.vff_gain,
+                    "vff_deadband_low_deg_s": CONFIG.control.vff_deadband_low_deg_s,
+                    "vff_deadband_high_deg_s": CONFIG.control.vff_deadband_high_deg_s,
+                    "max_vff_speed_deg_s": CONFIG.control.max_vff_speed_deg_s,
                     "ego_delay_frames": CONFIG.control.ego_delay_frames,
                 },
                 "rl": {
@@ -191,6 +194,7 @@ class TelemetryLogger:
                     "max_step_pan_deg": CONFIG.actuator.max_step_pan_deg,
                     "max_step_tilt_deg": CONFIG.actuator.max_step_tilt_deg,
                     "servo_deadband_deg": CONFIG.actuator.servo_deadband_deg,
+                    "backlash_deg": CONFIG.actuator.backlash_deg,
                 },
                 "ballistics": {
                     "projectile_speed_mps": CONFIG.ballistics.projectile_speed_mps,

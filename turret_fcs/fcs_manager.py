@@ -29,7 +29,7 @@ from .p_controller import PController
 from .patrol_generator import PatrolGenerator
 from .config import CONFIG
 from .ballistics import compute_rk4_super_elevation
-from .dob import DisturbanceObserver
+from .velocity_ff import VelocityFeedforward
 
 
 class FCSManager:
@@ -115,14 +115,12 @@ class FCSManager:
         self.prev_applied_lead_pan = 0.0
         self.prev_applied_lead_tilt = 0.0
         self.lead_time = 0.0
-        self.dob = DisturbanceObserver(
-            enabled=CONFIG.control.dob_enabled,
-            gain=CONFIG.control.dob_gain,
-            tau_s=CONFIG.control.dob_tau_s,
-            max_speed_deg_s=CONFIG.control.max_dob_speed_deg_s,
-            delay_frames=CONFIG.control.dob_delay_frames,
-            deadband_low_deg_s=CONFIG.control.dob_deadband_low_deg_s,
-            deadband_high_deg_s=CONFIG.control.dob_deadband_high_deg_s,
+        self.vff = VelocityFeedforward(
+            enabled=CONFIG.control.vff_enabled,
+            gain=CONFIG.control.vff_gain,
+            deadband_low_deg_s=CONFIG.control.vff_deadband_low_deg_s,
+            deadband_high_deg_s=CONFIG.control.vff_deadband_high_deg_s,
+            max_speed_deg_s=CONFIG.control.max_vff_speed_deg_s,
         )
 
     def _integrate_command(self, u_pan, u_tilt):
@@ -481,7 +479,7 @@ class FCSManager:
         return bx, by, pan_deg, tilt_deg, d_m
 
     def _select_control_command(self, bx, by, center_x, center_y, fx, fy, pan_deg, tilt_deg, d_m, dt, slew_factor):
-        """Slew rampasi ileri beslemesini, DOB'u ve P / RL kontrolcu komut secimini hesaplar."""
+        """Slew rampasi ileri beslemesini, Kalman VFF'i ve P / RL kontrolcu komut secimini hesaplar."""
         slew = float(np.clip(slew_factor, 0.0, 1.0))
         applied_lead_pan = float(slew * self.firing_lead_offset[0])
         applied_lead_tilt = float(slew * (self.firing_lead_offset[1] + self.gravity_comp_deg))
@@ -508,31 +506,42 @@ class FCSManager:
                 eff_by = float(by) - float(np.tan(np.radians(applied_lead_tilt))) * fy
 
                 # RL hiz gozlemi kasitli olarak sifirlanir (Kalman gurultusunun limit cycle uretmesini onler)
+                # P kontrolcunun EMA filtrelemesinden bagimsiz ham kamera acisal hatasi verilir.
+                raw_active_pan = float(self.last_pan_err_deg + applied_lead_pan)
+                raw_active_tilt = float(self.last_tilt_err_deg + applied_lead_tilt)
                 obs_vx, obs_vy = 0.0, 0.0
                 d_pan_deg, d_tilt_deg = self.rl_controller.predict_angles(
                     eff_bx, eff_by, center_x, center_y, screen_w, screen_h,
-                    obs_vx, obs_vy, d_m, active_pan, active_tilt, dt,
+                    obs_vx, obs_vy, d_m, raw_active_pan, raw_active_tilt, dt,
                     record_history=False,
                 )
                 u_pan = float(np.clip(d_pan_deg + delta_slew_pan, -step_limit_pan, step_limit_pan))
                 u_tilt = float(np.clip(d_tilt_deg + delta_slew_tilt, -step_limit_tilt, step_limit_tilt))
                 pan_applied, tilt_applied = self._integrate_command(u_pan, u_tilt)
                 self.rl_controller.record_applied(pan_applied, tilt_applied, dt)
-                self.dob.record_applied(pan_applied, tilt_applied, dt)
                 return pan_applied, tilt_applied
 
         u_p_pan, u_p_tilt = self.p_controller.compute_p(
             active_pan, active_tilt, dt=dt, record_history=False
         )
 
-        # Disturbance Observer (DOB): Slew rampasini bozucu sanmamasi icin saf optik hata ile beslenir.
-        dob_pan, dob_tilt = self.dob.estimate(pan_deg, tilt_deg, dt)
+        # Kalman Velocity Feedforward (VFF): Ego-kompanzasyonlu Kalman hizindan ileri besleme
+        vff_pan, vff_tilt = self.vff.compute(
+            float(self.target_velocity[0]), float(self.target_velocity[1]), fx, fy, dt
+        )
 
-        u_total_pan = float(np.clip(u_p_pan + delta_slew_pan + dob_pan, -step_limit_pan, step_limit_pan))
-        u_total_tilt = float(np.clip(u_p_tilt + delta_slew_tilt + dob_tilt, -step_limit_tilt, step_limit_tilt))
+        u_total_pan = float(np.clip(u_p_pan + delta_slew_pan + vff_pan, -step_limit_pan, step_limit_pan))
+        u_total_tilt = float(np.clip(u_p_tilt + delta_slew_tilt + vff_tilt, -step_limit_tilt, step_limit_tilt))
         pan_applied, tilt_applied = self._integrate_command(u_total_pan, u_total_tilt)
-        self.p_controller.record_applied(pan_applied, tilt_applied, dt=dt)
-        self.dob.record_applied(pan_applied, tilt_applied, dt)
+        scale_p = float(np.clip(pan_applied / u_total_pan, 0.0, 1.0)) if abs(u_total_pan) > 1e-9 else 0.0
+        scale_t = float(np.clip(tilt_applied / u_total_tilt, 0.0, 1.0)) if abs(u_total_tilt) > 1e-9 else 0.0
+        self.p_controller.record_applied(
+            pan_applied,
+            tilt_applied,
+            dt=dt,
+            vff_pan=vff_pan * scale_p,
+            vff_tilt=vff_tilt * scale_t,
+        )
         return pan_applied, tilt_applied
 
     def _handle_target_lost(self, dt, fx=None, fy=None, slew_factor=0.0):
@@ -579,7 +588,7 @@ class FCSManager:
         self.last_tilt_err_deg = 0.0
         self._reset_lidar_range()
         self.p_controller.on_target_lost()
-        self.dob.reset()
+        self.vff.reset()
         if self.rl_controller is not None and hasattr(self.rl_controller, "on_target_lost"):
             self.rl_controller.on_target_lost()
         self.p_controller.actual_pan = 0.0
@@ -594,7 +603,8 @@ class FCSManager:
             self.ego_step_tilt_deg = 0.0
             self.ego_var_x = 0.0
             self.ego_var_y = 0.0
-            self.ego_model.reset(self.turret_pan_deg, self.turret_tilt_deg)
+            if not self.is_returning_to_center and not self.patrol_enabled:
+                self.ego_model.reset(self.turret_pan_deg, self.turret_tilt_deg)
             self.prev_applied_lead_pan = 0.0
             self.prev_applied_lead_tilt = 0.0
             if self._post_shot_rtb_armed:
@@ -602,9 +612,11 @@ class FCSManager:
                 self.is_returning_to_center = True
 
         if self.is_returning_to_center:
+            self.ego_model.advance(dt, fx, fy, tau=self.ego_tau_s)
             return self._step_return_to_center(dt)
 
         if self.patrol_enabled:
+            self.ego_model.advance(dt, fx, fy, tau=self.ego_tau_s)
             d_p, d_t, self.patrol_status = self.patrol.update(
                 dt, current_pan=self.turret_pan_deg, current_tilt=self.turret_tilt_deg
             )
@@ -750,7 +762,7 @@ class FCSManager:
         self.tracker.reset()
         self.lock_mgr.reset()
         self.p_controller.reset()
-        self.dob.reset()
+        self.vff.reset()
         if self.rl_controller is not None:
             self.rl_controller.reset()
         self.patrol.reset()

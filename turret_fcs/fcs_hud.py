@@ -351,7 +351,7 @@ class TurretHUD:
         patrol_enabled=False,
         is_locked=False,
         firing=False,
-        dob_active=False,
+        vff_active=False,
     ):
         """
         Ust orta kontrol modu ve devriye durumu baslik banneri.
@@ -367,7 +367,7 @@ class TurretHUD:
             mode_label = "RL CONTROLLER"
             mode_color = (0, 255, 128)
         else:
-            mode_label = "P CONTROLLER (DOB ACTIVE)" if dob_active else "P CONTROLLER"
+            mode_label = "P CONTROLLER (VFF ACTIVE)" if vff_active else "P CONTROLLER"
             mode_color = (0, 255, 255)
 
         if patrol_enabled:
@@ -394,7 +394,7 @@ class TurretHUD:
 
         cv2.putText(frame, banner_text, (banner_x, 26), self.font, 0.56, banner_color, 2, cv2.LINE_AA)
 
-    def draw_footer(self, frame, is_locked=False, firing=False, show_dob_toggle=False):
+    def draw_footer(self, frame, is_locked=False, firing=False, show_vff_toggle=False):
         """
         Alt operator kontrol lejandi.
         Atis protokolunde gizlenir; atis izni aninda kilit onay tuslarini gosterir.
@@ -407,8 +407,8 @@ class TurretHUD:
 
         if is_locked:
             footer_text = "[Y] Authorize Fire  |  [N] Abort Lock  |  [SPACE] E-Stop"
-        elif show_dob_toggle:
-            footer_text = "[M] Mode (P/RL)  |  [O] DOB (P)  |  [P] Patrol  |  [SPACE] E-Stop  |  [Y] Fire  |  [Q] Quit"
+        elif show_vff_toggle:
+            footer_text = "[M] Mode (P/RL)  |  [F] Kalman FF (P)  |  [P] Patrol  |  [SPACE] E-Stop  |  [Y] Fire  |  [Q] Quit"
         else:
             footer_text = "[M] Mode (P/RL)  |  [P] Patrol  |  [SPACE] E-Stop  |  [Y] Fire  |  [Q] Quit"
 

@@ -31,7 +31,7 @@ class HUDPresenter:
         strength: int,
         is_estop: bool,
         hit_feedback: Optional[Union[str, Tuple[str, Tuple[int, int, int]]]] = None,
-        show_dob_toggle: bool = False,
+        show_vff_toggle: bool = False,
     ):
         """HUD katmanlarini askeri hiyerarsiye gore kare uzerine cizer."""
         target_detected = target_box is not None
@@ -142,20 +142,20 @@ class HUDPresenter:
             self.hud.draw_lock_quality(frame, center_x, center_y, getattr(fcs, "lock_quality", 0.0))
 
         # 7. Taktik Banner, Footer ve Olay Gunlugu
-        dob_obj = getattr(fcs, "dob", None)
-        dob_active = bool(getattr(dob_obj, "enabled", False)) if dob_obj is not None else False
+        vff_obj = getattr(fcs, "vff", None)
+        vff_active = bool(getattr(vff_obj, "enabled", False)) if vff_obj is not None else False
         self.hud.draw_mode_banner(
             frame,
             fcs.control_mode,
             getattr(fcs, "patrol_enabled", False),
             is_locked=fcs.is_locked,
             firing=hud_firing,
-            dob_active=dob_active,
+            vff_active=vff_active,
         )
         self.hud.draw_footer(
             frame,
             is_locked=fcs.is_locked,
             firing=hud_firing,
-            show_dob_toggle=show_dob_toggle,
+            show_vff_toggle=show_vff_toggle,
         )
         self.hud.draw_event_log(frame, is_locked=fcs.is_locked, firing=hud_firing)

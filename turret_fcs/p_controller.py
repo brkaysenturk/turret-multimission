@@ -95,6 +95,8 @@ class PController:
 
     def compute_angles(self, bx, by, center_x, center_y, fx, fy, dt=CONFIG.rl.nominal_dt_s):
         """Kamera merkezinden hedefin acisal sapmasini hesaplar; tek EMA uygular."""
+        if not all(np.isfinite(float(v)) for v in (bx, by, center_x, center_y, fx, fy)):
+            return self.actual_pan, self.actual_tilt
         target_err_x = bx - center_x
         target_err_y = by - center_y
         raw_pan = float(np.degrees(np.arctan(target_err_x / max(fx, 1e-6))))
@@ -202,22 +204,35 @@ class PController:
         step = float(np.clip(speed * dt, -max_step, max_step))
         return step, step / dt
 
-    def record_applied(self, u_pan_applied: float, u_tilt_applied: float, dt=None):
-        """Sonradan eklenen DOB, slew veya mekanik limit kirpmasi sonrasi uygulanan adimi bellege yazar."""
+    def record_applied(
+        self,
+        u_pan_applied: float,
+        u_tilt_applied: float,
+        dt=None,
+        vff_pan: float = 0.0,
+        vff_tilt: float = 0.0,
+    ):
+        """
+        Sonradan eklenen VFF, slew veya mekanik limit kirpmasi sonrasi uygulanan adimi bellege yazar.
+        Smith Predictor ve ivme gecmisi yalnizca hata-kapama geri beslemesini (u - vff) izler;
+        boylece VFF'in hedef hizi eslemesi kendi kendini iptal etmez (kor bolge olusmaz).
+        """
         u_pan = float(u_pan_applied)
         u_tilt = float(u_tilt_applied)
+        u_fb_pan = u_pan - float(vff_pan)
+        u_fb_tilt = u_tilt - float(vff_tilt)
         self.cmd_hist_pan_3 = self.cmd_hist_pan_2
         self.cmd_hist_pan_2 = self.cmd_hist_pan_1
-        self.cmd_hist_pan_1 = u_pan
+        self.cmd_hist_pan_1 = u_fb_pan
         self.cmd_hist_tilt_3 = self.cmd_hist_tilt_2
         self.cmd_hist_tilt_2 = self.cmd_hist_tilt_1
-        self.cmd_hist_tilt_1 = u_tilt
+        self.cmd_hist_tilt_1 = u_fb_tilt
         self.smooth_cmd_pan = u_pan
         self.smooth_cmd_tilt = u_tilt
         if dt is not None:
             dt_safe = self.normalize_dt(dt)
-            self.command_speed_pan_deg_s = u_pan / dt_safe
-            self.command_speed_tilt_deg_s = u_tilt / dt_safe
+            self.command_speed_pan_deg_s = u_fb_pan / dt_safe
+            self.command_speed_tilt_deg_s = u_fb_tilt / dt_safe
 
     def compute_p(self, active_pan, active_tilt, dt=CONFIG.rl.nominal_dt_s, record_history=True):
         """Asimetrik hiz-ivme sinirli ve 3-kare Smith Predictor ongorulu Tip-1 P komutu."""
