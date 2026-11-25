@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: P CONTROLLER VS P+DOB VS PPO RL BENCHMARK PLOTTER
+MODULE: P CONTROLLER VS P+VFF VS PPO RL BENCHMARK PLOTTER
 ================================================================================
-Compares Type-1 P, Type-1 P+DOB, and pure 15-D PPO RL controllers in the same
+Compares Type-1 P, Type-1 P+VFF, and pure 15-D PPO RL controllers in the same
 closed-loop TurretEnv simulation (90 ms transport delay, 30 ms actuator lag,
 1.61 deg backlash) across identical maneuvering target seeds.
 ================================================================================
@@ -29,10 +29,11 @@ from analysis.thesis_style import (  # noqa: E402
     style_table,
 )
 from turret_fcs.config import CONFIG  # noqa: E402
-from turret_fcs.dob import DisturbanceObserver  # noqa: E402
+from turret_fcs.kalman_filter import KalmanFilter, ServoMotionEstimator, rotated_pixel_shift  # noqa: E402
 from turret_fcs.p_controller import PController  # noqa: E402
 from turret_fcs.rl.turret_env import TurretEnv  # noqa: E402
 from turret_fcs.rl_controller import RLController  # noqa: E402
+from turret_fcs.velocity_ff import VelocityFeedforward  # noqa: E402
 
 apply_thesis_style()
 
@@ -41,7 +42,7 @@ FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def simulate_controllers():
-    """Run Type-1 P, P+DOB, and PPO RL across identical TurretEnv target seeds."""
+    """Run Type-1 P, P+VFF, and PPO RL across identical TurretEnv target seeds."""
     models_dir = PROJECT_ROOT / "turret_fcs" / "rl" / "models"
     has_model = (models_dir / "rl_v2-1_policy.npz").exists() or (models_dir / "rl_v2-1.zip").exists()
     rl_out = RLController() if has_model else None
@@ -49,20 +50,14 @@ def simulate_controllers():
     def run_path(seed, which):
         env = TurretEnv()
         obs, _ = env.reset(seed=seed)
-        p_ctrl = PController() if which in ("P", "P+DOB") else None
-        dob = (
-            DisturbanceObserver(
-                enabled=True,
-                gain=CONFIG.control.dob_gain,
-                tau_s=CONFIG.control.dob_tau_s,
-                max_speed_deg_s=CONFIG.control.max_dob_speed_deg_s,
-                delay_frames=CONFIG.control.dob_delay_frames,
-                deadband_low_deg_s=CONFIG.control.dob_deadband_low_deg_s,
-                deadband_high_deg_s=CONFIG.control.dob_deadband_high_deg_s,
-            )
-            if which == "P+DOB"
+        p_ctrl = PController() if which in ("P", "P+VFF") else None
+        tracker = KalmanFilter() if which == "P+VFF" else None
+        ego_model = (
+            ServoMotionEstimator(delay_frames=CONFIG.control.ego_delay_frames)
+            if which == "P+VFF"
             else None
         )
+        vff = VelocityFeedforward(enabled=True) if which == "P+VFF" else None
         if rl_out is not None and which == "RL":
             rl_out.reset()
 
@@ -77,13 +72,25 @@ def simulate_controllers():
             obs_pan_deg = math.degrees(math.atan((px_obs - env.center_x) / env.fx))
             obs_tilt_deg = math.degrees(math.atan(-(py_obs - env.center_y) / env.fy))
 
-            if which in ("P", "P+DOB"):
+            if which in ("P", "P+VFF"):
                 p_pan, p_tilt = p_ctrl.compute_angles(
                     px_obs, py_obs, env.center_x, env.center_y, env.fx, env.fy, dt=env.dt
                 )
                 u_pan_deg, u_tilt_deg = p_ctrl.compute_p(p_pan, p_tilt, dt=env.dt, record_history=False)
-                if dob is not None:
-                    d_pan, d_tilt = dob.estimate(p_pan, p_tilt, env.dt)
+                if vff is not None:
+                    if tracker.initialized:
+                        point = np.array([tracker.x[0, 0] - env.center_x, tracker.x[1, 0] - env.center_y], dtype=float)
+                        step, _, variance = ego_model.advance(env.dt, env.fx, env.fy, tau=CONFIG.control.ego_tau_s)
+                        shift = rotated_pixel_shift(point, step[0], step[1], env.fx, env.fy)
+                        ego_dx, ego_dy = float(shift[0]), float(shift[1])
+                        ego_var_x, ego_var_y = float(variance[0]), float(variance[1])
+                    else:
+                        ego_dx = ego_dy = ego_var_x = ego_var_y = 0.0
+                    _, _, kvx, kvy = tracker.update(
+                        (px_obs, py_obs), dt=env.dt, ego_dx=ego_dx, ego_dy=ego_dy,
+                        ego_var_x=ego_var_x, ego_var_y=ego_var_y,
+                    )
+                    d_pan, d_tilt = vff.compute(kvx, kvy, env.fx, env.fy, env.dt)
                     u_pan_deg = float(np.clip(u_pan_deg + d_pan, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
                     u_tilt_deg = float(np.clip(u_tilt_deg + d_tilt, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
                 action = np.array([
@@ -93,8 +100,8 @@ def simulate_controllers():
                 applied_pan = float(action[0]) * env.max_step_pan_deg
                 applied_tilt = float(action[1]) * env.max_step_tilt_deg
                 p_ctrl.record_applied(applied_pan, applied_tilt, env.dt)
-                if dob is not None:
-                    dob.record_applied(applied_pan, applied_tilt, env.dt)
+                if ego_model is not None:
+                    ego_model.command(applied_pan, applied_tilt)
             else:
                 if rl_out is not None and rl_out.is_loaded:
                     d_pan, d_tilt = rl_out.predict_angles(
@@ -138,7 +145,7 @@ def simulate_controllers():
 
     seeds = [42, 101, 2026, 777]
     parts_p = [run_path(s, "P") for s in seeds]
-    parts_dob = [run_path(s, "P+DOB") for s in seeds]
+    parts_dob = [run_path(s, "P+VFF") for s in seeds]
     parts_rl = [run_path(s, "RL") for s in seeds]
 
     def concat(parts, key):
@@ -158,11 +165,11 @@ def simulate_controllers():
 
 
 def generate_plots():
-    print("[1/3] Running closed-loop TurretEnv benchmark (P vs P+DOB vs PPO RL)...")
+    print("[1/3] Running closed-loop TurretEnv benchmark (P vs P+VFF vs PPO RL)...")
     data_p, data_dob, data_rl = simulate_controllers()
 
     print(f"  P Frames    : {len(data_p['time'])}")
-    print(f"  P+DOB Frames: {len(data_dob['time'])}")
+    print(f"  P+VFF Frames: {len(data_dob['time'])}")
     print(f"  RL Frames   : {len(data_rl['time'])}")
 
     fig = plt.figure(figsize=(15.5, 11.8), dpi=300)
@@ -181,7 +188,7 @@ def generate_plots():
     idx_rl = np.where(data_rl["time"] <= t_len)[0]
 
     ax1.plot(data_p["time"][idx_p], data_p["tot_err"][idx_p], color=c_p, lw=1.6, alpha=0.88, label="Pure Type-1 P")
-    ax1.plot(data_dob["time"][idx_dob], data_dob["tot_err"][idx_dob], color=c_dob, lw=1.6, alpha=0.88, label="Type-1 P + DOB")
+    ax1.plot(data_dob["time"][idx_dob], data_dob["tot_err"][idx_dob], color=c_dob, lw=1.6, alpha=0.88, label="Type-1 P + Kalman VFF")
     ax1.plot(data_rl["time"][idx_rl], data_rl["tot_err"][idx_rl], color=c_rl, lw=1.7, alpha=0.88, label="15-D PPO RL")
     ax1.axhline(
         CONFIG.lock.gate_slow_deg,
@@ -217,7 +224,7 @@ def generate_plots():
         np.abs(data_dob["err_t"]),
         np.abs(data_rl["err_t"]),
     ]
-    labels = ["P Pan", "DOB Pan", "RL Pan", "P Tilt", "DOB Tilt", "RL Tilt"]
+    labels = ["P Pan", "VFF Pan", "RL Pan", "P Tilt", "VFF Tilt", "RL Tilt"]
     box = ax2.boxplot(
         plot_data, tick_labels=labels, patch_artist=True, showmeans=True, meanline=True, showfliers=False, widths=0.45
     )
@@ -239,7 +246,7 @@ def generate_plots():
     ax3 = fig.add_subplot(gs[1, 1])
     hist_lim = float(max(0.75, CONFIG.actuator.max_step_tilt_deg))
     ax3.hist(data_p["cmd_t"], bins=50, range=(-hist_lim, hist_lim), density=True, color=c_p, alpha=0.42, label="Pure P Tilt Cmd")
-    ax3.hist(data_dob["cmd_t"], bins=50, range=(-hist_lim, hist_lim), density=True, color=c_dob, alpha=0.42, label="P+DOB Tilt Cmd")
+    ax3.hist(data_dob["cmd_t"], bins=50, range=(-hist_lim, hist_lim), density=True, color=c_dob, alpha=0.42, label="P+VFF Tilt Cmd")
     ax3.hist(data_rl["cmd_t"], bins=50, range=(-hist_lim, hist_lim), density=True, color=c_rl, alpha=0.42, label="PPO RL Tilt Cmd")
     ax3.set_title(f"Tilt Axis Motor Command Density (±{hist_lim:.2f}°)")
     ax3.set_xlabel("Motor Step Command (°/frame)")
@@ -271,7 +278,7 @@ def generate_plots():
 
     def _best3(vals, higher_better=True):
         best_idx = int(np.argmax(vals) if higher_better else np.argmin(vals))
-        return ("Pure P", "P + DOB", "PPO RL")[best_idx]
+        return ("Pure P", "P + VFF", "PPO RL")[best_idx]
 
     x = np.arange(len(kpis))
     width = 0.25
@@ -279,7 +286,7 @@ def generate_plots():
     vals_dob = [dob_lock_pct, dob_success_pct, dob_pan_impr]
     vals_rl = [rl_lock_pct, rl_success_pct, rl_pan_impr]
     ax4.bar(x - width, vals_p, width, label="Pure P", color=c_p, alpha=0.88)
-    ax4.bar(x, vals_dob, width, label="P + DOB", color=c_dob, alpha=0.88)
+    ax4.bar(x, vals_dob, width, label="P + VFF", color=c_dob, alpha=0.88)
     ax4.bar(x + width, vals_rl, width, label="PPO RL", color=c_rl, alpha=0.88)
 
     ax4.set_xticks(x)
@@ -313,8 +320,8 @@ def generate_plots():
     ax5.axis("off")
 
     table_data = [
-        ["Metric", "Pure P", "P + DOB", "PPO RL", "Best"],
-        ["Architecture", "Type-1 P", "P + 3f DOB", "15-D Sym RL", "Deterministic / RL"],
+        ["Metric", "Pure P", "P + VFF", "PPO RL", "Best"],
+        ["Architecture", "Type-1 P", "P + Kalman VFF", "15-D Sym RL", "Deterministic / RL"],
         [f"Lock (≤ {CONFIG.lock.gate_slow_deg:.2f}°)", f"{p_lock_pct:.1f}%", f"{dob_lock_pct:.1f}%", f"{rl_lock_pct:.1f}%", _best3((p_lock_pct, dob_lock_pct, rl_lock_pct), True)],
         [f"Track (≤ {CONFIG.lock.gate_fast_deg:.2f}°)", f"{p_success_pct:.1f}%", f"{dob_success_pct:.1f}%", f"{rl_success_pct:.1f}%", _best3((p_success_pct, dob_success_pct, rl_success_pct), True)],
         ["Pan RMS", f"{p_pan_rms:.2f}°", f"{dob_pan_rms:.2f}°", f"{rl_pan_rms:.2f}°", _best3((p_pan_rms, dob_pan_rms, rl_pan_rms), False)],
@@ -344,7 +351,7 @@ def generate_plots():
 
     out_file = FIG_DIR / "python_fig11_p_vs_rl_final_benchmark.png"
     safe_savefig(fig, out_file)
-    print(f"[OK] Saved P vs P+DOB vs RL benchmark figure: {out_file}")
+    print(f"[OK] Saved P vs P+VFF vs RL benchmark figure: {out_file}")
 
 
 if __name__ == "__main__":

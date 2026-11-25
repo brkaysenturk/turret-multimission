@@ -2,30 +2,30 @@
   "system": "Turret FCS",
   "timestamp": "2026-11-25",
   "control": {
-    "kp_pan_frame": 0.1728,
-    "kp_tilt_frame": 0.1836,
-    "kv_pan_continuous_1_s": 5.184518451845185,
-    "kv_tilt_continuous_1_s": 5.50855085508551,
-    "deadband_pan_deg": 0.4562,
-    "deadband_tilt_deg": 0.4659,
-    "taper_pan_deg": 0.2828,
-    "taper_tilt_deg": 0.5668,
+    "kp_pan_frame": 0.1485,
+    "kp_tilt_frame": 0.1704,
+    "kv_pan_continuous_1_s": 4.455445544554456,
+    "kv_tilt_continuous_1_s": 5.112511251125112,
+    "deadband_pan_deg": 0.6018,
+    "deadband_tilt_deg": 0.395,
+    "taper_pan_deg": 0.2602,
+    "taper_tilt_deg": 0.8601,
     "max_output_frame_deg": 1.5,
     "max_slew_velocity_deg_s": 45.00450045004501,
     "max_step_tilt_deg": 0.75,
     "max_slew_velocity_tilt_deg_s": 22.502250225022504,
-    "crossover_freq_w_gc_rad_s": 5.12,
-    "phase_margin_pm_deg": 49.9,
+    "crossover_freq_w_gc_rad_s": 4.42,
+    "phase_margin_pm_deg": 55.5,
     "phase_crossover_w_pc_rad_s": 11.59,
-    "gain_margin_gm_db": 7.5,
+    "gain_margin_gm_db": 8.8,
     "bode_theoretical_exact_model": {
       "model_description": "Analytical L(s): exact pure delay (90.0 ms) + ZOH half-frame (16.7 ms) + 1st-order servo lag (tau = 30.0 ms)",
-      "crossover_freq_w_gc_rad_s": 5.12,
-      "phase_margin_pm_deg": 49.9,
+      "crossover_freq_w_gc_rad_s": 4.42,
+      "phase_margin_pm_deg": 55.5,
       "phase_crossover_w_pc_rad_s": 11.59,
-      "gain_margin_gm_db": 7.5
+      "gain_margin_gm_db": 8.8
     },
-    "settling_time_20deg_s": 0.8,
+    "settling_time_20deg_s": 0.51,
     "overshoot_pct": 0.0
   },
   "ballistics": {
@@ -44,10 +44,10 @@
     "sampling_dt_s": 0.03333
   },
   "settling": {
-    "pan_settle_s_20deg": 0.8,
-    "tilt_settle_s_20deg": 1.18,
+    "pan_settle_s_20deg": 0.51,
+    "tilt_settle_s_20deg": 1.58,
     "pan_overshoot_pct_20deg": 0.0,
-    "pan_ss_error_deg": 0.42,
-    "tilt_ss_error_deg": 0.42
+    "pan_ss_error_deg": 0.6,
+    "tilt_ss_error_deg": 0.39
   }
 }

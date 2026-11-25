@@ -1,6 +1,6 @@
 # Turret Basket — Analiz ve Doğrulama Araçları (`analysis/turret_basket/`)
 
-Bu dizin; **Basket Challenge (Kulplu Kupaya Otonom Basket Atma)** projesinin aerodinamik balistik yörüngelerini, 1. Model Görsel Kilitlenme (Cup Tracker) dinamiklerini, 2. Model Balistik Politika (RL Ballistics) kararlarını, 4-aşamalı fırlatma durum makinesi zaman çizelgesini ve Webots CAD tareti 12 Optuna hiperparametre optimizasyonu sonuçlarını incelemek için geliştirilen akademik analiz ve grafik motorlarını içerir.
+Bu dizin; **Basket Challenge (Kulplu Kupaya Otonom Basket Atma)** projesinin aerodinamik balistik yörüngelerini, 1. Model Görsel Kilitlenme (Cup Tracker) dinamiklerini, 2. Model Balistik Politika (RL Ballistics) kararlarını, 4-aşamalı fırlatma durum makinesi zaman çizelgesini ve Webots CAD tareti 160-denemelik Optuna hiperparametre optimizasyonu sonuçlarını incelemek için geliştirilen akademik analiz ve grafik motorlarını içerir.
 
 Tüm analiz betikleri `analysis/turret_fcs/` klasör mimarisiyle birebir aynı modüler standartta tasarlanmış olup, çıktılar **300 DPI** çözünürlükte, yüksek kontrastlı akademik yayın formatında kaydedilir.
 
@@ -12,7 +12,7 @@ Tüm analiz betikleri `analysis/turret_fcs/` klasör mimarisiyle birebir aynı m
 analysis/turret_basket/
 ├── README.md                           # Modül dokümantasyonu ve kullanım kılavuzu
 ├── run_all_basket_analyses.py          # Tüm figürleri tek adımda üreten master yürütücü
-├── webots_cup_tracker_trials.json      # Webots 12 Optuna denemesi ham telemetri verisi
+├── webots_cup_tracker_trials.json      # Webots 160 Optuna denemesi ham telemetri verisi
 ├── system/                             # Sistem aerodinamiği ve durum makinesi analizleri
 │   └── python/
 │       ├── plot_ballistics_rk4.py      # RK4 aerodinamik yörünge ve tolerans zarfları (Fig 1 & Fig 3)
@@ -23,8 +23,8 @@ analysis/turret_basket/
 │   └── ballistics/
 │       └── plot_rl_ballistics.py       # 2. Model RL balistik süper-elevasyon ve volan hız kestirimi (Fig 2)
 ├── comparison/                         # Kıyaslama, Optuna optimizasyonu ve benchmark motorları
-│   ├── plot_optuna_trials.py           # 12-Trial Optuna minimax maliyet ve kilit yakınsama analizi (Fig 6)
-│   └── plot_baseline_vs_24_basket_table.py # Baseline (Trial 0) vs Trial 1 8-metrikli karşılaştırma tablosu (Fig 7)
+│   ├── plot_optuna_trials.py           # 160-Trial Optuna minimax maliyet ve kilit yakınsama analizi (Fig 6)
+│   └── plot_baseline_vs_24_basket_table.py # Baseline (Trial 0) vs Best Trial (#158) 8-metrikli karşılaştırma tablosu (Fig 7)
 └── figures/                            # Akademik yayın kalitesinde üretilen grafikler (300 DPI)
     └── python/
         ├── python_fig1_ballistic_trajectories_rk4.png      # RK4 Balistik Uçuş Yörüngeleri & Kupa Giriş Açısı
@@ -32,8 +32,8 @@ analysis/turret_basket/
         ├── python_fig3_basket_tolerance_heatmap.png        # Balistik Açı-Hız Basket Tolerans Zarfı (Heatmap)
         ├── python_fig4_engagement_timing_profile.png       # 4-Aşamalı Angajman Zaman Çizelgesi (1.33s Döngü)
         ├── python_fig5_cup_tracker_step_response.png       # 1. Model Görsel Kupa Kilitlenme Basamak Yanıtı
-        ├── python_fig6_optuna_24trials_convergence.png     # Webots 12-Trial Optuna Yakınsama & Kararlılık
-        └── python_fig7_baseline_vs_24_table.png            # Baseline vs Trial 1 Birebir Metrik Tablosu
+        ├── python_fig6_optuna_24trials_convergence.png     # Webots 160-Trial Optuna Yakınsama & Kararlılık
+        └── python_fig7_baseline_vs_24_table.png            # Baseline vs Trial #158 Birebir Metrik Tablosu
 ```
 
 ---
@@ -67,12 +67,12 @@ analysis/turret_basket/
 
 ### 6. [python_fig6_optuna_24trials_convergence.png](figures/python/python_fig6_optuna_24trials_convergence.png)
 - **Modül:** [plot_optuna_trials.py](comparison/plot_optuna_trials.py)
-- **İçerik:** Webots CAD tareti üzerinde koşturulan 12 Optuna denemesinin yakınsama eğrileri.
-- **Kapsam:** Minimax robust maliyetin 182.35'ten 5.42'ye inmesi (-%97.0), RMS kilitlenme hatasının 0.286°'den 0.266°'ye düşmesi (-%7.0), ortalama aşımın (overshoot) 1.694°'den 0.060°'ye inmesi, tüm 6 mesafede kilitlenme oranının %100.0 olması ve yön değiştirme oranının %0.00 ile tam mekanik kararlılıkta kalması.
+- **İçerik:** Webots CAD tareti üzerinde koşturulan 160 Optuna denemesinin yakınsama eğrileri.
+- **Kapsam:** Maliyetin 1.544'ten 1.507'ye inmesi (-%2.4), ortalama kilitlenme oranının %96.87'den %99.48'e çıkması (100 cm: %81.2 -> %96.9, diğer 5 mesafe %100.0), ortalama RMS kilitlenme hatasının 0.083 derece, ortalama aşımın (overshoot) 0.004 derece ve yön değişiminin %0.00 olması.
 
 ### 7. [python_fig7_baseline_vs_24_table.png](figures/python/python_fig7_baseline_vs_24_table.png)
 - **Modül:** [plot_baseline_vs_24_basket_table.py](comparison/plot_baseline_vs_24_basket_table.py)
-- **İçerik:** Baseline (Trial 0) ile 12-Trial Optuna Optimal (Trial 1) parametrelerinin 8 temel başarı metriğindeki doğrudan çubuk grafik karşılaştırması.
+- **İçerik:** Baseline (Trial 0) ile 160-Trial Optuna Optimal (Trial #158) parametrelerinin 8 temel başarı metriğindeki doğrudan çubuk grafik karşılaştırması.
 
 ---
 

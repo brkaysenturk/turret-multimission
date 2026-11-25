@@ -13,8 +13,8 @@
 % 3) Nyquist Diyagrami (nyquist):
 %    - (-1, j0) kritik noktasina yaklasim ve cember mesafesi.
 % 4) Zaman Duzlemi Basamak Cevabi (step):
-%    - Saf Tip-1 P (Kp = 0.1728) vs PI kontrolcu zaman cevabi.
-%    - Yumusak Olu Bolgenin (Soft Deadband: +/- 0.46 deg) avlanmayi (hunting) sifirlamasi.
+%    - Saf Tip-1 P (Kp = 0.1485) vs PI kontrolcu zaman cevabi.
+%    - Yumusak Olu Bolgenin (Soft Deadband: +/- 0.60 deg) avlanmayi (hunting) sifirlamasi.
 % ==============================================================================
 
 clear; clc; close all;
@@ -70,16 +70,16 @@ K_plant = 0.985;           % FOPDT kazanci
 tau = 0.0300;              % 30.0 ms servo zaman sabiti (CONFIG.mount.servo_tau)
 theta = 0.0900;            % 90.0 ms tasiyici gecikme (3 tam kare @ 30 FPS)
 backlash_deg = 1.61;       % 1.61 deg mekanik disli boslugu (CONFIG.actuator.backlash_deg)
-cmd_accel_pan = 414.84;    % 414.84 deg/s^2 Pan komut ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2)
+cmd_accel_pan = 331.10;    % 331.10 deg/s^2 Pan komut ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2, Trial #103)
 
-% Calisma Noktasi Kontrol Parametreleri (turret_fcs/config.py SSOT)
-kp_pan_frame = 0.1728;     % Pan taban kazanci (CONFIG.control.kp_pan)
-kp_tilt_frame = 0.1836;    % Tilt taban kazanci (CONFIG.control.kp_tilt)
+% Calisma Noktasi Kontrol Parametreleri (turret_fcs/config.py SSOT, Optuna Trial #103)
+kp_pan_frame = 0.1485;     % Pan taban kazanci (CONFIG.control.kp_pan)
+kp_tilt_frame = 0.1704;    % Tilt taban kazanci (CONFIG.control.kp_tilt)
 fps_base = 30.0;           % FCS ornekleme frekansi (Hz)
-Kv_pan = kp_pan_frame * fps_base;    % Surekli zaman hiz kazanci: 0.1728 * 30 = 5.184 s^-1
-Kv_tilt = kp_tilt_frame * fps_base;  % 0.1836 * 30 = 5.508 s^-1
-deadband_pan = 0.4562;     % Pan yumusak olu bolgesi (CONFIG.control.deadband_pan_deg)
-deadband_tilt = 0.4659;    % Tilt yumusak olu bolgesi (CONFIG.control.deadband_tilt_deg)
+Kv_pan = kp_pan_frame * fps_base;    % Surekli zaman hiz kazanci: 0.1485 * 30 = 4.455 s^-1
+Kv_tilt = kp_tilt_frame * fps_base;  % 0.1704 * 30 = 5.112 s^-1
+deadband_pan = 0.6018;     % Pan yumusak olu bolgesi (CONFIG.control.deadband_pan_deg)
+deadband_tilt = 0.3950;    % Tilt yumusak olu bolgesi (CONFIG.control.deadband_tilt_deg)
 max_vel = 45.0;            % derece/s = 1.50 derece/kare * 30 FPS (Servo_ApplyCorrection adim tavani)
 
 fprintf('>>> Model Parametreleri (Uretim CONFIG.py ve Canli Telemetri ile %100 Uyumlu):\n');

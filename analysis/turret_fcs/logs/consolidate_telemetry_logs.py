@@ -117,7 +117,7 @@ def analyze_single_log(filepath):
 
 
 def main():
-    csv_files = sorted(glob.glob(str(LOGS_DIR / "*.csv")))
+    csv_files = sorted(str(p) for p in LOGS_DIR.rglob("*.csv"))
     summary_list = []
 
     print(f"Toplam {len(csv_files)} telemetri log dosyasi birlestiriliyor...")

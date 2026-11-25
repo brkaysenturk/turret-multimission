@@ -22,7 +22,7 @@ Sistem, Turret FCS ana taret mimarisi ile donanımsal ve elektriksel olarak %100
 | :--- | :--- | :--- | :--- |
 | **Pan Servo Sinyali** | `PB4` (TIM3_CH1) | MG996R | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 15.0° - 165.0° (±75° hareket alanı, merkez 90.0°) |
 | **Tilt Servo Sinyali** | `PB5` (TIM3_CH2) | MG996R | 50 Hz PWM, 0.57 - 2.47 ms darbe aralığı, 65.0° - 135.0° (-25°/+45° süper-elevasyon alanı, merkez 90.0°) |
-| **Volan Sürücü (TB6612FNG)** | `PA9` (TIM1_CH2), `PB0` / `PA8` | TB6612FNG + Çift FF-180 | 20 kHz PWM hız kontrolü (`speed_pwm` 0..255) ve yön/fren kontrolü. Atış sekansında 500 ms spin-up + 250 ms settle ile aktif edilir |
+| **Volan Sürücü (TB6612FNG)** | `PB0` (TIM1_CH2N) | TB6612FNG + Çift FF-180 | 20 kHz PWM hız kontrolü (`speed_pwm` 0..255, PWMA+PWMB) ve 150 ms soft-start. Atış sekansında 500 ms spin-up + 250 ms settle ile aktif edilir |
 | **Solenoid Tetikleme** | `PB1` (GPIO Output) | JF-0530B İtici | Optokuplör yalıtımlı solenoid darbe çıkışı (80 ms itme + 150 ms geri çekilme) |
 | **TF-Luna LiDAR RX** | `PA10` (USART1_RX) | Benewake TF-Luna | 100 Hz ToF mesafe telemetrisi alımı (115200 Baud UART) |
 | **PC İletişim TX** | `PA2` (USART2_TX) | ST-Link VCP | PC'ye 10-baytlık durum ve LiDAR telemetrisi iletimi (`0x55` header) |

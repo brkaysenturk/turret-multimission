@@ -52,14 +52,14 @@ P_BASELINE = {
 }
 
 P_SPACE = {
-    "kp_pan": (0.18, 0.30),
-    "kp_tilt": (0.11, 0.22),
-    "in_flight_damping": (0.20, 0.85),
-    "deadband_pan_deg": (0.55, 0.95),
-    "deadband_tilt_deg": (0.65, 1.05),
-    "cmd_accel_pan_deg_s2": (320.0, 600.0),
-    "cmd_accel_tilt_deg_s2": (180.0, 380.0),
-    "alpha_filter": (0.78, 0.95),
+    "kp_pan": (0.12, 0.30),
+    "kp_tilt": (0.10, 0.22),
+    "in_flight_damping": (0.20, 0.90),
+    "deadband_pan_deg": (0.45, 0.95),
+    "deadband_tilt_deg": (0.25, 1.05),
+    "cmd_accel_pan_deg_s2": (250.0, 600.0),
+    "cmd_accel_tilt_deg_s2": (140.0, 380.0),
+    "alpha_filter": (0.78, 0.97),
 }
 
 RL_BASELINE = {

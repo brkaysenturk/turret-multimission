@@ -38,7 +38,6 @@ if str(PROJECT_ROOT / "turret_fcs" / "rl") not in sys.path:
 
 from analysis.turret_fcs.optuna_utils import recommended_startup_trials
 from turret_fcs.config import CONFIG
-from turret_fcs.dob import DisturbanceObserver
 from turret_fcs.p_controller import PController
 from turret_fcs.rl.turret_env import TurretEnv
 
@@ -70,7 +69,6 @@ def sign_flip_rate(arr: np.ndarray, thresh: float = 0.05) -> float:
 def _simulate_deterministic_scenario(
     params: dict[str, float],
     scenario: str,
-    dob_enabled: bool,
     seed: int = 42,
     steps: int = 240,
 ) -> dict[str, float]:
@@ -96,7 +94,6 @@ def _simulate_deterministic_scenario(
         cmd_accel_tilt_deg_s2=params["cmd_accel_tilt_deg_s2"],
         in_flight_damping=params["in_flight_damping"],
     )
-    dob = DisturbanceObserver(enabled=dob_enabled)
 
     cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = 0.0
     sign = 1.0 if seed % 2 == 0 else -1.0
@@ -141,16 +138,7 @@ def _simulate_deterministic_scenario(
 
         d_px, d_py = obs_q[0]
         pan_deg, tilt_deg = p.compute_angles(d_px, d_py, cx, cy, fx, fy, dt=dt)
-        dp_p, dt_p = p.compute_p(pan_deg, tilt_deg, dt=dt, record_history=False)
-        if dob_enabled:
-            dob_p, dob_t = dob.estimate(pan_deg, tilt_deg, dt)
-        else:
-            dob_p, dob_t = 0.0, 0.0
-        dp = float(np.clip(dp_p + dob_p, -p.max_step_for(dt, "pan"), p.max_step_for(dt, "pan")))
-        dt_cmd = float(np.clip(dt_p + dob_t, -p.max_step_for(dt, "tilt"), p.max_step_for(dt, "tilt")))
-        p.record_applied(dp, dt_cmd, dt=dt)
-        if dob_enabled:
-            dob.record_applied(dp, dt_cmd, dt)
+        dp, dt_cmd = p.compute_p(pan_deg, tilt_deg, dt=dt, record_history=True)
 
         cmd_p = float(np.clip(cmd_p + dp, -75.0, 75.0))
         cmd_t = float(np.clip(cmd_t + dt_cmd, -25.0, 25.0))
@@ -184,7 +172,6 @@ def _simulate_deterministic_scenario(
 
 def evaluate_p_params(
     params: dict[str, float],
-    dob_enabled: bool = CONFIG.control.dob_enabled,
     seeds: list[int] = EVAL_SEEDS,
 ) -> dict[str, float]:
     """8 P parametresini hem TurretEnv (20 tohum) hem 5 stres senaryosunda 2-eksenli test eder."""
@@ -210,7 +197,6 @@ def evaluate_p_params(
             cmd_accel_tilt_deg_s2=params["cmd_accel_tilt_deg_s2"],
             in_flight_damping=params["in_flight_damping"],
         )
-        dob = DisturbanceObserver(enabled=dob_enabled)
 
         ep_err_px, ep_u_pan, ep_u_tilt = [], [], []
         for _ in range(env.max_steps):
@@ -219,20 +205,7 @@ def evaluate_p_params(
             pan_deg, tilt_deg = p_ctrl.compute_angles(
                 bx, by, env.center_x, env.center_y, env.fx, env.fy, dt=env.dt
             )
-            dp_p, dt_p = p_ctrl.compute_p(pan_deg, tilt_deg, dt=env.dt, record_history=False)
-            if dob_enabled:
-                dob_p, dob_t = dob.estimate(pan_deg, tilt_deg, env.dt)
-            else:
-                dob_p, dob_t = 0.0, 0.0
-            u_pan_deg = float(
-                np.clip(dp_p + dob_p, -p_ctrl.max_step_for(env.dt, "pan"), p_ctrl.max_step_for(env.dt, "pan"))
-            )
-            u_tilt_deg = float(
-                np.clip(dt_p + dob_t, -p_ctrl.max_step_for(env.dt, "tilt"), p_ctrl.max_step_for(env.dt, "tilt"))
-            )
-            p_ctrl.record_applied(u_pan_deg, u_tilt_deg, dt=env.dt)
-            if dob_enabled:
-                dob.record_applied(u_pan_deg, u_tilt_deg, env.dt)
+            u_pan_deg, u_tilt_deg = p_ctrl.compute_p(pan_deg, tilt_deg, dt=env.dt, record_history=True)
 
             action = np.array(
                 [u_pan_deg / env.max_step_pan_deg, u_tilt_deg / env.max_step_tilt_deg],
@@ -264,7 +237,7 @@ def evaluate_p_params(
     sc_names = ("near_lock_static", "static_step", "corner_step", "slow_sine", "zigzag")
     sc_summary = {}
     for sc in sc_names:
-        runs = [_simulate_deterministic_scenario(params, sc, dob_enabled, seed=s) for s in stress_seeds]
+        runs = [_simulate_deterministic_scenario(params, sc, seed=s) for s in stress_seeds]
         sc_summary[sc] = {k: float(np.mean([r[k] for r in runs])) for k in runs[0]}
 
     static_rms = float(np.mean([sc_summary[s]["rms_deg"] for s in ("near_lock_static", "static_step", "corner_step")]))
@@ -334,22 +307,11 @@ def main():
     parser = argparse.ArgumentParser(description="P Kontrolcu 8-Parametre Optuna TPE Optimizasyonu")
     parser.add_argument("trials_pos", nargs="?", type=int, default=None, help="Deneme sayisi (konumsal)")
     parser.add_argument("--trials", type=int, default=400, help="Optuna deneme sayisi")
-    dob_group = parser.add_mutually_exclusive_group()
-    dob_group.add_argument("--dob-on", action="store_true", help="Optimizasyonu DOB acik iken calistir")
-    dob_group.add_argument("--dob-off", action="store_true", help="Optimizasyonu DOB kapali (Saf P) calistir")
     args = parser.parse_args()
 
     n_trials = args.trials_pos if args.trials_pos is not None else args.trials
-    if args.dob_on:
-        dob_enabled = True
-    elif args.dob_off:
-        dob_enabled = False
-    else:
-        dob_enabled = CONFIG.control.dob_enabled
-
-    dob_label = "ACIK" if dob_enabled else "KAPALI"
     print("=" * 80, flush=True)
-    print(f" P KONTROLCU 8-PARAMETRE OPTUNA TPE ({n_trials} DENEME, DOB={dob_label})", flush=True)
+    print(f" P KONTROLCU 8-PARAMETRE OPTUNA TPE ({n_trials} DENEME, SAF P)", flush=True)
     print(f" Tesis: Backlash={CONFIG.actuator.backlash_deg:.2f} deg | Delay=3f (96 ms) | ZOH Tau={CONFIG.mount.servo_tau*1000:.1f} ms", flush=True)
     print("=" * 80, flush=True)
 
@@ -364,7 +326,7 @@ def main():
         "in_flight_damping": CONFIG.control.in_flight_damping,
     }
 
-    cur = evaluate_p_params(baseline, dob_enabled=dob_enabled)
+    cur = evaluate_p_params(baseline)
     cur_cost = compute_cost(cur)
     print(
         f"[MEVCUT CONFIG #0] cost={cur_cost:.2f} | env_rms={cur['env_rms_px']:.1f}px | "
@@ -380,13 +342,13 @@ def main():
             "kp_pan": trial.suggest_float("kp_pan", 0.130, 0.240),
             "kp_tilt": trial.suggest_float("kp_tilt", 0.080, 0.200),
             "deadband_pan_deg": trial.suggest_float("deadband_pan_deg", 0.450, 1.000),
-            "deadband_tilt_deg": trial.suggest_float("deadband_tilt_deg", 0.450, 1.000),
+            "deadband_tilt_deg": trial.suggest_float("deadband_tilt_deg", 0.250, 1.000),
             "alpha_filter": trial.suggest_float("alpha_filter", 0.700, 0.980),
             "cmd_accel_pan_deg_s2": trial.suggest_float("cmd_accel_pan_deg_s2", 250.0, 700.0),
             "cmd_accel_tilt_deg_s2": trial.suggest_float("cmd_accel_tilt_deg_s2", 140.0, 400.0),
             "in_flight_damping": trial.suggest_float("in_flight_damping", 0.200, 0.900),
         }
-        m = evaluate_p_params(params, dob_enabled=dob_enabled)
+        m = evaluate_p_params(params)
         cost = compute_cost(m)
         for k, v in m.items():
             if k != "scenarios":
@@ -408,7 +370,7 @@ def main():
     print(f"\n[OK] {n_trials} Deneme Tamamlandi ({elapsed:.1f}s) | En Iyi: Trial #{best.number}", flush=True)
     print(f"Maliyet: {cur_cost:.2f} -> {best.value:.2f}", flush=True)
     print("-" * 80, flush=True)
-    print(f" EN IYI 8 P KONTROLCU PARAMETRESI (DOB {dob_label}):", flush=True)
+    print(" EN IYI 8 P KONTROLCU PARAMETRESI (SAF P):", flush=True)
     for k, v in best.params.items():
         print(f"   - {k:24s}: {v:.4f} (eski: {baseline[k]:.4f})", flush=True)
     print("-" * 80, flush=True)
@@ -439,7 +401,6 @@ def main():
     out_path = Path(__file__).resolve().parent / "p_optuna_results.json"
     result_data = {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "dob_enabled": dob_enabled,
         "plant": {
             "backlash_deg": CONFIG.actuator.backlash_deg,
             "latency_frames": 3,

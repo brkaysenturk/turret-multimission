@@ -78,11 +78,14 @@ def plot_fig6_optuna_convergence():
     ax1.scatter([0], [costs[0]], color=PALETTE["crimson"], s=105, zorder=5, label=f"Trial 0 (Baseline: {costs[0]:.2f})")
     ax1.scatter([best_idx], [costs[best_idx]], color=PALETTE["teal"], s=130, zorder=6, label=f"Trial {best_idx} (Optimal: {costs[best_idx]:.2f}, {cost_pct_diff:+.1f}%)")
 
-    x_annot = min(n_trials - 4.8, best_idx + 1.3)
+    cost_min = min(costs)
+    cost_max = max(costs)
+    cost_span = max(1e-3, cost_max - cost_min)
+    x_annot = max(n_trials * 0.05, min(n_trials * 0.72, best_idx - n_trials * 0.14))
     ax1.annotate(
         f"Optimal Point: Trial {best_idx}\nCost = {costs[best_idx]:.2f}",
         xy=(best_idx, costs[best_idx]),
-        xytext=(x_annot, costs[best_idx] - 0.15),
+        xytext=(x_annot, costs[best_idx] + 0.22 * cost_span),
         arrowprops=dict(arrowstyle="->", color=PALETTE["teal"], lw=1.4, shrinkA=2, shrinkB=4),
         fontsize=8.5,
         fontweight="bold",
@@ -93,7 +96,7 @@ def plot_fig6_optuna_convergence():
     ax1.set_title("Minimax Robust Cost Progression")
     ax1.set_xlabel("Optuna Trial Index")
     ax1.set_ylabel("Objective Cost (Lower is Better)")
-    ax1.set_ylim(2.0, max(costs) * 1.26)
+    ax1.set_ylim(max(0.0, cost_min - 0.15 * cost_span), cost_max * 1.16)
     ax1.legend(loc="upper right", fontsize=8.5)
     style_axes(ax1)
 
@@ -143,7 +146,7 @@ def plot_fig6_optuna_convergence():
     ax4.set_title("Command Reversal / Mechanical Chattering Rate")
     ax4.set_xlabel("Optuna Trial Index")
     ax4.set_ylabel("Sign Flip Rate (%)")
-    ax4.set_ylim(0, 4.0)
+    ax4.set_ylim(0, max(4.0, max(flip_pcts) * 1.15))
     ax4.legend(loc="upper right", fontsize=8.5)
     style_axes(ax4)
 

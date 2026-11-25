@@ -54,7 +54,7 @@ if replot_only
     end
     load(mat_path, 'log_t', 'log_ref', 'log_actual', 'log_err', 'log_cmd', 'rmse_hil', 'lock_pct', ...
          'real_rx_count', 'mock_eval_count', 'mode_is_real');
-    deadband_pan = 0.4562;
+    deadband_pan = 0.6018;
     duration_sec = max(log_t) + (log_t(2) - log_t(1));
     total_evals = real_rx_count + mock_eval_count;
     if mode_is_real
@@ -151,9 +151,9 @@ fs_loop = 30.0;          % FCS kontrol dongusu (30 Hz)
 dt = 1.0 / fs_loop;
 total_steps = round(duration_sec * fs_loop);
 
-% FCS Kontrol Parametreleri (turret_fcs/config.py)
-Kp_pan = 0.1728;         % Uretim Pan taban kazanci (CONFIG.control.kp_pan)
-deadband_pan = 0.4562;   % Yumusak olu bolge (CONFIG.control.deadband_pan_deg)
+% FCS Kontrol Parametreleri (turret_fcs/config.py, Trial #103)
+Kp_pan = 0.1485;         % Uretim Pan taban kazanci (CONFIG.control.kp_pan)
+deadband_pan = 0.6018;   % Yumusak olu bolge (CONFIG.control.deadband_pan_deg)
 max_step_deg = 1.5;      % Adim siniri (derece/dongu)
 
 % Sanal Donanim Model Parametreleri (Donanim yokken calisan benzetim)

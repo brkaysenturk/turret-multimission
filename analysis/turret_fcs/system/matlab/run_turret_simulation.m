@@ -67,8 +67,8 @@ y_ref = squeeze(sim_out.sim_ref_deg.Data);
 y_act = squeeze(sim_out.sim_actual_deg.Data);
 y_err = squeeze(sim_out.sim_error_deg.Data);
 
-% Deadband esigi (CONFIG.control.deadband_pan_deg)
-deadband = 0.4562; % Pan toleransi (derece)
+% Deadband esigi (CONFIG.control.deadband_pan_deg, Trial #103)
+deadband = 0.6018; % Pan toleransi (derece)
 
 % ------------------------------------------------------------------------------
 % PERFORMANS METRIKLERININ HESAPLANMASI

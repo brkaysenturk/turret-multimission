@@ -47,7 +47,7 @@ analysis/turret_fcs/
 ├── comparison/                # Çoklu kontrolcü kıyaslama ve genel sistem analizleri
 │   ├── generate_benchmark_plots.py     # Saf PPO RL vs Tip-1 P TurretEnv karşılaştırması (fig11)
 │   ├── generate_readme_diagrams.py     # Güncel CONFIG SVG mimari şemaları üreticisi
-│   ├── plot_controller_evolution.py    # Eski vs yeni kontrolcü evrimi ve P/P+DOB/RL kıyaslaması (fig19-20)
+│   ├── plot_controller_evolution.py    # Eski vs yeni kontrolcü evrimi ve P/P+VFF/RL kıyaslaması (fig19-20)
 │   ├── plot_robustness_monte_carlo.py  # Gecikme ve gürültü Monte Carlo dayanıklılık analizi (fig16)
 │   ├── plot_tuned_system.py            # 8 panelli analitik model ve faz portresi (fig1-fig8)
 │   ├── run_webots_benchmark.py         # Webots simülasyon benchmark yürütücüsü
@@ -90,7 +90,7 @@ python analysis/turret_fcs/controllers/p/optimize_p_controller.py
 # P Kontrolcü Farklı Hedef Profili Doğrulaması
 python analysis/turret_fcs/controllers/p/p_controller_benchmark.py
 
-# P vs P+DOB vs RL Nihai TurretEnv Benchmark Karşılaştırması (fig11 & fig19-20)
+# P vs P+VFF vs RL Nihai TurretEnv Benchmark Karşılaştırması (fig11 & fig19-20)
 python analysis/turret_fcs/comparison/generate_benchmark_plots.py
 python analysis/turret_fcs/comparison/plot_controller_evolution.py
 

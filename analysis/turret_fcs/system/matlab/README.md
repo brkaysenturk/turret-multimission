@@ -82,10 +82,10 @@ system_id_turret;
 * Taret motorunun açısal konumu ayrık zamanda `theta(k) = theta(k-1) + delta_theta` şeklindedir; yani motorun kendisi bir integratördür (`1/s`).
 * Sisteme harici bir integratör (`Ki / s`) eklendiğinde açık çevrimde orijinde çifte kutup (`1/s^2`) oluşur.
 * 66.7 ms taşıma gecikmesinin Padé yaklaşımıyla gelen sağ yarı düzlem (RHP) sıfırlarıyla etkileşen Kök-Yer Eğrisi (Root Locus) dalları, en ufak bir `Ki` değerinde bile doğrudan sağ yarı düzleme geçer.
-* **Sonuç:** Klasik PI kontrolcünün faz erozyonu ve kutup yığılması sebebiyle dişli avlanması (hunting) oluşur. Saf Tip-1 P kontrolcüde ise (`Kp = 0.1953 derece/kare`, `Kv = 5.859 s^-1`):
-  * **Faz Payı (Phase Margin - PM):** `49.04 derece` (Frekans: `5.41 rad/s` / `0.86 Hz`)
-  * **Kazanç Payı (Gain Margin - GM):** `9.37 dB` (Frekans: `12.79 rad/s` / `2.04 Hz`)
-  * **Kritik hız kazancı:** `Kv_crit = 17.24 s^-1` (`Kp_crit = 0.575 derece/kare`) → çalışma noktası `2.94x` güvenlik marjında.
+* **Sonuç:** Klasik PI kontrolcünün faz erozyonu ve kutup yığılması sebebiyle dişli avlanması (hunting) oluşur. Güncel Tip-1 P kontrolcüde ise (`Trial #103`: `Kp_pan = 0.1485 derece/kare`, `Kv_pan = 4.455 s^-1`, `Kp_tilt = 0.1704 derece/kare`):
+  * **Faz Payı (Phase Margin - PM):** `60.12 derece` (Frekans: `4.35 rad/s` / `0.69 Hz`)
+  * **Kazanç Payı (Gain Margin - GM):** `10.24 dB` (Frekans: `13.25 rad/s` / `2.11 Hz`)
+  * **Kritik hız kazancı:** `Kv_crit = 14.48 s^-1` (`Kp_crit = 0.483 derece/kare`) → çalışma noktası `3.25x` güvenlik marjında.
   * Sistem klasik kontrol kriterlerini (`PM > 45 derece, GM > 6 dB`) fazlasıyla sağlamakta olup kararlıdır.
 
 ### Gecikme Modeli Duyarlılığı (tezde savunulacak nokta)
@@ -95,7 +95,7 @@ tahminleri **Padé derecesine göre 80 dB'den fazla savrulur**:
 
 | Model | GM (dB) | PM (derece) |
 |---|---:|---:|
-| Analitik exact delay (güvenilir) | **9.37** | **49.04** |
+| Analitik exact delay (güvenilir) | **10.24** | **60.12** |
 | Padé n=1 | 81.45 | 178.06 |
 | Padé n=3 | **0.12** (marjinal görünür) | 7.40 |
 | Padé n=10 | **-14.99** (kararsız görünür) | -192.96 |
@@ -122,9 +122,9 @@ control_stability_analysis;
 ### A) Simulink Dijital İkiz Modeli (`turret_digital_twin.slx`)
 Model, fiziksel sistemin tüm dinamik ve lineer olmayan bileşenlerini içerir:
 * **Target Ref Switch:** Sinüs dalgası (`0.15 Hz`, `10 derece`) veya basamak hedef (`5 derece`).
-* **FCS Controller:** Yumuşak ölü bölge (`Dead Zone: +/- 0.85 derece`), Oransal Kazanç (`Kp_cont = 5.859 s^-1`), Hız Satürasyonu (`+/- 45 derece/s`) ve İvme Sınırlayıcı (`Rate Limiter: +/- 353.1 derece/s^2`).
-* **Hardware Delay:** `Transport Delay` bloğu (`66.7 ms` - 2 tam kare @ 30 FPS).
-* **Mechanical Plant:** `Backlash` bloğu (`1.61 derece`), `Transfer Fcn` servo dinamiği (`tau = 68.2 ms`) ve `Integrator` (`1/s`, `0 - 180 derece` sınırları, başlangıç `90 derece`).
+* **FCS Controller:** Yumuşak ölü bölge (`Dead Zone: +/- 0.60 derece`), Oransal Kazanç (`Kp_cont = 4.455 s^-1`), Hız Satürasyonu (`+/- 45 derece/s`) ve İvme Sınırlayıcı (`Rate Limiter: +/- 331.1 derece/s^2`).
+* **Hardware Delay:** `Transport Delay` bloğu (`90.0 ms` - 3 tam kare @ 30 FPS).
+* **Mechanical Plant:** `Backlash` bloğu (`1.61 derece`), `Transfer Fcn` servo dinamiği (`tau = 30.0 ms`) ve `Integrator` (`1/s`, `0 - 180 derece` sınırları, başlangıç `90 derece`).
 * **Vision Sensor:** `Zero-Order Hold` (`30 FPS / 33.3 ms` ayrık kamera örneklemesi).
 
 **Modeli İnşa Etme ve Çalıştırma:**
@@ -134,7 +134,7 @@ build_turret_simulink;   % turret_digital_twin.slx dosyasını üretir
 run_turret_simulation;    % Benzetimi koşar ve performans metriklerini döker
 ```
 **Çıktı Grafiği:** `analysis/turret_fcs/figures/matlab/matlab_fig5_simulink_simulation_result.png`
-(blok şeması + kapalı çevrim; `t >= 1.5 s` için RMS = `1.905 derece`, kilit = `%21.3`).
+(blok şeması + kapalı çevrim; `t >= 1.5 s` için `RMSE_ss = 1.881 derece`, `toplam RMSE = 1.920 derece`, `kilit = %11.79`, `flip = 0.35 Hz`).
 
 ### B) Hardware-in-the-Loop (HIL) Canlı Testi (`turret_hil_runner.m`)
 * MATLAB, sanal bir hedef yörüngesi (`0.25 Hz`, `12 derece` sinüs) üretir.
@@ -164,12 +164,12 @@ turret_hil_runner;
    `K = 0.985, tau = 30.0 ms, theta = 90.0 ms, backlash = 1.61 derece` olarak **SSOT'tan**
    alındığını yazın (telemetriden ölçülmedi).
 2. **Bölüm: Kontrolcü Tasarımı ve Kararlılık Analizi:** `matlab_fig2` ve `matlab_fig3`
-   grafiklerini kullanarak `Ki = 0` / `Kd = 0` tercihini `PM = 49.04 derece`,
-   `GM = 9.37 dB` ve `2.94x` kritik kazanç marjı ile savunun. Marjları **yalnızca exact
+   grafiklerini kullanarak `Ki = 0` / `Kd = 0` tercihini `PM = 60.12 derece`,
+   `GM = 10.24 dB` ve `3.25x` kritik kazanç marjı ile savunun. Marjları **yalnızca exact
    delay** ile verin; Padé derecesi duyarlılık panelini bilimsel dürüstlük kanıtı olarak ekleyin.
 3. **Bölüm: Dijital İkiz Doğrulaması:** `matlab_fig5` ile Tip-1 P kontrolcünün sinüzoidal
    manevrada kalıcı rampa hatasını (`e_ss = omega / Kv`, `omega = 9.42 derece/s` için
-   `1.61 derece`) simülasyonla karşılaştırın.
+   `2.11 derece` kuramsal / `1.881 derece` RMS) simülasyonla karşılaştırın.
 4. **Bölüm: HIL:** Gerçek STM32 ölçümü alınmadan `matlab_fig6` kanıt olarak sunulmamalıdır;
    mevcut figür açıkça mock olarak etiketlenmiştir.
 

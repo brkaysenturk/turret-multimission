@@ -44,9 +44,10 @@ from analysis.thesis_style import (  # noqa: E402
     style_table,
 )
 from turret_fcs.config import CONFIG
-from turret_fcs.dob import DisturbanceObserver
+from turret_fcs.kalman_filter import KalmanFilter, ServoMotionEstimator, rotated_pixel_shift
 from turret_fcs.p_controller import PController
 from turret_fcs.rl_controller import RLController
+from turret_fcs.velocity_ff import VelocityFeedforward
 
 apply_thesis_style()
 
@@ -149,20 +150,17 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
         )
     else:
         p_ctrl = PController()
+    vff = None
+    tracker = None
+    ego_model = None
     dob = None
     rl_ctrl = None
     if kind == "old_pdob":
         dob = _LegacyDOB(gain=1.2233, tau_s=0.1710, max_speed_deg_s=12.0666)
     elif kind == "new_pdob":
-        dob = DisturbanceObserver(
-            enabled=True,
-            gain=CONFIG.control.dob_gain,
-            tau_s=CONFIG.control.dob_tau_s,
-            max_speed_deg_s=CONFIG.control.max_dob_speed_deg_s,
-            delay_frames=CONFIG.control.dob_delay_frames,
-            deadband_low_deg_s=CONFIG.control.dob_deadband_low_deg_s,
-            deadband_high_deg_s=CONFIG.control.dob_deadband_high_deg_s,
-        )
+        vff = VelocityFeedforward(enabled=True)
+        tracker = KalmanFilter()
+        ego_model = ServoMotionEstimator(delay_frames=CONFIG.control.ego_delay_frames)
     elif kind == "old_rl":
         rl_ctrl = RLController(
             model_path=legacy_rl_path,
@@ -234,9 +232,27 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
                     dob_p, dob_t = dob.update(pan_deg, tilt_deg, dp, dt_cmd, dt)
                 dp = float(np.clip(dp + dob_p, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
                 dt_cmd = float(np.clip(dt_cmd + dob_t, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
+            elif vff is not None:
+                if tracker.initialized:
+                    point = np.array([tracker.x[0, 0] - cx, tracker.x[1, 0] - cy], dtype=float)
+                    step, _, variance = ego_model.advance(dt, fx, fy, tau=CONFIG.control.ego_tau_s)
+                    shift = rotated_pixel_shift(point, step[0], step[1], fx, fy)
+                    ego_dx, ego_dy = float(shift[0]), float(shift[1])
+                    ego_var_x, ego_var_y = float(variance[0]), float(variance[1])
+                else:
+                    ego_dx = ego_dy = ego_var_x = ego_var_y = 0.0
+                _, _, kvx, kvy = tracker.update(
+                    (d_px, d_py), dt=dt, ego_dx=ego_dx, ego_dy=ego_dy,
+                    ego_var_x=ego_var_x, ego_var_y=ego_var_y,
+                )
+                vp, vt = vff.compute(kvx, kvy, fx, fy, dt)
+                dp = float(np.clip(dp + vp, -CONFIG.actuator.max_step_pan_deg, CONFIG.actuator.max_step_pan_deg))
+                dt_cmd = float(np.clip(dt_cmd + vt, -CONFIG.actuator.max_step_tilt_deg, CONFIG.actuator.max_step_tilt_deg))
             p_ctrl.record_applied(dp, dt_cmd, dt)
             if dob is not None and hasattr(dob, "record_applied"):
                 dob.record_applied(dp, dt_cmd, dt)
+            if ego_model is not None:
+                ego_model.command(dp, dt_cmd)
 
         cmd_p = float(np.clip(cmd_p + dp, -75.0, 75.0))
         cmd_t = float(np.clip(cmd_t + dt_cmd, -25.0, 25.0))
@@ -276,21 +292,22 @@ def collect_benchmarks():
 
 
 def load_webots_2m_metrics():
-    """Gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose) + 3.0 m P8 v3.4 dogrulama metrikleri."""
+    """Gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose) + 3.0 m P8 dogrulama metrikleri."""
     cmp_path = PROJECT_ROOT / "analysis" / "turret_fcs" / "comparison" / "webots_v3_4_comparison.json"
     data = json.loads(cmp_path.read_text(encoding="utf-8"))
     return {
         "P": data["P"],
-        "P+DOB": data["P+DOB"],
+        "P+VFF": data["P+VFF"],
         "RL": data["RL"],
-        "dob_best_id": data.get("dob_best_id", 108),
+        "p_best_id": data.get("p_best_id", 103),
+        "vff_best_id": data.get("vff_best_id", 35),
     }
 
 
 def plot_fig18_old_vs_new(res: dict):
     fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
     fig.suptitle(
-        "Legacy (v2.1) vs Current (v3.4) Controllers: P, P+DOB, and RL Comparison\n"
+        "Legacy (v2.1) vs Current (v3.5) Controllers: P, P+VFF (vs Legacy DOB), and RL Comparison\n"
         "(Hardware-Matched Plant: 96 ms Delay + 30 ms ZOH Lag + 1.61° Backlash + 3.5 px YOLO Noise)",
         fontsize=12.8,
         fontweight="bold",
@@ -302,13 +319,13 @@ def plot_fig18_old_vs_new(res: dict):
 
     # Panel 1: Moving Target RMS Error
     ax = axes[0, 0]
-    groups = ["Pure P", "P + DOB", "RL (PPO)"]
+    groups = ["Pure P", "P + VFF (vs DOB)", "RL (PPO)"]
     old_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
     new_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
     x = np.arange(len(groups))
     w = 0.34
     b1 = ax.bar(x - w / 2, old_mov_rms, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_mov_rms, w, label="Current (v3.4)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_mov_rms, w, label="Current (v3.5)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -326,7 +343,7 @@ def plot_fig18_old_vs_new(res: dict):
     old_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
     new_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
     b1 = ax.bar(x - w / 2, old_mov_lock, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v3.4)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v3.5)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -344,7 +361,7 @@ def plot_fig18_old_vs_new(res: dict):
     old_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("old_p", "old_pdob", "old_rl")]
     new_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("new_p", "new_pdob", "new_rl")]
     b1 = ax.bar(x - w / 2, old_st_flip, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v3.4)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v3.5)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -367,7 +384,7 @@ def plot_fig18_old_vs_new(res: dict):
         ["Legacy Pure P", f"{old_mov_rms[0]:.2f}°", f"{old_mov_lock[0]:.1f}%", f"{old_st_rms[0]:.2f}°", f"{old_st_flip[0]:.2f}%"],
         ["Current Pure P", f"{new_mov_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_rms[0]:.2f}°", f"{new_st_flip[0]:.2f}%"],
         ["Legacy P+DOB (g=1.22)", f"{old_mov_rms[1]:.2f}°", f"{old_mov_lock[1]:.1f}%", f"{old_st_rms[1]:.2f}°", f"{old_st_flip[1]:.2f}%"],
-        [f"Current P+DOB (g={CONFIG.control.dob_gain:.2f})", f"{new_mov_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_rms[1]:.2f}°", f"{new_st_flip[1]:.2f}%"],
+        [f"Current P+VFF (g={CONFIG.control.vff_gain:.2f})", f"{new_mov_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_rms[1]:.2f}°", f"{new_st_flip[1]:.2f}%"],
         ["Legacy RL (9-D)", f"{old_mov_rms[2]:.2f}°", f"{old_mov_lock[2]:.1f}%", f"{old_st_rms[2]:.2f}°", f"{old_st_flip[2]:.2f}%"],
         ["Current RL (15-D Sym)", f"{new_mov_rms[2]:.2f}°", f"{new_mov_lock[2]:.1f}%", f"{new_st_rms[2]:.2f}°", f"{new_st_flip[2]:.2f}%"],
     ]
@@ -395,9 +412,11 @@ def plot_fig18_old_vs_new(res: dict):
 
 def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
-    best_id = webots_2m.get("dob_best_id", "?")
+    p_id = webots_2m.get("p_best_id", 103)
+    best_id = webots_2m.get("vff_best_id", 35)
+    rl_id = webots_2m.get("rl_best_id", 42)
     fig.suptitle(
-        f"v3.4 Controllers Comparison: Pure P (T#371) vs P+DOB (T#{best_id}) vs 15-D Symmetric RL (T#14+T#110)\n"
+        f"Controllers Comparison: Pure P (T#{p_id}) vs P+Kalman VFF (T#{best_id}) vs 15-D Symmetric RL (T#14+T#{rl_id})\n"
         "(Top & Right: 5-Scenario Hardware-Matched Plant | Bottom-Left: Webots 2.0 m Closed-Loop Validation)",
         fontsize=12.8,
         fontweight="bold",
@@ -409,7 +428,7 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
 
     # Panel 1: 5-Scenario RMS Error
     ax = axes[0, 0]
-    for idx, (k, lbl, col) in enumerate((("new_p", "Pure P", c_p), ("new_pdob", f"P + DOB ({CONFIG.control.dob_gain:.2f})", c_dob), ("new_rl", "15-D Sym RL", c_rl))):
+    for idx, (k, lbl, col) in enumerate((("new_p", "Pure P", c_p), ("new_pdob", f"P + VFF ({CONFIG.control.vff_gain:.2f})", c_dob), ("new_rl", "15-D Sym RL", c_rl))):
         vals = [res[k][s]["rms_deg"] for s in SCENARIOS]
         bars = ax.bar(x + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#334155", alpha=0.88)
         for bar in bars:
@@ -425,7 +444,7 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
 
     # Panel 2: 5-Scenario Lock Rate (%)
     ax = axes[0, 1]
-    for idx, (k, lbl, col) in enumerate((("new_p", "Pure P", c_p), ("new_pdob", f"P + DOB ({CONFIG.control.dob_gain:.2f})", c_dob), ("new_rl", "15-D Sym RL", c_rl))):
+    for idx, (k, lbl, col) in enumerate((("new_p", "Pure P", c_p), ("new_pdob", f"P + VFF ({CONFIG.control.vff_gain:.2f})", c_dob), ("new_rl", "15-D Sym RL", c_rl))):
         vals = [res[k][s]["lock_pct"] for s in SCENARIOS]
         bars = ax.bar(x + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#334155", alpha=0.88)
         for bar in bars:
@@ -445,7 +464,7 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     w_keys = ("p2_200cm", "p7_200cm", "p8_200cm")
     w_labels = ["2.0 m Standard\nSine (P2)", "2.0 m Figure-8\n(P7)", "2.0 m Corner\nStep Entry (P8)"]
     xw = np.arange(len(w_keys))
-    for idx, (name, lbl, col) in enumerate((("P", "Pure P", c_p), ("P+DOB", f"P + DOB (Webots Best T#{best_id})", c_dob), ("RL", "15-D Sym RL", c_rl))):
+    for idx, (name, lbl, col) in enumerate((("P", "Pure P", c_p), ("P+VFF", f"P + VFF (Webots T#{best_id})", c_dob), ("RL", "15-D Sym RL", c_rl))):
         vals = [webots_2m[name][k]["lock_pct"] for k in w_keys]
         rms_vals = [webots_2m[name][k]["rms_deg"] for k in w_keys]
         bars = ax.bar(xw + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#334155", alpha=0.88)
@@ -469,21 +488,21 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     st_flip_rl = 0.5 * (res["new_rl"]["near_lock_static"]["flip_pct"] + res["new_rl"]["static_step"]["flip_pct"])
 
     def _winner_3(vals, higher_better=True):
-        labels = ("Pure P", "P + DOB", "15-D RL")
+        labels = ("Pure P", "P + VFF", "15-D RL")
         if all(abs(v - vals[0]) < 1e-6 for v in vals):
             return f"Tie ({vals[0]:.2f})"
         idx = int(np.argmax(vals) if higher_better else np.argmin(vals))
         return labels[idx]
 
     table_data = [
-        ["Metric / Scenario", "Pure P", "P + DOB", "15-D Sym RL", "Winner"],
+        ["Metric / Scenario", "Pure P", "P + VFF", "15-D Sym RL", "Winner"],
         ["Near-Lock Static RMS", f"{res['new_p']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_pdob']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_rl']['near_lock_static']['rms_deg']:.2f}°", _winner_3([res["new_p"]["near_lock_static"]["rms_deg"], res["new_pdob"]["near_lock_static"]["rms_deg"], res["new_rl"]["near_lock_static"]["rms_deg"]], False)],
         ["Static Step RMS", f"{res['new_p']['static_step']['rms_deg']:.2f}°", f"{res['new_pdob']['static_step']['rms_deg']:.2f}°", f"{res['new_rl']['static_step']['rms_deg']:.2f}°", _winner_3([res["new_p"]["static_step"]["rms_deg"], res["new_pdob"]["static_step"]["rms_deg"], res["new_rl"]["static_step"]["rms_deg"]], False)],
         ["Static Chattering (Flip)", f"{st_flip_p:.2f}%", f"{st_flip_dob:.2f}%", f"{st_flip_rl:.2f}%", _winner_3([st_flip_p, st_flip_dob, st_flip_rl], False)],
-        ["Webots 2m Sine Lock", f"{webots_2m['P']['p2_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+DOB']['p2_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p2_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p2_200cm"]["lock_pct"], webots_2m["P+DOB"]["p2_200cm"]["lock_pct"], webots_2m["RL"]["p2_200cm"]["lock_pct"]], True)],
-        ["Webots 2m Fig-8 Lock", f"{webots_2m['P']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+DOB']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p7_200cm"]["lock_pct"], webots_2m["P+DOB"]["p7_200cm"]["lock_pct"], webots_2m["RL"]["p7_200cm"]["lock_pct"]], True)],
-        ["Webots 2m Corner (P8)", f"{webots_2m['P']['p8_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+DOB']['p8_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p8_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p8_200cm"]["lock_pct"], webots_2m["P+DOB"]["p8_200cm"]["lock_pct"], webots_2m["RL"]["p8_200cm"]["lock_pct"]], True)],
-        ["Webots 3m Corner (P8)", f"{webots_2m['P']['p8_300cm']['lock_pct']:.1f}%", f"{webots_2m['P+DOB']['p8_300cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p8_300cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p8_300cm"]["lock_pct"], webots_2m["P+DOB"]["p8_300cm"]["lock_pct"], webots_2m["RL"]["p8_300cm"]["lock_pct"]], True)],
+        ["Webots 2m Sine Lock", f"{webots_2m['P']['p2_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p2_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p2_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p2_200cm"]["lock_pct"], webots_2m["P+VFF"]["p2_200cm"]["lock_pct"], webots_2m["RL"]["p2_200cm"]["lock_pct"]], True)],
+        ["Webots 2m Fig-8 Lock", f"{webots_2m['P']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p7_200cm"]["lock_pct"], webots_2m["P+VFF"]["p7_200cm"]["lock_pct"], webots_2m["RL"]["p7_200cm"]["lock_pct"]], True)],
+        ["Webots 2m Corner (P8)", f"{webots_2m['P']['p8_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p8_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p8_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p8_200cm"]["lock_pct"], webots_2m["P+VFF"]["p8_200cm"]["lock_pct"], webots_2m["RL"]["p8_200cm"]["lock_pct"]], True)],
+        ["Webots 3m Corner (P8)", f"{webots_2m['P']['p8_300cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p8_300cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p8_300cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p8_300cm"]["lock_pct"], webots_2m["P+VFF"]["p8_300cm"]["lock_pct"], webots_2m["RL"]["p8_300cm"]["lock_pct"]], True)],
     ]
     tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.30, 0.15, 0.17, 0.18, 0.20])
     tbl.scale(1.0, 1.75)
@@ -499,7 +518,7 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     ax.set_title("Current Controllers Decision Matrix", pad=10)
 
     fig.tight_layout(rect=[0, 0, 1, 0.94])
-    out = FIG_DIR / "python_fig20_current_p_pdob_rl_comparison.png"
+    out = FIG_DIR / "python_fig20_current_p_pvff_rl_comparison.png"
     safe_savefig(fig, out)
     print(f"[OK] Saved: {out}")
 
@@ -519,7 +538,7 @@ def main():
 
     print("\n[2/3] Grafik 1 (Onceki vs Guncel) ciziliyor...")
     plot_fig18_old_vs_new(res)
-    print("[3/3] Grafik 2 (Guncel P vs P+DOB vs RL) ciziliyor...")
+    print("[3/3] Grafik 2 (Guncel P vs P+VFF vs RL) ciziliyor...")
     plot_fig19_current_comparison(res, webots_2m)
 
 

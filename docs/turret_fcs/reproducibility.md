@@ -26,13 +26,13 @@ pip install -e .[test]
 
 ## 2. Otomatik Test Paketinin Koşulması
 
-Donanıma (kamera veya STM32) ihtiyaç duymadan çalışan 71 birim, entegrasyon, ağırlık ve SSOT tutarlılık testi:
+Donanıma (kamera veya STM32) ihtiyaç duymadan çalışan 95 birim, entegrasyon, ağırlık ve SSOT tutarlılık testi:
 
 ```bash
 pytest -v
 ```
 
-Bu komut; Tip-1 P kontrolcünün adım sınırlarını, gecikme-hizalı ayrıştırılmış DOB (`estimate` + `record_applied`) fiziğini, CV Kalman filtresinin kovaryans kararlılığını, 2B Gauss kilit olasılığını, menzil kapılama histerezisini, kesintisiz devriye ve sahte tespit bağışıklığını, model ağırlık yöneticisini, `turret_basket` ve `turret_dart` görev modüllerini ve `CONFIG` parametrelerinin tüm kod tabanında tutarlı şekilde okunduğunu doğrular.
+Bu komut; Tip-1 P kontrolcünün adım sınırlarını, Kalman VFF (`VelocityFeedforward`) ve P kontrolcünün gecikme-hizalı `in_flight_damping` + `record_applied` fiziğini, CV Kalman filtresinin kovaryans kararlılığını, 2B Gauss kilit olasılığını, menzil kapılama histerezisini, kesintisiz devriye ve sahte tespit bağışıklığını, model ağırlık yöneticisini, `turret_basket` ve `turret_dart` görev modüllerini ve `CONFIG` parametrelerinin tüm kod tabanında tutarlı şekilde okunduğunu doğrular.
 
 ---
 

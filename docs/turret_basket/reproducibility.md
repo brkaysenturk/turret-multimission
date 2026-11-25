@@ -28,7 +28,7 @@ pip install -e .[test]
 
 Sistem, donanıma (kamera veya fiziksel STM32) ihtiyaç duymadan mock sürücüler ve analitik simülatörler üzerinden tüm alt bileşenleri doğrular.
 
-### Basket Challenge Özel Testleri (15 Test)
+### Basket Challenge Özel Testleri
 
 ```bash
 pytest tests/basket/ -v
@@ -49,13 +49,13 @@ Bu test paketi şu kritik işlevleri doğrular:
 11. **`test_basket_keymap_events`:** Klavye komut eşlemelerinin (SPACE, Y, N, R, E, Q, ESC) durum makinesiyle uyumlu çalıştığını denetler.
 12. **`test_cup_mouth_lockon_and_distance_standardization`:** Kupa ağzı elips oranı ve mesafe standardizasyonunu doğrular.
 
-### Tüm Proje Test Paketi (71 Test)
+### Tüm Proje Test Paketi (95 Test)
 
 ```bash
 pytest -v
 ```
 
-Turret FCS, Basket Challenge ve Dart Challenge'ın tüm 71 testini koşturarak sistem genelinde hiçbir regresyon olmadığını doğrular.
+Turret FCS, Basket Challenge ve Dart Challenge'ın tüm 95 testini koşturarak sistem genelinde hiçbir regresyon olmadığını doğrular.
 
 ---
 
@@ -67,7 +67,7 @@ Basket Challenge görevi iki aşamalı hiyerarşik model mimarisi kullanır:
 turret_basket/rl/models/
 ├── cup_tracker_policy.npz         # 1. Model: Dışa aktarılmış 15-64-64-2 saf NumPy MLP ağırlıkları
 ├── cup_tracker_params.json        # 1. Model: Optuna TPE ile optimize edilmiş takip parametreleri
-├── cup_tracker_params_webots.json # 1. Model: Webots dijital ikizinde optimize edilmiş parametreler (Trial 1)
+├── cup_tracker_params_webots.json # 1. Model: Webots dijital ikizinde optimize edilmiş parametreler (Trial #158)
 ├── cup_ballistic_policy.npz       # 2. Model: Dışa aktarılmış saf NumPy MLP rezidüel balistik karar ağırlıkları
 ├── webots_ballistic_policy.npz    # 2. Model: Webots 3B namlu ucu balistik MLP ağırlıkları
 └── cup_ballistic_policy.zip       # 2. Model: Stable-Baselines3 PPO politika arşivi
@@ -119,7 +119,7 @@ python turret_basket/rl/optimize_cup_tracker_webots.py
 
 ### Optuna Karşılaştırma Grafiğinin Üretilmesi
 
-12 denemelik optimizasyon seyrini, maliyet düşüşünü ve kilit kararlılığını gösteren 4 panelli grafik figürünü üretmek için:
+160 denemelik optimizasyon seyrini, maliyet düşüşünü ve kilit kararlılığını gösteren 4 panelli grafik figürünü üretmek için:
 
 ```bash
 python analysis/turret_basket/comparison/plot_optuna_trials.py
