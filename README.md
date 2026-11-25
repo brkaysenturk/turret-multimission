@@ -4,11 +4,11 @@
 
 Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 
-[![Release: v3.3](https://img.shields.io/badge/Release-v3.3%20Production-success.svg)](https://github.com/brkaysenturk/turret-multimission/releases/tag/v3.3)
+[![Release: v3.4](https://img.shields.io/badge/Release-v3.4%20Production-success.svg)](https://github.com/brkaysenturk/turret-multimission/releases/tag/v3.4)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10-3.12](https://img.shields.io/badge/Python-3.10--3.12-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml/badge.svg)](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-87%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-88%20passed-brightgreen.svg)](tests/)
 [![Hardware](https://img.shields.io/badge/Hardware-STM32F401RE-002B49.svg)](https://www.st.com/)
 [![Simulation](https://img.shields.io/badge/Simulation-Webots%20R2025a-red.svg)](https://cyberbotics.com/)
 [![LiDAR](https://img.shields.io/badge/LiDAR-TF--Luna%20ToF-blueviolet.svg)](https://en.benewake.com/)
@@ -585,9 +585,9 @@ Fiziksel taret üzerinde kontrolcüden bağımsız donanım karakterizasyonu tam
 | Uçtan uca taşıma gecikmesi | `9.1 ms` medyan PC döngüsü / `90.0 ms` toplam hat | `plot_pipeline_latency_fig17.py` |
 | YOLOv8n EVT güven eşikleri | Arama `0.30`, kilitli takip histerezisi `0.16` | `optimize_selector_evt.py` |
 
-### 9.2 v3.3 Kontrollü Kontrolcü Karşılaştırması (50-Tohum & Webots)
+### 9.2 v3.4 Kontrollü Kontrolcü Karşılaştırması (50-Tohum & Webots)
 
-Güncel **v3.3** kontrolcülerin (`Tip-1 P`, `Delay-Aligned P+DOB Trial #108` ve `15-D Simetrik PPO Trial #99`) kontrollü dijital ikiz doğrulama sonuçları:
+Güncel **v3.4** kontrolcülerin (`Tip-1 P`, `Delay-Aligned P+DOB Trial #108` ve `15-D Simetrik PPO Trial #99`) kontrollü dijital ikiz doğrulama sonuçları:
 
 | Doğrulama Paketi | Karşılaştırılan Kontrolcüler | Temel Bulgular |
 | :--- | :--- | :--- |
@@ -595,7 +595,7 @@ Güncel **v3.3** kontrolcülerin (`Tip-1 P`, `Delay-Aligned P+DOB Trial #108` ve
 | 9-senaryo Webots (`Turret FCS`) | `Tip-1 P` vs `P + Gecikme-Hizalı DOB (#108)` | Optuna maliyet `11.100 -> 3.811`, hareketli kilit artışı `3x–9.5x`, statik yön değişimi `%0.00` |
 | Simulink Dijital İkiz (`turret_digital_twin`) | `Tip-1 P` kapalı çevrim (`10.0 s`) | Kararlı durum RMS `1.761°`, MAE `1.618°`, yön değişim hızı `0.35 Hz` (`< 2.0 Hz`) |
 
-> Güncel v3.3 kontrolcülerin nihai kapalı çevrim fiziksel saha doğrulaması bitirme projesi final test fazında gerçekleştirilecektir; kontrollü simülasyon kıyaslaması için `analysis/turret_fcs/comparison/generate_benchmark_plots.py` kullanılır.
+> Güncel v3.4 kontrolcülerin nihai kapalı çevrim fiziksel saha doğrulaması bitirme projesi final test fazında gerçekleştirilecektir; kontrollü simülasyon kıyaslaması için `analysis/turret_fcs/comparison/generate_benchmark_plots.py` kullanılır.
 
 ### 9.3 P ve PPO RL benzetim karşılaştırması
 

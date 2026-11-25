@@ -25,14 +25,14 @@ def test_weights_metadata_and_release_contracts():
         int(info["sha256"], 16)  # gecerli hex olmali
 
     # 2. Release surumu ve indirme URL sablonu
-    assert weights.DEFAULT_RELEASE_TAG == "v3.3"
+    assert weights.DEFAULT_RELEASE_TAG == "v3.4"
     assert not hasattr(weights, "LEGACY_RELEASE_TAG")
     assert weights.RELEASE_URL_TEMPLATE.format(
         owner=weights.REPO_OWNER,
         repo=weights.REPO_NAME,
         tag=weights.DEFAULT_RELEASE_TAG,
         filename="best.pt",
-    ).endswith("/releases/download/v3.3/best.pt")
+    ).endswith("/releases/download/v3.4/best.pt")
 
 
 def test_weights_resolution_and_hashing(tmp_path: Path):

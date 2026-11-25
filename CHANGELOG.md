@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-11-25
+
+### Added
+- **2-Axis Retuned Pure P (`Trial #371`) & Retrained 15-D Symmetric PPO (`Trial #14` + Wrapper `Trial #110`):** Decoupled RL acceleration limits (`RLConfig.cmd_accel_pan/tilt_deg_s2`), kept Pure P (`dob_enabled = False`) as default with `[O]` bumpless DOB toggle enabled on both real hardware and Webots, and synchronized `webots/tuning_params.json`.
+- **Distance- & Target-Core-Aware `LockManager` (`turret_fcs/lock_manager.py`):** Replaced fixed controller-coupled lock threshold with distance-aware physical gating (`0.85 * theta_core` clamped to `1.50..2.75 deg` plus speed margin, `7` confirm frames) and 1-frame YOLO jitter resilience.
+- **Post-Shot Return-to-Center (`turret_fcs/fcs_manager.py`, `main.py`, `presenter.py`, `webots_turret_fcs.py`):** Added smooth `RTB CENTER` trajectory back to `(0.0, 0.0)` over STM32 `FLAG_SMOOTH` whenever the target balloon pops after `FIRING` / `RECOVER` and disappears past the coasting window.
+- **2-Frame Target Acquisition & Telemetry Metadata (`turret_fcs/config.py`, `target_selector.py`, `telemetry.py`):** Enabled `acquisition_frames = 2` false-positive rejection and expanded `.meta.json` `system_config` with current control, RL, lock, and selector parameters.
+
+### Fixed
+- **3-Frame Delay-Aligned Kalman Ego-Motion (`turret_fcs/kalman_filter.py`):** Added `ego_delay_frames = 3` transport alignment and centered `+/- 0.805 deg` backlash hysteresis to `ServoMotionEstimator`, eliminating static target phantom velocity spikes during corner slews.
+- **Detection, Comms, Keymap, & Control Polish:** Fixed `CameraThread.read(wait_for_new=True)` event clearing under lock, added float bounding-box centers across `fcs_manager.py` and `target_selector.py`, added zero-crossing reversal brake in `asymmetric_braking`, removed synchronous blocking `connect()` calls from `FCSCommunicator.send()` while resetting serial residues on reconnect/disconnect, locked `[M]` and `[O]` during active engagement sequences, and raised STM32 `MAX_RATE_PAN_DPS` / `MAX_RATE_TILT_DPS` to `60.0 deg/s` (`stm32/Core/Inc/servo_driver.h`) to prevent 11 ms loop beat clipping (`88 passed`).
+
+---
+
 ## [3.3.0] - 2026-11-24
 
 ### Added
