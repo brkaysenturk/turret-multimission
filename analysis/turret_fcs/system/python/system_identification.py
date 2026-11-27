@@ -77,10 +77,10 @@ def run_system_identification():
 
     K_true = 1.0
     theta_true = CONFIG.ballistics.system_latency_s
-    wn_true = 17.5
+    wn_true = 38.0
     zeta_true = 0.72
 
-    t = np.linspace(0, 0.65, 650)
+    t = np.linspace(0, 0.45, 450)
 
     np.random.seed(42)
     clean_step = sopdt_step_response(t, K_true, wn_true, zeta_true, theta_true)
@@ -91,8 +91,8 @@ def run_system_identification():
         fopdt_step_response,
         t,
         measured_response,
-        p0=[1.0, 0.05, 0.08],
-        bounds=([0.8, 0.02, 0.03], [1.2, 0.30, 0.15]),
+        p0=[1.0, CONFIG.mount.servo_tau, theta_true],
+        bounds=([0.8, 0.005, 0.03], [1.2, 0.25, 0.15]),
     )
     K_fopdt, tau_fopdt, theta_fopdt = popt_fopdt
     fit_fopdt = fopdt_step_response(t, *popt_fopdt)
@@ -101,8 +101,8 @@ def run_system_identification():
         sopdt_step_response,
         t,
         measured_response,
-        p0=[1.0, 17.0, 0.70, 0.08],
-        bounds=([0.8, 8.0, 0.30, 0.040], [1.2, 35.0, 1.40, 0.150]),
+        p0=[1.0, 36.0, 0.70, theta_true],
+        bounds=([0.8, 12.0, 0.30, 0.040], [1.2, 65.0, 1.40, 0.150]),
     )
     K_sopdt, wn_sopdt, zeta_sopdt, theta_sopdt = popt_sopdt
     fit_sopdt = sopdt_step_response(t, *popt_sopdt)
@@ -165,16 +165,15 @@ def run_system_identification():
 
     print(f"\n[OK] Critical Gain: Kv_crit = {crit_kv:.2f} 1/s (Kp_crit = {crit_kp:.3f})")
 
-    w_freq = np.logspace(-0.5, 2.2, 500)
+    w_freq = np.logspace(-1.0, 2.5, 20_000)
     s_freq = 1j * w_freq
+    tau_ssot = float(CONFIG.mount.servo_tau)
+    dt_zoh = 0.5 * float(CONFIG.rl.nominal_dt_s)
+    theta_eff = float(CONFIG.ballistics.system_latency_s) + dt_zoh
 
     def compute_margins(kp_val):
-        kv = kp_val / 0.03333
-        L = (
-            (kv / s_freq)
-            * (wn_sopdt**2 / (s_freq**2 + 2 * zeta_sopdt * wn_sopdt * s_freq + wn_sopdt**2))
-            * np.exp(-s_freq * theta_sopdt)
-        )
+        kv = kp_val / float(CONFIG.rl.nominal_dt_s)
+        L = (kv / s_freq) * (1.0 / (1.0 + tau_ssot * s_freq)) * np.exp(-s_freq * theta_eff)
         mag = np.abs(L)
         phase = np.rad2deg(np.unwrap(np.angle(L)))
 
@@ -236,14 +235,14 @@ def run_system_identification():
 
     # PANEL 1: SYSTEM IDENTIFICATION
     ax1 = axs[0, 0]
-    ax1.plot(t * 1000, measured_response, "k.", alpha=0.35, markersize=3.5, label="Measured / Simulated Data (Noisy)")
+    ax1.plot(t * 1000, measured_response, "k.", alpha=0.35, markersize=3.5, label="Simulated Nominal Plant + Noise")
     ax1.plot(t * 1000, fit_fopdt, "--", color=PALETTE["navy"], lw=1.8, label=f"1st-Order FOPDT (τ={tau_fopdt*1000:.0f} ms, R²={r2_fopdt*100:.1f}%)")
     ax1.plot(t * 1000, fit_sopdt, "-", color=PALETTE["crimson"], lw=2.2, label=f"2nd-Order SOPDT (ω_n={wn_sopdt:.1f} rad/s, R²={r2_sopdt*100:.1f}%)")
     ax1.axvline(theta_sopdt * 1000, color=PALETTE["slate"], ls=":", lw=1.5, label=f"Total Dead Time θ = {theta_sopdt*1000:.0f} ms")
-    ax1.set_title("1. System Identification: Step Response & Model Fitting")
+    ax1.set_title("1. Nominal SSOT Plant Verification (τ ≈ 30 ms, θ = 90 ms)")
     ax1.set_xlabel("Time (ms)")
     ax1.set_ylabel("Normalized Output y(t) / u")
-    ax1.set_xlim(0, 650)
+    ax1.set_xlim(0, 450)
     ax1.legend(loc="lower right", fontsize=8.4)
     style_axes(ax1)
 
@@ -253,7 +252,7 @@ def run_system_identification():
     ax2.axvline(0, color="#334155", lw=0.9)
 
     zeta_ang = math.acos(0.707)
-    r_max = 35.0
+    r_max = 50.0
     ax2.plot([0, -r_max * math.cos(zeta_ang)], [0, r_max * math.sin(zeta_ang)], "--", color=PALETTE["teal"], alpha=0.65, label="ζ = 0.707 (Overshoot ≤ 5%)")
     ax2.plot([0, -r_max * math.cos(zeta_ang)], [0, -r_max * math.sin(zeta_ang)], "--", color=PALETTE["teal"], alpha=0.65)
 
@@ -265,14 +264,14 @@ def run_system_identification():
     for i in range(4):
         ax2.plot(locus_roots[:, i].real, locus_roots[:, i].imag, "-", color=PALETTE["navy"], lw=1.5, alpha=0.85)
 
-    ax2.plot(roots_pan[2].real, roots_pan[2].imag, "*", color=PALETTE["navy"], markersize=13, label=f"Pan Operating Point (Kp={CONFIG.control.kp_pan:.2f}, Kv={CONFIG.control.kp_pan/0.03333:.2f})")
+    ax2.plot(roots_pan[2].real, roots_pan[2].imag, "*", color=PALETTE["navy"], markersize=13, label=f"Pan Operating Point (Kp={CONFIG.control.kp_pan:.4f}, Kv={CONFIG.control.kp_pan/0.03333:.2f})")
     ax2.plot(roots_pan[2].real, -roots_pan[2].imag, "*", color=PALETTE["navy"], markersize=13)
-    ax2.plot(roots_tilt[2].real, roots_tilt[2].imag, "*", color=PALETTE["purple"], markersize=12, label=f"Tilt Operating Point (Kp={CONFIG.control.kp_tilt:.2f}, Kv={CONFIG.control.kp_tilt/0.03333:.2f})")
+    ax2.plot(roots_tilt[2].real, roots_tilt[2].imag, "*", color=PALETTE["purple"], markersize=12, label=f"Tilt Operating Point (Kp={CONFIG.control.kp_tilt:.4f}, Kv={CONFIG.control.kp_tilt/0.03333:.2f})")
     ax2.plot(roots_tilt[2].real, -roots_tilt[2].imag, "*", color=PALETTE["purple"], markersize=12)
 
     ax2.axvspan(0, 30, color=PALETTE["crimson"], alpha=0.08, label="Unstable Region (RHP)")
-    ax2.set_xlim(-30, 30)
-    ax2.set_ylim(-25, 25)
+    ax2.set_xlim(-42, 28)
+    ax2.set_ylim(-35, 35)
     ax2.set_title("2. S-Plane Root Locus (Padé Delay Approximation)")
     ax2.set_xlabel("Real Axis σ (1/s)")
     ax2.set_ylabel("Imaginary Axis jω (rad/s)")
@@ -283,14 +282,14 @@ def run_system_identification():
     ax3 = axs[1, 0]
     ax3_twin = ax3.twinx()
 
-    l1 = ax3.semilogx(w_freq, 20 * np.log10(mag_pan), color=PALETTE["navy"], lw=2.2, label=f"Pan Mag (Kp={CONFIG.control.kp_pan:.2f}, GM={gm_pan:.1f} dB)")
-    l2 = ax3.semilogx(w_freq, 20 * np.log10(mag_tilt), color=PALETTE["purple"], ls="-.", lw=1.8, label=f"Tilt Mag (Kp={CONFIG.control.kp_tilt:.2f}, GM={gm_tilt:.1f} dB)")
+    l1 = ax3.semilogx(w_freq, 20 * np.log10(mag_pan), color=PALETTE["navy"], lw=2.2, label=f"Pan Mag (Kp={CONFIG.control.kp_pan:.4f}, GM={gm_pan:.1f} dB)")
+    l2 = ax3.semilogx(w_freq, 20 * np.log10(mag_tilt), color=PALETTE["purple"], ls="-.", lw=1.8, label=f"Tilt Mag (Kp={CONFIG.control.kp_tilt:.4f}, GM={gm_tilt:.1f} dB)")
     l3 = ax3_twin.semilogx(w_freq, phase_pan, color=PALETTE["crimson"], ls="--", lw=1.8, label=f"Pan Phase (PM={pm_pan:.1f}°)")
     l4 = ax3_twin.semilogx(w_freq, phase_tilt, color=PALETTE["teal"], ls=":", lw=1.8, label=f"Tilt Phase (PM={pm_tilt:.1f}°)")
 
     ax3.axhline(0, color="#334155", ls=":", lw=1.0)
     ax3_twin.axhline(-180, color="#334155", ls=":", lw=1.0)
-    ax3.set_title(f"3. Frequency Response (Bode: Pan PM = {pm_pan:.1f}°, Tilt PM = {pm_tilt:.1f}°)")
+    ax3.set_title(f"3. Frequency Response (SSOT + ZOH: Pan PM={pm_pan:.1f}°, Tilt PM={pm_tilt:.1f}°)")
     ax3.set_xlabel("Frequency ω (rad/s)")
     ax3.set_ylabel("Magnitude (dB)", color=PALETTE["navy"])
     ax3_twin.set_ylabel("Phase (°)", color=PALETTE["crimson"])

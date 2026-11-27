@@ -105,12 +105,9 @@ def _apply_centered_backlash(cmd_deg: float, prev_out_deg: float, bl: float = BA
 # =========================================================================
 w_bode = np.logspace(-1, 2.5, 40_000)
 s_bode = 1j * w_bode
-L_bode = (
-    (KV_PAN_CONTINUOUS / s_bode)
-    * np.exp(-s_bode * LATENCY_SYSTEM)
-    * np.exp(-s_bode * (0.5 * DT_FRAME))
-    / (1.0 + TAU_SERVO * s_bode)
-)
+_delay_factor = np.exp(-s_bode * LATENCY_SYSTEM) * np.exp(-s_bode * (0.5 * DT_FRAME)) / (1.0 + TAU_SERVO * s_bode)
+
+L_bode = (KV_PAN_CONTINUOUS / s_bode) * _delay_factor
 mag_db = 20.0 * np.log10(np.abs(L_bode))
 phase_deg = np.degrees(np.unwrap(np.angle(L_bode)))
 
@@ -122,6 +119,19 @@ pm_val = 180.0 + phase_at_gc
 idx_pc = np.argmin(np.abs(phase_deg - (-180.0)))
 w_pc = w_bode[idx_pc]
 gm_val = -mag_db[idx_pc]
+
+L_bode_tilt = (KV_TILT_CONTINUOUS / s_bode) * _delay_factor
+mag_db_tilt = 20.0 * np.log10(np.abs(L_bode_tilt))
+phase_deg_tilt = np.degrees(np.unwrap(np.angle(L_bode_tilt)))
+
+idx_gc_tilt = np.argmin(np.abs(mag_db_tilt))
+w_gc_tilt = w_bode[idx_gc_tilt]
+phase_at_gc_tilt = phase_deg_tilt[idx_gc_tilt]
+pm_val_tilt = 180.0 + phase_at_gc_tilt
+
+idx_pc_tilt = np.argmin(np.abs(phase_deg_tilt - (-180.0)))
+w_pc_tilt = w_bode[idx_pc_tilt]
+gm_val_tilt = -mag_db_tilt[idx_pc_tilt]
 
 
 # =========================================================================
@@ -169,21 +179,34 @@ def sim_step_response(axis="pan"):
 y_pan, u_pan = sim_step_response(axis="pan")
 y_tilt, u_tilt = sim_step_response(axis="tilt")
 
-settled_idx = np.where(np.abs(y_pan - step_deg) <= DEADBAND_PAN)[0]
-t_settle_pan = t_sim[settled_idx[0]] if len(settled_idx) > 0 else 0.51
+lock_gate_deg = float(CONFIG.lock.gate_slow_deg)
+lock_idx_pan = np.where(np.abs(y_pan - step_deg) <= lock_gate_deg)[0]
+t_lock_pan = float(t_sim[lock_idx_pan[0]]) if len(lock_idx_pan) > 0 else float(t_sim[-1])
+
+settle_band_pan = DEADBAND_PAN + 0.02 * step_deg  # 2% settling band above soft deadband equilibrium
+settled_idx = np.where(np.abs(y_pan - step_deg) <= settle_band_pan)[0]
+if len(settled_idx) > 0:
+    idx_settle_pan = int(settled_idx[0])
+else:
+    idx_settle_pan = int(np.argmin(np.abs(y_pan - step_deg)))
+t_settle_pan = float(t_sim[idx_settle_pan])
+y_settle_pan = float(y_pan[idx_settle_pan])
+
 overshoot_pan = max(0.0, (np.max(y_pan) - step_deg) / step_deg * 100.0)
 ss_error_pan = float(step_deg - y_pan[-1])
 ss_error_tilt = float(step_deg - y_tilt[-1])
-settled_tilt_idx = np.where(np.abs(y_tilt - step_deg) <= DEADBAND_TILT)[0]
-t_settle_tilt = t_sim[settled_tilt_idx[0]] if len(settled_tilt_idx) > 0 else t_sim[-1]
+
+settle_band_tilt = DEADBAND_TILT + 0.02 * step_deg
+settled_tilt_idx = np.where(np.abs(y_tilt - step_deg) <= settle_band_tilt)[0]
+t_settle_tilt = float(t_sim[settled_tilt_idx[0]]) if len(settled_tilt_idx) > 0 else float(t_sim[-1])
 
 fig1, (ax1, ax2) = plt.subplots(
     2, 1, figsize=(10.0, 7.6), sharex=True, gridspec_kw={"height_ratios": [1.8, 1.2]}
 )
 
 ax1.plot(t_sim, np.full_like(t_sim, step_deg), "--", color=COLOR_REF, linewidth=1.5, label="Target Reference (20.0°)")
-ax1.plot(t_sim, y_pan, color=COLOR_PRIMARY, linewidth=2.4, label=f"Pan Axis [Kp={KP_PAN_FRAME:.2f}, Slew Limit={MAX_SLEW_VELOCITY:.1f}°/s]")
-ax1.plot(t_sim, y_tilt, color=COLOR_TILT, linewidth=2.0, label=f"Tilt Axis [Kp={KP_TILT_FRAME:.2f}, Slew Limit={MAX_SLEW_TILT:.1f}°/s]")
+ax1.plot(t_sim, y_pan, color=COLOR_PRIMARY, linewidth=2.4, label=f"Pan Axis [Kp={KP_PAN_FRAME:.4f}, Slew={MAX_SLEW_VELOCITY:.1f}°/s]")
+ax1.plot(t_sim, y_tilt, color=COLOR_TILT, linewidth=2.0, label=f"Tilt Axis [Kp={KP_TILT_FRAME:.4f}, Slew={MAX_SLEW_TILT:.1f}°/s]")
 ax1.fill_between(
     t_sim,
     step_deg - DEADBAND_PAN,
@@ -194,9 +217,11 @@ ax1.fill_between(
 )
 ax1.axhline(step_deg - DEADBAND_PAN, color=COLOR_TRACK, linestyle=":", linewidth=1.2)
 ax1.axhline(step_deg + DEADBAND_PAN, color=COLOR_TRACK, linestyle=":", linewidth=1.2)
+ax1.plot(t_settle_pan, y_settle_pan, "o", color=COLOR_PRIMARY, markersize=6.5, zorder=6)
 
 annot_text = (
-    f"Pan Settling Time: t = {t_settle_pan:.2f} s\n"
+    f"Pan Lock Gate (±{lock_gate_deg:.2f}°): t = {t_lock_pan:.2f} s\n"
+    f"Pan 2% Settling (w.r.t. DB): t = {t_settle_pan:.2f} s\n"
     f"Pan Overshoot: {overshoot_pan:.1f}% (PM = {pm_val:.1f}°)\n"
     f"Pan Slew Saturation: {MAX_SLEW_VELOCITY:.1f}°/s\n"
     f"Steady-State Error: {ss_error_pan:+.2f}° (Inside Deadband)\n"
@@ -204,11 +229,11 @@ annot_text = (
 )
 ax1.annotate(
     annot_text,
-    xy=(t_settle_pan, step_deg - DEADBAND_PAN),
-    xytext=(0.86, 8.6),
+    xy=(t_settle_pan, y_settle_pan),
+    xytext=(0.95, 7.6),
     arrowprops=dict(arrowstyle="->", color=COLOR_PRIMARY, lw=1.4, shrinkA=2, shrinkB=4),
     bbox=dict(boxstyle="round,pad=0.45", facecolor="#F8FAFC", edgecolor=COLOR_PRIMARY, alpha=0.96, lw=1.0),
-    fontsize=9.0,
+    fontsize=8.8,
 )
 
 ax1.set_ylabel("Turret Angle (°)")
@@ -317,54 +342,60 @@ safe_savefig(fig2, FIG_DIR / "python_fig2_tuned_phase_plane_portrait.png")
 # =========================================================================
 print("[*] Figure 3: Open-Loop Frequency Response and Stability Margins (Bode)...")
 
-fig3, (ax_bode_m, ax_bode_p) = plt.subplots(2, 1, figsize=(9.6, 7.2), sharex=True)
+fig3, (ax_bode_m, ax_bode_p) = plt.subplots(2, 1, figsize=(9.8, 7.4), sharex=True)
 
-ax_bode_m.semilogx(w_bode, mag_db, color=COLOR_PRIMARY, linewidth=2.2, label="Open-Loop Magnitude |L(jω)|")
+ax_bode_m.semilogx(w_bode, mag_db, color=COLOR_PRIMARY, linewidth=2.2, label=f"Pan |L(jω)| (Kp={KP_PAN_FRAME:.4f}, GM={gm_val:.1f} dB)")
+ax_bode_m.semilogx(w_bode, mag_db_tilt, color=COLOR_TILT, linestyle="-.", linewidth=2.0, label=f"Tilt |L(jω)| (Kp={KP_TILT_FRAME:.4f}, GM={gm_val_tilt:.1f} dB)")
 ax_bode_m.axhline(0, color="#334155", linestyle="-", linewidth=0.9, alpha=0.6)
-ax_bode_m.axvline(w_gc, color=COLOR_TRACK, linestyle="--", linewidth=1.5, label=f"Gain Crossover ω_gc = {w_gc:.2f} rad/s")
+ax_bode_m.axvline(w_gc, color=COLOR_TRACK, linestyle="--", linewidth=1.4, label=f"Pan ω_gc = {w_gc:.2f} rad/s | Tilt ω_gc = {w_gc_tilt:.2f} rad/s")
 ax_bode_m.plot(w_gc, 0.0, "o", color=COLOR_TRACK, markersize=6)
+ax_bode_m.plot(w_gc_tilt, 0.0, "s", color=COLOR_TILT, markersize=5.5)
 
 ax_bode_m.axvline(w_pc, color=COLOR_ACCENT, linestyle=":", linewidth=1.5, label=f"Phase Crossover ω_pc = {w_pc:.2f} rad/s")
 ax_bode_m.plot(w_pc, -gm_val, "o", color=COLOR_ACCENT, markersize=6)
+ax_bode_m.plot(w_pc_tilt, -gm_val_tilt, "s", color=COLOR_TILT, markersize=5.5)
 
 ax_bode_m.annotate(
-    f"Gain Margin (GM): {gm_val:.1f} dB\n(ω_pc = {w_pc:.2f} rad/s)",
+    f"Pan GM: {gm_val:.1f} dB | Tilt GM: {gm_val_tilt:.1f} dB\n(ω_pc = {w_pc:.2f} rad/s)",
     xy=(w_pc, -gm_val),
-    xytext=(w_pc * 0.22, -gm_val - 14),
+    xytext=(w_pc * 0.14, -gm_val - 17),
     arrowprops=dict(arrowstyle="->", color=COLOR_ACCENT, lw=1.3, shrinkA=2, shrinkB=4),
     bbox=dict(boxstyle="round,pad=0.4", facecolor="#FEF2F2", edgecolor=COLOR_ACCENT, lw=1.0),
-    fontsize=8.8,
+    fontsize=8.6,
 )
 
 ax_bode_m.set_ylabel("Magnitude (dB)")
-ax_bode_m.set_title("Open-Loop Frequency Response (Bode Stability Analysis | Including ZOH)", pad=10)
-ax_bode_m.legend(loc="upper right", fontsize=8.8)
+ax_bode_m.set_title("Open-Loop Frequency Response (Bode Stability Analysis | Pan & Tilt + ZOH)", pad=10)
+ax_bode_m.legend(loc="upper right", fontsize=8.4)
 ax_bode_m.set_ylim(-45, 35)
 style_axes(ax_bode_m)
 ax_bode_m.grid(True, which="both", color="#D8DEE9", linestyle="--", linewidth=0.6, alpha=0.75)
 
-ax_bode_p.semilogx(w_bode, phase_deg, color=COLOR_TILT, linewidth=2.2, label="Open-Loop Phase arg(L(jω))")
+ax_bode_p.semilogx(w_bode, phase_deg, color=COLOR_PRIMARY, linewidth=2.1, label=f"Pan Phase (PM = {pm_val:.1f}°)")
+ax_bode_p.semilogx(w_bode, phase_deg_tilt, color=COLOR_TILT, linestyle=":", linewidth=2.0, label=f"Tilt Phase (PM = {pm_val_tilt:.1f}°, shared phase)")
 ax_bode_p.axhline(-180, color=COLOR_ACCENT, linestyle="--", linewidth=1.3, label="Critical Stability Limit (-180°)")
-ax_bode_p.axvline(w_gc, color=COLOR_TRACK, linestyle="--", linewidth=1.5)
+ax_bode_p.axvline(w_gc, color=COLOR_TRACK, linestyle="--", linewidth=1.4)
+ax_bode_p.axvline(w_gc_tilt, color=COLOR_TILT, linestyle=":", linewidth=1.3)
 ax_bode_p.plot(w_gc, phase_at_gc, "o", color=COLOR_TRACK, markersize=6)
+ax_bode_p.plot(w_gc_tilt, phase_at_gc_tilt, "s", color=COLOR_TILT, markersize=5.5)
 
 ax_bode_p.annotate(
-    f"Phase Margin (PM): {pm_val:.1f}°\n(ω_gc = {w_gc:.2f} rad/s)",
+    f"Pan PM: {pm_val:.1f}° (ω_gc = {w_gc:.2f} rad/s)\nTilt PM: {pm_val_tilt:.1f}° (ω_gc = {w_gc_tilt:.2f} rad/s)",
     xy=(w_gc, phase_at_gc),
-    xytext=(w_gc * 0.12, phase_at_gc + 30),
+    xytext=(w_gc * 0.08, phase_at_gc + 32),
     arrowprops=dict(arrowstyle="->", color=COLOR_TRACK, lw=1.3, shrinkA=2, shrinkB=4),
     bbox=dict(boxstyle="round,pad=0.4", facecolor="#F0FDFA", edgecolor=COLOR_TRACK, lw=1.0),
-    fontsize=8.8,
+    fontsize=8.6,
 )
 
 ax_bode_p.text(
     0.025,
     0.29,
-    f"Analytical Delay Model (Kv = {KV_PAN_CONTINUOUS:.2f} 1/s)\n"
-    f"• Transport Delay: {LATENCY_SYSTEM*1000:.0f} ms | Actuator Lag: {TAU_SERVO*1000:.0f} ms\n"
-    f"• Margins: PM = {pm_val:.1f}° (>45° Stable), GM = {gm_val:.1f} dB (>6 dB Safe)",
+    f"Analytical Delay Model (Pan Kv = {KV_PAN_CONTINUOUS:.2f} 1/s, Tilt Kv = {KV_TILT_CONTINUOUS:.2f} 1/s)\n"
+    f"• Transport Delay: {LATENCY_SYSTEM*1000:.0f} ms + ZOH (16.7 ms) | Servo Lag: {TAU_SERVO*1000:.0f} ms\n"
+    f"• Pan: PM = {pm_val:.1f}°, GM = {gm_val:.1f} dB | Tilt: PM = {pm_val_tilt:.1f}°, GM = {gm_val_tilt:.1f} dB",
     transform=ax_bode_p.transAxes,
-    fontsize=8.8,
+    fontsize=8.4,
     bbox=dict(boxstyle="round,pad=0.45", facecolor="#FFFBEB", edgecolor=COLOR_ACTUATOR, alpha=0.96, lw=1.0),
 )
 
@@ -433,8 +464,8 @@ ax_d1.plot(t_dyn, target_tilt_dyn, "--", color=COLOR_TILT, linewidth=1.6, alpha=
 ax_d1.plot(t_dyn, pos_t_dyn, color=COLOR_TILT, linewidth=2.0, label="Tilt Turret Angle")
 ax_d1.set_ylabel("Angle (°)")
 ax_d1.set_title("Dynamic Target Tracking: Multi-Axis P Controller Response", pad=10)
-ax_d1.legend(loc="upper right", fontsize=8.8)
-ax_d1.set_ylim(-16, 16)
+ax_d1.legend(loc="upper center", ncol=2, fontsize=8.4)
+ax_d1.set_ylim(-15.5, 20.5)
 style_axes(ax_d1)
 
 ax_d2.plot(t_dyn, err_p_dyn, color=COLOR_PRIMARY, linewidth=1.9, label=f"Pan Tracking Error e_pan(t) [RMS = {rms_p:.2f}°]")
@@ -573,7 +604,7 @@ labels_b = [ln.get_label() for ln in lines_b]
 ax_b1.legend(lines_b, labels_b, loc="upper left", fontsize=8.8)
 ax_b1.set_title("Ballistic Gravity Drop and Aerodynamic Drag Compensation (RK4, v₀ = 10.0 m/s)", pad=10)
 ax_b1.set_ylim(0, max(19.0, float(np.max(theta_rk4)) * 1.15))
-ax_b2.set_ylim(0, max(650.0, float(np.max(t_rk4_ms)) * 1.15))
+ax_b2.set_ylim(0, max(780.0, float(np.max(t_rk4_ms)) * 1.36))
 style_axes(ax_b1)
 ax_b2.spines["top"].set_visible(False)
 ax_b2.spines["right"].set_visible(True)
@@ -787,6 +818,10 @@ metrics_dict = {
         "phase_margin_pm_deg": round(float(pm_val), 1),
         "phase_crossover_w_pc_rad_s": round(float(w_pc), 2),
         "gain_margin_gm_db": round(float(gm_val), 1),
+        "tilt_crossover_freq_w_gc_rad_s": round(float(w_gc_tilt), 2),
+        "tilt_phase_margin_pm_deg": round(float(pm_val_tilt), 1),
+        "tilt_phase_crossover_w_pc_rad_s": round(float(w_pc_tilt), 2),
+        "tilt_gain_margin_gm_db": round(float(gm_val_tilt), 1),
         "bode_theoretical_exact_model": {
             "model_description": (
                 f"Analytical L(s): exact pure delay ({LATENCY_SYSTEM*1000:.1f} ms) + "
@@ -796,7 +831,11 @@ metrics_dict = {
             "phase_margin_pm_deg": round(float(pm_val), 1),
             "phase_crossover_w_pc_rad_s": round(float(w_pc), 2),
             "gain_margin_gm_db": round(float(gm_val), 1),
+            "tilt_crossover_freq_w_gc_rad_s": round(float(w_gc_tilt), 2),
+            "tilt_phase_margin_pm_deg": round(float(pm_val_tilt), 1),
+            "tilt_gain_margin_gm_db": round(float(gm_val_tilt), 1),
         },
+        "lock_entry_time_20deg_s": round(float(t_lock_pan), 2),
         "settling_time_20deg_s": round(float(t_settle_pan), 2),
         "overshoot_pct": round(float(overshoot_pan), 1),
     },
@@ -816,6 +855,7 @@ metrics_dict = {
         "sampling_dt_s": round(float(DT_FRAME), 5),
     },
     "settling": {
+        "pan_lock_entry_s_20deg": round(float(t_lock_pan), 2),
         "pan_settle_s_20deg": round(float(t_settle_pan), 2),
         "tilt_settle_s_20deg": round(float(t_settle_tilt), 2),
         "pan_overshoot_pct_20deg": round(float(overshoot_pan), 1),

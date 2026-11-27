@@ -249,21 +249,15 @@ def solve_basket_baseline(
     if ok and best_miss <= 0.025:
         return best_tilt, best_v
 
-    # Ekstrem kot/menzil fallback: aci adaylarini dene (normal bolgeye dokunmaz)
+    # Ekstrem kot/menzil fallback: aci adaylarini puruzsuz tarama ile dene (normal bolgeye dokunmaz)
     best_cand = (ok, -best_miss, best_tilt, best_v)
     lo_t = float(CONFIG.rl.tilt_offset_min_deg)
     hi_t = float(CONFIG.rl.tilt_offset_max_deg)
-    candidates = [
-        min(hi_t, base_tilt_deg + 4.0),
-        min(hi_t, base_tilt_deg + 8.0),
-        hi_t,
-        16.0,
-        12.0,
-        8.0,
-    ]
+    candidates = list(np.linspace(base_tilt_deg, lo_t, 17)) + list(np.linspace(base_tilt_deg, hi_t, 9))
     for cand_t in candidates:
-        if lo_t <= cand_t <= hi_t and abs(cand_t - base_tilt_deg) > 0.5:
-            t_c, v_c, ok_c, miss_c = _solve_speed_for_tilt(safe_dist, delta_z_m, cand_t, k_drag, g)
+        cand_f = float(cand_t)
+        if lo_t <= cand_f <= hi_t and abs(cand_f - base_tilt_deg) > 0.25:
+            t_c, v_c, ok_c, miss_c = _solve_speed_for_tilt(safe_dist, delta_z_m, cand_f, k_drag, g)
             score = (ok_c, -miss_c, t_c, v_c)
             if score > best_cand:
                 best_cand = score

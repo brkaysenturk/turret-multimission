@@ -51,7 +51,7 @@ analysis/turret_fcs/
 │   ├── plot_robustness_monte_carlo.py  # Gecikme ve gürültü Monte Carlo dayanıklılık analizi (fig16)
 │   ├── plot_tuned_system.py            # 8 panelli analitik model ve faz portresi (fig1-fig8)
 │   ├── run_webots_benchmark.py         # Webots simülasyon benchmark yürütücüsü
-│   ├── optimize_ballistics_roc.py      # Atış kapılama ve balistik ROC eğrisi optimizasyonu (fig14)
+│   ├── optimize_ballistics_roc.py      # Atış kapılama ve Precision-Capture Pareto optimizasyonu (fig14)
 │   ├── optimize_selector_evt.py        # Hedef seçici EVT eşik optimizasyonu (fig12)
 │   ├── optimal_lock_params.json
 │   └── optimal_selector_params.json

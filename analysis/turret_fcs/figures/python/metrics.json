@@ -1,6 +1,6 @@
 {
   "system": "Turret FCS",
-  "timestamp": "2026-11-25",
+  "timestamp": "2026-11-27",
   "control": {
     "kp_pan_frame": 0.1485,
     "kp_tilt_frame": 0.1704,
@@ -8,8 +8,8 @@
     "kv_tilt_continuous_1_s": 5.112511251125112,
     "deadband_pan_deg": 0.6018,
     "deadband_tilt_deg": 0.395,
-    "taper_pan_deg": 0.2602,
-    "taper_tilt_deg": 0.8601,
+    "taper_pan_deg": 0.7788,
+    "taper_tilt_deg": 0.4368,
     "max_output_frame_deg": 1.5,
     "max_slew_velocity_deg_s": 45.00450045004501,
     "max_step_tilt_deg": 0.75,
@@ -18,14 +18,22 @@
     "phase_margin_pm_deg": 55.5,
     "phase_crossover_w_pc_rad_s": 11.59,
     "gain_margin_gm_db": 8.8,
+    "tilt_crossover_freq_w_gc_rad_s": 5.05,
+    "tilt_phase_margin_pm_deg": 50.5,
+    "tilt_phase_crossover_w_pc_rad_s": 11.59,
+    "tilt_gain_margin_gm_db": 7.6,
     "bode_theoretical_exact_model": {
       "model_description": "Analytical L(s): exact pure delay (90.0 ms) + ZOH half-frame (16.7 ms) + 1st-order servo lag (tau = 30.0 ms)",
       "crossover_freq_w_gc_rad_s": 4.42,
       "phase_margin_pm_deg": 55.5,
       "phase_crossover_w_pc_rad_s": 11.59,
-      "gain_margin_gm_db": 8.8
+      "gain_margin_gm_db": 8.8,
+      "tilt_crossover_freq_w_gc_rad_s": 5.05,
+      "tilt_phase_margin_pm_deg": 50.5,
+      "tilt_gain_margin_gm_db": 7.6
     },
-    "settling_time_20deg_s": 0.51,
+    "lock_entry_time_20deg_s": 0.7,
+    "settling_time_20deg_s": 0.81,
     "overshoot_pct": 0.0
   },
   "ballistics": {
@@ -44,8 +52,9 @@
     "sampling_dt_s": 0.03333
   },
   "settling": {
-    "pan_settle_s_20deg": 0.51,
-    "tilt_settle_s_20deg": 1.58,
+    "pan_lock_entry_s_20deg": 0.7,
+    "pan_settle_s_20deg": 0.81,
+    "tilt_settle_s_20deg": 1.11,
     "pan_overshoot_pct_20deg": 0.0,
     "pan_ss_error_deg": 0.6,
     "tilt_ss_error_deg": 0.39

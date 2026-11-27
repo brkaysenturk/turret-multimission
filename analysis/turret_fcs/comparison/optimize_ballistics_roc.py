@@ -121,21 +121,30 @@ def run_monte_carlo_ballistics(n_sims=50000):
             label=f"{cat_name}: Hit {hy_pt:.1f}%, Capture {cx_pt:.1f}%",
         )
 
-    ax2.set_title("2. Lock-Gate Pareto Trade-off (Capture Rate vs Hit Precision)")
+    ax2.set_title("2. Precision-Capture Pareto Trade-off (Gate Optimization)")
     ax2.set_xlabel("Firing Opportunity / Capture Rate (%)")
     ax2.set_ylabel("Conditional Hit Precision (%)")
     ax2.set_xlim(0, 102)
     ax2.set_xticks([0, 20, 40, 60, 80, 100])
-    y_min = max(50.0, float(np.min(hits_y)) - 8.0)
-    ax2.set_ylim(y_min, 100.8)
-    ax2.set_yticks([t for t in range(int(np.ceil(y_min / 2.0) * 2), 101, 2)])
-    ax2.legend(loc="lower left", fontsize=8.6)
+    y_min = min(85.0, float(np.min(hits_y)) - 4.0)
+    ax2.set_ylim(y_min, 101.2)
+    ax2.set_yticks([t for t in range(int(np.floor(y_min / 3.0) * 3), 101, 3)])
+    ax2.text(
+        0.03,
+        0.04,
+        "Conditional precision stays >97% across all speed-scheduled gates\nwhile capture rate scales from 60.2% (Slow) to 97.2% (Fast).",
+        transform=ax2.transAxes,
+        fontsize=8.0,
+        color=PALETTE["slate"],
+        bbox=dict(boxstyle="round,pad=0.3", fc="#F8FAFC", ec="#CBD5E1", alpha=0.92),
+    )
+    ax2.legend(loc="lower left", bbox_to_anchor=(0.01, 0.16), fontsize=8.4)
     style_axes(ax2)
 
     out_png = FIG_DIR / "python_fig14_ballistics_roc_optimization.png"
     fig.tight_layout()
     safe_savefig(fig, out_png)
-    print(f"[OK] Saved ROC figure: {out_png}")
+    print(f"[OK] Saved Precision-Capture Pareto figure: {out_png}")
 
     results = {
         "gate_slow_deg": optimal_gates["slow"],

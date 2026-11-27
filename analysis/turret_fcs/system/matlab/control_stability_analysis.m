@@ -105,22 +105,26 @@ G_no_delay = K_plant / (s * (tau * s + 1));
 H_pade = tf(num_pade, den_pade);
 G_sys = G_no_delay * H_pade;
 
-% Frekans cevabi ve kararli marjlar icin gercek analitik gecikme
+% Frekans cevabi ve kararli marjlar icin gercek analitik gecikme + ZOH yarim kare gecikmesi
+theta_zoh = 0.5 / fps_base;
+theta_eff = theta + theta_zoh;
 G_exact = G_no_delay;
-G_exact.InputDelay = theta;
+G_exact.InputDelay = theta_eff;
 
 % Kontrolculer (Surekli Zaman Formulasyonu):
 % 1) Tip-1 Saf P Kontrolcu (Proje Standardi): C_P(s) = Kv
 C_P = Kv_pan;
+C_P_tilt = Kv_tilt;
 
 % 2) Klasik PI Kontrolcu (Ki eklendiginde olusan cift kutup faz cokusu)
-Ki_test = 0.85;
+Ki_test = 2.50;
 C_PI = Kv_pan + Ki_test / s;
 
 % Acik Cevrim Transfer Fonksiyonlari
 L_P = C_P * G_sys;                  % Pade yaklasimli model (Kok-Yer egrisi icin)
 L_PI = C_PI * G_sys;
-L_P_exact = C_P * G_exact;          % Analitik gecikmeli model (Bode, Nyquist ve Marjlar icin)
+L_P_exact = C_P * G_exact;          % Analitik gecikme + ZOH modeli (Pan Bode/Nyquist)
+L_T_exact = C_P_tilt * G_exact;     % Analitik gecikme + ZOH modeli (Tilt Bode)
 L_PI_exact = C_PI * G_exact;
 
 % ------------------------------------------------------------------------------
@@ -128,12 +132,7 @@ L_PI_exact = C_PI * G_exact;
 % ------------------------------------------------------------------------------
 fprintf('--- 1) FREKANS CEVABI VE KARARLILIK PAYLARI (BODE / MARGIN) ---\n');
 
-% `margin()` sifir frekans kutbu (integrator) bulunan sistemlerde hatali sonuc
-% verebiliyordu (PM = 49.0, GM = 9.4 cikiyordu). Marjlar ANALITIK model uzerinden,
-% unwrap edilmis fazla dogrudan hesaplanir.
-% NOT: MATLAB `bode` fazi DERECE dondurur; unwrap(-180 deg sinirini) dogru
-% yorumlamak icin faz radyana cevrilir, arama -pi uzerinden yapilir.
-w_marg = logspace(-3, 3, 400000);
+w_marg = logspace(-2, 3, 400000);
 [magP, phP] = bode(L_P_exact, w_marg);
 magP = squeeze(magP); phP_deg = squeeze(phP);
 phP_rad = unwrap(phP_deg * pi / 180);
@@ -143,6 +142,15 @@ magP_dB = 20*log10(max(magP, 1e-14));
 w_cp_P = w_marg(i_gc); w_cg_P = w_marg(i_pc);
 PM_P = 180 + phP_rad(i_gc)*180/pi;
 GM_P_dB = -magP_dB(i_pc);
+
+[magT, phT] = bode(L_T_exact, w_marg);
+magT = squeeze(magT); phT_rad = unwrap(squeeze(phT) * pi / 180);
+magT_dB = 20*log10(max(magT, 1e-14));
+[~, i_gcT] = min(abs(magT_dB));
+[~, i_pcT] = min(abs(phT_rad + pi));
+w_cp_T = w_marg(i_gcT); w_cg_T = w_marg(i_pcT);
+PM_T = 180 + phT_rad(i_gcT)*180/pi;
+GM_T_dB = -magT_dB(i_pcT);
 
 [magPI, phPI] = bode(L_PI_exact, w_marg);
 magPI = squeeze(magPI); phPI_rad = unwrap(squeeze(phPI) * pi / 180);
@@ -242,7 +250,9 @@ xlabel('Real Axis (s^{-1})', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0
 ylabel('Imaginary Axis j\omega (rad/s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 title(sprintf('Pure Type-1 P Controller (K_p = %.4f, K_v = %.2f s^{-1})\n[Squares: Closed-Loop Poles in Left Half-Plane]', kp_pan_frame, Kv_pan), ...
        'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-xlim([-80, 20]); ylim([-50, 50]);
+xlim([-22, 6]); ylim([-20, 20]);
+xlabel('Real Axis (s^{-1})', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+ylabel('Imaginary Axis j\omega (rad/s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 
 ax1_2 = subplot('Position', [0.55, 0.14, 0.40, 0.66]);
 set(ax1_2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
@@ -260,11 +270,11 @@ end
 cl_poles_PI = pole(feedback(Kv_pan * G_PI_open, 1));
 plot(real(cl_poles_PI), imag(cl_poles_PI), 's', 'Color', [0.424 0.204 0.514], 'MarkerSize', 9, 'MarkerFaceColor', [0.424 0.204 0.514]);
 xline(0, 'k--', 'LineWidth', 1.2);
+title(sprintf('PI Controller (K_p = %.4f, K_i = %.2f)\n[Double Pole 1/s^2 Pulls Poles Toward RHP]', kp_pan_frame, Ki_test), ...
+       'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+xlim([-22, 6]); ylim([-20, 20]);
 xlabel('Real Axis (s^{-1})', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 ylabel('Imaginary Axis j\omega (rad/s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('PI Controller (K_p = %.4f, K_i = %.2f)\n[Double Pole 1/s^2 Causes RHP Migration & Oscillation]', kp_pan_frame, Ki_test), ...
-       'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-xlim([-80, 20]); ylim([-50, 50]);
 
 sgtitle(sprintf('Turret FCS — S-Plane Root Locus Comparison\n[Critical Velocity Gain: K_{v,crit} = %.2f s^{-1} (K_{p,crit} = %.3f) | Operating Point: K_p = %.4f (K_v = %.3f s^{-1}, %.1f× Margin)]', ...
     Kv_crit, kp_crit, kp_pan_frame, Kv_pan, Kv_crit / Kv_pan), ...
@@ -283,29 +293,32 @@ fig2 = figure('Name', 'Turret FCS - Bode and Nyquist Analysis', ...
 
 ax2_1 = subplot('Position', [0.07, 0.56, 0.41, 0.32]);
 hold(ax2_1, 'on'); grid(ax2_1, 'on'); box(ax2_1, 'on');
-semilogx(ax2_1, w_marg, magP_dB, 'Color', [0.106 0.310 0.447], 'LineWidth', 1.8);
-yline(ax2_1, 0, 'k-', 'LineWidth', 0.9);
-xline(ax2_1, w_cp_P, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2);
-xline(ax2_1, w_cg_P, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2);
-title(ax2_1, sprintf('Bode Magnitude (GM = %.2f dB @ %.2f rad/s, PM = %.2f° @ %.2f rad/s)', ...
-    GM_P_dB, w_cg_P, PM_P, w_cp_P), 'FontSize', 10.2);
+semilogx(ax2_1, w_marg, magP_dB, 'Color', [0.106 0.310 0.447], 'LineWidth', 1.9, 'DisplayName', sprintf('Pan (K_p=%.4f, GM=%.1f dB)', kp_pan_frame, GM_P_dB));
+semilogx(ax2_1, w_marg, magT_dB, 'Color', [0.424 0.204 0.514], 'LineStyle', '-.', 'LineWidth', 1.7, 'DisplayName', sprintf('Tilt (K_p=%.4f, GM=%.1f dB)', kp_tilt_frame, GM_T_dB));
+yline(ax2_1, 0, 'k-', 'LineWidth', 0.9, 'HandleVisibility', 'off');
+xline(ax2_1, w_cp_P, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2, 'DisplayName', sprintf('Pan ω_{gc}=%.2f', w_cp_P));
+xline(ax2_1, w_cg_P, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2, 'DisplayName', sprintf('ω_{pc}=%.2f rad/s', w_cg_P));
+title(ax2_1, sprintf('Bode Magnitude (Pan GM=%.1f dB, Tilt GM=%.1f dB)', GM_P_dB, GM_T_dB), 'FontSize', 10.0);
 ylabel(ax2_1, 'Magnitude (dB)');
-xlim(ax2_1, [1e-2, 1e3]);
-ylim(ax2_1, [-90, 30]);
+xlim(ax2_1, [1e-1, 1e2]);
+ylim(ax2_1, [-45, 35]);
+leg_m = legend(ax2_1, 'Location', 'northeast', 'FontSize', 7.8);
+set(leg_m, 'Color', [1 1 1], 'TextColor', [0.1 0.1 0.1]);
 set(ax2_1, 'XScale', 'log', 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 
 ax2_3 = subplot('Position', [0.07, 0.11, 0.41, 0.32]);
 hold(ax2_3, 'on'); grid(ax2_3, 'on'); box(ax2_3, 'on');
-phase_analytic = -90 - atand(w_marg * tau) - w_marg * theta * 180/pi;
-semilogx(ax2_3, w_marg, phase_analytic, 'Color', [0.424 0.204 0.514], 'LineWidth', 1.8);
+phase_analytic = -90 - atand(w_marg * tau) - w_marg * theta_eff * 180/pi;
+semilogx(ax2_3, w_marg, phase_analytic, 'Color', [0.424 0.204 0.514], 'LineWidth', 1.9);
 yline(ax2_3, -180, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2);
 xline(ax2_3, w_cp_P, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2);
+xline(ax2_3, w_cp_T, ':', 'Color', [0.424 0.204 0.514], 'LineWidth', 1.3);
 xline(ax2_3, w_cg_P, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2);
 ylabel(ax2_3, 'Phase (°)');
 xlabel(ax2_3, 'Frequency \omega (rad/s)');
-title(ax2_3, sprintf('Bode Phase (Analytical): -180° Crossover at %.2f rad/s', w_cg_P), 'FontSize', 10.2);
-xlim(ax2_3, [1e-2, 1e3]);
-ylim(ax2_3, [-400, 0]);
+title(ax2_3, sprintf('Bode Phase (+ZOH): Pan PM=%.1f° @ %.2f | Tilt PM=%.1f° @ %.2f', PM_P, w_cp_P, PM_T, w_cp_T), 'FontSize', 9.6);
+xlim(ax2_3, [1e-1, 1e2]);
+ylim(ax2_3, [-300, -40]);
 set(ax2_3, 'XScale', 'log', 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 
 ax2_2 = subplot('Position', [0.56, 0.14, 0.38, 0.66]);
@@ -330,9 +343,9 @@ text(-1.0, -0.32, '(-1, j0) Critical Point', 'Color', [0.663 0.196 0.149], 'Font
 grid on; box on;
 xlim([-2, 1]); ylim([-1.5, 1.5]);
 
-sgtitle(sprintf('Turret FCS — Frequency-Domain Stability Analysis (Bode & Nyquist)\n[Pan Gain: K_p = %.4f°/frame (K_v = %.3f s^{-1}) | GM = %.1f dB, PM = %.1f° (Stable)]', ...
-    kp_pan_frame, Kv_pan, GM_P_dB, PM_P), ...
-    'FontSize', 11.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+sgtitle(sprintf('Turret FCS — Frequency-Domain Stability Analysis (Pan & Tilt + ZOH)\n[Pan: GM = %.1f dB, PM = %.1f° | Tilt: GM = %.1f dB, PM = %.1f° (Matches Python Bode)]', ...
+    GM_P_dB, PM_P, GM_T_dB, PM_T), ...
+    'FontSize', 11.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 drawnow;
 cst_axes = findall(fig2, 'Type', 'axes');
@@ -371,7 +384,8 @@ fig3 = figure('Name', 'Turret FCS - Step Response and Soft Deadband', ...
     'Units', 'pixels', 'Position', [200, 200, 1180, 640], 'Color', [1 1 1]);
 
 dt_step = 0.001;
-t_out = 0:dt_step:1.2;
+t_out = 0:dt_step:3.0;
+step_amp_deg = 10.0;
 delay_k = round(theta / dt_step);
 alpha_servo = dt_step / (tau + dt_step);
 
@@ -380,8 +394,8 @@ v_p = 0; pos_p = 0;
 cmd_q = zeros(1, delay_k + 1);
 
 for it = 1:length(t_out)
-    err = 1.0 - pos_p;
-    cmd = Kv_pan * err;
+    err = step_amp_deg - pos_p;
+    cmd = max(-max_vel, min(max_vel, Kv_pan * err));
     cmd_q = [cmd, cmd_q(1:end-1)];
     u_delayed = cmd_q(end);
     v_p = (1 - alpha_servo) * v_p + alpha_servo * K_plant * u_delayed;
@@ -393,9 +407,9 @@ y_step_PI = zeros(size(t_out));
 v_pi = 0; pos_pi = 0; int_e = 0;
 cmd_q_pi = zeros(1, delay_k + 1);
 for it = 1:length(t_out)
-    err = 1.0 - pos_pi;
+    err = step_amp_deg - pos_pi;
     int_e = int_e + err * dt_step;
-    cmd = Kv_pan * err + Ki_test * int_e;
+    cmd = max(-max_vel, min(max_vel, Kv_pan * err + Ki_test * int_e));
     cmd_q_pi = [cmd, cmd_q_pi(1:end-1)];
     u_delayed = cmd_q_pi(end);
     v_pi = (1 - alpha_servo) * v_pi + alpha_servo * K_plant * u_delayed;
@@ -403,30 +417,31 @@ for it = 1:length(t_out)
     y_step_PI(it) = pos_pi;
 end
 
-t_sim = t_out;
+t_sim = 0:dt_step:2.0;
 
 ax3_1 = subplot('Position', [0.08, 0.14, 0.40, 0.66]);
 set(ax3_1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 plot(t_out, y_step_P, 'Color', [0.106 0.310 0.447], 'LineWidth', 2.0); hold on;
 plot(t_out, y_step_PI, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.7, 'LineStyle', '--');
-yline(1.0, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
-yline(1.0 + deadband_pan/10, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
-    'Label', sprintf('+ Deadband (%.2f°)', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
-yline(1.0 - deadband_pan/10, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
-    'Label', sprintf('- Deadband (%.2f°)', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+yline(step_amp_deg, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
+yline(step_amp_deg + deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
+    'Label', sprintf('+%.2f° DB', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+yline(step_amp_deg - deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
+    'Label', sprintf('-%.2f° DB', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
 grid on; box on;
+ylim([0, 12.6]);
 xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-ylabel('Normalized Position', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Panel 1: Closed-Loop Step Response (P vs PI)\n[Type-1 P: K_p = %.4f (K_v = %.3f s^{-1}) | PI: K_i = %.2f]', kp_pan_frame, Kv_pan, Ki_test), ...
+ylabel('Turret Angle (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
+title(sprintf('Panel 1: 10° Step Response (P vs PI)\n[Type-1 P: K_p = %.4f (K_v = %.3f s^{-1}) | PI: K_i = %.2f]', kp_pan_frame, Kv_pan, Ki_test), ...
        'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 leg3_1 = legend({sprintf('Pure Type-1 P (K_p = %.4f, K_i = 0)', kp_pan_frame), ...
-                 sprintf('PI (K_p = %.4f, K_i = %.2f, Overshoot)', kp_pan_frame, Ki_test)}, ...
-    'Location', 'southeast', 'FontSize', 8.5);
+                 sprintf('PI (K_p = %.4f, K_i = %.2f, Oscillatory Overshoot)', kp_pan_frame, Ki_test)}, ...
+    'Location', 'southeast', 'FontSize', 8.3);
 set(leg3_1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
 ax3_2 = subplot('Position', [0.55, 0.14, 0.40, 0.66]);
 set(ax3_2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
-[t_nl, err_p_linear, err_p_deadband] = simulate_soft_deadband(t_sim, kp_pan_frame, deadband_pan, tau, theta, backlash_deg);
+[t_nl, err_p_linear, err_p_deadband, flips_lin, flips_db] = simulate_soft_deadband(t_sim, kp_pan_frame, deadband_pan, tau, theta, backlash_deg);
 plot(t_nl, err_p_linear, 'Color', [0.663 0.196 0.149], 'LineStyle', '--', 'LineWidth', 1.6); hold on;
 plot(t_nl, err_p_deadband, 'Color', [0.067 0.478 0.396], 'LineWidth', 2.0);
 yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
@@ -435,13 +450,13 @@ yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
     'Label', sprintf('-%.2f°', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
 yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
 grid on; box on;
-ylim([-2.0, 5.0]);
+ylim([-1.8, 4.8]);
 xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 ylabel('Residual Tracking Error (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Panel 2: Hunting Elimination via Soft Deadband\n[Deadband: ±%.2f° | Delay: %.1f ms | Backlash: %.2f°]', deadband_pan, theta*1000, backlash_deg), ...
-    'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-leg3_2 = legend({'No Deadband (Continuous Limit Cycle)', 'Soft Deadband (Quiet Target Lock)'}, ...
-    'Location', 'northeast', 'FontSize', 8.5);
+title(sprintf('Panel 2: Hunting Elimination via Soft Deadband\n[Deadband: ±%.2f° | 30 Hz + 0.10° Quant + %.2f° Backlash]', deadband_pan, backlash_deg), ...
+    'FontSize', 10.0, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+leg3_2 = legend({sprintf('No Deadband (%d cmd reversals)', flips_lin), sprintf('Soft Deadband (%d cmd reversals, Quiet Lock)', flips_db)}, ...
+    'Location', 'northeast', 'FontSize', 8.3);
 set(leg3_2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
 sgtitle(sprintf('Turret FCS — Closed-Loop Dynamic Response and Soft Deadband Behavior\n[Operating Gain: K_p = %.4f (K_v = %.2f s^{-1}) | Soft Deadband: ±%.2f°]', kp_pan_frame, Kv_pan, deadband_pan), ...
@@ -460,87 +475,74 @@ fprintf('====================================================================\n'
 % ==============================================================================
 % YARDIMCI NONLINEAR SIMULASYON FONKSIYONU
 % ==============================================================================
-function [t, err_lin, err_db] = simulate_soft_deadband(t, Kp_frame, db, tau, theta, backlash)
+function [t, err_lin, err_db, flips_lin, flips_db] = simulate_soft_deadband(t, Kp_frame, db, tau, theta, backlash)
     dt = mean(diff(t));
     delay_steps = max(1, round(theta / dt));
-    
-    % Tip-1 P Kontrolcunun surekli zaman kazanci ve fiziksel hiz siniri
-    Kv = Kp_frame * 30.0;
-    max_vel = 45.0; % deg/s
-    alpha = exp(-dt / tau);
-    
-    % Baslangic hedef hatasi: 4.0 derece
+    frame_steps = max(1, round((1.0 / 30.0) / dt));
+    quant = 0.10;
+
     init_err = 4.0;
-    
-    % Olcum gurultusu (MG996R potansiyometre ve kuantalama gurultusu: ~0.05 deg)
     rng(42);
-    noise = 0.04 * randn(size(t));
-    
-    % 1) Olu bolgesiz lineer durum (Backlash ve gecikme ile limit cycle olusur)
+    noise = 0.18 * randn(size(t));
+
+    % 1) Olu bolgesiz ayrık zaman + 0.10 deg kuantalama + 1.61 deg backlash
     err_lin = zeros(size(t));
-    cmd_lin = zeros(size(t));
+    err_q_lin = zeros(size(t));
     pos_lin = 0.0;
-    motor_pos_lin = 0.0;
-    vel_lin = 0.0;
-    
+    cmd_tot_lin = 0.0;
+    lag_lin = 0.0;
+    alpha = exp(-dt / tau);
+    frame_cmds_lin = [];
     for k = 1:length(t)
-        e = init_err - pos_lin + noise(k);
-        err_lin(k) = e;
-        
-        v_cmd = max(-max_vel, min(max_vel, Kv * e));
-        cmd_lin(k) = v_cmd;
-        
-        if k > delay_steps
-            u_act = cmd_lin(k - delay_steps);
-        else
-            u_act = 0.0;
+        err_lin(k) = init_err - pos_lin;
+        idx_d = max(1, k - delay_steps);
+        err_q_lin(k) = err_lin(idx_d) + noise(idx_d);
+        if mod(k - 1, frame_steps) == 0
+            step_c = max(-1.5, min(1.5, Kp_frame * err_q_lin(k)));
+            frame_cmds_lin(end+1) = step_c; %#ok<AGROW>
+            cmd_tot_lin = cmd_tot_lin + step_c;
         end
-        
-        vel_lin = alpha * vel_lin + (1 - alpha) * u_act;
-        motor_pos_lin = motor_pos_lin + vel_lin * dt;
-        
-        % Disli mekanik bosluk (backlash) dinamigi
-        if motor_pos_lin > pos_lin + backlash / 2
-            pos_lin = motor_pos_lin - backlash / 2;
-        elseif motor_pos_lin < pos_lin - backlash / 2
-            pos_lin = motor_pos_lin + backlash / 2;
+        q_target = round(cmd_tot_lin / quant) * quant;
+        lag_lin = alpha * lag_lin + (1 - alpha) * q_target;
+        if lag_lin > pos_lin + backlash / 2
+            pos_lin = lag_lin - backlash / 2;
+        elseif lag_lin < pos_lin - backlash / 2
+            pos_lin = lag_lin + backlash / 2;
         end
     end
-    
-    % 2) Yumusak Olu Bolgeli Durum:
-    % eff_e = sign(e) * max(0, |e| - db)
+    nz_lin = frame_cmds_lin(abs(frame_cmds_lin) > 0.01);
+    flips_lin = sum(diff(sign(nz_lin)) ~= 0);
+
+    % 2) Yumusak Olu Bolgeli Durum: eff_e = sign(e) * max(0, |e| - db)
     err_db = zeros(size(t));
-    cmd_db = zeros(size(t));
+    err_q_db = zeros(size(t));
     pos_db = 0.0;
-    motor_pos_db = 0.0;
-    vel_db = 0.0;
-    
+    cmd_tot_db = 0.0;
+    lag_db = 0.0;
+    frame_cmds_db = [];
     for k = 1:length(t)
-        e = init_err - pos_db + noise(k);
-        err_db(k) = e;
-        
-        if abs(e) <= db
-            eff_e = 0.0;
-        else
-            eff_e = sign(e) * (abs(e) - db);
+        err_db(k) = init_err - pos_db;
+        idx_d = max(1, k - delay_steps);
+        err_q_db(k) = err_db(idx_d) + noise(idx_d);
+        if mod(k - 1, frame_steps) == 0
+            e_m = err_q_db(k);
+            if abs(e_m) <= db
+                eff_e = 0.0;
+            else
+                eff_e = sign(e_m) * (abs(e_m) - db);
+            end
+            step_c = max(-1.5, min(1.5, Kp_frame * eff_e));
+            frame_cmds_db(end+1) = step_c; %#ok<AGROW>
+            cmd_tot_db = cmd_tot_db + step_c;
         end
-        
-        v_cmd = max(-max_vel, min(max_vel, Kv * eff_e));
-        cmd_db(k) = v_cmd;
-        
-        if k > delay_steps
-            u_act = cmd_db(k - delay_steps);
-        else
-            u_act = 0.0;
-        end
-        
-        vel_db = alpha * vel_db + (1 - alpha) * u_act;
-        motor_pos_db = motor_pos_db + vel_db * dt;
-        
-        if motor_pos_db > pos_db + backlash / 2
-            pos_db = motor_pos_db - backlash / 2;
-        elseif motor_pos_db < pos_db - backlash / 2
-            pos_db = motor_pos_db + backlash / 2;
+        q_target = round(cmd_tot_db / quant) * quant;
+        lag_db = alpha * lag_db + (1 - alpha) * q_target;
+        if lag_db > pos_db + backlash / 2
+            pos_db = lag_db - backlash / 2;
+        elseif lag_db < pos_db - backlash / 2
+            pos_db = lag_db + backlash / 2;
         end
     end
+    nz_db = frame_cmds_db(abs(frame_cmds_db) > 0.01);
+    flips_db = sum(diff(sign(nz_db)) ~= 0);
 end

@@ -19,7 +19,7 @@ fprintf('====================================================================\n\
 % Dizin yapilandirmasi
 script_dir = fileparts(mfilename('fullpath'));
 curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs'), 'dir')
+while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
     parent = fileparts(curr);
     if strcmp(parent, curr), break; end
     curr = parent;
@@ -262,16 +262,16 @@ set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 
 ax2 = subplot(2, 2, 2);
 set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
 plot(t, err_fit, 'Color', c_err, 'LineWidth', 1.2); hold on;
-yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9);
-yline(rmse_deg, 'Color', c_model, 'LineStyle', ':', 'LineWidth', 1.4, ...
-    'Label', sprintf('+1 RMSE (%.3f°)', rmse_deg), 'LabelColor', c_model);
-yline(-rmse_deg, 'Color', c_model, 'LineStyle', ':', 'LineWidth', 1.4, ...
-    'Label', sprintf('-1 RMSE (%.3f°)', rmse_deg), 'LabelColor', c_model);
+yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9, 'HandleVisibility', 'off');
+yline(rmse_deg, 'Color', c_model, 'LineStyle', ':', 'LineWidth', 1.5);
+yline(-rmse_deg, 'Color', c_model, 'LineStyle', ':', 'LineWidth', 1.5, 'HandleVisibility', 'off');
 grid on; box on;
 xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 ylabel('Residual Error (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 title(sprintf('Panel 2: Model Fit Residuals (RMSE = %.3f°)', rmse_deg), 'FontSize', 11, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-ylim([-max(abs(err_fit))*1.3, max(abs(err_fit))*1.3]);
+ylim([-max(abs(err_fit))*1.35, max(abs(err_fit))*1.35]);
+leg2 = legend({'Fit Residual Error', sprintf('±1 RMSE Band (±%.3f°)', rmse_deg)}, 'Location', 'northeast', 'FontSize', 8.5);
+set(leg2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
 % Panel 3: Reversal Hysteresis & Gear Backlash
 ax3 = subplot(2, 2, 3);
@@ -326,8 +326,8 @@ xlim([0, 0.35]);
 leg4 = legend({'1st-Order Plus Dead Time (FOPDT)', '2nd-Order Plus Dead Time (SOPDT)'}, 'Location', 'southeast', 'FontSize', 8.5);
 set(leg4, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
-sgtitle(sprintf('Turret FCS — System Identification and Dynamic Model Fitting\n[K = %.3f, τ = %.1f ms, θ = %.1f ms, Backlash = %.2f°]', ...
-    K_fopdt, tau_fopdt * 1000, theta_fopdt * 1000, backlash_deg), 'FontSize', 12.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+sgtitle(sprintf('Turret FCS — Actuator-Only STM32 Telemetry Fit (40 s Window)\n[K = %.3f, τ = %.1f ms, θ_{act} = %.1f ms, Backlash = %.2f°]', ...
+    K_fopdt, tau_fopdt * 1000, theta_fopdt * 1000, backlash_deg), 'FontSize', 12.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 % Grafigi kaydet
 fig_path = fullfile(fig_dir, 'matlab_fig1_system_id_result.png');

@@ -25,6 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from turret_basket.basket_manager import BasketManager  # noqa: E402
 from turret_basket.engagement import BasketEngagement  # noqa: E402
+from turret_basket.rl_ballistics import RLBallistics  # noqa: E402
 from analysis.thesis_style import (  # noqa: E402
     PALETTE,
     apply_thesis_style,
@@ -47,9 +48,10 @@ def plot_fig4_engagement_profile():
     times = np.arange(0.0, 1.55, dt)
 
     tilt_at_lock = 0.0
-    fire_speed = 4.4
-    fire_tilt = 21.8
-    super_elevation = 21.8
+    lp_nom = RLBallistics().compute_launch_parameters(1.8, -0.2222)
+    fire_speed = float(lp_nom.speed_mps)
+    fire_tilt = float(lp_nom.tilt_offset_deg)
+    super_elevation = float(lp_nom.tilt_offset_deg)
     target_pwm = mgr.compute_flywheel_pwm(fire_speed)
 
     t_trigger = 0.05
@@ -143,7 +145,7 @@ def plot_fig4_engagement_profile():
     ax2.set_ylabel("Flywheel PWM (Duty)")
     ax2.set_ylim(-10, 220)
     ax2.legend(loc="upper right", fontsize=8.5)
-    ax2.set_title("2. Dual Brushed Flywheel (FF-180 + TB6612FNG) Speed Ramp (4.4 m/s Launch)", fontsize=10.6, pad=6)
+    ax2.set_title(f"2. Dual Brushed Flywheel (FF-180 + TB6612FNG) Speed Ramp ({fire_speed:.2f} m/s Launch)", fontsize=10.6, pad=6)
 
     ax3 = axes[2]
     ax3.step(time_hist, solenoid_hist, where="post", color=PALETTE["crimson"], linewidth=2.3, label="STM32 Solenoid Trigger GPIO (12 V Pulse)")

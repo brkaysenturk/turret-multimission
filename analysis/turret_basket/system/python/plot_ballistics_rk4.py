@@ -154,10 +154,10 @@ def draw_cup(ax, cup_x: float, scale_note: bool = False):
     if scale_note:
         ax.text(
             cup_x,
-            RIM_REL_Y + 0.025,
-            f"Cup\n{cup_x:.1f} m",
+            TABLE_REL_Y - 0.016,
+            f"Cup {cup_x:.1f} m",
             ha="center",
-            va="bottom",
+            va="top",
             fontsize=8.4,
             fontweight="bold",
             color="#0F172A",
@@ -213,7 +213,17 @@ def plot_fig1_trajectories():
         ax_main.plot(xs, ys, color=col, linewidth=2.2, label=lbl, zorder=5)
         apex_idx = int(np.argmax(ys))
         ax_main.plot(xs[apex_idx], ys[apex_idx], marker="^", color=col, markersize=7.5, zorder=6)
-        ax_main.text(xs[apex_idx], ys[apex_idx] + 0.018, f"+{ys[apex_idx]:.2f} m", ha="center", fontsize=8.3, color=col, fontweight="bold", zorder=7)
+        ax_main.text(
+            xs[apex_idx] - (0.04 if d <= 1.3 else 0.0),
+            ys[apex_idx] + 0.022,
+            f"+{ys[apex_idx]:.2f} m",
+            ha="center",
+            fontsize=8.2,
+            color=col,
+            fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.82),
+            zorder=7,
+        )
 
         draw_cup(ax_main, d, scale_note=True)
         ax_main.plot(xs[-1], ys[-1], marker="*", color="#FACC15", markersize=13, markeredgecolor="#854D0E", markeredgewidth=1.1, zorder=8)
@@ -226,7 +236,7 @@ def plot_fig1_trajectories():
     ax_main.set_xlabel("Horizontal Distance x (m)")
     ax_main.set_ylabel("Vertical Height y (m)")
     ax_main.set_xlim(-0.20, 3.25)
-    ax_main.set_ylim(-0.38, 0.35)
+    ax_main.set_ylim(-0.41, 0.35)
     ax_main.legend(loc="upper right", fontsize=8.6)
     style_axes(ax_main)
 
@@ -281,6 +291,8 @@ def plot_fig1_trajectories():
 
 def plot_fig3_tolerance_heatmap():
     """Figure 3: Ballistic Error Tolerance Envelopes and Basket Success Map (2.0 m Nominal)."""
+    from matplotlib.colors import ListedColormap
+
     fig, (ax_heat, ax_scatter) = plt.subplots(1, 2, figsize=(14.5, 6.2), dpi=300)
 
     d_nom = 2.0
@@ -289,9 +301,9 @@ def plot_fig3_tolerance_heatmap():
     v_nom = lp_nom.speed_mps
     th_nom = lp_nom.tilt_offset_deg
 
-    n_pts = 35
+    n_pts = 75
     d_thetas = np.linspace(-1.4, +1.4, n_pts)
-    d_vels = np.linspace(-0.8, +0.8, n_pts)
+    d_vels = np.linspace(-0.35, +0.35, n_pts)
 
     miss_dist_grid = np.zeros((n_pts, n_pts))
     hit_class_grid = np.zeros((n_pts, n_pts))
@@ -334,25 +346,20 @@ def plot_fig3_tolerance_heatmap():
     ax_heat.legend(loc="upper left", fontsize=8.5)
     style_axes(ax_heat, keep_box=True)
 
-    region_colors = {
-        0: (PALETTE["teal"], "SUCCESSFUL BASKET (Inside Cup)"),
-        1: (PALETTE["crimson"], "Front Wall Impact"),
-        2: (PALETTE["amber"], "Short Shot on Table"),
-        3: (PALETTE["purple"], "Overshoot Past Cup"),
-    }
-
-    mesh_th, mesh_v = np.meshgrid(d_thetas, d_vels)
-    for c_id, (color, lbl) in region_colors.items():
-        mask = hit_class_grid == c_id
-        if np.any(mask):
-            ax_scatter.scatter(mesh_th[mask], mesh_v[mask], color=color, s=28, alpha=0.84, label=lbl)
-
+    cmap_cls = ListedColormap([PALETTE["teal"], PALETTE["crimson"], PALETTE["amber"], PALETTE["purple"]])
+    ax_scatter.imshow(hit_class_grid, extent=extent, origin="lower", cmap=cmap_cls, vmin=-0.5, vmax=3.5, aspect="auto", alpha=0.82)
+    legend_patches = [
+        patches.Patch(facecolor=PALETTE["teal"], edgecolor="#1E293B", label="SUCCESSFUL BASKET (Inside Cup)"),
+        patches.Patch(facecolor=PALETTE["crimson"], edgecolor="#1E293B", label="Front Wall Impact"),
+        patches.Patch(facecolor=PALETTE["amber"], edgecolor="#1E293B", label="Short Shot on Table"),
+        patches.Patch(facecolor=PALETTE["purple"], edgecolor="#1E293B", label="Overshoot Past Cup"),
+    ]
     ax_scatter.plot(0, 0, marker="*", color="#FACC15", markersize=14, markeredgecolor="#854D0E")
-    ax_scatter.set_title("Cup Tolerance Envelope (2.0 m Nominal)", pad=10)
+    ax_scatter.set_title("Cup Tolerance Envelope (2.0 m Nominal, Continuous Map)", pad=10)
     ax_scatter.set_xlabel("Pitch Angle Error (°)")
     ax_scatter.set_ylabel("Flywheel Speed Error (m/s)")
-    ax_scatter.legend(loc="upper left", fontsize=8.5)
-    style_axes(ax_scatter)
+    ax_scatter.legend(handles=legend_patches, loc="upper left", fontsize=8.3, framealpha=0.94)
+    style_axes(ax_scatter, keep_box=True)
 
     fig.tight_layout()
     out_path = FIG_DIR / "python_fig3_basket_tolerance_heatmap.png"

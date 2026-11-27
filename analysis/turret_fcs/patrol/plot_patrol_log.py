@@ -173,34 +173,30 @@ def analyze_and_plot(filepath):
     avg_dt = float(np.median(dt_arr[dt_arr > 0])) if np.any(dt_arr > 0) else 0.033
     avg_fps = (1.0 / avg_dt) if avg_dt > 0 else 30.0
 
-    if N >= 15:
-        pose_p_sm = savgol_filter(pose_p, 11, 3)
-        pose_t_sm = savgol_filter(pose_t, 11, 3)
+    if N >= 19:
+        win = 15
+        pose_p_sm = savgol_filter(pose_p, win, 3)
+        pose_t_sm = savgol_filter(pose_t, win, 3)
+        vel_p = savgol_filter(pose_p, win, 3, deriv=1, delta=avg_dt)
+        vel_t = savgol_filter(pose_t, win, 3, deriv=1, delta=avg_dt)
+        acc_p = savgol_filter(pose_p, win, 3, deriv=2, delta=avg_dt)
+        acc_t = savgol_filter(pose_t, win, 3, deriv=2, delta=avg_dt)
+        trim = 4
+        t_kin = t[trim:-trim]
+        vel_p_plot = vel_p[trim:-trim]
+        vel_t_plot = vel_t[trim:-trim]
+        acc_p_plot = acc_p[trim:-trim]
+        acc_t_plot = acc_t[trim:-trim]
     else:
         pose_p_sm, pose_t_sm = pose_p, pose_t
+        vel_p_plot = np.gradient(pose_p_sm, t)
+        vel_t_plot = np.gradient(pose_t_sm, t)
+        acc_p_plot = np.gradient(vel_p_plot, t)
+        acc_t_plot = np.gradient(vel_t_plot, t)
+        t_kin = t
 
-    vel_p = np.zeros(N)
-    vel_t = np.zeros(N)
-    for i in range(1, N):
-        d_time = t[i] - t[i - 1]
-        if 0.005 <= d_time <= 0.35:
-            vel_p[i] = (pose_p_sm[i] - pose_p_sm[i - 1]) / d_time
-            vel_t[i] = (pose_t_sm[i] - pose_t_sm[i - 1]) / d_time
-
-    if N >= 15:
-        vel_p = savgol_filter(vel_p, 11, 2)
-        vel_t = savgol_filter(vel_t, 11, 2)
-
-    acc_p = np.zeros(N)
-    acc_t = np.zeros(N)
-    for i in range(1, N):
-        d_time = t[i] - t[i - 1]
-        if 0.005 <= d_time <= 0.35:
-            acc_p[i] = (vel_p[i] - vel_p[i - 1]) / d_time
-            acc_t[i] = (vel_t[i] - vel_t[i - 1]) / d_time
-
-    max_vp, max_vt = float(np.max(np.abs(vel_p))), float(np.max(np.abs(vel_t)))
-    max_ap, max_at = float(np.max(np.abs(acc_p))), float(np.max(np.abs(acc_t)))
+    max_vp, max_vt = float(np.max(np.abs(vel_p_plot))), float(np.max(np.abs(vel_t_plot)))
+    max_ap, max_at = float(np.max(np.abs(acc_p_plot))), float(np.max(np.abs(acc_t_plot)))
     span_p = float(np.max(pose_p) - np.min(pose_p))
     span_t = float(np.max(pose_t) - np.min(pose_t))
 
@@ -220,10 +216,20 @@ def analyze_and_plot(filepath):
 
     # Panel 1: 2D Airspace Trajectory
     ax1 = fig.add_subplot(2, 2, 1)
-    ax1.plot(pose_p, pose_t, color=COLOR_PAN, linewidth=2.0, alpha=0.88, label="Autonomous Scan Path")
+    T_pat = float(CONFIG.patrol.scan_period_sec)
+    t_full = np.linspace(0, T_pat, 400)
+    ax1.plot(
+        scan_pan * np.sin(2.0 * np.pi * t_full / T_pat),
+        scan_tilt * np.sin(4.0 * np.pi * t_full / T_pat),
+        color=PALETTE["light_gray"],
+        linestyle="--",
+        linewidth=1.5,
+        label=f"Nominal Full Figure-8 (T={T_pat:.0f} s)",
+    )
+    ax1.plot(pose_p, pose_t, color=COLOR_PAN, linewidth=2.2, alpha=0.92, label=f"Logged Field Scan ({duration:.1f} s)")
     if len(pose_p) > 0:
         ax1.plot(pose_p[0], pose_t[0], "o", color=PALETTE["teal"], markersize=7.5, label="Start")
-        ax1.plot(pose_p[-1], pose_t[-1], "s", color=PALETTE["sky"], markersize=7.5, label="End")
+        ax1.plot(pose_p[-1], pose_t[-1], "s", color=PALETTE["sky"], markersize=7.5, label="End (Target Re-Acquired)")
     ax1.plot(0, 0, "rx", markersize=10, markeredgewidth=2.2, label="Boresight (0°, 0°)")
 
     ax1.axvline(-scan_pan, color=PALETTE["teal"], linestyle="--", linewidth=1.2, alpha=0.75, label=f"Scan Envelope (±{scan_pan:.0f}°, ±{scan_tilt:.0f}°)")
@@ -240,8 +246,8 @@ def analyze_and_plot(filepath):
     ax1.set_ylim([tilt_min - 5, tilt_max + 5])
     ax1.set_xlabel("Pan Angle (°)")
     ax1.set_ylabel("Tilt Angle (°)")
-    ax1.set_title(f"2D Airspace Scan Coverage (Span: {span_p:.0f}° × {span_t:.0f}°)")
-    ax1.legend(loc="upper right", fontsize=7.8)
+    ax1.set_title(f"2D Airspace Scan Coverage (Logged Span: {span_p:.0f}° × {span_t:.0f}°)")
+    ax1.legend(loc="lower left", fontsize=7.6)
     style_axes(ax1)
 
     # Panel 2: Time-Series Orientation
@@ -258,19 +264,19 @@ def analyze_and_plot(filepath):
 
     # Panel 3: Angular Velocities
     ax3 = fig.add_subplot(2, 2, 3)
-    ax3.plot(t, vel_p, color=COLOR_PAN, linewidth=1.5, alpha=0.88, label=f"Pan Velocity (Max: {max_vp:.1f}°/s)")
-    ax3.plot(t, vel_t, color=COLOR_TILT, linewidth=1.5, alpha=0.88, label=f"Tilt Velocity (Max: {max_vt:.1f}°/s)")
+    ax3.plot(t_kin, vel_p_plot, color=COLOR_PAN, linewidth=1.6, alpha=0.90, label=f"Pan Velocity (Max: {max_vp:.1f}°/s)")
+    ax3.plot(t_kin, vel_t_plot, color=COLOR_TILT, linewidth=1.6, alpha=0.90, label=f"Tilt Velocity (Max: {max_vt:.1f}°/s)")
     ax3.axhline(0, color="#334155", linestyle="-", linewidth=0.8, alpha=0.5)
     ax3.set_xlabel("Time (s)")
     ax3.set_ylabel("Angular Velocity (°/s)")
-    ax3.set_title("Actuator Velocity Profile (Smooth Reversal & Limit Check)")
+    ax3.set_title("Actuator Velocity Profile (Savitzky-Golay Smoothed)")
     ax3.legend(loc="upper right", fontsize=8.8)
     style_axes(ax3)
 
     # Panel 4: Angular Accelerations
     ax4 = fig.add_subplot(2, 2, 4)
-    ax4.plot(t, acc_p, color=COLOR_PAN, linewidth=1.4, alpha=0.78, label=f"Pan Acceleration (Peak: {max_ap:.0f}°/s²)")
-    ax4.plot(t, acc_t, color=COLOR_TILT, linewidth=1.4, alpha=0.78, label=f"Tilt Acceleration (Peak: {max_at:.0f}°/s²)")
+    ax4.plot(t_kin, acc_p_plot, color=COLOR_PAN, linewidth=1.5, alpha=0.82, label=f"Pan Acceleration (Peak: {max_ap:.0f}°/s²)")
+    ax4.plot(t_kin, acc_t_plot, color=COLOR_TILT, linewidth=1.5, alpha=0.82, label=f"Tilt Acceleration (Peak: {max_at:.0f}°/s²)")
     ax4.axhline(0, color="#334155", linestyle="-", linewidth=0.8, alpha=0.5)
     ax4.set_xlabel("Time (s)")
     ax4.set_ylabel("Angular Acceleration (°/s²)")

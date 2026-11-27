@@ -95,19 +95,23 @@ def plot_fig2_ballistics_policy():
 
     # 1. Superelevation angle
     ax1 = axes[0, 0]
+    ax1.axvspan(0.8, 1.0, color="#E2E8F0", alpha=0.65, label="Out-of-Envelope (<1.0 m, v_min=3.0 m/s)")
+    ax1.axvline(1.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2)
     for sc in scenarios:
         angles = [sc["ai"].compute_launch_parameters(d, sc["dz"]).tilt_offset_deg for d in distances]
         ax1.plot(distances, angles, color=sc["col"], linestyle=sc["ls"], linewidth=2.1, label=sc["label"])
 
-    ax1.set_title("Superelevation Launch Tilt Angle vs Range (15°–30° Envelope)")
+    ax1.set_title("Superelevation Launch Tilt Angle vs Range (Valid ≥ 1.0 m)")
     ax1.set_xlabel("LiDAR Target Range (m)")
     ax1.set_ylabel("Launch Angle Offset (°)")
-    ax1.set_ylim(10.0, 32.0)
-    ax1.legend(loc="lower right", fontsize=8.0)
+    ax1.set_ylim(8.0, 31.0)
+    ax1.legend(loc="lower right", fontsize=7.6)
     style_axes(ax1)
 
     # 2. Flywheel exit velocity
     ax2 = axes[0, 1]
+    ax2.axvspan(0.8, 1.0, color="#E2E8F0", alpha=0.65)
+    ax2.axvline(1.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2)
     for sc in scenarios:
         speeds = [sc["ai"].compute_launch_parameters(d, sc["dz"]).speed_mps for d in distances]
         ax2.plot(distances, speeds, color=sc["col"], linestyle=sc["ls"], linewidth=2.1, label=sc["label"])
@@ -121,6 +125,8 @@ def plot_fig2_ballistics_policy():
 
     # 3. STM32 TB6612FNG PWM Map
     ax3 = axes[1, 0]
+    ax3.axvspan(0.8, 1.0, color="#E2E8F0", alpha=0.65)
+    ax3.axvline(1.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2)
     nominal_speeds = [ballistics_ai.compute_launch_parameters(d, delta_z_nominal).speed_mps for d in distances]
     pwms = [mgr.compute_flywheel_pwm(s) for s in nominal_speeds]
     pwm_180 = mgr.compute_flywheel_pwm(ballistics_ai.compute_launch_parameters(1.8, delta_z_nominal).speed_mps)
@@ -136,6 +142,8 @@ def plot_fig2_ballistics_policy():
 
     # 4. Apex height under RK4 drag
     ax4 = axes[1, 1]
+    ax4.axvspan(0.8, 1.0, color="#E2E8F0", alpha=0.65)
+    ax4.axvline(1.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2)
     k_drag = float(CONFIG.ballistics.drag_k)
     g_val = float(CONFIG.ballistics.gravity)
     apexes = [

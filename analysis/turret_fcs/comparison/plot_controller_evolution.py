@@ -300,16 +300,17 @@ def load_webots_2m_metrics():
         "P+VFF": data["P+VFF"],
         "RL": data["RL"],
         "p_best_id": data.get("p_best_id", 103),
-        "vff_best_id": data.get("vff_best_id", 35),
+        "vff_best_id": data.get("vff_best_id", 70),
+        "rl_best_id": data.get("rl_best_id", 5),
     }
 
 
 def plot_fig18_old_vs_new(res: dict):
     fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
     fig.suptitle(
-        "Legacy (v2.1) vs Current (v3.5) Controllers: P, P+VFF (vs Legacy DOB), and RL Comparison\n"
+        "Legacy (v2.1) vs Current (v4.0) Controllers: Static Stability, Chattering Elimination & Feedforward Upgrade\n"
         "(Hardware-Matched Plant: 96 ms Delay + 30 ms ZOH Lag + 1.61° Backlash + 3.5 px YOLO Noise)",
-        fontsize=12.8,
+        fontsize=12.4,
         fontweight="bold",
         y=0.98,
     )
@@ -317,24 +318,24 @@ def plot_fig18_old_vs_new(res: dict):
     c_old = PALETTE["light_gray"]
     c_new = [PALETTE["navy"], PALETTE["teal"], PALETTE["crimson"]]
 
-    # Panel 1: Moving Target RMS Error
+    # Panel 1: Static & Near-Lock RMS Error (Stability Gain)
     ax = axes[0, 0]
     groups = ["Pure P", "P + VFF (vs DOB)", "RL (PPO)"]
-    old_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
-    new_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
+    old_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("old_p", "old_pdob", "old_rl")]
+    new_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("new_p", "new_pdob", "new_rl")]
     x = np.arange(len(groups))
     w = 0.34
-    b1 = ax.bar(x - w / 2, old_mov_rms, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_mov_rms, w, label="Current (v3.5)", color=c_new, edgecolor="#334155")
+    b1 = ax.bar(x - w / 2, old_st_rms, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_st_rms, w, label="Current (v4.0)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
             ax.text(bar.get_x() + bar.get_width() / 2, v + 0.12, f"{v:.2f}°", ha="center", va="bottom", fontsize=9.2, fontweight="bold")
     ax.set_xticks(x)
     ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
-    ax.set_ylabel("Mean Moving RMS Error (°)")
-    ax.set_title("Moving Target Tracking Error (Slow Sine + Fast Sine + Zigzag)")
-    ax.set_ylim(0, max(old_mov_rms + new_mov_rms) * 1.22)
+    ax.set_ylabel("Mean Static RMS Error (°)")
+    ax.set_title("Static & Near-Lock Precision (Lower is Better)")
+    ax.set_ylim(0, max(old_st_rms + new_st_rms) * 1.22)
     ax.legend(loc="upper right", fontsize=9.2)
     style_axes(ax, grid_axis="y")
 
@@ -343,7 +344,7 @@ def plot_fig18_old_vs_new(res: dict):
     old_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
     new_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
     b1 = ax.bar(x - w / 2, old_mov_lock, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v3.5)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v4.0)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -361,7 +362,7 @@ def plot_fig18_old_vs_new(res: dict):
     old_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("old_p", "old_pdob", "old_rl")]
     new_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("new_p", "new_pdob", "new_rl")]
     b1 = ax.bar(x - w / 2, old_st_flip, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v3.5)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v4.0)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -377,20 +378,20 @@ def plot_fig18_old_vs_new(res: dict):
     # Panel 4: Summary Table
     ax = axes[1, 1]
     ax.axis("off")
-    old_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("old_p", "old_pdob", "old_rl")]
-    new_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("new_p", "new_pdob", "new_rl")]
+    old_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
+    new_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
     table_data = [
-        ["Controller", "Moving RMS", "Moving Lock", "Static RMS", "Static Flip"],
-        ["Legacy Pure P", f"{old_mov_rms[0]:.2f}°", f"{old_mov_lock[0]:.1f}%", f"{old_st_rms[0]:.2f}°", f"{old_st_flip[0]:.2f}%"],
-        ["Current Pure P", f"{new_mov_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_rms[0]:.2f}°", f"{new_st_flip[0]:.2f}%"],
-        ["Legacy P+DOB (g=1.22)", f"{old_mov_rms[1]:.2f}°", f"{old_mov_lock[1]:.1f}%", f"{old_st_rms[1]:.2f}°", f"{old_st_flip[1]:.2f}%"],
-        [f"Current P+VFF (g={CONFIG.control.vff_gain:.2f})", f"{new_mov_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_rms[1]:.2f}°", f"{new_st_flip[1]:.2f}%"],
-        ["Legacy RL (9-D)", f"{old_mov_rms[2]:.2f}°", f"{old_mov_lock[2]:.1f}%", f"{old_st_rms[2]:.2f}°", f"{old_st_flip[2]:.2f}%"],
-        ["Current RL (15-D Sym)", f"{new_mov_rms[2]:.2f}°", f"{new_mov_lock[2]:.1f}%", f"{new_st_rms[2]:.2f}°", f"{new_st_flip[2]:.2f}%"],
+        ["Controller", "Static RMS", "Mov. Lock", "Static Flip", "Architectural Upgrade"],
+        ["Legacy Pure P", f"{old_st_rms[0]:.2f}°", f"{old_mov_lock[0]:.1f}%", f"{old_st_flip[0]:.2f}%", "Fixed Kp=0.22 (Resonance risk)"],
+        ["Current Pure P (v4.0)", f"{new_st_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_flip[0]:.2f}%", "Optuna T#103 (-43% Static RMS)"],
+        ["Legacy P+DOB (g=1.22)", f"{old_st_rms[1]:.2f}°", f"{old_mov_lock[1]:.1f}%", f"{old_st_flip[1]:.2f}%", "1-f delay mismatch (Chatters)"],
+        [f"Current P+VFF (g={CONFIG.control.vff_gain:.2f})", f"{new_st_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_flip[1]:.2f}%", "Kalman VFF (0% Flip, +12pp Lock)"],
+        ["Legacy RL (9-D)", f"{old_st_rms[2]:.2f}°", f"{old_mov_lock[2]:.1f}%", f"{old_st_flip[2]:.2f}%", "Asymmetric 9-D (Not Webots-safe)"],
+        ["Current RL (15-D Sym)", f"{new_st_rms[2]:.2f}°", f"{new_mov_lock[2]:.1f}%", f"{new_st_flip[2]:.2f}%", "15-D Sym + Braking (81% Webots)"],
     ]
-    tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.30, 0.17, 0.19, 0.17, 0.17])
+    tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.26, 0.13, 0.13, 0.13, 0.35])
     tbl.scale(1.0, 1.85)
-    style_table(tbl, font_size=8.8)
+    style_table(tbl, font_size=8.2)
     for (r, c), cell in tbl.get_celld().items():
         if r == 0:
             cell.set_text_props(color="#FFFFFF", fontweight="bold")
@@ -402,7 +403,7 @@ def plot_fig18_old_vs_new(res: dict):
             cell.set_facecolor("#F8FAFC")
             if c == 0:
                 cell.set_text_props(ha="left", color=PALETTE["slate"])
-    ax.set_title("Legacy vs Current Numerical Summary (5 Scenarios × 5 Seeds)", pad=10)
+    ax.set_title("Legacy (v2.1) vs Current (v4.0) Upgrade Summary", pad=10)
 
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     out = FIG_DIR / "python_fig19_old_vs_new_controllers.png"
@@ -413,12 +414,12 @@ def plot_fig18_old_vs_new(res: dict):
 def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
     p_id = webots_2m.get("p_best_id", 103)
-    best_id = webots_2m.get("vff_best_id", 35)
-    rl_id = webots_2m.get("rl_best_id", 42)
+    best_id = webots_2m.get("vff_best_id", 70)
+    rl_id = webots_2m.get("rl_best_id", 5)
     fig.suptitle(
-        f"Controllers Comparison: Pure P (T#{p_id}) vs P+Kalman VFF (T#{best_id}) vs 15-D Symmetric RL (T#14+T#{rl_id})\n"
+        f"Controllers Comparison (v4.0): Pure P (T#{p_id}) vs P+Kalman VFF (T#{best_id}) vs 15-D Symmetric RL (T#{rl_id})\n"
         "(Top & Right: 5-Scenario Hardware-Matched Plant | Bottom-Left: Webots 2.0 m Closed-Loop Validation)",
-        fontsize=12.8,
+        fontsize=12.6,
         fontweight="bold",
         y=0.98,
     )

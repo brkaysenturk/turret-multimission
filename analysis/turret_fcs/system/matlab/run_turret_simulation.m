@@ -67,8 +67,9 @@ y_ref = squeeze(sim_out.sim_ref_deg.Data);
 y_act = squeeze(sim_out.sim_actual_deg.Data);
 y_err = squeeze(sim_out.sim_error_deg.Data);
 
-% Deadband esigi (CONFIG.control.deadband_pan_deg, Trial #103)
-deadband = 0.6018; % Pan toleransi (derece)
+% Deadband & FCS Lock Gate esikleri (CONFIG.control.deadband_pan_deg & CONFIG.lock.gate_slow_deg)
+deadband = 0.6018;  % Pan yumusak olu bolge (derece)
+lock_gate = 1.50;   % FCS Kilit Kapisi (CONFIG.lock.gate_slow_deg)
 
 % ------------------------------------------------------------------------------
 % PERFORMANS METRIKLERININ HESAPLANMASI
@@ -82,8 +83,8 @@ rmse_ss = sqrt(mean(err_ss.^2));
 max_err = max(abs(y_err));
 mean_err = mean(abs(err_ss));
 
-% Kilitlenme Orani (Hatanin deadband icinde kaldigi sure yuzdesi)
-lock_samples = sum(abs(err_ss) <= deadband);
+% Kilitlenme Orani (Hatanin FCS Lock Gate ±1.50° icinde kaldigi sure yuzdesi)
+lock_samples = sum(abs(err_ss) <= lock_gate);
 lock_ratio = (lock_samples / length(err_ss)) * 100;
 
 % Avlanma / Titresim Tespiti (Hata isareti degisim sikligi)
@@ -128,17 +129,19 @@ leg1 = legend({'Target Reference Angle', 'Turret Angle (Digital Twin)'}, 'Locati
 set(leg1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 xlim([0, t_sim(end)]);
 
-% Panel 2: Tracking Error & Deadband Limits
+% Panel 2: Tracking Error & Lock Gate / Deadband Limits
 ax2 = subplot(3, 1, 2);
 set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
 plot(t_sim, y_err, 'Color', c_err, 'LineWidth', 1.6, 'DisplayName', 'Tracking Error'); hold on;
-yline(deadband, 'Color', c_db, 'LineStyle', ':', 'LineWidth', 1.5, 'DisplayName', sprintf('Lock Band (±%.2f°)', deadband));
-yline(-deadband, 'Color', c_db, 'LineStyle', ':', 'LineWidth', 1.5, 'HandleVisibility', 'off');
+yline(lock_gate, 'Color', [0.067 0.580 0.420], 'LineStyle', '--', 'LineWidth', 1.4, 'DisplayName', sprintf('Lock Gate (±%.2f°)', lock_gate));
+yline(-lock_gate, 'Color', [0.067 0.580 0.420], 'LineStyle', '--', 'LineWidth', 1.4, 'HandleVisibility', 'off');
+yline(deadband, 'Color', c_db, 'LineStyle', ':', 'LineWidth', 1.4, 'DisplayName', sprintf('Soft Deadband (±%.2f°)', deadband));
+yline(-deadband, 'Color', c_db, 'LineStyle', ':', 'LineWidth', 1.4, 'HandleVisibility', 'off');
 yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9, 'HandleVisibility', 'off');
 grid on; box on;
 xlabel('Time (s)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 ylabel('Tracking Error (°)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Panel 2: Tracking Error and Lock Band (SS RMS = %.3f°, Lock = %.1f%%)', rmse_ss, lock_ratio), ...
+title(sprintf('Panel 2: Tracking Error and FCS Lock Gate (SS RMS = %.3f°, Lock = %.1f%% @ ±%.2f°)', rmse_ss, lock_ratio, lock_gate), ...
     'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 xlim([0, t_sim(end)]);
 ylim([-max(abs(y_err))*1.25, max(abs(y_err))*1.55]);
@@ -149,8 +152,10 @@ set(leg2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 
 ax3 = subplot(3, 1, 3);
 set(ax3, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'GridColor', [0.84 0.86 0.90]);
 histogram(err_ss, 30, 'FaceColor', c_act, 'EdgeColor', [0.1 0.1 0.1], 'FaceAlpha', 0.80, 'Normalization', 'pdf'); hold on;
-xline(deadband, 'Color', c_db, 'LineWidth', 1.6, 'LineStyle', '--');
-xline(-deadband, 'Color', c_db, 'LineWidth', 1.6, 'LineStyle', '--');
+xline(lock_gate, 'Color', [0.067 0.580 0.420], 'LineWidth', 1.5, 'LineStyle', '--');
+xline(-lock_gate, 'Color', [0.067 0.580 0.420], 'LineWidth', 1.5, 'LineStyle', '--');
+xline(deadband, 'Color', c_db, 'LineWidth', 1.4, 'LineStyle', ':');
+xline(-deadband, 'Color', c_db, 'LineWidth', 1.4, 'LineStyle', ':');
 grid on; box on;
 xlabel('Steady-State Error (°)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 ylabel('Probability Density', 'FontSize', 10, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);

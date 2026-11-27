@@ -43,6 +43,13 @@ apply_thesis_style()
 ANALYSIS_DIR = PROJECT_ROOT / "analysis"
 
 
+def _worst_cost(metrics_dict: dict) -> float:
+    if not isinstance(metrics_dict, dict):
+        return 0.0
+    costs = [float(v["cost"]) for v in metrics_dict.values() if isinstance(v, dict) and "cost" in v]
+    return max(costs) if costs else 0.0
+
+
 def _agg_fcs_metrics(metrics_dict: dict) -> dict[str, float] | None:
     if not isinstance(metrics_dict, dict) or "failure" in metrics_dict or not metrics_dict:
         return None
@@ -53,6 +60,7 @@ def _agg_fcs_metrics(metrics_dict: dict) -> dict[str, float] | None:
         "rms": float(np.mean([v["rms_deg"] for v in vals])),
         "lock": float(np.mean([v["lock_pct"] for v in vals])),
         "flip": float(np.mean([v["flip_pct"] for v in vals])),
+        "worst_cost": _worst_cost(metrics_dict),
     }
 
 
@@ -122,6 +130,8 @@ def load_all_studies() -> list[dict]:
             "best_trial": int(fcs_p["best_trial"]),
             "before_cost": float(fcs_p["baseline_cost"]),
             "after_cost": float(fcs_p["best_cost"]),
+            "before_worst": p_base_agg["worst_cost"],
+            "after_worst": p_best_agg["worst_cost"],
             "before_rms": p_base_agg["rms"],
             "after_rms": p_best_agg["rms"],
             "before_lock": p_base_agg["lock"],
@@ -142,6 +152,8 @@ def load_all_studies() -> list[dict]:
             "best_trial": int(fcs_rl["best_trial"]),
             "before_cost": rl_base_cost,
             "after_cost": float(fcs_rl["best_cost"]),
+            "before_worst": rl_base_agg["worst_cost"],
+            "after_worst": rl_best_agg["worst_cost"],
             "before_rms": rl_base_agg["rms"],
             "after_rms": rl_best_agg["rms"],
             "before_lock": rl_base_agg["lock"],
@@ -162,6 +174,8 @@ def load_all_studies() -> list[dict]:
             "best_trial": int(fcs_vff["best_trial"]),
             "before_cost": float(fcs_vff["baseline_cost"]),
             "after_cost": float(fcs_vff["best_cost"]),
+            "before_worst": vff_base_agg["worst_cost"],
+            "after_worst": vff_best_agg["worst_cost"],
             "before_rms": vff_base_agg["rms"],
             "after_rms": vff_best_agg["rms"],
             "before_lock": vff_base_agg["lock"],
@@ -182,6 +196,8 @@ def load_all_studies() -> list[dict]:
             "best_trial": int(basket["best_trial"]),
             "before_cost": float(basket["baseline_value"]),
             "after_cost": float(basket["best_value"]),
+            "before_worst": float(b_t0["metrics"]["260cm"]["cost"]),
+            "after_worst": float(b_best["metrics"]["260cm"]["cost"]),
             "before_rms": float(b_t0["avg_rms"]),
             "after_rms": float(b_best["avg_rms"]),
             "before_lock": float(b_t0["avg_lock"]),
@@ -202,6 +218,8 @@ def load_all_studies() -> list[dict]:
             "best_trial": int(dart["best_trial"]),
             "before_cost": float(dart["baseline_value"]),
             "after_cost": float(dart["best_value"]),
+            "before_worst": _worst_cost(d_t0["metrics"]),
+            "after_worst": _worst_cost(d_best["metrics"]),
             "before_rms": float(d_t0["avg_rms"]),
             "after_rms": float(d_best["avg_rms"]),
             "before_lock": float(d_t0["avg_lock"]),
@@ -216,11 +234,11 @@ def load_all_studies() -> list[dict]:
 
 
 def plot_before_after(studies: list[dict]) -> Path:
-    fig, axes = plt.subplots(2, 2, figsize=(14.5, 9.6), dpi=300)
+    fig, axes = plt.subplots(2, 3, figsize=(17.2, 9.8), dpi=300)
     fig.suptitle(
         "Webots Optuna TPE Optimization: Before (Baseline) vs After (Dimension-Scaled Full Runs)\n"
         "Persistent Real-Physics Webots Evaluation (640 Total Trials Across 5 Controllers)",
-        fontsize=12.8,
+        fontsize=13.0,
         fontweight="bold",
         y=0.98,
     )
@@ -236,92 +254,160 @@ def plot_before_after(studies: list[dict]) -> Path:
     bars = ax1.bar(x, [-p for p in pct_drops], width=0.55, color=bar_cols, edgecolor="#1E293B", linewidth=0.7)
     for bar, s, p in zip(bars, studies, pct_drops, strict=True):
         h = bar.get_height()
+        fmt = f"{s['before_cost']:.2f}->{s['after_cost']:.2f}" if s["before_cost"] < 5.0 else f"{s['before_cost']:.1f}->{s['after_cost']:.1f}"
         ax1.text(
             bar.get_x() + bar.get_width() / 2.0,
             h + 1.5,
-            f"{p:+.1f}%\n({s['before_cost']:.1f} -> {s['after_cost']:.1f})",
+            f"{p:+.1f}%\n({fmt})",
             ha="center",
             va="bottom",
-            fontsize=8.2,
+            fontsize=7.6,
             fontweight="bold",
             color="#0F172A",
         )
     ax1.set_xticks(x)
-    ax1.set_xticklabels(labels, fontsize=8.8)
+    ax1.set_xticklabels(labels, fontsize=8.2)
     ax1.set_ylim(0, max(-p for p in pct_drops) * 1.28)
     ax1.set_ylabel("Objective Cost Reduction (%)")
     ax1.set_title("(a) Robust Objective Cost Reduction (Higher is Better)")
     style_axes(ax1, grid_axis="y")
 
-    # Panel (b): Mean RMS Error (deg)
-    ax2 = axes[0, 1]
+    # Panel (b): Worst-Case / Bottleneck Cost (Normalized to Baseline = 100%)
+    ax_wc = axes[0, 1]
+    wc_after_pct = [(s["after_worst"] / max(1e-9, s["before_worst"])) * 100.0 for s in studies]
+    wc_before_pct = [100.0] * len(studies)
+    r_wc1 = ax_wc.bar(x - w / 2, wc_before_pct, width=w, label="Baseline (100%)", color=PALETTE["light_gray"], edgecolor="#1E293B")
+    r_wc2 = ax_wc.bar(x + w / 2, wc_after_pct, width=w, label="Optuna Best", color=PALETTE["purple"], edgecolor="#1E293B")
+    ax_wc.axhline(100.0, color=PALETTE["slate"], linestyle="--", lw=1.1)
+    for idx_s, (r2, s) in enumerate(zip(r_wc2, studies, strict=True)):
+        v_pct = r2.get_height()
+        delta_wc = v_pct - 100.0
+        raw_lbl = f"{s['before_worst']:.2f}->{s['after_worst']:.2f}" if s["before_worst"] < 5.0 else f"{s['before_worst']:.0f}->{s['after_worst']:.0f}"
+        ax_wc.text(
+            r2.get_x() + r2.get_width() / 2 + 0.03,
+            v_pct + 2.5,
+            f"{delta_wc:+.1f}%\n({raw_lbl})",
+            ha="center",
+            va="bottom",
+            fontsize=7.0,
+            fontweight="bold",
+            color=PALETTE["purple"],
+            bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.88),
+            zorder=5,
+        )
+    ax_wc.set_xticks(x)
+    ax_wc.set_xticklabels(labels, fontsize=8.2)
+    ax_wc.set_ylim(0, 128.0)
+    ax_wc.set_ylabel("Relative Bottleneck Cost (% of Baseline)")
+    ax_wc.set_title("(b) Worst-Case / Far-Range* Cost (Lower is Better)")
+    ax_wc.legend(loc="lower right", fontsize=8.0)
+    style_axes(ax_wc, grid_axis="y")
+
+    # Panel (c): Mean RMS Error (deg)
+    ax2 = axes[0, 2]
     b_rms = [s["before_rms"] for s in studies]
     a_rms = [s["after_rms"] for s in studies]
     rects1 = ax2.bar(x - w / 2, b_rms, width=w, label="Before (Baseline)", color=PALETTE["light_gray"], edgecolor="#1E293B")
     rects2 = ax2.bar(x + w / 2, a_rms, width=w, label="After (Optuna Best)", color=PALETTE["navy"], edgecolor="#1E293B")
     for r in rects1:
-        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.8, color="#334155")
+        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.5, color="#334155")
     for r in rects2:
-        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold", color=PALETTE["navy"])
+        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.5, fontweight="bold", color=PALETTE["navy"])
     ax2.set_xticks(x)
-    ax2.set_xticklabels(labels, fontsize=8.8)
-    ax2.set_ylim(0, max(max(b_rms), max(a_rms)) * 1.20)
+    ax2.set_xticklabels(labels, fontsize=8.2)
+    ax2.set_ylim(0, max(max(b_rms), max(a_rms)) * 1.22)
     ax2.set_ylabel("Mean Steady/Tracking RMS Error (deg)")
-    ax2.set_title("(b) Angular Tracking RMS Error (Lower is Better)")
-    ax2.legend(loc="upper right", fontsize=8.5)
+    ax2.set_title("(c) Mean Angular RMS Error (Lower is Better)")
+    ax2.legend(loc="upper right", fontsize=8.2)
     style_axes(ax2, grid_axis="y")
 
-    # Panel (c): Lock-On Rate (%)
+    # Panel (d): Lock-On Rate (%)
     ax3 = axes[1, 0]
     b_lock = [s["before_lock"] for s in studies]
     a_lock = [s["after_lock"] for s in studies]
     rects1 = ax3.bar(x - w / 2, b_lock, width=w, label="Before (Baseline)", color=PALETTE["light_gray"], edgecolor="#1E293B")
     rects2 = ax3.bar(x + w / 2, a_lock, width=w, label="After (Optuna Best)", color=PALETTE["teal"], edgecolor="#1E293B")
     for r in rects1:
-        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2, f"{r.get_height():.1f}%", ha="center", va="bottom", fontsize=7.6, color="#334155")
+        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2, f"{r.get_height():.1f}%", ha="center", va="bottom", fontsize=7.4, color="#334155")
     for r in rects2:
-        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2, f"{r.get_height():.1f}%", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=PALETTE["teal"])
+        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2, f"{r.get_height():.1f}%", ha="center", va="bottom", fontsize=7.4, fontweight="bold", color=PALETTE["teal"])
     ax3.set_xticks(x)
-    ax3.set_xticklabels(labels, fontsize=8.8)
-    ax3.set_ylim(0, 114)
+    ax3.set_xticklabels(labels, fontsize=8.2)
+    ax3.set_ylim(0, 115)
     ax3.set_ylabel("Mean Lock-On Rate (%)")
-    ax3.set_title("(c) Target Lock-On Rate (Higher is Better)")
-    ax3.legend(loc="upper left", fontsize=8.5)
+    ax3.set_title("(d) Target Lock-On Rate (Higher is Better)")
+    ax3.legend(loc="upper left", fontsize=8.2)
     style_axes(ax3, grid_axis="y")
 
-    # Panel (d): Sign Flip / Chattering Rate (%)
+    # Panel (e): Sign Flip / Chattering Rate (%)
     ax4 = axes[1, 1]
     b_flip = [s["before_flip"] for s in studies]
     a_flip = [s["after_flip"] for s in studies]
     rects1 = ax4.bar(x - w / 2, b_flip, width=w, label="Before (Baseline)", color=PALETTE["light_gray"], edgecolor="#1E293B")
     rects2 = ax4.bar(x + w / 2, a_flip, width=w, label="After (Optuna Best)", color=PALETTE["amber"], edgecolor="#1E293B")
     for r in rects1:
-        ax4.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}%", ha="center", va="bottom", fontsize=7.6, color="#334155")
+        ax4.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}%", ha="center", va="bottom", fontsize=7.4, color="#334155")
     for r in rects2:
-        ax4.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}%", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=PALETTE["amber"])
-    ax4.axhline(2.0, color=PALETTE["crimson"], linestyle=":", linewidth=1.1, label="2.0% Chattering Reference")
+        ax4.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}%", ha="center", va="bottom", fontsize=7.4, fontweight="bold", color=PALETTE["amber"])
+    ax4.axhline(2.0, color=PALETTE["crimson"], linestyle=":", linewidth=1.1, label="2.0% Static/P Chattering Ref")
+    ax4.text(
+        0.98,
+        0.74,
+        "FCS RL 3.65% is active moving\nmicro-correction (0.00% static)",
+        transform=ax4.transAxes,
+        ha="right",
+        fontsize=7.3,
+        style="italic",
+        color=PALETTE["slate"],
+    )
     ax4.set_xticks(x)
-    ax4.set_xticklabels(labels, fontsize=8.8)
-    ax4.set_ylim(0, max(max(b_flip), max(a_flip)) * 1.22)
+    ax4.set_xticklabels(labels, fontsize=8.2)
+    ax4.set_ylim(0, max(max(b_flip), max(a_flip)) * 1.24)
     ax4.set_ylabel("Command Sign-Flip Rate (%)")
-    ax4.set_title("(d) Actuator Direction Reversal / Chattering Rate")
-    ax4.legend(loc="upper right", fontsize=8.5)
+    ax4.set_title("(e) Actuator Direction Reversal / Chattering Rate")
+    ax4.legend(loc="upper right", fontsize=8.0)
     style_axes(ax4, grid_axis="y")
 
+    # Panel (f): Compact Summary Table
+    ax_tbl = axes[1, 2]
+    ax_tbl.axis("off")
+    ax_tbl.set_title("(f) Webots Optuna Summary Matrix", fontsize=10.5, pad=8)
+    col_labels = ["Study", "Best #", "Cost Δ", "Worst Δ", "Lock Δ", "Flip"]
+    rows_tbl = []
+    for s in studies:
+        c_d = ((s["after_cost"] - s["before_cost"]) / s["before_cost"]) * 100.0
+        w_d = ((s["after_worst"] - s["before_worst"]) / max(1e-9, s["before_worst"])) * 100.0
+        l_d = s["after_lock"] - s["before_lock"]
+        rows_tbl.append([
+            s["short"],
+            f"#{s['best_trial']}",
+            f"{c_d:+.1f}%",
+            f"{w_d:+.1f}%",
+            f"{l_d:+.1f} pp",
+            f"{s['after_flip']:.2f}%",
+        ])
+    tbl = ax_tbl.table(
+        cellText=rows_tbl,
+        colLabels=col_labels,
+        colWidths=[0.24, 0.13, 0.16, 0.16, 0.17, 0.14],
+        cellLoc="center",
+        loc="center",
+        bbox=[0.0, 0.12, 1.0, 0.76],
+    )
+    style_table(tbl, font_size=7.9)
+    for (r, c), cell in tbl.get_celld().items():
+        if r == 0:
+            cell.set_text_props(color="#FFFFFF", fontweight="bold")
+        elif c in (2, 3):
+            cell.set_text_props(color=PALETTE["teal"], fontweight="bold")
+
+    note_parts = [
+        "*Basket panel (b) tracks 2.6 m far-range cost (1.37 -> 0.57; 1.0 m lock improved 81.2% -> 96.9%).",
+    ]
     if any(s.get("note") for s in studies):
-        fig.text(
-            0.5,
-            0.01,
-            "*FCS RL Trial #0 dropped 1.0 m Profile 2 (cost=1.3e6); "
-            "Before bar uses the prior 12-trial Webots baseline (204.36) so metric bars remain comparable.",
-            ha="center",
-            fontsize=8.3,
-            color=PALETTE["slate"],
-            style="italic",
-        )
-        fig.tight_layout(rect=[0, 0.03, 1, 0.93])
-    else:
-        fig.tight_layout(rect=[0, 0.01, 1, 0.93])
+        note_parts.append("FCS RL* Trial #0 dropped 1.0 m P2 (1.3e6); Before uses prior 12-trial baseline (204.36).")
+    fig.text(0.5, 0.01, " ".join(note_parts), ha="center", fontsize=8.0, color=PALETTE["slate"], style="italic")
+    fig.tight_layout(rect=[0, 0.03, 1, 0.93])
     return safe_savefig(fig, ANALYSIS_DIR / "webots_optuna_before_after_comparison.png")
 
 
@@ -394,13 +480,20 @@ def plot_convergence_all5(studies: list[dict]) -> Path:
 
         y_min = min(valid_y + [s["after_cost"]])
         y_max = max(valid_y + [s["before_cost"]])
-        span = max(1e-3, y_max - y_min)
-        ax.set_ylim(y_min - 0.12 * span, y_max + 0.18 * span)
+        if s["key"] == "basket":
+            ax.set_yscale("log")
+            ax.set_ylim(1.3, max(95.0, y_max * 1.25))
+            ax.set_yticks([1.5, 2, 5, 10, 20, 50, 100])
+            ax.get_yaxis().set_major_formatter(plt.ScalarFormatter())
+            ax.set_ylabel("Robust Cost (log)")
+        else:
+            span = max(1e-3, y_max - y_min)
+            ax.set_ylim(y_min - 0.12 * span, y_max + 0.18 * span)
+            ax.set_ylabel("Robust Cost")
 
         fail_note = f" | fails={n_fail}" if n_fail > 0 else ""
         ax.set_title(f"{s['short']} — N={s['n_trials']}{fail_note}", fontsize=10.5)
         ax.set_xlabel("Trial Index")
-        ax.set_ylabel("Robust Cost")
         ax.legend(loc="upper right", fontsize=7.6)
         style_axes(ax)
 

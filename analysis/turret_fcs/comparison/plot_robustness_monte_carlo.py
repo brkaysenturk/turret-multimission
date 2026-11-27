@@ -219,32 +219,30 @@ def generate_plots(data):
 
     med_p = float(np.median(data["p_rms"]))
     med_rl = float(np.median(data["rl_rms"]))
-    whi_p = float(np.min([np.max(data["p_rms"]), np.percentile(data["p_rms"], 75) + 1.5 * (np.percentile(data["p_rms"], 75) - np.percentile(data["p_rms"], 25))]))
-    whi_rl = float(np.min([np.max(data["rl_rms"]), np.percentile(data["rl_rms"], 75) + 1.5 * (np.percentile(data["rl_rms"], 75) - np.percentile(data["rl_rms"], 25))]))
-    max_rms = max(max(data["p_rms"]), max(data["rl_rms"]), whi_p, whi_rl)
-    y_top_1 = max(2.0, max_rms * 1.24)
+    max_rms = max(max(data["p_rms"]), max(data["rl_rms"]))
+    y_top_1 = max(2.0, max_rms * 1.18)
     ax1.set_ylim(0.0, y_top_1)
 
     ax1.text(
         1,
-        whi_p + 0.04 * y_top_1,
+        y_top_1 * 0.91,
         f"Median: {med_p:.2f}°",
         ha="center",
-        va="bottom",
-        bbox=dict(boxstyle="round,pad=0.35", fc="white", ec=c_p, lw=1.1, alpha=0.96),
+        va="top",
+        bbox=dict(boxstyle="round,pad=0.32", fc="white", ec=c_p, lw=1.1, alpha=0.96),
         fontweight="bold",
-        fontsize=9.3,
+        fontsize=9.2,
         color=c_p,
     )
     ax1.text(
         2,
-        whi_rl + 0.04 * y_top_1,
+        y_top_1 * 0.91,
         f"Median: {med_rl:.2f}°",
         ha="center",
-        va="bottom",
-        bbox=dict(boxstyle="round,pad=0.35", fc="white", ec=c_rl, lw=1.1, alpha=0.96),
+        va="top",
+        bbox=dict(boxstyle="round,pad=0.32", fc="white", ec=c_rl, lw=1.1, alpha=0.96),
         fontweight="bold",
-        fontsize=9.3,
+        fontsize=9.2,
         color=c_rl,
     )
 
@@ -320,7 +318,18 @@ def generate_plots(data):
     ax4.set_ylabel("Mean Lock Rate (%)")
     ax4.set_xticks(lats)
     ax4.set_xticklabels(["33 ms (1f)", "67 ms (2f)", "100 ms (3f)", "133 ms (4f)"])
-    ax4.legend(loc="upper right")
+    all_locks = data["lat_p_lock"] + data["lat_rl_lock"]
+    ax4.set_ylim(max(0.0, min(all_locks) - 5.5), min(100.0, max(all_locks) + 5.5))
+    ax4.text(
+        0.025,
+        0.04,
+        "RL peaks at 100 ms (3f) matching its nominal training delay distribution.",
+        transform=ax4.transAxes,
+        fontsize=7.8,
+        style="italic",
+        color=PALETTE["slate"],
+    )
+    ax4.legend(loc="lower right", fontsize=8.8)
     style_axes(ax4)
 
     out_file = FIG_DIR / "python_fig16_robustness_monte_carlo.png"

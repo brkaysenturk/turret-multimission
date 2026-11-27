@@ -62,14 +62,21 @@ def generate_kalman_plots():
     kf = KalmanFilter()
     filtered_cx = []
     est_vx = []
-    residuals_x = []
+    innovations_x = []
+    nis_vals = []
 
     t_cpu0 = time.perf_counter()
     for i in range(N):
+        if kf.initialized:
+            x_pred, P_pred = kf._predict_state(dt, 0.0, 0.0)
+            innovations_x.append(float(measured_cx[i] - x_pred[0, 0]))
+        else:
+            innovations_x.append(0.0)
         state = kf.update((measured_cx[i], measured_cy[i]), dt=dt, ego_dx=0.0, ego_dy=0.0)
         filtered_cx.append(state[0])
         est_vx.append(state[2])
-        residuals_x.append(measured_cx[i] - state[0])
+        if i >= 15 and kf.last_nis > 0.0:
+            nis_vals.append(float(kf.last_nis))
     cpu_ms_per_frame = ((time.perf_counter() - t_cpu0) / N) * 1000.0
 
     kf_ego = KalmanFilter()
@@ -78,15 +85,16 @@ def generate_kalman_plots():
     est_vx_ego = []
     for i in range(N):
         ego_dx_i = float(ego_shift[i] - (ego_shift[i - 1] if i > 0 else 0.0))
-        cam_cx_i = float((measured_cx[i] - ego_shift[i]))
-        st_ego = kf_ego.update((cam_cx_i, measured_cy[i]), dt=dt, ego_dx=ego_dx_i, ego_dy=0.0)
+        cam_cx_i = float(measured_cx[i] - ego_shift[i])
+        st_ego = kf_ego.update((cam_cx_i, measured_cy[i]), dt=dt, ego_dx=-ego_dx_i, ego_dy=0.0)
         est_vx_ego.append(st_ego[2])
     est_vx_ego = np.array(est_vx_ego)
     ego_corr = float(np.corrcoef(est_vx_ego[15:], true_vx[15:])[0, 1])
 
     filtered_cx = np.array(filtered_cx)
     est_vx = np.array(est_vx)
-    residuals_x = np.array(residuals_x)
+    innovations_x = np.array(innovations_x)
+    mean_nis = float(np.mean(nis_vals)) if nis_vals else 0.0
 
     corr = float(np.corrcoef(est_vx[15:], true_vx[15:])[0, 1])
     high_mask = np.abs(true_vx[15:]) > 120.0
@@ -95,15 +103,18 @@ def generate_kalman_plots():
         if high_mask.any()
         else 95.0
     )
+    rmse_raw_pos = float(np.sqrt(np.mean((measured_cx[15:] - true_cx[15:]) ** 2)))
     rmse_pos = float(np.sqrt(np.mean((filtered_cx[15:] - true_cx[15:]) ** 2)))
+    pos_rmse_red_pct = ((rmse_raw_pos - rmse_pos) / max(1e-6, rmse_raw_pos)) * 100.0
     rmse_vel = float(np.sqrt(np.mean((est_vx[15:] - true_vx[15:]) ** 2)))
     jitter_raw = float(np.median(np.abs(measured_cx[15:] - true_cx[15:])))
     jitter_kf = float(np.median(np.abs(filtered_cx[15:] - true_cx[15:])))
 
     print(f"    - Velocity Correlation    : {corr:.3f} (Ego-compensated: {ego_corr:.3f})")
     print(f"    - Sign Agreement (>120)   : {sign_high:.1f}%")
-    print(f"    - Position RMSE           : {rmse_pos:.2f} px")
+    print(f"    - Position RMSE           : {rmse_pos:.2f} px (raw={rmse_raw_pos:.2f} px, -{pos_rmse_red_pct:.1f}%)")
     print(f"    - Velocity RMSE           : {rmse_vel:.2f} px/s")
+    print(f"    - Mean 2D NIS             : {mean_nis:.2f} (ideal ~2.0)")
     print(f"    - Mean CPU Runtime        : {cpu_ms_per_frame:.4f} ms/frame")
 
     fig = plt.figure(figsize=(15.0, 10.2), dpi=300)
@@ -134,67 +145,76 @@ def generate_kalman_plots():
     ax2.legend(loc="upper right", fontsize=8.8)
     style_axes(ax2)
 
-    # PANEL 3: Post-update residual distribution
+    # PANEL 3: Pre-update innovation distribution (Kalman filter consistency check)
     ax3 = fig.add_subplot(gs[1, 0])
-    res_clean = residuals_x[15:]
-    res_clean = res_clean[np.abs(res_clean) < 35.0]
-    mu_res = np.mean(res_clean)
-    std_res = np.std(res_clean)
+    inn_clean = innovations_x[15:]
+    inn_clean = inn_clean[np.abs(inn_clean) < 40.0]
+    mu_inn = float(np.mean(inn_clean))
+    std_inn = float(np.std(inn_clean))
 
     ax3.hist(
-        res_clean,
+        inn_clean,
         bins=35,
         density=True,
         color=PALETTE["sky"],
         alpha=0.55,
         edgecolor=PALETTE["navy"],
-        label="Post-Update Residual (z - x̂)",
+        label="Pre-Update Innovation (z - x̂(k|k-1))",
     )
-    x_g = np.linspace(-30, 30, 200)
-    y_g = (1.0 / (std_res * np.sqrt(2 * np.pi))) * np.exp(-0.5 * ((x_g - mu_res) / std_res) ** 2)
-    ax3.plot(x_g, y_g, color=PALETTE["amber"], lw=2.2, label=f"Gaussian Fit (μ={mu_res:.2f} px, σ={std_res:.2f} px)")
+    x_g = np.linspace(-35, 35, 220)
+    y_g = (1.0 / (max(1e-6, std_inn) * np.sqrt(2 * np.pi))) * np.exp(-0.5 * ((x_g - mu_inn) / max(1e-6, std_inn)) ** 2)
+    ax3.plot(x_g, y_g, color=PALETTE["amber"], lw=2.2, label=f"Gaussian Fit (μ={mu_inn:.2f} px, σ={std_inn:.2f} px)")
     ax3.axvline(0, color="#1E293B", ls="--", lw=1.0)
 
-    ax3.set_title("Post-Update Residual Distribution (Normality Check)")
-    ax3.set_xlabel("Residual: z(k) - x̂(k|k) (px)")
+    ax3.set_title(f"Pre-Update Innovation Distribution (Mean 2D NIS = {mean_nis:.2f})")
+    ax3.set_xlabel("Innovation: z(k) - H·x̂(k|k-1) (px)")
     ax3.set_ylabel("Probability Density")
-    ax3.legend(loc="upper right", fontsize=8.6)
+    ax3.legend(loc="upper right", fontsize=8.4)
     style_axes(ax3)
 
-    # PANEL 4: Summary table
+    # PANEL 4: Summary table (programmatic pass/warn checks)
     ax4 = fig.add_subplot(gs[1, 1])
     ax4.axis("off")
     ax4.set_title("Kalman Filter Parameters and Validation Summary", pad=12)
 
-    jitter_red_pct = ((jitter_raw - jitter_kf) / max(1e-6, jitter_raw)) * 100.0
-    table_data = [
-        ["Parameter / Metric", "System Value", "Target Criterion", "Assessment"],
-        ["Kinematic Model", "CV + Joseph Covariance", "Physical Model", "Stable"],
-        ["Measurement Noise (R)", f"{CONFIG.kalman.r_var:.1f} px² (σ={CONFIG.kalman.r_var ** 0.5:.1f} px)", "Optical Noise", "Optimal"],
-        ["Process Noise (Q)", f"{CONFIG.kalman.sigma_a:.1f} px/s²", "Maneuver Limit", "Agile Tracking"],
-        ["Velocity Sign Agreement", f"{sign_high:.1f}% (>120 px/s)", "> 70.0%", "High Confidence"],
-        ["Vel / Ego Correlation", f"+{corr:.3f} / +{ego_corr:.3f}", "> +0.70", "Strong Tracking"],
-        ["Median Error Reduction", f"{jitter_red_pct:.1f}% Reduction", "> 15.0%", "Smoothed"],
-        ["CPU Runtime per Frame", f"{cpu_ms_per_frame:.4f} ms / frame", "< 1.0 ms", "30 FPS Compliant"],
+    ok_sign = sign_high > 70.0
+    ok_corr = corr > 0.70 and ego_corr > 0.70
+    ok_nis = 0.8 <= mean_nis <= 3.5
+    ok_pos = pos_rmse_red_pct >= 10.0
+    ok_cpu = cpu_ms_per_frame < 1.0
+
+    rows_meta = [
+        ("Kinematic Model", "CV + Joseph Covariance", "Physical Model", "PASS (Stable)", True),
+        ("Measurement Noise (R)", f"{CONFIG.kalman.r_var:.1f} px² (σ={CONFIG.kalman.r_var ** 0.5:.1f} px)", "Optical Noise", "CONFIG SSOT", True),
+        ("Process Noise (Q)", f"{CONFIG.kalman.sigma_a:.1f} px/s²", "Maneuver Limit", "CONFIG SSOT", True),
+        ("Velocity Sign Agreement", f"{sign_high:.1f}% (>120 px/s)", "> 70.0%", "PASS (High Conf.)" if ok_sign else "WARN (<70%)", ok_sign),
+        ("Vel / Ego Correlation", f"+{corr:.3f} / +{ego_corr:.3f}", "> +0.70", "PASS (Aligned)" if ok_corr else "WARN (<0.70)", ok_corr),
+        ("Mean 2D NIS Consistency", f"{mean_nis:.2f} (2-DOF ~2.0)", "[0.8, 3.5]", "PASS (Consistent)" if ok_nis else "WARN (Out-of-Band)", ok_nis),
+        ("Position RMSE Reduction", f"{pos_rmse_red_pct:.1f}% ({rmse_raw_pos:.1f}→{rmse_pos:.1f} px)", "> 10.0%", "PASS (Smoothed)" if ok_pos else "MARGINAL (Low Red.)", ok_pos),
+        ("CPU Runtime per Frame", f"{cpu_ms_per_frame:.4f} ms / frame", "< 1.0 ms", "PASS (30 FPS)" if ok_cpu else "WARN (>1.0 ms)", ok_cpu),
+    ]
+    table_data = [["Parameter / Metric", "System Value", "Target Criterion", "Assessment"]] + [
+        [r[0], r[1], r[2], r[3]] for r in rows_meta
     ]
 
-    col_widths = [0.34, 0.27, 0.17, 0.22]
+    col_widths = [0.32, 0.29, 0.16, 0.23]
     tbl = ax4.table(
         cellText=table_data,
         colWidths=col_widths,
         loc="center",
         cellLoc="center",
     )
-    tbl.scale(1.0, 1.55)
-    style_table(tbl, font_size=8.4)
+    tbl.scale(1.0, 1.50)
+    style_table(tbl, font_size=8.1)
     for (row, col), cell in tbl.get_celld().items():
         if row == 0:
             cell.set_text_props(color="#FFFFFF", fontweight="bold", ha="left" if col == 0 else "center")
         else:
+            passed = rows_meta[row - 1][4]
             if col == 0:
                 cell.set_text_props(fontweight="bold", ha="left")
             elif col == 3:
-                cell.set_text_props(fontweight="bold", color=PALETTE["teal"], ha="center")
+                cell.set_text_props(fontweight="bold", color=PALETTE["teal"] if passed else PALETTE["amber"], ha="center")
             else:
                 cell.set_text_props(ha="center")
 

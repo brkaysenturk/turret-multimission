@@ -61,7 +61,14 @@ def plot_fig6_optuna_convergence():
     cost_pct_diff = ((costs[best_idx] - costs[0]) / max(1e-9, costs[0])) * 100.0
     rms_pct_diff = ((rms_vals[best_idx] - rms_vals[0]) / max(1e-9, rms_vals[0])) * 100.0
 
-    lock_260 = [t.get("metrics", {}).get("260cm", {}).get("tail_lock_pct", 80.0) for t in trials]
+    lock_100 = [t.get("metrics", {}).get("100cm", {}).get("tail_lock_pct", 80.0) for t in trials]
+
+    # Running best-so-far cost envelope
+    bsf_costs = []
+    cur_c = float("inf")
+    for c in costs:
+        cur_c = min(cur_c, c)
+        bsf_costs.append(cur_c)
 
     fig, axes = plt.subplots(2, 2, figsize=(14.0, 9.8), dpi=300)
     fig.suptitle(
@@ -72,20 +79,21 @@ def plot_fig6_optuna_convergence():
         y=0.98,
     )
 
-    # 1. Minimax Robust Cost Curve
+    # 1. Minimax Robust Cost Curve (Log-Scale + Best-So-Far Envelope)
     ax1 = axes[0, 0]
-    ax1.plot(trial_nums, costs, marker="o", markersize=5, color=PALETTE["sky"], linewidth=2.0, label="Trial Cost")
+    ax1.scatter(trial_nums, costs, s=22, alpha=0.55, color=PALETTE["sky"], label="Trial Cost")
+    ax1.step(trial_nums, bsf_costs, where="post", color=PALETTE["navy"], linewidth=2.1, label="Best-So-Far Envelope")
     ax1.scatter([0], [costs[0]], color=PALETTE["crimson"], s=105, zorder=5, label=f"Trial 0 (Baseline: {costs[0]:.2f})")
     ax1.scatter([best_idx], [costs[best_idx]], color=PALETTE["teal"], s=130, zorder=6, label=f"Trial {best_idx} (Optimal: {costs[best_idx]:.2f}, {cost_pct_diff:+.1f}%)")
+    ax1.set_yscale("log")
+    ax1.set_ylim(1.3, max(95.0, max(costs) * 1.25))
+    ax1.set_yticks([1.5, 2, 5, 10, 20, 50, 100])
+    ax1.get_yaxis().set_major_formatter(plt.ScalarFormatter())
 
-    cost_min = min(costs)
-    cost_max = max(costs)
-    cost_span = max(1e-3, cost_max - cost_min)
-    x_annot = max(n_trials * 0.05, min(n_trials * 0.72, best_idx - n_trials * 0.14))
     ax1.annotate(
-        f"Optimal Point: Trial {best_idx}\nCost = {costs[best_idx]:.2f}",
+        f"Optimal Point: Trial {best_idx}\nCost = {costs[best_idx]:.3f}",
         xy=(best_idx, costs[best_idx]),
-        xytext=(x_annot, costs[best_idx] + 0.22 * cost_span),
+        xytext=(max(10, best_idx - 52), 4.8),
         arrowprops=dict(arrowstyle="->", color=PALETTE["teal"], lw=1.4, shrinkA=2, shrinkB=4),
         fontsize=8.5,
         fontweight="bold",
@@ -93,16 +101,15 @@ def plot_fig6_optuna_convergence():
         bbox=dict(boxstyle="round,pad=0.32", fc="#F0FDFA", ec=PALETTE["teal"], lw=1.0),
     )
 
-    ax1.set_title("Minimax Robust Cost Progression")
+    ax1.set_title("Minimax Robust Cost Progression (Log Scale)")
     ax1.set_xlabel("Optuna Trial Index")
-    ax1.set_ylabel("Objective Cost (Lower is Better)")
-    ax1.set_ylim(max(0.0, cost_min - 0.15 * cost_span), cost_max * 1.16)
-    ax1.legend(loc="upper right", fontsize=8.5)
+    ax1.set_ylabel("Objective Cost (Log, Lower is Better)")
+    ax1.legend(loc="upper right", fontsize=8.3)
     style_axes(ax1)
 
-    # 2. RMS Angular Error
+    # 2. RMS Angular Error (Scatter)
     ax2 = axes[0, 1]
-    ax2.plot(trial_nums, rms_vals, marker="s", markersize=5, color=PALETTE["amber"], linewidth=2.0, label="Mean RMS Error")
+    ax2.scatter(trial_nums, rms_vals, s=22, alpha=0.60, marker="s", color=PALETTE["amber"], label="Trial Mean RMS")
     ax2.scatter([0], [rms_vals[0]], color=PALETTE["crimson"], s=105, zorder=5, label=f"Trial 0 ({rms_vals[0]:.3f}°)")
     ax2.scatter([best_idx], [rms_vals[best_idx]], color=PALETTE["teal"], s=130, zorder=6, label=f"Trial {best_idx} ({rms_vals[best_idx]:.3f}°, {rms_pct_diff:+.1f}%)")
 
@@ -112,33 +119,32 @@ def plot_fig6_optuna_convergence():
     ax2.legend(loc="upper right", fontsize=8.5)
     style_axes(ax2)
 
-    # 3. Lock-On Ratio and 2.6 m Challenging Range
+    # 3. Lock-On Ratio and 1.0 m Bottleneck Range
     ax3 = axes[1, 0]
-    ax3.plot(trial_nums, lock_pcts, marker="^", markersize=5, color=PALETTE["purple"], linewidth=1.8, label="Overall Mean Lock Rate (%)")
-    ax3.plot(
+    ax3.scatter(trial_nums, lock_pcts, s=22, alpha=0.65, marker="^", color=PALETTE["purple"], label="Overall Mean Lock Rate (%)")
+    ax3.scatter(
         trial_nums,
-        lock_260,
+        lock_100,
+        s=22,
+        alpha=0.65,
         marker="d",
-        markersize=5,
         color=PALETTE["navy"],
-        linestyle="--",
-        linewidth=1.8,
-        label=f"2.6 m Far-Range Lock ({lock_260[0]:.1f}% → {lock_260[best_idx]:.1f}%)",
+        label=f"1.0 m Close-Range Lock ({lock_100[0]:.1f}% → {lock_100[best_idx]:.1f}%)",
     )
-    ax3.scatter([0], [lock_260[0]], color=PALETTE["crimson"], s=85, zorder=5)
-    ax3.scatter([best_idx], [lock_260[best_idx]], color=PALETTE["teal"], s=115, zorder=6)
+    ax3.scatter([0], [lock_100[0]], color=PALETTE["crimson"], s=95, zorder=5)
+    ax3.scatter([best_idx], [lock_100[best_idx]], color=PALETTE["teal"], s=120, zorder=6)
 
-    ax3.set_title("Lock Retention Rate and Range Robustness")
+    ax3.set_title("Lock Retention Rate and 1.0 m Close-Range Improvement")
     ax3.set_xlabel("Optuna Trial Index")
     ax3.set_ylabel("Locked Time Ratio (%)")
-    ax3.set_ylim(70, 102)
-    ax3.set_yticks([70, 75, 80, 85, 90, 95, 100])
-    ax3.legend(loc="lower right", fontsize=8.5)
+    ax3.set_ylim(55, 103)
+    ax3.set_yticks([60, 70, 80, 90, 95, 100])
+    ax3.legend(loc="lower right", fontsize=8.3)
     style_axes(ax3)
 
     # 4. Sign Flip / Chattering Rate
     ax4 = axes[1, 1]
-    ax4.plot(trial_nums, flip_pcts, marker="v", markersize=5, color=PALETTE["teal"], linewidth=2.0, label="Sign Flip Rate (%)")
+    ax4.scatter(trial_nums, flip_pcts, s=22, alpha=0.65, marker="v", color=PALETTE["teal"], label="Sign Flip Rate (%)")
     ax4.scatter([0], [flip_pcts[0]], color=PALETTE["crimson"], s=105, zorder=5, label=f"Trial 0 ({flip_pcts[0]:.2f}%)")
     ax4.scatter([best_idx], [flip_pcts[best_idx]], color=PALETTE["navy"], s=130, zorder=6, label=f"Trial {best_idx} ({flip_pcts[best_idx]:.2f}%)")
 

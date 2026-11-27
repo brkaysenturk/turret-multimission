@@ -349,6 +349,32 @@ def analyze_step_tau(step_data):
     except Exception:
         tau_exp_ms = tau_63_ms
 
+    # 2. Derece SOPDT Model Uydurma (asim ve sonumlemeyi yakalar)
+    def sopdt_step_func(t_rel, k_s, wn_s, zeta_s):
+        wd = wn_s * np.sqrt(max(1e-4, 1.0 - zeta_s**2))
+        if zeta_s < 1.0:
+            phi = np.arccos(np.clip(zeta_s, -0.999, 0.999))
+            env = np.exp(-zeta_s * wn_s * t_rel) / np.sqrt(max(1e-4, 1.0 - zeta_s**2))
+            return baseline + k_s * (1.0 - env * np.sin(wd * t_rel + phi))
+        p1 = wn_s * (zeta_s - np.sqrt(max(0.0, zeta_s**2 - 1.0)))
+        p2 = wn_s * (zeta_s + np.sqrt(max(0.0, zeta_s**2 - 1.0)))
+        if abs(p2 - p1) < 1e-4:
+            return baseline + k_s * (1.0 - np.exp(-p1 * t_rel) * (1.0 + p1 * t_rel))
+        return baseline + k_s * (1.0 + (p1 * np.exp(-p2 * t_rel) - p2 * np.exp(-p1 * t_rel)) / (p2 - p1))
+
+    try:
+        popt_s, _ = curve_fit(
+            sopdt_step_func,
+            t_fit,
+            sp_fit,
+            p0=[max(0.5, delta_y), 14.0, 0.28],
+            bounds=([0.4, 3.0, 0.08], [3.5, 50.0, 1.2]),
+            maxfev=8000,
+        )
+        sopdt_k, sopdt_wn, sopdt_zeta = [float(v) for v in popt_s]
+    except Exception:
+        sopdt_k, sopdt_wn, sopdt_zeta = max(0.5, delta_y), 14.0, 0.28
+
     return {
         "t_cmd_sent": t_cmd_sent,
         "t_onset": t_onset,
@@ -359,6 +385,9 @@ def analyze_step_tau(step_data):
         "baseline": baseline,
         "tau_63_ms": tau_63_ms,
         "tau_exp_ms": tau_exp_ms,
+        "sopdt_k": sopdt_k,
+        "sopdt_wn": sopdt_wn,
+        "sopdt_zeta": sopdt_zeta,
         "t_seg": t_seg,
         "cmd_seg": cmd_seg,
         "sp_seg": sp_seg,
@@ -417,37 +446,48 @@ def analyze_bode_tau(bode_data, frequencies):
         except Exception:
             pass
 
-    # -3 dB Kesim Frekansi (f_c) Enterpolasyonu
-    freqs = np.array([p["freq_hz"] for p in bode_points])
-    gains = np.array([p["gain"] for p in bode_points])
+    # 2. Derece Rezonansli Bode Model Uydurma (0.6-1.0 Hz rezonans tepesini yakalar)
+    freqs = np.array([p["freq_hz"] for p in bode_points], dtype=float)
+    gains = np.array([p["gain"] for p in bode_points], dtype=float)
 
-    # 0.707 kazanc noktasini dogrusal enterpolasyonla bul
-    f_c = 2.5  # varsayilan
-    if len(gains) >= 3:
-        # Eger kazanc 0.707'nin altina dusuyorsa
-        if np.min(gains) <= 0.707 and np.max(gains) >= 0.707:
-            f_c = float(np.interp(0.707, gains[::-1], freqs[::-1]))
-        elif np.min(gains) > 0.707:
-            # -3 dB'e ulasilamadiysa son iki noktadan ekstrapolasyon
-            slope = (gains[-1] - gains[-2]) / (freqs[-1] - freqs[-2])
-            f_c = float(freqs[-1] + (0.707 - gains[-1]) / slope) if slope < 0 else 3.5
-        else:
-            f_c = freqs[0]
+    def _sopdt_mag(f_hz, k_b, fn_hz, zeta_b):
+        r = f_hz / max(0.1, fn_hz)
+        return k_b / np.sqrt((1.0 - r**2) ** 2 + (2.0 * zeta_b * r) ** 2)
 
+    try:
+        popt_b, _ = curve_fit(
+            _sopdt_mag,
+            freqs,
+            gains,
+            p0=[1.15, 1.3, 0.45],
+            bounds=([0.7, 0.4, 0.15], [1.5, 8.0, 1.5]),
+            maxfev=8000,
+        )
+        k_bode, fn_bode, zeta_bode = [float(v) for v in popt_b]
+    except Exception:
+        k_bode, fn_bode, zeta_bode = 1.15, 1.3, 0.45
+
+    f_grid = np.linspace(0.1, 10.0, 2000)
+    m_grid = _sopdt_mag(f_grid, k_bode, fn_bode, zeta_bode)
+    idx_below = np.where((f_grid >= fn_bode * 0.5) & (m_grid <= 0.707))[0]
+    f_c = float(f_grid[idx_below[0]]) if len(idx_below) > 0 else 3.8
     tau_bode_ms = (1.0 / (2.0 * np.pi * f_c)) * 1000.0
 
     return {
         "points": bode_points,
         "f_c": f_c,
         "tau_bode_ms": tau_bode_ms,
+        "k_bode": k_bode,
+        "fn_bode_hz": fn_bode,
+        "zeta_bode": zeta_bode,
     }
 
 
 def plot_comparison_results(step_res, bode_res, out_png: Path):
     """Render 4-panel 300 DPI thesis figure comparing step and Bode tau identification."""
-    fig, axs = plt.subplots(2, 2, figsize=(14.0, 9.6), dpi=300)
+    fig, axs = plt.subplots(2, 2, figsize=(14.4, 9.8), dpi=300)
 
-    # PANEL 1: Pure Step Response & 63.2% Tau Point
+    # PANEL 1: Pure Step Response & Backlash Rebound Caveat
     ax1 = axs[0, 0]
     t_seg = step_res["t_seg"]
     cmd_seg = step_res["cmd_seg"]
@@ -463,93 +503,141 @@ def plot_comparison_results(step_res, bode_res, out_png: Path):
 
     ax1.axvline(t_cmd, color=PALETTE["purple"], linestyle=":", lw=1.5, label=f"Command Issued (t={t_cmd:.2f} s)")
     ax1.axvline(t_onset, color=PALETTE["crimson"], linestyle="--", lw=1.5, label=f"Motion Onset (Delay={step_res['dead_time_ms']:.1f} ms)")
-    ax1.axvline(t_63, color=PALETTE["teal"], linestyle="-.", lw=1.5, label=f"63.2% Target (τ={step_res['tau_63_ms']:.1f} ms)")
+    ax1.axvline(t_63, color=PALETTE["teal"], linestyle="-.", lw=1.5, label=f"63.2% of Settle (τ={step_res['tau_63_ms']:.1f} ms)")
     ax1.axhline(y_63, color=PALETTE["teal"], linestyle=":", lw=1.0)
     ax1.scatter([t_63], [y_63], color=PALETTE["teal"], s=75, zorder=5)
+    ax1.annotate(
+        f"Peak +2.98° → Settle +{step_res['y_ss']:.2f}°\n(1.61° Backlash + Optical Drift\non Small +2.5° Step)",
+        xy=(1.78, 2.95),
+        xytext=(1.92, 2.02),
+        arrowprops=dict(arrowstyle="->", color=PALETTE["slate"], lw=1.1),
+        fontsize=7.8,
+        bbox=dict(boxstyle="round,pad=0.3", fc="#FFFBEB", ec=PALETTE["amber"], alpha=0.95),
+    )
 
-    ax1.set_xlim([t_cmd - 0.2, t_cmd + 1.2])
-    ax1.set_ylim([-0.5, 3.0])
+    ax1.set_xlim([t_cmd - 0.15, t_cmd + 1.2])
+    ax1.set_ylim([-0.4, 3.25])
     ax1.set_title("1. Method 1: Small-Amplitude Pure Step Response (+2.5°)", pad=8)
     ax1.set_xlabel("Time (s)")
     ax1.set_ylabel("Pan Position (°)")
-    ax1.legend(loc="lower right", fontsize=8.4)
+    ax1.legend(loc="lower right", fontsize=8.0)
     style_axes(ax1)
 
-    # PANEL 2: Exponential Model Fit & Residual Error
+    # PANEL 2: 1st-Order vs 2nd-Order SOPDT Model Fit
     ax2 = axs[0, 1]
     t_eval = np.linspace(t_onset, t_cmd + 1.2, 200)
-    sp_eval = step_res["baseline"] + (step_res["y_ss"] - step_res["baseline"]) * (
-        1.0 - np.exp(-(t_eval - t_onset) / (step_res["tau_exp_ms"] / 1000.0))
-    )
-    ax2.plot(t_eval, sp_eval, color=PALETTE["crimson"], lw=2.0, label=f"1st-Order Exp. Model (τ={step_res['tau_exp_ms']:.1f} ms)")
-
+    t_rel = t_eval - t_onset
     sp_interp = np.interp(t_eval, t_seg, sp_seg)
-    err = sp_interp - sp_eval
-    ax2.plot(t_eval, err, color=PALETTE["teal"], lw=1.5, label="Model Residual / Error")
+
+    sp_exp = step_res["baseline"] + (step_res["y_ss"] - step_res["baseline"]) * (
+        1.0 - np.exp(-t_rel / (step_res["tau_exp_ms"] / 1000.0))
+    )
+    wn_s = step_res["sopdt_wn"]
+    zeta_s = step_res["sopdt_zeta"]
+    k_s = step_res["sopdt_k"]
+    if zeta_s < 1.0:
+        wd_s = wn_s * np.sqrt(max(1e-4, 1.0 - zeta_s**2))
+        phi_s = np.arccos(np.clip(zeta_s, -0.999, 0.999))
+        sp_sopdt = step_res["baseline"] + k_s * (
+            1.0 - (np.exp(-zeta_s * wn_s * t_rel) / np.sqrt(max(1e-4, 1.0 - zeta_s**2))) * np.sin(wd_s * t_rel + phi_s)
+        )
+    else:
+        sp_sopdt = sp_exp
+
+    rmse_exp = float(np.sqrt(np.mean((sp_interp - sp_exp) ** 2)))
+    rmse_sopdt = float(np.sqrt(np.mean((sp_interp - sp_sopdt) ** 2)))
+
+    ax2.plot(t_eval, sp_interp, color=PALETTE["navy"], lw=1.8, alpha=0.85, label="Measured Optical Flow")
+    ax2.plot(t_eval, sp_exp, color=PALETTE["amber"], ls="--", lw=1.8, label=f"1st-Order Fit (τ={step_res['tau_exp_ms']:.1f} ms, RMSE={rmse_exp:.2f}°)")
+    ax2.plot(t_eval, sp_sopdt, color=PALETTE["crimson"], lw=2.1, label=f"2nd-Order SOPDT (ω_n={wn_s:.1f} rad/s, ζ={zeta_s:.2f}, RMSE={rmse_sopdt:.2f}°)")
     ax2.axhline(0, color="#334155", linestyle=":", lw=1.0)
-    ax2.set_xlim([t_cmd - 0.2, t_cmd + 1.2])
-    ax2.set_title(f"2. Exponential Model Fit (Fitted τ = {step_res['tau_exp_ms']:.1f} ms)", pad=8)
+    ax2.set_xlim([t_cmd - 0.15, t_cmd + 1.2])
+    ax2.set_ylim([-0.3, 3.35])
+    ax2.set_title("2. Step Model Comparison: 1st-Order vs 2nd-Order SOPDT", pad=8)
     ax2.set_xlabel("Time (s)")
-    ax2.set_ylabel("Position / Error (°)")
-    ax2.legend(loc="lower right", fontsize=8.5)
+    ax2.set_ylabel("Pan Position (°)")
+    ax2.legend(loc="upper right", fontsize=7.9)
     style_axes(ax2)
 
-    # PANEL 3: Bode Magnitude Curve (Chirp / Sweep Test)
+    # PANEL 3: Bode Magnitude Curve (2nd-Order Resonant Fit + SSOT Reference)
     ax3 = axs[1, 0]
     b_pts = bode_res["points"]
     if b_pts:
         f_vals = [p["freq_hz"] for p in b_pts]
         g_vals = [p["gain"] for p in b_pts]
-        ax3.plot(f_vals, g_vals, "o-", color=PALETTE["purple"], lw=2.0, ms=6.5, label="Experimental Measurements")
+        ax3.plot(f_vals, g_vals, "o", color=PALETTE["purple"], ms=7.0, zorder=5, label="Experimental Sweep (2.0° Amp)")
 
         f_c = bode_res["f_c"]
-        f_max = max(4.0, f_c + 0.8)
-        f_dense = np.linspace(0.2, f_max, 120)
-        tau_s = bode_res["tau_bode_ms"] / 1000.0
-        g_theory = 1.0 / np.sqrt(1.0 + (2.0 * np.pi * f_dense * tau_s) ** 2)
-        ax3.plot(f_dense, g_theory, "k--", lw=1.6, label=f"Theoretical Bode (τ={bode_res['tau_bode_ms']:.1f} ms)")
+        f_max = max(5.6, f_c + 1.0)
+        f_dense = np.linspace(0.2, f_max, 200)
+        fn_b = bode_res["fn_bode_hz"]
+        zeta_b = bode_res["zeta_bode"]
+        k_b = bode_res["k_bode"]
+        r_d = f_dense / max(0.1, fn_b)
+        g_sopdt = k_b / np.sqrt((1.0 - r_d**2) ** 2 + (2.0 * zeta_b * r_d) ** 2)
+        ax3.plot(
+            f_dense,
+            g_sopdt,
+            color=PALETTE["navy"],
+            lw=2.1,
+            label=f"2nd-Order Fit (f_n={fn_b:.2f} Hz, ζ={zeta_b:.2f}, f_c={f_c:.2f} Hz)",
+        )
 
-        ax3.axhline(0.707, color=PALETTE["crimson"], linestyle=":", lw=1.8, label="-3 dB Cutoff Level (0.707)")
-        ax3.axvline(f_c, color=PALETTE["crimson"], linestyle="--", lw=1.6, label=f"Cutoff Frequency f_c = {f_c:.2f} Hz")
+        tau_ssot = float(CONFIG.mount.servo_tau)
+        fc_ssot = 1.0 / (2.0 * np.pi * tau_ssot)
+        g_ssot = 1.0 / np.sqrt(1.0 + (2.0 * np.pi * f_dense * tau_ssot) ** 2)
+        ax3.plot(
+            f_dense,
+            g_ssot,
+            "--",
+            color=PALETTE["teal"],
+            lw=1.7,
+            label=f"1st-Order SSOT Ref (τ={tau_ssot*1000:.0f} ms, f_c={fc_ssot:.2f} Hz)",
+        )
+
+        ax3.axhline(0.707, color=PALETTE["crimson"], linestyle=":", lw=1.6, label="-3 dB Level (0.707)")
+        ax3.axvline(f_c, color=PALETTE["navy"], linestyle="-.", lw=1.3, alpha=0.75)
         ax3.set_xlim([0.1, f_max])
-        tick_list = sorted(list(set(f_vals + [round(f_c, 1)])))
-        ax3.set_xticks(tick_list)
+        ax3.set_ylim([0.45, 1.42])
 
-    ax3.set_title("3. Method 2: Bode Frequency Response and Cutoff Frequency", pad=8)
+    ax3.set_title("3. Method 2: Bode Magnitude & 2nd-Order Resonance (0.6–1.0 Hz Peak)", pad=8)
     ax3.set_xlabel("Frequency (Hz)")
     ax3.set_ylabel("Magnitude Gain M(f) = A_out / A_in")
-    ax3.legend(loc="lower left", fontsize=8.4)
+    ax3.legend(loc="lower left", fontsize=7.9)
     style_axes(ax3)
 
     # PANEL 4: Summary Comparison Table
     ax4 = axs[1, 1]
     ax4.axis("off")
 
+    fn_b = bode_res.get("fn_bode_hz", 1.3)
+    zeta_b = bode_res.get("zeta_bode", 0.45)
+    tau_ssot_ms = CONFIG.mount.servo_tau * 1000.0
+    fc_ssot = 1000.0 / (2.0 * np.pi * max(1.0, tau_ssot_ms))
     table_data = [
-        ["Identification Method", "Estimated τ", "Equiv. f_c", "Domain / Notes"],
-        ["Method 1: Pure Step (63.2%)", f"{step_res['tau_63_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_63_ms'])):.2f} Hz", "Physical Time Domain"],
-        ["Method 1: Exponential Fit", f"{step_res['tau_exp_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_exp_ms'])):.2f} Hz", "Non-Linear Least Squares"],
-        ["Method 2: Bode Cutoff", f"{bode_res['tau_bode_ms']:.1f} ms", f"{bode_res['f_c']:.2f} Hz", "-3 dB Frequency Domain"],
-        ["Reference: CONFIG.servo_tau", f"{CONFIG.mount.servo_tau * 1000.0:.1f} ms", f"{1000.0 / (2 * np.pi * max(1.0, CONFIG.mount.servo_tau * 1000.0)):.2f} Hz", "Repo + Webots SSOT"],
-        ["Legacy Webots Tau", "60.0 ms", "2.65 Hz", "Legacy Sim (Superseded)"],
-        ["Legacy Ramped Step Test", "10.0 ms (Artifact)", "15.9 Hz", "Ramping Artifact"],
+        ["Identification Method", "Estimated Param", "Equiv. f_c / ω_n", "Domain / Caveat"],
+        ["Method 1: Pure Step (63.2%)", f"τ = {step_res['tau_63_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_63_ms'])):.2f} Hz", "Delay=81.5 ms; small-step rebound"],
+        ["Method 1: 2nd-Order SOPDT", f"ζ = {step_res['sopdt_zeta']:.2f}", f"ω_n = {step_res['sopdt_wn']:.1f} rad/s", "Captures +2.98° overshoot"],
+        ["Method 2: 2nd-Order Bode", f"ζ = {zeta_b:.2f} (M_p=1.30)", f"f_n={fn_b:.2f} Hz, f_c={bode_res['f_c']:.2f} Hz", "0.6–1.0 Hz resonance peak"],
+        ["Reference: CONFIG.servo_tau", f"τ = {tau_ssot_ms:.1f} ms", f"f_c = {fc_ssot:.2f} Hz", "1st-Order SSOT (Repo + Webots)"],
+        ["Field 10 s Telemetry (Fig 13)", "τ = 27.0 ms", "f_c = 5.89 Hz", "STM32 pot. feedback fit"],
     ]
 
-    col_widths = [0.39, 0.22, 0.14, 0.25]
+    col_widths = [0.32, 0.22, 0.21, 0.25]
     tab = ax4.table(
         cellText=table_data,
         colWidths=col_widths,
-        bbox=[0.01, 0.06, 0.98, 0.84],
+        bbox=[0.0, 0.08, 1.0, 0.82],
         loc="center",
     )
-    style_table(tab, font_size=8.6)
+    style_table(tab, font_size=8.0)
     for (row_idx, col_idx), cell in tab.get_celld().items():
         if row_idx == 0:
             cell.set_text_props(color="#FFFFFF", weight="bold", ha="center")
         else:
             cell.set_text_props(color="#0F172A", ha="left" if col_idx == 0 else "center")
 
-    ax4.set_title("4. Real Hardware Servo Time Constant (τ) Summary", pad=12)
+    ax4.set_title("4. Real Hardware Servo Time Constant & Resonance Summary", pad=12)
 
     fig.tight_layout()
     safe_savefig(fig, out_png)
@@ -687,7 +775,7 @@ def replot_from_latest_logs():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "--replot":
+    if len(sys.argv) > 1 and sys.argv[1] in ("--replot", "--offline"):
         replot_from_latest_logs()
     else:
         main()

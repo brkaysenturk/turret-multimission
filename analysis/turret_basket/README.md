@@ -42,7 +42,7 @@ analysis/turret_basket/
 
 ### 1. [python_fig1_ballistic_trajectories_rk4.png](figures/python/python_fig1_ballistic_trajectories_rk4.png)
 - **Modül:** [plot_ballistics_rk4.py](system/python/plot_ballistics_rk4.py)
-- **İçerik:** 4. Mertebe Runge-Kutta (RK4) sayısal integrasyonu ve 1.2 g sünger dart karesel hava direnci (`k_drag = 0.0404 1/m`).
+- **İçerik:** 4. Mertebe Runge-Kutta (RK4) sayısal integrasyonu ve 1.2 g sünger dart karesel hava direnci (`k_drag = 0.0346 1/m`).
 - **Kapsam:** 1.2m, 1.8m, 2.4m ve 3.0m mesafelerdeki seramik kupaya fırlatılan dartların uçuş eğrileri, tepe noktaları (apex), masa yüzeyi çarpışma kotu (-0.329m), kupa ön gövde bariyeri (-0.222m), kupa ağzı dik iniş açısı ve uçuş süresi (200 - 600 ms).
 
 ### 2. [python_fig2_rl_ballistics_policy_decision.png](figures/python/python_fig2_rl_ballistics_policy_decision.png)
@@ -72,7 +72,7 @@ analysis/turret_basket/
 
 ### 7. [python_fig7_baseline_vs_24_table.png](figures/python/python_fig7_baseline_vs_24_table.png)
 - **Modül:** [plot_baseline_vs_24_basket_table.py](comparison/plot_baseline_vs_24_basket_table.py)
-- **İçerik:** Baseline (Trial 0) ile 160-Trial Optuna Optimal (Trial #158) parametrelerinin 8 temel başarı metriğindeki doğrudan çubuk grafik karşılaştırması.
+- **İçerik:** Baseline (Trial 0) ile 160-Trial Optuna Optimal (Trial #158) parametrelerinin 1.0–3.0 m menzil bazlı kilit oranı, RMS hata, yerleşme süresi ve özet tablo karşılaştırması.
 
 ---
 

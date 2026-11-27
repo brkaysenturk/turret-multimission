@@ -154,6 +154,7 @@ total_steps = round(duration_sec * fs_loop);
 % FCS Kontrol Parametreleri (turret_fcs/config.py, Trial #103)
 Kp_pan = 0.1485;         % Uretim Pan taban kazanci (CONFIG.control.kp_pan)
 deadband_pan = 0.6018;   % Yumusak olu bolge (CONFIG.control.deadband_pan_deg)
+lock_gate_deg = 1.50;    % FCS Kilit Kapisi (CONFIG.lock.gate_slow_deg)
 max_step_deg = 1.5;      % Adim siniri (derece/dongu)
 
 % Sanal Donanim Model Parametreleri (Donanim yokken calisan benzetim)
@@ -193,10 +194,12 @@ ax2 = subplot(2, 1, 2);
 set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], ...
     'GridColor', [0.84 0.86 0.90], 'GridAlpha', 0.75);
 h_err = plot(nan, nan, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.7); hold on;
-yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.5, ...
-    'Label', sprintf('+ Deadband (+%.2f°)', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
-yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.5, ...
-    'Label', sprintf('- Deadband (-%.2f°)', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+yline(lock_gate_deg, 'Color', [0.067 0.580 0.420], 'LineStyle', '--', 'LineWidth', 1.3, ...
+    'Label', sprintf('+ Lock Gate (+%.2f°)', lock_gate_deg), 'LabelColor', [0.067 0.580 0.420]);
+yline(-lock_gate_deg, 'Color', [0.067 0.580 0.420], 'LineStyle', '--', 'LineWidth', 1.3, ...
+    'Label', sprintf('- Lock Gate (-%.2f°)', lock_gate_deg), 'LabelColor', [0.067 0.580 0.420]);
+yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.3);
+yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.3);
 yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9);
 grid on; box on;
 xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
@@ -341,7 +344,9 @@ end
 set(h_sg, 'String', sprintf('Turret FCS — Hardware-in-the-Loop (HIL) Verification\n[%s]', mode_str));
 
 rmse_hil = sqrt(mean(log_err(log_t >= 1.0).^2));
-lock_pct = sum(abs(log_err(log_t >= 1.0)) <= deadband_pan) / sum(log_t >= 1.0) * 100;
+lock_pct = sum(abs(log_err(log_t >= 1.0)) <= lock_gate_deg) / sum(log_t >= 1.0) * 100;
+title(ax2, sprintf('Panel 2: Instantaneous Tracking Error (SS RMS = %.3f°, Lock = %.1f%% @ ±%.2f°)', rmse_hil, lock_pct, lock_gate_deg), ...
+    'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fprintf('\n--- HIL TEST PERFORMANS METRIKLERI ---\n');
 fprintf('  * Test Edilen Mod:              %s\n', mode_str);

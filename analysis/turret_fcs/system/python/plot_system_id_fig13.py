@@ -200,14 +200,17 @@ def generate_fig13():
     )
     for b in bars:
         yval = b.get_height()
+        y_txt = max(yval, reversals["mean_backlash"] if abs(yval - reversals["median_backlash"]) < 0.25 else yval) + 0.12
         ax3.text(
             b.get_x() + b.get_width() / 2.0,
-            yval + 0.06,
+            y_txt,
             f"{yval:.2f}°",
             ha="center",
             va="bottom",
             fontsize=8.6,
             fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.85),
+            zorder=6,
         )
 
     ax3.axhline(
@@ -248,7 +251,8 @@ def generate_fig13():
     nom_r_var = CONFIG.rl.yolo_noise_std**2
     table_data = [
         ["Physical Parameter", "Nominal / CONFIG", "Measured / Fitted", "Unit"],
-        ["Transport Delay (θ)", f"{nom_lat_ms:.1f} ms ({nom_lat_ms/33.33:.1f} f)", f"{dead_time_ms:.1f} ms ({delay_frames:.2f} f)", "ms"],
+        ["Actuator-Only Lag (STM32 sp)", "33.3 ms (UART+Servo)", f"{dead_time_ms:.1f} ms ({delay_frames:.2f} f)", "ms"],
+        ["Full Loop Delay (Opt.+UART)", f"{nom_lat_ms:.1f} ms ({nom_lat_ms/33.33:.1f} f)", "81.5 ms (Optical Step)", "ms"],
         ["Time Constant (τ)", f"{nom_tau_ms:.1f} ms", f"{tau_ms:.1f} ms (FOPDT Fit)", "ms"],
         ["Mechanical Backlash", f"{CONFIG.actuator.backlash_deg:.2f}°", f"{reversals['median_backlash']:.2f}° (Median)", "deg"],
         ["Actuator Gain (K)", "1.000", f"{gain_K:.3f}", "-"],
@@ -256,10 +260,10 @@ def generate_fig13():
         ["YOLO Variance (R / KF)", f"{nom_r_var:.1f} / {CONFIG.kalman.r_var:.1f}", f"{r_var_x:.2f}", "px²"],
         ["Model Fit RMSE", "—", f"{rmse:.3f}°", "deg"],
     ]
-    col_widths = [0.32, 0.23, 0.34, 0.11]
+    col_widths = [0.34, 0.24, 0.31, 0.11]
     tab = ax4.table(cellText=table_data, colWidths=col_widths, loc="center", cellLoc="center")
-    tab.scale(1.05, 1.70)
-    style_table(tab, font_size=9.0)
+    tab.scale(1.05, 1.55)
+    style_table(tab, font_size=8.6)
     for (row, col), cell in tab.get_celld().items():
         if row == 0:
             cell.set_text_props(color="#FFFFFF", fontweight="bold")

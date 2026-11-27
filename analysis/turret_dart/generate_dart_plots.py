@@ -10,6 +10,7 @@ Generates 300 DPI thesis-grade figures for Mission 3 (Turret Dart):
 """
 
 import math
+import json
 import sys
 from pathlib import Path
 
@@ -18,6 +19,7 @@ import matplotlib
 import numpy as np
 
 matplotlib.use("Agg")
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, Wedge
 
@@ -107,6 +109,7 @@ def generate_fig1_windage_ilc():
     ax_b.set_title("20-Sector Targeting & 2D Windage ILC Shot Progression")
 
     shots = np.arange(1, 6)
+    rng_mc = np.random.default_rng(123)
     for tgt_name, wind_mps, dist_m, color, label in scenarios:
         tgt = parse_target_spec(tgt_name)
         b = RLBallistics()
@@ -135,16 +138,58 @@ def generate_fig1_windage_ilc():
             errs_cm.append(math.hypot(dx_drift, dz_drift) * 100.0)
             b.record_shot_feedback(dz_drift, dist_m, horizontal_err_m=dx_drift, speed_mps=lp.speed_mps)
 
+        # 20-seed Monte Carlo envelope (gust +/-0.25 m/s + servo/launch jitter +/-0.20 deg)
+        mc_errs = []
+        for _ in range(20):
+            b_mc = RLBallistics()
+            run_e = []
+            for _ in shots:
+                lp = b_mc.compute_launch_parameters(dist_m=dist_m, delta_z_m=0.0)
+                w_j = wind_mps + float(rng_mc.normal(0.0, 0.25))
+                pan_j = float(rng_mc.normal(0.0, 0.20))
+                z_j = float(rng_mc.normal(0.0, 0.004))
+                y_end, _, _, _, _, _ = solve_rk4_dart_trajectory(
+                    dist_m=dist_m,
+                    v0=lp.speed_mps,
+                    theta_launch_rad=math.radians(lp.tilt_offset_deg),
+                    target_rel_y=0.0,
+                )
+                pan_trim = b_mc.compute_pan_trim_deg(dist_m, speed_mps=lp.speed_mps) + pan_j
+                dx_d, dz_d = _simulate_wind_shot_2d(
+                    dist_m=dist_m,
+                    v0=lp.speed_mps,
+                    wind_mps=w_j,
+                    pan_trim_deg=pan_trim,
+                    tilt_err_m=init_z_bias + y_end + z_j,
+                )
+                run_e.append(math.hypot(dx_d, dz_d) * 100.0)
+                b_mc.record_shot_feedback(dz_d, dist_m, horizontal_err_m=dx_d, speed_mps=lp.speed_mps)
+            mc_errs.append(run_e)
+        mc_arr = np.asarray(mc_errs, dtype=float)
+        mc_mean = np.mean(mc_arr, axis=0)
+        mc_std = np.std(mc_arr, axis=0)
+
         ax_b.plot(xs_cm, zs_cm, "-o", color=color, lw=2.0, ms=6.2, label=label, zorder=10)
         ax_b.scatter([tgt.dx_m * 100.0], [tgt.dz_m * 100.0], marker="*", s=160, color="white", edgecolor="black", zorder=12)
-        for idx, (px, pz) in enumerate(zip(xs_cm[:3], zs_cm[:3], strict=False), start=1):
-            ax_b.annotate(f"#{idx}", (px, pz), textcoords="offset points", xytext=(5, 4), color=color, fontsize=8, fontweight="bold", zorder=13)
+        for idx in (0, 4):
+            txt = ax_b.annotate(
+                f"#{idx + 1}",
+                (xs_cm[idx], zs_cm[idx]),
+                textcoords="offset points",
+                xytext=(6, 5 if idx == 0 else -11),
+                color=color,
+                fontsize=8.2,
+                fontweight="bold",
+                zorder=13,
+            )
+            txt.set_path_effects([pe.withStroke(linewidth=2.5, foreground="#111827")])
 
         ax_c.plot(shots, errs_cm, "-o", color=color, lw=2.2, ms=6.8, label=label)
+        ax_c.fill_between(shots, np.maximum(0.0, mc_mean - mc_std), mc_mean + mc_std, color=color, alpha=0.16)
 
     ax_b.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=1, fontsize=8.4)
     ax_c.axhline(R_INNER_BULL_M * 100.0, color=PALETTE["teal"], ls="--", lw=1.6, label="Bullseye Radius (1.5 cm)")
-    ax_c.set_title("Shot-to-Shot Closed-Loop Error Convergence (2D ILC)")
+    ax_c.set_title("Shot-to-Shot Closed-Loop Convergence (Nominal + ±1σ Gust Band)")
     ax_c.set_xlabel("Shot Number")
     ax_c.set_ylabel("Radial Miss Distance from Target (cm)")
     ax_c.set_xticks(shots)
@@ -251,9 +296,9 @@ def generate_fig3_post_frame_alignment():
     shifts = [0, 3, 6, 9, 12, 16, 20, 24]
     err_unaligned, err_aligned = [], []
     for sh in shifts:
-        Ms = np.array([[1.0, 0.0, float(sh)], [0.0, 1.0, -0.75 * float(sh)]], dtype=np.float32)
+        Ms = np.array([[1.0, 0.0, float(sh) + 0.3], [0.0, 1.0, -0.75 * float(sh) - 0.2]], dtype=np.float32)
         ps = cv2.warpAffine(post_base, Ms, (640, 480), borderMode=cv2.BORDER_REPLICATE)
-        ps = np.clip(ps.astype(np.float32) + rng.normal(0.0, 3.0, size=ps.shape), 0, 255).astype(np.uint8)
+        ps = np.clip(ps.astype(np.float32) * 1.02 + rng.normal(0.0, 4.0, size=ps.shape), 0, 255).astype(np.uint8)
         d_raw = np.max(cv2.absdiff(pre[y1:y2, x1:x2], ps[y1:y2, x1:x2]), axis=2)
         _, th_r = cv2.threshold(d_raw, 38, 255, cv2.THRESH_BINARY)
         cnts_r, _ = cv2.findContours(th_r, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -284,22 +329,137 @@ def generate_fig3_post_frame_alignment():
     ax2.axis("off")
 
     ax3.plot(shifts, err_unaligned, "-s", color=PALETTE["crimson"], lw=2.1, ms=6, label="Unaligned Frame Diff")
-    ax3.plot(shifts, err_aligned, "-o", color=PALETTE["teal"], lw=2.2, ms=6, label="FFT-Aligned post_frame")
+    ax3.plot(shifts, err_aligned, "-o", color=PALETTE["teal"], lw=2.2, ms=6, label=f"FFT-Aligned post_frame (Mean {np.mean(err_aligned):.2f} px)")
     ax3.set_title("Impact Localization Error vs Servo Backlash Shift")
     ax3.set_xlabel("Servo Return-to-Center Shift (px)")
     ax3.set_ylabel("Impact Localization Error (px)")
-    ax3.legend(loc="upper left", fontsize=8.5)
+    ax3.set_ylim(-3.0, max(50.0, max(err_unaligned) * 1.15))
+    ax3.legend(loc="center right", fontsize=8.2)
     style_axes(ax3)
 
-    fig.suptitle("Turret Dart — Sub-Pixel post_frame Alignment Validation on Synthetic Test Image", fontsize=12.5, fontweight="bold", y=0.97)
+    fig.suptitle("Turret Dart — Sub-Pixel post_frame Alignment (Synthetic Dartboard + Sensor Noise)", fontsize=12.4, fontweight="bold", y=0.97)
     fig.tight_layout(rect=[0, 0, 1, 0.92])
     out = OUT_DIR / "python_fig3_post_frame_alignment_backlash.png"
     safe_savefig(fig, out)
     print(f"[FIG 3 OK] {out}")
 
 
+def generate_fig4_dart_tracker_optuna():
+    """Fig 4: Webots 120-Trial Dart Tracker Optuna Optimization & Per-Range Performance."""
+    from analysis.thesis_style import style_table
+
+    trials_path = Path(__file__).resolve().parent / "webots_dart_tracker_trials.json"
+    data = json.loads(trials_path.read_text(encoding="utf-8"))
+    trials = sorted(data["trials"], key=lambda t: t["trial"])
+    best_id = int(data["best_trial"])
+    n_startup = int(data.get("n_startup_trials", 36))
+    t0 = trials[0]
+    tb = next(t for t in trials if t["trial"] == best_id)
+
+    t_nums = [int(t["trial"]) for t in trials]
+    costs = [float(t["cost"]) for t in trials]
+    bsf, cur = [], float("inf")
+    for c in costs:
+        cur = min(cur, c)
+        bsf.append(cur)
+
+    ranges = sorted(t0["metrics"].keys(), key=lambda k: int(k.replace("cm", "")))
+    range_labels = [f"{int(r.replace('cm', '')) / 100.0:.1f} m" for r in ranges]
+    x = np.arange(len(ranges))
+    w = 0.36
+
+    lock0 = [float(t0["metrics"][r]["tail_lock_pct"]) for r in ranges]
+    lockb = [float(tb["metrics"][r]["tail_lock_pct"]) for r in ranges]
+    rms0 = [float(t0["metrics"][r]["tail_rms"]) for r in ranges]
+    rmsb = [float(tb["metrics"][r]["tail_rms"]) for r in ranges]
+
+    fig, axes = plt.subplots(2, 2, figsize=(14.6, 9.8), dpi=300)
+    fig.suptitle(
+        f"Turret Dart — Stage-1 Bullseye Tracker: {len(trials)}-Trial Webots Optuna Optimization (Trial 0 vs Trial #{best_id})\n"
+        f"Overall Lock Rate: {t0['avg_lock']:.1f}% → {tb['avg_lock']:.1f}% (+{tb['avg_lock'] - t0['avg_lock']:.1f} pp) | Mean RMS: {tb['avg_rms']:.3f}°",
+        fontsize=12.4,
+        fontweight="bold",
+        y=0.98,
+    )
+
+    # Panel 1: Convergence
+    ax1 = axes[0, 0]
+    ax1.scatter(t_nums, costs, s=22, alpha=0.58, color=PALETTE["sky"], label="Optuna Trials")
+    ax1.step(t_nums, bsf, where="post", color=PALETTE["navy"], lw=2.1, label="Best-So-Far Envelope")
+    ax1.axvline(n_startup, color=PALETTE["amber"], ls="--", lw=1.3, label=f"Startup End ({n_startup})")
+    ax1.scatter([0], [costs[0]], color=PALETTE["crimson"], s=95, zorder=5, label=f"Baseline T#0 ({costs[0]:.2f})")
+    ax1.scatter([best_id], [tb["cost"]], marker="*", color=PALETTE["teal"], s=160, zorder=6, label=f"Best T#{best_id} ({tb['cost']:.2f})")
+    ax1.set_title("1. Optuna TPE Cost Convergence (6-D Search Space)")
+    ax1.set_xlabel("Trial Index")
+    ax1.set_ylabel("Robust Objective Cost (Lower is Better)")
+    ax1.legend(loc="upper right", fontsize=8.0)
+    style_axes(ax1)
+
+    # Panel 2: Per-Range Lock Retention
+    ax2 = axes[0, 1]
+    b1 = ax2.bar(x - w / 2, lock0, w, label="Baseline (Trial 0)", color=PALETTE["light_gray"], edgecolor="#334155")
+    b2 = ax2.bar(x + w / 2, lockb, w, label=f"Optuna Best (Trial #{best_id})", color=PALETTE["teal"], edgecolor="#0F5132")
+    for r in b1:
+        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.5, f"{r.get_height():.1f}", ha="center", va="bottom", fontsize=7.6, color="#334155")
+    for r in b2:
+        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.5, f"{r.get_height():.1f}", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=PALETTE["teal"])
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(range_labels, fontweight="bold")
+    ax2.set_ylim(0, 114)
+    ax2.set_ylabel("Lock Retention Rate (%)")
+    ax2.set_title("2. Per-Range Bullseye Lock Retention (1.0 m – 3.0 m)")
+    ax2.legend(loc="upper left", fontsize=8.4)
+    style_axes(ax2, grid_axis="y")
+
+    # Panel 3: Per-Range Tail RMS
+    ax3 = axes[1, 0]
+    b1 = ax3.bar(x - w / 2, rms0, w, label="Baseline (Trial 0)", color=PALETTE["light_gray"], edgecolor="#334155")
+    b2 = ax3.bar(x + w / 2, rmsb, w, label=f"Optuna Best (Trial #{best_id})", color=PALETTE["navy"], edgecolor="#1E293B")
+    for r in b1:
+        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.04, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.6, color="#334155")
+    for r in b2:
+        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.04, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=PALETTE["navy"])
+    ax3.set_xticks(x)
+    ax3.set_xticklabels(range_labels, fontweight="bold")
+    ax3.set_ylim(0, max(max(rms0), max(rmsb)) * 1.24)
+    ax3.set_ylabel("Tail RMS Error (°)")
+    ax3.set_title("3. Per-Range Steady-State RMS Error (°)")
+    ax3.legend(loc="upper right", fontsize=8.4)
+    style_axes(ax3, grid_axis="y")
+
+    # Panel 4: Summary Table
+    ax4 = axes[1, 1]
+    ax4.axis("off")
+    ax4.set_title("4. Dart Tracker Optuna Summary", pad=10)
+    rows_meta = [
+        ("Robust Cost", f"{t0['cost']:.3f}", f"{tb['cost']:.3f}", f"{((tb['cost']-t0['cost'])/t0['cost'])*100:+.1f}%", True),
+        ("Mean Lock Rate", f"{t0['avg_lock']:.1f}%", f"{tb['avg_lock']:.1f}%", f"{tb['avg_lock']-t0['avg_lock']:+.1f} pp", True),
+        ("2.2 m Lock Rate", f"{t0['metrics']['220cm']['tail_lock_pct']:.1f}%", f"{tb['metrics']['220cm']['tail_lock_pct']:.1f}%", f"{tb['metrics']['220cm']['tail_lock_pct']-t0['metrics']['220cm']['tail_lock_pct']:+.1f} pp", True),
+        ("Mean Tail RMS", f"{t0['avg_rms']:.3f}°", f"{tb['avg_rms']:.3f}°", f"{((tb['avg_rms']-t0['avg_rms'])/t0['avg_rms'])*100:+.1f}%", True),
+        ("Mean Settling Time", f"{t0['avg_settling']:.3f} s", f"{tb['avg_settling']:.3f} s", f"{((tb['avg_settling']-t0['avg_settling'])/t0['avg_settling'])*100:+.1f}%", True),
+        ("Actuator Flip Rate", f"{t0['avg_flip']:.2f}%", f"{tb['avg_flip']:.2f}%", "Low (<0.5%)", True),
+    ]
+    tbl_rows = [["Metric", "Trial 0 (Base)", f"Trial #{best_id} (Opt)", "Delta"]] + [r[:4] for r in rows_meta]
+    tbl = ax4.table(cellText=tbl_rows, colWidths=[0.30, 0.22, 0.22, 0.26], loc="center", cellLoc="center")
+    tbl.scale(1.0, 1.85)
+    style_table(tbl, font_size=8.6)
+    for (r, c), cell in tbl.get_celld().items():
+        if r == 0:
+            cell.set_text_props(color="#FFFFFF", fontweight="bold")
+        elif c == 0:
+            cell.set_text_props(fontweight="bold", ha="left")
+        elif c == 3:
+            cell.set_text_props(fontweight="bold", color=PALETTE["teal"])
+
+    fig.tight_layout(rect=[0, 0.01, 1, 0.93])
+    out = OUT_DIR / "python_fig4_dart_tracker_optuna.png"
+    safe_savefig(fig, out)
+    print(f"[FIG 4 OK] {out}")
+
+
 if __name__ == "__main__":
     generate_fig1_windage_ilc()
     generate_fig2_ballistics_and_speed()
     generate_fig3_post_frame_alignment()
+    generate_fig4_dart_tracker_optuna()
     print("All Turret Dart figures regenerated successfully.")

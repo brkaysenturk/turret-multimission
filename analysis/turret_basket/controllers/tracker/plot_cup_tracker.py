@@ -234,14 +234,15 @@ def plot_fig5_tracker_step():
         label=f"Initial Detection: ({pix_x_opt[0]:.0f}, {pix_y_opt[0]:.0f}) px",
     )
     ax3.text(
-        pix_x_opt[0] - 12,
-        pix_y_opt[0] - 24,
+        pix_x_opt[0] - 8,
+        pix_y_opt[0] + 10,
         "Initial Cup Detection\n(+6.5°, -4.2°)",
         color="#92400E",
-        fontsize=8.2,
+        fontsize=8.1,
         fontweight="bold",
         ha="right",
-        va="bottom",
+        va="top",
+        bbox=dict(boxstyle="round,pad=0.22", fc="white", ec=PALETTE["amber"], alpha=0.92),
     )
 
     ax3.plot(pix_x_opt[-1], pix_y_opt[-1], marker="*", color=PALETTE["navy"], markersize=13, label="Final Lock (0.0°, 0.0°)")
@@ -250,7 +251,7 @@ def plot_fig5_tracker_step():
     ax3.set_xlabel("Camera Horizontal X (px)")
     ax3.set_ylabel("Camera Vertical Y (px)")
     ax3.set_xlim(540, 840)
-    ax3.set_ylim(490, 230)
+    ax3.set_ylim(515, 230)
     ax3.legend(loc="upper right", fontsize=8.0)
     style_axes(ax3, keep_box=True)
 
@@ -259,8 +260,8 @@ def plot_fig5_tracker_step():
     d_pan_opt = np.gradient(pan_opt, time_s)
     d_pan_base = np.gradient(pan_base, time_s)
 
-    ax4.plot(pan_base, d_pan_base, color=PALETTE["crimson"], linestyle="--", linewidth=1.6, alpha=0.85, label="Baseline Phase Path (Limit Cycle)")
-    ax4.plot(pan_opt, d_pan_opt, color=PALETTE["purple"], linewidth=2.2, label="Optimal Phase Path (Asymptotic)")
+    ax4.plot(pan_base, d_pan_base, color=PALETTE["crimson"], linestyle="--", linewidth=1.6, alpha=0.85, label="Baseline Phase Path (Trial 0)")
+    ax4.plot(pan_opt, d_pan_opt, color=PALETTE["purple"], linewidth=2.2, label=f"Optimal Phase Path (Trial {best_id}, Asymptotic)")
     ax4.plot(0, 0, marker="o", color=PALETTE["teal"], markersize=9, label="Stable Equilibrium (0, 0)")
 
     ax4.annotate(

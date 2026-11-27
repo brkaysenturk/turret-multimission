@@ -65,48 +65,69 @@ def generate_fig17():
     ax1.legend(loc="upper right", fontsize=9.0)
     style_axes(ax1)
 
-    # Panel 2: Transport Delay Budget vs Separate Servo Lag (tau)
-    stages = [
-        "C270 Exposure +\nUSB (Transport)",
-        "PC Processing\n(Median Transport)",
-        "UART TX +\nSTM32 (Transport)",
-        "Servo Lag (τ)\n(Separate Pole)",
-    ]
-    vals = [cam_usb_ms, pc_proc_ms, uart_stm_ms, servo_lag_ms]
-    colors = [PALETTE["sky"], PALETTE["navy"], PALETTE["purple"], PALETTE["amber"]]
+    # Panel 2: Stacked End-to-End Transport Budget vs Separate Servo Lag (tau)
+    margin_ms = max(0.0, total_budget_ms - transport_sum_ms)
+    y_pos = np.array([1.0, 0.0])
 
-    bars = ax2.barh(stages, vals, color=colors, alpha=0.88, height=0.55)
-    bars[3].set_hatch("//")
-    for bar, val in zip(bars, vals, strict=False):
-        ax2.text(
-            val + 0.9,
-            bar.get_y() + bar.get_height() / 2.0,
-            f"{val:.1f} ms",
-            va="center",
-            fontsize=9.2,
-            fontweight="bold",
+    ax2.barh(1.0, cam_usb_ms, height=0.42, color=PALETTE["sky"], edgecolor="#1E293B", lw=0.7, label=f"C270 Exposure+USB ({cam_usb_ms:.1f} ms)")
+    ax2.barh(1.0, pc_proc_ms, left=cam_usb_ms, height=0.42, color=PALETTE["navy"], edgecolor="#1E293B", lw=0.7, label=f"PC YOLO+FCS ({pc_proc_ms:.1f} ms)")
+    ax2.barh(1.0, uart_stm_ms, left=cam_usb_ms + pc_proc_ms, height=0.42, color=PALETTE["purple"], edgecolor="#1E293B", lw=0.7, label=f"UART+STM32 ({uart_stm_ms:.1f} ms)")
+    if margin_ms > 0.0:
+        ax2.barh(
+            1.0,
+            margin_ms,
+            left=transport_sum_ms,
+            height=0.42,
+            color="#E2E8F0",
+            edgecolor="#64748B",
+            hatch="///",
+            lw=0.8,
+            label=f"Sync / Jitter Budget (+{margin_ms:.1f} ms)",
         )
-    ax2.axvline(
-        transport_sum_ms,
-        color=PALETTE["navy"],
-        ls=":",
-        lw=1.8,
-        label=f"Measured Transport Sum = {transport_sum_ms:.1f} ms",
+
+    ax2.barh(
+        0.0,
+        servo_lag_ms,
+        height=0.42,
+        color=PALETTE["amber"],
+        edgecolor="#1E293B",
+        hatch="//",
+        lw=0.7,
+        label=f"Servo Pole Lag τ ({servo_lag_ms:.1f} ms, separate)",
     )
-    ax2.axvline(
-        total_budget_ms,
-        color=PALETTE["crimson"],
-        ls="--",
-        lw=1.8,
-        label=f"CONFIG.system_latency_s (θ) = {total_budget_ms:.1f} ms",
-    )
+
+    ax2.text(cam_usb_ms * 0.5, 1.0, f"{cam_usb_ms:.1f}", va="center", ha="center", color="white", fontsize=8.5, fontweight="bold")
+    ax2.text(cam_usb_ms + pc_proc_ms * 0.5, 1.0, f"{pc_proc_ms:.1f}", va="center", ha="center", color="white", fontsize=8.0, fontweight="bold")
+    ax2.text(cam_usb_ms + pc_proc_ms + uart_stm_ms * 0.5, 1.0, f"{uart_stm_ms:.0f}", va="center", ha="center", color="white", fontsize=8.0, fontweight="bold")
+    if margin_ms > 10.0:
+        ax2.text(
+            transport_sum_ms + margin_ms * 0.5,
+            1.0,
+            f"+{margin_ms:.1f}",
+            va="center",
+            ha="center",
+            color="#1E293B",
+            fontsize=8.2,
+            fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.88),
+        )
+    ax2.text(total_budget_ms + 1.8, 1.0, f"{total_budget_ms:.0f} ms (θ)", va="center", ha="left", fontsize=9.0, fontweight="bold", color=PALETTE["crimson"])
+    ax2.text(servo_lag_ms + 1.8, 0.0, f"{servo_lag_ms:.1f} ms (τ, 1st-order pole)", va="center", ha="left", fontsize=9.0, fontweight="bold", color="#92400E")
+
+    ax2.axvline(transport_sum_ms, color=PALETTE["navy"], ls=":", lw=1.6)
+    ax2.axvline(81.5, color=PALETTE["teal"], ls="-.", lw=1.6, label="Optical Step Onset (81.5 ms, Fig 18)")
+    ax2.axvline(total_budget_ms, color=PALETTE["crimson"], ls="--", lw=1.7)
+
+    ax2.set_yticks(y_pos)
+    ax2.set_yticklabels(["End-to-End\nTransport (θ)", "Servo Lag\nPole (τ)"], fontsize=9.5, fontweight="bold")
+    ax2.set_ylim(-0.55, 1.55)
     ax2.set_title(
-        f"2. Pure Transport (~{transport_sum_ms:.1f} ms) vs Servo Lag τ ({servo_lag_ms:.1f} ms) | Mean PC: {mean_ms:.1f} ms",
-        fontsize=10.4,
+        f"2. Stacked Transport Budget ({transport_sum_ms:.1f} ms → {total_budget_ms:.0f} ms θ) vs Servo Pole τ ({servo_lag_ms:.1f} ms)",
+        fontsize=10.0,
     )
     ax2.set_xlabel("Latency Contribution (ms)")
-    ax2.set_xlim(0, max(total_budget_ms, transport_sum_ms, servo_lag_ms) + 26.0)
-    ax2.legend(loc="lower right", fontsize=8.8)
+    ax2.set_xlim(0, max(total_budget_ms, transport_sum_ms) + 28.0)
+    ax2.legend(loc="lower right", fontsize=7.6, ncol=2)
     style_axes(ax2, grid_axis="x")
 
     fig.tight_layout()

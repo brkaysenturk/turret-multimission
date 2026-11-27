@@ -154,13 +154,20 @@ def simulate_controllers():
             seg = p[key].astype(float).copy()
             if key == "time":
                 seg = seg + t_off
-                t_off += seg.max() + (seg[1] - seg[0] if len(seg) > 1 else 0.0)
+                t_off += seg.max() - seg.min() + (seg[1] - seg[0] if len(seg) > 1 else 0.0)
             out.append(seg)
         return np.concatenate(out)
+
+    ep_starts = [0.0]
+    for p in parts_p[:-1]:
+        dt_ep = p["time"][1] - p["time"][0] if len(p["time"]) > 1 else 0.033
+        ep_starts.append(ep_starts[-1] + float(p["time"][-1]) + float(dt_ep))
 
     data_p = {k: concat(parts_p, k) for k in parts_p[0]}
     data_dob = {k: concat(parts_dob, k) for k in parts_dob[0]}
     data_rl = {k: concat(parts_rl, k) for k in parts_rl[0]}
+    data_p["ep_starts"] = ep_starts
+    data_p["seeds"] = seeds
     return data_p, data_dob, data_rl
 
 
@@ -206,12 +213,27 @@ def generate_plots():
     )
     ax1.fill_between([0, t_len], 0, CONFIG.lock.gate_slow_deg, color=c_lock, alpha=0.08)
 
+    y_top1 = max(6.5, float(np.percentile(data_p["tot_err"][idx_p], 98)) * 1.18)
     ax1.set_title("Time-Domain Composite Angular Tracking Error (Closed-Loop Delayed Observation)", pad=8)
     ax1.set_xlabel("Time (s)")
     ax1.set_ylabel("Composite Angular Error (°)")
     ax1.set_xlim(0, t_len)
-    ax1.set_ylim(0, max(6.5, float(np.percentile(data_p["tot_err"][idx_p], 98)) * 1.15))
-    ax1.legend(loc="upper right", fontsize=8.8, ncol=2)
+    ax1.set_ylim(0, y_top1)
+    for idx_ep, (t_ep, sd) in enumerate(zip(data_p["ep_starts"], data_p["seeds"], strict=False), start=1):
+        if t_ep < t_len - 0.5:
+            if t_ep > 0.0:
+                ax1.axvline(t_ep, color="#475569", ls="-.", lw=1.2, alpha=0.8)
+            if t_ep < t_len - 3.5:
+                ax1.text(
+                    t_ep + 0.25,
+                    y_top1 * 0.91,
+                    f"Episode {idx_ep} (Seed {sd})",
+                    fontsize=8.2,
+                    fontweight="bold",
+                    color="#334155",
+                    bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#CBD5E1", alpha=0.9),
+                )
+    ax1.legend(loc="upper right", fontsize=8.5, ncol=2)
     style_axes(ax1)
 
     # PANEL 2: Axis error distribution (Boxplot)
@@ -242,21 +264,34 @@ def generate_plots():
     ax2.set_ylim(0, 4.5)
     style_axes(ax2)
 
-    # PANEL 3: Actuator tilt command distribution
+    # PANEL 3: Actuator tilt command distribution (log-scale for tail visibility)
     ax3 = fig.add_subplot(gs[1, 1])
     hist_lim = float(max(0.75, CONFIG.actuator.max_step_tilt_deg))
-    ax3.hist(data_p["cmd_t"], bins=50, range=(-hist_lim, hist_lim), density=True, color=c_p, alpha=0.42, label="Pure P Tilt Cmd")
-    ax3.hist(data_dob["cmd_t"], bins=50, range=(-hist_lim, hist_lim), density=True, color=c_dob, alpha=0.42, label="P+VFF Tilt Cmd")
-    ax3.hist(data_rl["cmd_t"], bins=50, range=(-hist_lim, hist_lim), density=True, color=c_rl, alpha=0.42, label="PPO RL Tilt Cmd")
-    ax3.set_title(f"Tilt Axis Motor Command Density (±{hist_lim:.2f}°)")
+    ax3.hist(data_p["cmd_t"], bins=45, range=(-hist_lim, hist_lim), density=True, color=c_p, alpha=0.42, label="Pure P Tilt Cmd")
+    ax3.hist(data_dob["cmd_t"], bins=45, range=(-hist_lim, hist_lim), density=True, color=c_dob, alpha=0.42, label="P+VFF Tilt Cmd")
+    ax3.hist(data_rl["cmd_t"], bins=45, range=(-hist_lim, hist_lim), density=True, color=c_rl, alpha=0.42, label="PPO RL Tilt Cmd")
+    ax3.set_yscale("log")
+    ax3.set_ylim(0.03, 80.0)
+    ax3.set_title(f"Tilt Axis Motor Command Density — Log Scale (±{hist_lim:.2f}°)")
     ax3.set_xlabel("Motor Step Command (°/frame)")
-    ax3.set_ylabel("Probability Density")
-    ax3.legend(loc="upper right", fontsize=8.8)
+    ax3.set_ylabel("Probability Density (log)")
+    p_p95 = float(np.percentile(np.abs(data_p["cmd_t"]), 95))
+    vff_p95 = float(np.percentile(np.abs(data_dob["cmd_t"]), 95))
+    rl_p95 = float(np.percentile(np.abs(data_rl["cmd_t"]), 95))
+    ax3.text(
+        0.025,
+        0.82,
+        f"95th |Cmd|:\n• P: {p_p95:.3f}°\n• VFF: {vff_p95:.3f}°\n• RL: {rl_p95:.3f}°",
+        transform=ax3.transAxes,
+        fontsize=8.0,
+        bbox=dict(boxstyle="round,pad=0.32", fc="#F8FAFC", ec="#CBD5E1", alpha=0.95),
+    )
+    ax3.legend(loc="upper right", fontsize=8.5)
     style_axes(ax3)
 
-    # PANEL 4: Key Performance Indicators (KPI)
+    # PANEL 4: Key Performance Indicators (KPI, unified 0-100% scale)
     ax4 = fig.add_subplot(gs[2, 0])
-    kpis = ["Lock Rate (%)", "Tracking Success (%)", "Pan RMS Gain (%)"]
+    kpis = ["Lock Rate\n(≤1.50°)", "Tracking Success\n(≤2.95°)", "Quiet Actuation\n(|Tilt Cmd| ≤0.05°)"]
 
     p_lock_pct = float(np.mean(data_p["locked"]) * 100.0)
     dob_lock_pct = float(np.mean(data_dob["locked"]) * 100.0)
@@ -273,8 +308,9 @@ def generate_plots():
     dob_success_pct = float(np.mean(data_dob["tot_err"] <= CONFIG.lock.gate_fast_deg) * 100.0)
     rl_success_pct = float(np.mean(data_rl["tot_err"] <= CONFIG.lock.gate_fast_deg) * 100.0)
 
-    dob_pan_impr = ((p_pan_rms - dob_pan_rms) / max(1e-9, p_pan_rms)) * 100.0
-    rl_pan_impr = ((p_pan_rms - rl_pan_rms) / max(1e-9, p_pan_rms)) * 100.0
+    p_quiet_pct = float(np.mean(np.abs(data_p["cmd_t"]) <= 0.05) * 100.0)
+    dob_quiet_pct = float(np.mean(np.abs(data_dob["cmd_t"]) <= 0.05) * 100.0)
+    rl_quiet_pct = float(np.mean(np.abs(data_rl["cmd_t"]) <= 0.05) * 100.0)
 
     def _best3(vals, higher_better=True):
         best_idx = int(np.argmax(vals) if higher_better else np.argmin(vals))
@@ -282,38 +318,25 @@ def generate_plots():
 
     x = np.arange(len(kpis))
     width = 0.25
-    vals_p = [p_lock_pct, p_success_pct, 0.0]
-    vals_dob = [dob_lock_pct, dob_success_pct, dob_pan_impr]
-    vals_rl = [rl_lock_pct, rl_success_pct, rl_pan_impr]
+    vals_p = [p_lock_pct, p_success_pct, p_quiet_pct]
+    vals_dob = [dob_lock_pct, dob_success_pct, dob_quiet_pct]
+    vals_rl = [rl_lock_pct, rl_success_pct, rl_quiet_pct]
     ax4.bar(x - width, vals_p, width, label="Pure P", color=c_p, alpha=0.88)
     ax4.bar(x, vals_dob, width, label="P + VFF", color=c_dob, alpha=0.88)
     ax4.bar(x + width, vals_rl, width, label="PPO RL", color=c_rl, alpha=0.88)
 
     ax4.set_xticks(x)
-    ax4.set_xticklabels(kpis, fontsize=9.8, fontweight="bold")
-    ax4.set_title("Key Performance Indicators (KPI Comparison)")
-    ax4.set_ylabel("Value (%)")
-    ax4.legend(loc="upper right", fontsize=8.8)
-    ax4.axhline(0.0, color="#334155", lw=0.8)
-    min_gain = min(0.0, dob_pan_impr, rl_pan_impr)
-    ax4.set_ylim(min(-12.0, min_gain - 10.0), 114.0)
+    ax4.set_xticklabels(kpis, fontsize=9.2, fontweight="bold")
+    ax4.set_title("Key Performance Indicators (Unified 0–100% Scale)")
+    ax4.set_ylabel("Percentage (%)")
+    ax4.legend(loc="lower right", fontsize=8.4)
+    ax4.set_ylim(0, 114.0)
+    ax4.set_yticks([0, 20, 40, 60, 80, 100])
     style_axes(ax4, grid_axis="y")
 
     for i in range(len(kpis)):
-        if i == 2:
-            ax4.text(i - width, 1.5, "Ref", ha="center", fontsize=8.0, fontweight="bold", color=c_p)
-
-            def fmt_s(val):
-                return f"{val:+.1f}"
-        else:
-            ax4.text(i - width, vals_p[i] + 2.0, f"{vals_p[i]:.1f}", ha="center", fontsize=8.5, fontweight="bold", color=c_p)
-
-            def fmt_s(val):
-                return f"{val:.1f}"
-
-        for offset, val, col in ((0.0, vals_dob[i], c_dob), (width, vals_rl[i], c_rl)):
-            y_txt = val + 2.0 if val >= 0 else val - 5.8
-            ax4.text(i + offset, y_txt, fmt_s(val), ha="center", fontsize=8.5, fontweight="bold", color=col)
+        for offset, val, col in ((-width, vals_p[i], c_p), (0.0, vals_dob[i], c_dob), (width, vals_rl[i], c_rl)):
+            ax4.text(i + offset, val + 1.8, f"{val:.1f}", ha="center", fontsize=8.3, fontweight="bold", color=col)
 
     # PANEL 5: Summary Table
     ax5 = fig.add_subplot(gs[2, 1])
