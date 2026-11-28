@@ -82,6 +82,8 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, default=600)
     args = parser.parse_args()
     paths = [Path(arg) for arg in args.paths] if args.paths else sorted(
-        (ROOT / "webots" / "logs").glob("webots_telemetry_*.csv"))[-3:]
+        (ROOT / "webots" / "logs").rglob("webots_telemetry_*.csv"),
+        key=lambda p: p.stat().st_mtime,
+    )[-3:]
     for path in paths:
         evaluate(path, limit=args.limit)

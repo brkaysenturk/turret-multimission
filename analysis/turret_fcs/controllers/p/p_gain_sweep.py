@@ -30,10 +30,11 @@ def run_once(kp_pan, kp_tilt, profile, seconds, label):
     tmp = Path(tempfile.gettempdir()) / f"turret_tuning_{label}.json"
     tmp.write_text(json.dumps(tuning), encoding="utf-8")
 
-    before = set(LOG_DIR.glob("webots_telemetry_*.csv"))
+    before = set(LOG_DIR.rglob("webots_telemetry_*.csv"))
     env = dict(os.environ)
     env["WEBOTS_BALLOON_PROFILE"] = str(profile)
     env["WEBOTS_TUNING_JSON"] = str(tmp)
+    env["WEBOTS_TELEMETRY_ENABLED"] = "1"
 
     proc = subprocess.Popen(
         [WEBOTS, "--batch", "--mode=fast", "--stdout", "--stderr", str(WORLD)],
@@ -48,7 +49,7 @@ def run_once(kp_pan, kp_tilt, profile, seconds, label):
         subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
     time.sleep(4)
 
-    after = sorted(LOG_DIR.glob("webots_telemetry_*.csv"), key=lambda p: p.stat().st_mtime)
+    after = sorted(LOG_DIR.rglob("webots_telemetry_*.csv"), key=lambda p: p.stat().st_mtime)
     new = [p for p in after if p not in before]
     return new[-1] if new else None
 

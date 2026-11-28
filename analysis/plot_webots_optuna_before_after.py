@@ -269,17 +269,17 @@ def plot_before_after(studies: list[dict]) -> Path:
     ax1.set_xticklabels(labels, fontsize=8.2)
     ax1.set_ylim(0, max(-p for p in pct_drops) * 1.28)
     ax1.set_ylabel("Objective Cost Reduction (%)")
-    ax1.set_title("(a) Robust Objective Cost Reduction (Higher is Better)")
+    ax1.set_title("(a) Robust Objective Cost Reduction")
     style_axes(ax1, grid_axis="y")
 
     # Panel (b): Worst-Case / Bottleneck Cost (Normalized to Baseline = 100%)
     ax_wc = axes[0, 1]
     wc_after_pct = [(s["after_worst"] / max(1e-9, s["before_worst"])) * 100.0 for s in studies]
     wc_before_pct = [100.0] * len(studies)
-    r_wc1 = ax_wc.bar(x - w / 2, wc_before_pct, width=w, label="Baseline (100%)", color=PALETTE["light_gray"], edgecolor="#1E293B")
+    ax_wc.bar(x - w / 2, wc_before_pct, width=w, label="Baseline (100%)", color=PALETTE["light_gray"], edgecolor="#1E293B")
     r_wc2 = ax_wc.bar(x + w / 2, wc_after_pct, width=w, label="Optuna Best", color=PALETTE["purple"], edgecolor="#1E293B")
     ax_wc.axhline(100.0, color=PALETTE["slate"], linestyle="--", lw=1.1)
-    for idx_s, (r2, s) in enumerate(zip(r_wc2, studies, strict=True)):
+    for r2, s in zip(r_wc2, studies, strict=True):
         v_pct = r2.get_height()
         delta_wc = v_pct - 100.0
         raw_lbl = f"{s['before_worst']:.2f}->{s['after_worst']:.2f}" if s["before_worst"] < 5.0 else f"{s['before_worst']:.0f}->{s['after_worst']:.0f}"
@@ -299,7 +299,7 @@ def plot_before_after(studies: list[dict]) -> Path:
     ax_wc.set_xticklabels(labels, fontsize=8.2)
     ax_wc.set_ylim(0, 128.0)
     ax_wc.set_ylabel("Relative Bottleneck Cost (% of Baseline)")
-    ax_wc.set_title("(b) Worst-Case / Far-Range* Cost (Lower is Better)")
+    ax_wc.set_title("(b) Worst-Case / Far-Range* Cost")
     ax_wc.legend(loc="lower right", fontsize=8.0)
     style_axes(ax_wc, grid_axis="y")
 
@@ -317,7 +317,7 @@ def plot_before_after(studies: list[dict]) -> Path:
     ax2.set_xticklabels(labels, fontsize=8.2)
     ax2.set_ylim(0, max(max(b_rms), max(a_rms)) * 1.22)
     ax2.set_ylabel("Mean Steady/Tracking RMS Error (deg)")
-    ax2.set_title("(c) Mean Angular RMS Error (Lower is Better)")
+    ax2.set_title("(c) Mean Angular RMS Error")
     ax2.legend(loc="upper right", fontsize=8.2)
     style_axes(ax2, grid_axis="y")
 
@@ -335,7 +335,7 @@ def plot_before_after(studies: list[dict]) -> Path:
     ax3.set_xticklabels(labels, fontsize=8.2)
     ax3.set_ylim(0, 115)
     ax3.set_ylabel("Mean Lock-On Rate (%)")
-    ax3.set_title("(d) Target Lock-On Rate (Higher is Better)")
+    ax3.set_title("(d) Target Lock-On Rate")
     ax3.legend(loc="upper left", fontsize=8.2)
     style_axes(ax3, grid_axis="y")
 

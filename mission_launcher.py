@@ -207,6 +207,7 @@ class _ChallengeBundle:
     hud: Any
     presenter: Any
     process_key_fn: Any
+    telemetry: Optional[Any] = None
 
 
 def _load_yolo_quiet(model_path: Path):
@@ -300,6 +301,7 @@ class UnifiedMissionLauncher:
         from turret_basket.presenter import BasketPresenter
         from turret_basket.rl_ballistics import RLBallistics
         from turret_basket.rl_tracker import RLTracker
+        from turret_basket.telemetry import BasketTelemetryLogger
         from turret_basket.yolo.cup_detector import CupDetector
 
         models_dir = self.project_root / "turret_basket" / "rl" / "models"
@@ -319,12 +321,16 @@ class UnifiedMissionLauncher:
         )
         hud = BasketHUD()
         presenter = BasketPresenter(hud)
+        telemetry = BasketTelemetryLogger() if self.enable_telemetry else None
         hud.log_event("[SYS] TURRET BASKET READY (F1:FCS F2:BASKET F3:DART)", hud.C_GREEN)
+        if telemetry is not None:
+            hud.log_event(f"[TLM] RECORDING ACTIVE ({telemetry.csv_path.name})", hud.C_GREEN)
         return _ChallengeBundle(
             manager=manager,
             hud=hud,
             presenter=presenter,
             process_key_fn=basket_key_event,
+            telemetry=telemetry,
         )
 
     def _build_dart_bundle(self) -> _ChallengeBundle:
@@ -335,6 +341,7 @@ class UnifiedMissionLauncher:
         from turret_dart.presenter import DartPresenter
         from turret_dart.rl_ballistics import RLBallistics
         from turret_dart.rl_tracker import RLTracker
+        from turret_dart.telemetry import DartTelemetryLogger
         from turret_dart.yolo.dart_detector import DartDetector
 
         models_dir = self.project_root / "turret_dart" / "rl" / "models"
@@ -354,12 +361,16 @@ class UnifiedMissionLauncher:
         )
         hud = DartHUD()
         presenter = DartPresenter(hud)
+        telemetry = DartTelemetryLogger() if self.enable_telemetry else None
         hud.log_event("[SYS] TURRET DART READY (F1:FCS F2:BASKET F3:DART)", hud.C_GREEN)
+        if telemetry is not None:
+            hud.log_event(f"[TLM] RECORDING ACTIVE ({telemetry.csv_path.name})", hud.C_GREEN)
         return _ChallengeBundle(
             manager=manager,
             hud=hud,
             presenter=presenter,
             process_key_fn=dart_key_event,
+            telemetry=telemetry,
         )
 
     def _ensure_mission(self, mission: str):
@@ -582,13 +593,27 @@ class UnifiedMissionLauncher:
         fps: float,
         now_wall: float,
     ) -> np.ndarray:
+        telemetry = bundle.telemetry
+
+        def on_event(msg, color=(200, 210, 220)):
+            bundle.hud.log_event(msg, color)
+            if telemetry is not None:
+                telemetry.log_event("SYS", msg)
+
+        def on_shot(*args):
+            bundle.hud.record_shot(*args)
+            if telemetry is not None:
+                telemetry.log_event("SHOT", "|".join(str(a) for a in args))
+
         status = bundle.manager.step(
             frame=frame,
             dt=dt,
             now=now_wall,
-            on_event_cb=bundle.hud.log_event,
-            on_shot_cb=bundle.hud.record_shot,
+            on_event_cb=on_event,
+            on_shot_cb=on_shot,
         )
+        if telemetry is not None:
+            telemetry.log_frame(status=status, dt=dt, fps=fps)
         return bundle.presenter.render(frame=frame, status=status, fps=fps)
 
     def _render_standby_mission(
@@ -813,9 +838,9 @@ class UnifiedMissionLauncher:
                 if should_exit:
                     break
         finally:
-            fcs_bundle = self.bundles.get("FCS")
-            if fcs_bundle is not None and fcs_bundle.telemetry is not None:
-                fcs_bundle.telemetry.close()
+            for bundle in self.bundles.values():
+                if getattr(bundle, "telemetry", None) is not None:
+                    bundle.telemetry.close()
             cur_bundle = self.bundles.get(self.active_mission)
             cur_estop = False
             if cur_bundle is not None:
@@ -843,7 +868,7 @@ def parse_args(argv=None):
         help="Initial mission at startup (default: fcs)",
     )
     parser.add_argument("--port", default=None, help="Optional explicit serial COM port (e.g. COM3)")
-    parser.add_argument("--no-telemetry", action="store_true", help="Disable FCS CSV telemetry recording")
+    parser.add_argument("--no-telemetry", action="store_true", help="Disable CSV telemetry recording for all missions")
     return parser.parse_args(argv)
 
 

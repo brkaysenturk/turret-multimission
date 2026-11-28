@@ -107,8 +107,6 @@ def generate_kalman_plots():
     rmse_pos = float(np.sqrt(np.mean((filtered_cx[15:] - true_cx[15:]) ** 2)))
     pos_rmse_red_pct = ((rmse_raw_pos - rmse_pos) / max(1e-6, rmse_raw_pos)) * 100.0
     rmse_vel = float(np.sqrt(np.mean((est_vx[15:] - true_vx[15:]) ** 2)))
-    jitter_raw = float(np.median(np.abs(measured_cx[15:] - true_cx[15:])))
-    jitter_kf = float(np.median(np.abs(filtered_cx[15:] - true_cx[15:])))
 
     print(f"    - Velocity Correlation    : {corr:.3f} (Ego-compensated: {ego_corr:.3f})")
     print(f"    - Sign Agreement (>120)   : {sign_high:.1f}%")

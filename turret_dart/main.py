@@ -30,6 +30,7 @@ from turret_dart.dart_manager import DartManager
 from turret_dart.dart_hud import DartHUD
 from turret_dart.presenter import DartPresenter
 from turret_dart.keymap import process_key_event
+from turret_dart.telemetry import DartTelemetryLogger
 
 
 def main():
@@ -54,11 +55,21 @@ def main():
     )
     hud = DartHUD()
     presenter = DartPresenter(hud)
+    telemetry = DartTelemetryLogger()
+
+    def on_event(msg, color=(200, 210, 220)):
+        hud.log_event(msg, color)
+        telemetry.log_event("SYS", msg)
+
+    def on_shot(score, ring):
+        hud.record_shot(score, ring)
+        telemetry.log_event("SCORE", f"{ring}:+{score}")
 
     WINDOW_NAME = "Turret Dart"
     cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
 
-    hud.log_event("[SYS] TURRET DART ONLINE", hud.C_GREEN)
+    on_event("[SYS] TURRET DART ONLINE", hud.C_GREEN)
+    on_event(f"[TLM] RECORDING ACTIVE ({telemetry.csv_path.name})", hud.C_GREEN)
     if cam.isOpened():
         cam_tag = "LOGI C270" if "c270" in cam.cam_name.lower() else cam.cam_name
         hud.log_event(f"[CAM] {cam_tag} ONLINE (1280x720@30FPS)", hud.C_GREEN)
@@ -111,9 +122,10 @@ def main():
                     frame=frame,
                     dt=dt,
                     now=t_mono,
-                    on_event_cb=hud.log_event,
-                    on_shot_cb=hud.record_shot,
+                    on_event_cb=on_event,
+                    on_shot_cb=on_shot,
                 )
+                telemetry.log_frame(status=status, dt=dt, fps=fps)
 
                 rendered = presenter.render(
                     frame=frame,
@@ -127,6 +139,7 @@ def main():
                 break
 
     finally:
+        telemetry.close()
         cam.stop()
         if comm:
             if manager.is_estop:

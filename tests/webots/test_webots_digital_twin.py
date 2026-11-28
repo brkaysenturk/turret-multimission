@@ -213,3 +213,19 @@ def test_webots_vff_f_key_toggle_in_p_mode_only():
     process_key_event(ord("f"), fcs, eng, False, 1.4, True, log_event_cb=log_cb, allow_vff_toggle=True)
     assert fcs.vff.enabled is prev_vff
     assert "ONLY AVAILABLE IN P MODE" in logs[-1][0]
+
+
+def test_webots_telemetry_opt_in_and_date_folder():
+    from webots.controllers.webots_turret_fcs.webots_telemetry_logger import (
+        WebotsTelemetryLogger,
+        is_webots_telemetry_enabled,
+    )
+
+    assert is_webots_telemetry_enabled({}) is False
+    assert is_webots_telemetry_enabled({"WEBOTS_TELEMETRY_ENABLED": "0"}) is False
+    assert is_webots_telemetry_enabled({"WEBOTS_TELEMETRY_ENABLED": "1"}) is True
+    assert is_webots_telemetry_enabled({"WEBOTS_TELEMETRY_ENABLED": "true"}) is True
+    assert is_webots_telemetry_enabled({"WEBOTS_TELEMETRY_PATH": "C:/tmp/out.csv"}) is True
+
+    default_dir = WebotsTelemetryLogger.default_log_dir("2026-11-28")
+    assert default_dir.parts[-3:] == ("webots", "logs", "2026-11-28")

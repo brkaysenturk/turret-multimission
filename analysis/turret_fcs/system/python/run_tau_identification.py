@@ -53,7 +53,7 @@ apply_thesis_style()
 
 FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
-LOG_DIR = PROJECT_ROOT / "turret_fcs" / "logs"
+LOG_DIR = PROJECT_ROOT / "logs" / "turret_fcs" / datetime.now().strftime("%Y-%m-%d")
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -731,8 +731,9 @@ def main():
 
 def replot_from_latest_logs():
     """Mevcut log CSV'lerini okuyarak grafikleri COM portuna baglanmadan yeniden cizer."""
-    step_files = sorted(list(LOG_DIR.rglob("telemetry_tau_step_*.csv")))
-    bode_files = sorted(list(LOG_DIR.rglob("telemetry_tau_bode_*.csv")))
+    search_roots = [PROJECT_ROOT / "logs" / "turret_fcs", PROJECT_ROOT / "turret_fcs" / "logs"]
+    step_files = sorted(p for r in search_roots if r.exists() for p in r.rglob("telemetry_tau_step_*.csv"))
+    bode_files = sorted(p for r in search_roots if r.exists() for p in r.rglob("telemetry_tau_bode_*.csv"))
     if not step_files or not bode_files:
         print("[HATA] Log CSV dosyalari bulunamadi!")
         return

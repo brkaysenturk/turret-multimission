@@ -137,5 +137,7 @@ def run_selector_optimization(csv_path: Path):
 
 
 if __name__ == "__main__":
-    latest_log = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-26" / "telemetry_test_20261026_002136.csv"
+    latest_log = PROJECT_ROOT / "logs" / "turret_fcs" / "2026-10-26" / "telemetry_test_20261026_002136.csv"
+    if not latest_log.exists():
+        latest_log = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-26" / "telemetry_test_20261026_002136.csv"
     run_selector_optimization(latest_log)

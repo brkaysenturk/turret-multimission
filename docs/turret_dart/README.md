@@ -80,7 +80,9 @@ Webots üzerinden [webots/worlds/turret_dart.wbt](file:///c:/YTU/turret-multimis
 
 ---
 
-## 4. Doğrulama Grafikleri
+## 4. Doğrulama Grafikleri ve Basılabilir Şablonlar
+
+1:1 basılabilir dart tahtası şablonları (`dartboard_38cm_a2_print.pdf`, `dartboard_29cm_a3_print.pdf`, `dartboard_38cm_300dpi.png`) [printables/](printables/) dizini altındadır.
 
 Balistik çözücü doğrudan karesel RK4 fiziğine dayandığı için 2. aşamada ayrıca bir BC/MLP eğitimi gerekmez. 300 DPI akademik doğrulama figürlerini ([generate_dart_plots.py](../../analysis/turret_dart/generate_dart_plots.py)) üretmek için:
 

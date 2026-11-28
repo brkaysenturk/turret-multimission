@@ -25,7 +25,10 @@ while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file'
     curr = parent;
 end
 project_root = curr;
-logs_dir = fullfile(project_root, 'turret_fcs', 'logs');
+logs_dir = fullfile(project_root, 'logs', 'turret_fcs');
+if ~exist(logs_dir, 'dir')
+    logs_dir = fullfile(project_root, 'turret_fcs', 'logs');
+end
 fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
 if ~exist(fig_dir, 'dir')
     mkdir(fig_dir);

@@ -103,7 +103,7 @@ def plot_fig6_optuna_convergence():
 
     ax1.set_title("Minimax Robust Cost Progression (Log Scale)")
     ax1.set_xlabel("Optuna Trial Index")
-    ax1.set_ylabel("Objective Cost (Log, Lower is Better)")
+    ax1.set_ylabel("Objective Cost (Log Scale)")
     ax1.legend(loc="upper right", fontsize=8.3)
     style_axes(ax1)
 

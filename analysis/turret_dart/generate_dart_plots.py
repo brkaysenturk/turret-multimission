@@ -391,7 +391,7 @@ def generate_fig4_dart_tracker_optuna():
     ax1.scatter([best_id], [tb["cost"]], marker="*", color=PALETTE["teal"], s=160, zorder=6, label=f"Best T#{best_id} ({tb['cost']:.2f})")
     ax1.set_title("1. Optuna TPE Cost Convergence (6-D Search Space)")
     ax1.set_xlabel("Trial Index")
-    ax1.set_ylabel("Robust Objective Cost (Lower is Better)")
+    ax1.set_ylabel("Robust Objective Cost")
     ax1.legend(loc="upper right", fontsize=8.0)
     style_axes(ax1)
 

@@ -30,7 +30,9 @@ from turret_fcs.config import CONFIG  # noqa: E402
 
 FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
-LOG_FILE = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
+LOG_FILE = PROJECT_ROOT / "logs" / "turret_fcs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
+if not LOG_FILE.exists():
+    LOG_FILE = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
 
 apply_thesis_style()
 
@@ -43,7 +45,6 @@ def generate_fig17():
     lat_clean = lat[lat < 80.0]
     med_ms = float(np.median(lat_clean))
     p95_ms = float(np.percentile(lat_clean, 95))
-    mean_ms = float(np.mean(lat_clean))
 
     total_budget_ms = CONFIG.ballistics.system_latency_s * 1000.0
     cam_usb_ms = 33.3

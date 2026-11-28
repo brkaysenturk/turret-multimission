@@ -34,7 +34,9 @@ from turret_fcs.config import CONFIG  # noqa: E402
 
 FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
-LOG_FILE = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
+LOG_FILE = PROJECT_ROOT / "logs" / "turret_fcs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
+if not LOG_FILE.exists():
+    LOG_FILE = PROJECT_ROOT / "turret_fcs" / "logs" / "2026-10-25" / "telemetry_test_20261025_054723.csv"
 
 apply_thesis_style()
 

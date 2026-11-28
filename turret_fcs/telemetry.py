@@ -84,10 +84,16 @@ class TelemetryLogger:
 
     SCHEMA_VERSION = "2.1"
 
+    @staticmethod
+    def default_log_dir(date_str=None) -> Path:
+        """Varsayilan log dizinini dondurur: <repo_root>/logs/turret_fcs/YYYY-MM-DD."""
+        base_dir = Path(__file__).resolve().parents[1]
+        folder = date_str or datetime.now().strftime("%Y-%m-%d")
+        return base_dir / "logs" / "turret_fcs" / folder
+
     def __init__(self, output_dir=None, filename_prefix="telemetry_test"):
         if output_dir is None:
-            base_dir = Path(__file__).resolve().parents[1]
-            output_dir = base_dir / "logs"
+            output_dir = self.default_log_dir()
 
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)

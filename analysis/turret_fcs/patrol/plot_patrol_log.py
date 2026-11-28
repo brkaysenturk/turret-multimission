@@ -41,6 +41,8 @@ COLOR_TILT = PALETTE["crimson"]
 
 def find_latest_log():
     patterns = [
+        str(REPO_ROOT / "logs" / "turret_fcs" / "**" / "telemetry_test_*.csv"),
+        str(REPO_ROOT / "logs" / "turret_fcs" / "telemetry_test_*.csv"),
         str(REPO_ROOT / "turret_fcs" / "logs" / "**" / "telemetry_test_*.csv"),
         str(REPO_ROOT / "turret_fcs" / "logs" / "telemetry_test_*.csv"),
         str(REPO_ROOT / "logs" / "telemetry_test_*.csv"),

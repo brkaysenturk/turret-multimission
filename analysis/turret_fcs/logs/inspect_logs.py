@@ -51,6 +51,8 @@ def safe_float(val, default=0.0):
 def find_latest_log():
     repo_root = Path(__file__).resolve().parents[3]
     patterns = [
+        str(repo_root / "logs" / "turret_fcs" / "**" / "telemetry_test_*.csv"),
+        str(repo_root / "logs" / "turret_fcs" / "telemetry_test_*.csv"),
         str(repo_root / "turret_fcs" / "logs" / "**" / "telemetry_test_*.csv"),
         str(repo_root / "turret_fcs" / "logs" / "telemetry_test_*.csv"),
         str(repo_root / "logs" / "telemetry_test_*.csv"),

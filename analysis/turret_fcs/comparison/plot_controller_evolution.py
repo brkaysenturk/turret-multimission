@@ -334,7 +334,7 @@ def plot_fig18_old_vs_new(res: dict):
     ax.set_xticks(x)
     ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
     ax.set_ylabel("Mean Static RMS Error (°)")
-    ax.set_title("Static & Near-Lock Precision (Lower is Better)")
+    ax.set_title("Static & Near-Lock Precision")
     ax.set_ylim(0, max(old_st_rms + new_st_rms) * 1.22)
     ax.legend(loc="upper right", fontsize=9.2)
     style_axes(ax, grid_axis="y")
@@ -370,7 +370,7 @@ def plot_fig18_old_vs_new(res: dict):
     ax.set_xticks(x)
     ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
     ax.set_ylabel("Static / Near-Lock Reversal Rate (%)")
-    ax.set_title("Static & Near-Lock Chattering Rate (Lower is Better)")
+    ax.set_title("Static & Near-Lock Chattering Rate")
     ax.set_ylim(0, max(old_st_flip + new_st_flip + [5.0]) * 1.25)
     ax.legend(loc="upper right", fontsize=9.2)
     style_axes(ax, grid_axis="y")
@@ -378,8 +378,6 @@ def plot_fig18_old_vs_new(res: dict):
     # Panel 4: Summary Table
     ax = axes[1, 1]
     ax.axis("off")
-    old_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
-    new_mov_rms = [np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
     table_data = [
         ["Controller", "Static RMS", "Mov. Lock", "Static Flip", "Architectural Upgrade"],
         ["Legacy Pure P", f"{old_st_rms[0]:.2f}°", f"{old_mov_lock[0]:.1f}%", f"{old_st_flip[0]:.2f}%", "Fixed Kp=0.22 (Resonance risk)"],
@@ -438,7 +436,7 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     ax.set_xticks(x)
     ax.set_xticklabels(SCENARIO_LABELS, fontsize=9.3, fontweight="bold")
     ax.set_ylabel("RMS Angular Error (°)")
-    ax.set_title("5-Scenario Hardware Plant: RMS Tracking Error (Lower is Better)")
+    ax.set_title("5-Scenario Hardware Plant: RMS Tracking Error")
     ax.set_ylim(0, 7.2)
     ax.legend(loc="upper left", fontsize=8.8)
     style_axes(ax, grid_axis="y")
@@ -454,7 +452,7 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     ax.set_xticks(x)
     ax.set_xticklabels(SCENARIO_LABELS, fontsize=9.3, fontweight="bold")
     ax.set_ylabel(f"Lock Rate (% ≤ {CONFIG.lock.gate_slow_deg:.2f}°)")
-    ax.set_title("5-Scenario Hardware Plant: Lock Success Rate (Higher is Better)")
+    ax.set_title("5-Scenario Hardware Plant: Lock Success Rate")
     ax.set_ylim(0, 115)
     ax.set_yticks([0, 20, 40, 60, 80, 100])
     ax.legend(loc="upper right", fontsize=8.8)

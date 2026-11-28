@@ -56,8 +56,8 @@ analysis/turret_fcs/
 │   ├── optimal_lock_params.json
 │   └── optimal_selector_params.json
 └── figures/                   # Tüm akademik analiz ve doğrulama grafikleri
-    ├── python/                # Python analiz ve doğrulama figürleri (python_fig1 - python_fig20)
-    └── matlab/                # MATLAB & Simulink kararlılık ve HIL figürleri (matlab_fig1 - matlab_fig6)
+    ├── python/                # Python analiz figürleri (gerçek loglu fig12/13/15/17/18 yerelde üretilir, Git'te tutulmaz)
+    └── matlab/                # MATLAB & Simulink figürleri (matlab_fig2 - matlab_fig6; matlab_fig1 yerelde üretilir)
 ```
 
 ---

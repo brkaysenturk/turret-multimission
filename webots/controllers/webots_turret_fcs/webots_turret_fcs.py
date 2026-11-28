@@ -53,7 +53,7 @@ from turret_fcs.target_selector import resolve_target_classes
 from webots_hardware_interface import WebotsHardwareInterface
 from webots_flywheel_launcher import WebotsFlywheelLauncher
 from webots_virtual_ballistics import VirtualBallisticsEvaluator
-from webots_telemetry_logger import WebotsTelemetryLogger
+from webots_telemetry_logger import WebotsTelemetryLogger, is_webots_telemetry_enabled
 from webots_tuning import apply_tuning, load_tuning
 
 
@@ -75,7 +75,7 @@ def main():
     apply_tuning(fcs, tuning)
     rl_tuned = (fcs.rl_controller is not None)
     ballistics = VirtualBallisticsEvaluator(bullet_speed=CONFIG.ballistics.projectile_speed_mps, supervisor=hw.robot)
-    telemetry = WebotsTelemetryLogger(hw.robot) if CONFIG.telemetry_enabled else None
+    telemetry = WebotsTelemetryLogger(hw.robot) if is_webots_telemetry_enabled() else None
 
     # 2. YOLO Hedef Tespit Modelini Yukle (Yalnizca ozel best.pt; genel COCO fallback kapali)
     model_path = project_root / CONFIG.paths.yolo_model

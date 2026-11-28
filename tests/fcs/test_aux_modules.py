@@ -82,6 +82,9 @@ def test_lock_hysteresis_and_firmware_states():
 
 def test_telemetry_writes_columns(tmp_path, monkeypatch):
     """Telemetri CSV kaydinda durum ve geometri sutunlarinin dogru yazildigini dogrular."""
+    default_dir = TelemetryLogger.default_log_dir("2026-11-28")
+    assert default_dir.parts[-3:] == ("logs", "turret_fcs", "2026-11-28")
+
     fcs = FCSManager(control_mode="P")
     logger = TelemetryLogger(output_dir=str(tmp_path), filename_prefix="test")
     for i in range(10):

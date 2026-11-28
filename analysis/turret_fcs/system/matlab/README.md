@@ -36,7 +36,7 @@ Tüm analiz betikleri gerçek saha telemetri verileriyle (`logs/telemetry_*.csv`
 | `identified_model.mat` | `system_id_turret.m` tarafından üretilen ve diğer betiklerin doğrudan okuduğu doğrulanmış model parametreleri. | Çıktı |
 | `hil_test_result.mat` | `turret_hil_runner.m` çıktısı: log dizileri, RMS, kilit oranı ve gerçek/mock paket sayaçları. | Çıktı |
 | `turret_digital_twin.slx` | `build_turret_simulink.m` tarafından üretilen Simulink modeli. | Çıktı |
-| `analysis/turret_fcs/figures/matlab/` | Tez ve makale için 300 DPI çözünürlükte kaydedilen yayın kalitesindeki MATLAB grafikleri (`matlab_fig1`–`matlab_fig6`). | Rapor |
+| `analysis/turret_fcs/figures/matlab/` | Tez ve makale için 300 DPI çözünürlükte kaydedilen yayın kalitesindeki MATLAB grafikleri (`matlab_fig2`–`matlab_fig6`; gerçek telemetri okuyan `matlab_fig1` yerelde üretilir, GitHub'da tutulmaz). | Rapor |
 
 ---
 
@@ -70,7 +70,7 @@ gözlenebilirlik kanıtını, servo adım kuantalamasını ve komut↔servo geci
 cd('analysis/turret_fcs/system/matlab');
 system_id_turret;
 ```
-**Çıktı Grafiği:** `analysis/turret_fcs/figures/matlab/matlab_fig1_system_id_result.png` (Gözlenebilirlik denetimi, servo adım histogramı, komut↔servo gecikmesi).
+**Çıktı Grafiği:** `analysis/turret_fcs/figures/matlab/matlab_fig1_system_id_result.png` *(yerelde saha telemetrisiyle üretilir, GitHub'da izlenmez — Gözlenebilirlik denetimi, servo adım histogramı, komut↔servo gecikmesi).*
 
 ---
 

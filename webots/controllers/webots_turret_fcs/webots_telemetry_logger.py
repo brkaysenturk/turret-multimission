@@ -20,6 +20,15 @@ import numpy as np
 from turret_fcs.config import CONFIG
 
 
+def is_webots_telemetry_enabled(environ=None) -> bool:
+    """Webots telemetrisi normal acilista kapali; yalnizca acik env flag ile acilir."""
+    env = os.environ if environ is None else environ
+    if env.get("WEBOTS_TELEMETRY_PATH", "").strip():
+        return True
+    flag = env.get("WEBOTS_TELEMETRY_ENABLED", "").strip().lower()
+    return flag in ("1", "true", "yes", "on")
+
+
 class WebotsTelemetryLogger:
     """
     Webots FCS Simulasyonu Telemetri v2 Kaydedicisi.
@@ -43,21 +52,24 @@ class WebotsTelemetryLogger:
         "kp_pan", "kp_tilt", "max_output_deg", "tune_label"
     ]
 
+    @staticmethod
+    def default_log_dir(date_str=None) -> Path:
+        """Varsayilan Webots log dizinini dondurur: webots/logs/YYYY-MM-DD."""
+        folder = date_str or datetime.now().strftime("%Y-%m-%d")
+        return Path(__file__).resolve().parents[2] / "logs" / folder
+
     def __init__(self, supervisor=None, output_dir=None):
         self.supervisor = supervisor
         self.records = []
         self.is_saved = False
 
         if output_dir is None:
-            # Webots loglari ayri klasorde: webots/logs/
-            self.output_dir = Path(__file__).resolve().parents[2] / "logs"
+            self.output_dir = self.default_log_dir()
         else:
             self.output_dir = Path(output_dir)
 
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-
         self.session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
-        env_csv = os.environ.get("WEBOTS_TELEMETRY_PATH")
+        env_csv = os.environ.get("WEBOTS_TELEMETRY_PATH", "").strip()
         self.csv_path = Path(env_csv) if env_csv else (self.output_dir / f"webots_telemetry_{self.session_id}.csv")
         self.csv_path.parent.mkdir(parents=True, exist_ok=True)
 

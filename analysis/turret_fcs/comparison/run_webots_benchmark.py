@@ -29,11 +29,12 @@ LOG_DIR = ROOT / "webots" / "logs"
 
 def run_simulation(control_mode="P", profile=7, duration_sec=25):
     print(f"\n[*] Webots baslatiliyor: Mod={control_mode}, Profil={profile}, Sure={duration_sec}s...")
-    before = set(LOG_DIR.glob("webots_telemetry_*.csv"))
+    before = set(LOG_DIR.rglob("webots_telemetry_*.csv"))
 
     env = dict(os.environ)
     env["WEBOTS_CONTROL_MODE"] = str(control_mode)
     env["WEBOTS_BALLOON_PROFILE"] = str(profile)
+    env["WEBOTS_TELEMETRY_ENABLED"] = "1"
 
     proc = subprocess.Popen(
         [WEBOTS, "--batch", "--mode=fast", "--stdout", "--stderr", str(WORLD)],
@@ -50,7 +51,7 @@ def run_simulation(control_mode="P", profile=7, duration_sec=25):
 
     time.sleep(3)
 
-    new_logs = [p for p in LOG_DIR.glob("webots_telemetry_*.csv") if p not in before]
+    new_logs = [p for p in LOG_DIR.rglob("webots_telemetry_*.csv") if p not in before]
     if not new_logs:
         print("[!] Yeni telemetri logu bulunamadi.")
         return None
