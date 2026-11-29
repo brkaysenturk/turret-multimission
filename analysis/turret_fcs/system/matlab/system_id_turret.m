@@ -333,7 +333,7 @@ sgtitle(sprintf('Turret FCS — Actuator-Only STM32 Telemetry Fit (40 s Window)\
     K_fopdt, tau_fopdt * 1000, theta_fopdt * 1000, backlash_deg), 'FontSize', 12.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 % Grafigi kaydet
-fig_path = fullfile(fig_dir, 'matlab_fig1_system_id_result.png');
+fig_path = fullfile(fig_dir, 'matlab_fig11_system_id_result.png');
 exportgraphics(fig, fig_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig);
 fprintf('>>> 300 DPI Akademik Grafik Kaydedildi: %s\n', fig_path);

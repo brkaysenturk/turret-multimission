@@ -280,7 +280,7 @@ sgtitle(sprintf('Turret FCS — S-Plane Root Locus Comparison\n[Critical Velocit
     Kv_crit, kp_crit, kp_pan_frame, Kv_pan, Kv_crit / Kv_pan), ...
     'FontSize', 11.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
-fig1_path = fullfile(fig_dir, 'matlab_fig2_stability_root_locus.png');
+fig1_path = fullfile(fig_dir, 'matlab_fig1_stability_root_locus.png');
 exportgraphics(fig1, fig1_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig1);
 fprintf('>>> Saved 300 DPI Root Locus Figure: %s\n', fig1_path);
@@ -372,7 +372,7 @@ for it = 1:length(cst_text)
     end
 end
 
-fig2_path = fullfile(fig_dir, 'matlab_fig3_stability_bode_nyquist.png');
+fig2_path = fullfile(fig_dir, 'matlab_fig2_stability_bode_nyquist.png');
 exportgraphics(fig2, fig2_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig2);
 fprintf('>>> Saved 300 DPI Bode & Nyquist Figure: %s\n', fig2_path);
@@ -462,7 +462,7 @@ set(leg3_2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.7
 sgtitle(sprintf('Turret FCS — Closed-Loop Dynamic Response and Soft Deadband Behavior\n[Operating Gain: K_p = %.4f (K_v = %.2f s^{-1}) | Soft Deadband: ±%.2f°]', kp_pan_frame, Kv_pan, deadband_pan), ...
     'FontSize', 11.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
-fig3_path = fullfile(fig_dir, 'matlab_fig4_stability_step_response.png');
+fig3_path = fullfile(fig_dir, 'matlab_fig3_stability_step_response.png');
 exportgraphics(fig3, fig3_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig3);
 fprintf('>>> Saved 300 DPI Step Response Figure: %s\n\n', fig3_path);

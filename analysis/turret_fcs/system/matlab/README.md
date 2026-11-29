@@ -28,15 +28,20 @@ Tüm analiz betikleri gerçek saha telemetri verileriyle (`logs/telemetry_*.csv`
 
 | Dosya | Görev / İşlev | İlgili Faz |
 |---|---|---|
-| `system_id_turret.m` | Gerçek telemetri CSV verisinden sistem tanımlama: Gecikme (theta), zaman sabiti (tau), dişli boşluğu (backlash) ve FOPDT/SOPDT transfer fonksiyonu çıkarma. | Madde 1 |
+| `system_id_turret.m` | Gerçek telemetri CSV verisinden sistem tanımlama: Gecikme (theta), zaman sabiti (tau), dişli boşluğu (backlash) ve FOPDT/SOPDT transfer fonksiyonu çıkarma. *(Taret fiziksel olarak elde olmadığından Modül B ertelenmiştir.)* | Madde 1 |
 | `control_stability_analysis.m` | S-düzlemi kararlılık analizi: Kök-Yer Eğrisi (Root Locus), Bode/Margin (GM, PM), Nyquist diyagramı ve Ki=0 / Kd=0 kontrol teorisi ispatı. | Madde 2 |
-| `build_turret_simulink.m` | `turret_digital_twin.slx` Simulink modelini programatik olarak sıfırdan inşa eden ve kaydeden betik. | Madde 5 |
-| `run_turret_simulation.m` | Simulink dijital ikizini 10 saniye çalıştıran, kapalı çevrim takip hatasını (RMS, MAE, Kilitlenme Oranı) hesaplayan ve 300 DPI grafik üreten betik. | Madde 5 |
+| `robust_nonlinear_stability_analysis.m` | **Modül A:** Tam ayrık Z-düzlemi duyarlılık S(z)/T(z), `Robust Control Toolbox` 27-köşeli belirsizlik ile Disk Margin & mu-kararlılık (`robstab`), birim çember kutup haritası ve 1.61° dişli boşluğu + yumuşak ölü bölge Describing Function (-1/N(A)) limit-cycle kanıtı. | Modül A |
+| `build_turret_mil_stateflow.m` | **Modül C:** `turret_mil_stateflow.slx` 2-eksenli hibrit takip modeli (`Tip-1 P`, `P+Kalman VFF`, `15-D PPO RL`) ve resmi **Stateflow** `Engagement_Safety_FSM` güvenlik durum makinesini inşa eder. | Modül C |
+| `run_turret_mil_verification.m` | **Modül C:** 4 otomatik Stateflow güvenlik MIL doğrulama testini (tam atış, SPINUP ortası hedef kaybı, tek bozuk E-STOP darbesi vs 2-paket mandalı, 300 ms heartbeat kesimi) ve 2-eksen Figure-8 kontrolcü kıyaslamasını çalıştırır. | Modül C |
+| `mpc_vs_controllers_benchmark.m` | **Modül D:** `MPC Toolbox` kısıtlı doğrusal MPC (Hp=15, Hc=4) ve klasik Smith Predictor ile `Tip-1 P`, `P+VFF` ve `15-D PPO RL` kontrolcülerini aynı 2-eksen doğrusal olmayan tesis üzerinde kıyaslar. | Modül D |
+| `simscape_turret_dynamics.m` | **Modül E:** `turret_simscape_multibody.slx` (Simscape Multibody 2-DOF CAD v10) modelini kurup analitik Euler-Lagrange ile `< 0.5 mN·m` doğrulukta çapraz kontrol eder ve MG996R tork güvenlik katsayılarını hesaplar. | Modül E |
+| `kalman_ilc_ballistics_analysis.m` | **Modül F:** `dare()` analitik Riccati Kalman gürültü-gecikme Pareto'su + NIS ki-kare kapısı, `turret_dart` 2B karesel rüzgar ILC daralma faktörü ve `turret_basket` 3B paralaks/ağız duyarlılık koridoru. | Modül F |
 | `turret_hil_runner.m` | PC (MATLAB) ile STM32 mikrodenetleyici arasında 115200 Baud binary protokolüyle donanım döngüde (HIL) canlı takip ve arayüz betiği. | Madde 5 |
-| `identified_model.mat` | `system_id_turret.m` tarafından üretilen ve diğer betiklerin doğrudan okuduğu doğrulanmış model parametreleri. | Çıktı |
+| `rl_v2_1_policy.mat` | `turret_fcs/rl/models/rl_v2-1_policy.npz` 15-D Simetrik PPO ağırlıklarının MATLAB `.mat` dışa aktarımı (`64x15`, `64x64`, `2x64`). | Girdi |
+| `identified_model.mat` | `system_id_turret.m` tarafından üretilen doğrulanmış model parametreleri. | Çıktı |
 | `hil_test_result.mat` | `turret_hil_runner.m` çıktısı: log dizileri, RMS, kilit oranı ve gerçek/mock paket sayaçları. | Çıktı |
-| `turret_digital_twin.slx` | `build_turret_simulink.m` tarafından üretilen Simulink modeli. | Çıktı |
-| `analysis/turret_fcs/figures/matlab/` | Tez ve makale için 300 DPI çözünürlükte kaydedilen yayın kalitesindeki MATLAB grafikleri (`matlab_fig2`–`matlab_fig6`; gerçek telemetri okuyan `matlab_fig1` yerelde üretilir, GitHub'da tutulmaz). | Rapor |
+| `turret_mil_stateflow.slx`, `turret_simscape_multibody.slx` | Programatik olarak inşa edilen Stateflow MIL ve Simscape Multibody modelleri. | Çıktı |
+| `analysis/turret_fcs/figures/matlab/` | Tez ve makale için 300 DPI çözünürlükte kaydedilen yayın kalitesindeki MATLAB grafikleri (`matlab_fig1`–`matlab_fig10`; gerçek telemetri okuyan `matlab_fig11` yerelde üretilir, GitHub'da tutulmaz). | Rapor |
 
 ---
 
@@ -117,24 +122,24 @@ control_stability_analysis;
 
 ---
 
-## 4. Madde 5: Simulink Dijital İkiz ve Hardware-in-the-Loop (HIL)
+## 4. Madde 5: Simulink Stateflow MIL ve Hardware-in-the-Loop (HIL)
 
-### A) Simulink Dijital İkiz Modeli (`turret_digital_twin.slx`)
-Model, fiziksel sistemin tüm dinamik ve lineer olmayan bileşenlerini içerir:
-* **Target Ref Switch:** Sinüs dalgası (`0.15 Hz`, `10 derece`) veya basamak hedef (`5 derece`).
-* **FCS Controller:** Yumuşak ölü bölge (`Dead Zone: +/- 0.60 derece`), Oransal Kazanç (`Kp_cont = 4.455 s^-1`), Hız Satürasyonu (`+/- 45 derece/s`) ve İvme Sınırlayıcı (`Rate Limiter: +/- 331.1 derece/s^2`).
-* **Hardware Delay:** `Transport Delay` bloğu (`90.0 ms` - 3 tam kare @ 30 FPS).
-* **Mechanical Plant:** `Backlash` bloğu (`1.61 derece`), `Transfer Fcn` servo dinamiği (`tau = 30.0 ms`) ve `Integrator` (`1/s`, `0 - 180 derece` sınırları, başlangıç `90 derece`).
-* **Vision Sensor:** `Zero-Order Hold` (`30 FPS / 33.3 ms` ayrık kamera örneklemesi).
+### A) Gelişmiş Kontrol Mühendisliği Paketi (Modüller A, C-MIL, D, E, F)
 
-**Modeli İnşa Etme ve Çalıştırma:**
-```matlab
-cd('analysis/turret_fcs/system/matlab');
-build_turret_simulink;   % turret_digital_twin.slx dosyasını üretir
-run_turret_simulation;    % Benzetimi koşar ve performans metriklerini döker
-```
-**Çıktı Grafiği:** `analysis/turret_fcs/figures/matlab/matlab_fig5_simulink_simulation_result.png`
-(blok şeması + kapalı çevrim; `t >= 1.5 s` için `RMSE_ss = 1.881 derece`, `toplam RMSE = 1.920 derece`, `kilit = %11.79`, `flip = 0.35 Hz`).
+* **Modül A (`robust_nonlinear_stability_analysis.m` -> `matlab_fig4`, `matlab_fig5`):**
+  * Çift-eksen tam Z-düzlemi (`Ts = 33.3 ms`, `z^-3` gecikme, `alpha = 0.9536` EMA): **Pan** (`Kp = 0.1485`) Saf P `Ms = 1.828` (`BW = 10.06 rad/s`), P+Smith `Ms = 1.501` (`BW = 6.92 rad/s`); **Tilt** (`Kp = 0.1704`) Saf P `Ms = 2.039` (`BW = 11.38 rad/s`), P+Smith `Ms = 1.569` (`BW = 8.19 rad/s`).
+  * 27-köşeli belirsizlik (`K in [0.85, 1.15]`, `tau in [20, 50] ms`, `d in {2, 3, 4}`): **Pan** (`0.1485`) `Nom DGM = 6.57 dB`, `DPM = 39.7°` (+Smith `9.10 dB / 51.3°`), `WC(d=4) = 3.42 dB`, `mu-LB = 1.395 > 1`; **Tilt** (`0.1704`) `Nom DGM = 5.61 dB`, `DPM = 34.7°` (+Smith `8.42 dB / 48.5°`), `WC(d=4) = 2.57 dB`, `mu-LB = 1.104 > 1`.
+  * Çift-eksen Describing Function (`-1/N(A)`) ve doğrusal olmayan süpürmede her iki eksen için de (Pan `±0.6018°`, Tilt `±0.3950°`) `0.00 flips/s` (`0.000°` salınım RMS) doğrulandı.
+* **Modül C-MIL (`build_turret_mil_stateflow.m`, `run_turret_mil_verification.m` -> `matlab_fig6`):**
+  * Stateflow `Engagement_Safety_FSM` üzerinde 4/4 güvenlik MIL testi geçti (nominal `SPINUP->SETTLE->FIRING->RECOVER->EVAL`, SPINUP ortası hedef kaybında acil iptal, tek bozuk E-STOP reddi + 2-paket mandalı, 300 ms heartbeat watchdog kesimi).
+  * 2-eksen Simulink Figure-8 takibinde (konum domeninde `1.61°` backlash): `Tip-1 P` (`Comb RMS = 4.920°`), `15-D PPO RL` (`Comb RMS = 3.640°`, `Lock = %3.2`), `P + Kalman VFF` (`Comb RMS = 2.932°`, `Lock = %30.0`).
+* **Modül D (`mpc_vs_controllers_benchmark.m` -> `matlab_fig7`):**
+  * Aynı 2-eksen doğrusal olmayan tesis üzerinde 5 kontrolcü kıyaslandı: Statik `P0`'da `Tip-1 P`, `P+VFF` ve `15-D PPO RL` `%0.00` yön değişimi üretirken `Smith Predictor` `%25.00`, `Linear MPC` `%39.17` backlash avlanması (chattering) ve `0.72 ms/kare` işlem maliyeti üretti; `P7` Figure-8 manevrasında `P+VFF` `2.698°` (`Lock %37.0`), `15-D PPO RL` `3.475°` ve `Linear MPC` `2.550°` (`Lock %9.3`, `Flip %4.44`, `0.42 ms/kare`) verdi.
+* **Modül E (`simscape_turret_dynamics.m` -> `turret_simscape_multibody.slx`, `matlab_fig8`):**
+  * Webots/CAD v10 kütle (`0.16 kg` çatal + `0.44 kg` kafa) ve COM parametreleriyle kurulan Simscape Multibody modeli analitik Euler-Lagrange denklemleriyle `<= 0.00048 N·m` (`< %0.5`) farkla doğrulandı. MG996R 6 V (`1.08 N·m` stall / `0.32 N·m` sürekli) sınırına göre tepe torklar `FCS Pan = 0.0373 N·m (SF 28.9x)`, `FCS Tilt = 0.0941 N·m (SF 11.5x)` ve `Basket Climb Tilt = 0.0959 N·m` (`0.0850 N·m` yerçekimi) bulundu.
+* **Modül F (`kalman_ilc_ballistics_analysis.m` -> `matlab_fig9`):**
+  * `dare()` analitik Riccati çözümüyle eski `sigma_a = 4 px/s^2` filtresinin `1119.0 ms` faz gecikmesine karşılık Webots Optuna `sigma_a = 303.95 px/s^2, r_var = 4.8311 px^2` (Trial #98) ile gecikmenin `105.8 ms`'ye indiği (`SS Vel Std = 20.65 px/s`), `chi2 = 13.82` NIS kapısının `%100.0 (78/78)` glitch yakalayıp `%0.00` yanlış alarm verdiği doğrulandı.
+  * `turret_dart` 2B yan rüzgar ILC (`pan_gain = 0.75`, daralma `rho = 0.25 < 1`) `+2.5 m/s` rüzgarda 4 atışta `6.01 -> 1.50 -> 0.38 -> 0.09 cm` yakınsadı; `turret_basket` 3B duyarlılık analizinde `1.5 m` mesafede `8.6 cm` kupa ağzı için izin verilen açı hatası `+/- 2.03°`, hız hatası ise yalnızca `+/- 0.07 m/s` (`2.5 m`'de `+/- 1.03°` ve `+/- 0.06 m/s`) olarak kanıtlandı.
 
 ### B) Hardware-in-the-Loop (HIL) Canlı Testi (`turret_hil_runner.m`)
 * MATLAB, sanal bir hedef yörüngesi (`0.25 Hz`, `12 derece` sinüs) üretir.
@@ -167,9 +172,7 @@ turret_hil_runner;
    grafiklerini kullanarak `Ki = 0` / `Kd = 0` tercihini `PM = 60.12 derece`,
    `GM = 10.24 dB` ve `3.25x` kritik kazanç marjı ile savunun. Marjları **yalnızca exact
    delay** ile verin; Padé derecesi duyarlılık panelini bilimsel dürüstlük kanıtı olarak ekleyin.
-3. **Bölüm: Dijital İkiz Doğrulaması:** `matlab_fig5` ile Tip-1 P kontrolcünün sinüzoidal
-   manevrada kalıcı rampa hatasını (`e_ss = omega / Kv`, `omega = 9.42 derece/s` için
-   `2.11 derece` kuramsal / `1.881 derece` RMS) simülasyonla karşılaştırın.
+3. **Bölüm: Stateflow MIL Doğrulaması:** `matlab_fig6` (`turret_mil_stateflow.slx`) ile 4/4 güvenlik MIL testini ve 2-eksen Figure-8 simülasyonunu (`Tip-1 P` `4.920 derece`, `15-D PPO RL` `3.640 derece`, `P + Kalman VFF` `3.032 derece`) karşılaştırın.
 4. **Bölüm: HIL:** Gerçek STM32 ölçümü alınmadan `matlab_fig6` kanıt olarak sunulmamalıdır;
    mevcut figür açıkça mock olarak etiketlenmiştir.
 

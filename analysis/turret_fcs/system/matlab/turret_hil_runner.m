@@ -98,7 +98,7 @@ if replot_only
     sgtitle(sprintf('Turret FCS — Hardware-in-the-Loop (HIL) Verification\n[%s]', mode_str), ...
         'FontSize', 12, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
-    fig_path = fullfile(fig_dir, 'matlab_fig6_hil_test_result.png');
+    fig_path = fullfile(fig_dir, 'matlab_fig10_hil_test_result.png');
     exportgraphics(fig, fig_path, 'Resolution', 300, 'BackgroundColor', 'white');
     close(fig);
     fprintf('>>> Replotted 300 DPI HIL Figure from %s: %s\n', mat_path, fig_path);
@@ -359,7 +359,7 @@ end
 fprintf('\n');
 
 % Grafigi kaydet
-fig_path = fullfile(fig_dir, 'matlab_fig6_hil_test_result.png');
+fig_path = fullfile(fig_dir, 'matlab_fig10_hil_test_result.png');
 exportgraphics(fig, fig_path, 'Resolution', 300, 'BackgroundColor', 'white');
 close(fig);
 fprintf('>>> 300 DPI HIL Test Grafigi Kaydedildi: %s\n', fig_path);
