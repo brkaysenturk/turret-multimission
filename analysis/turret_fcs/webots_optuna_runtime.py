@@ -79,6 +79,7 @@ def launch_webots_extern(
             "--extern-urls",
             "--batch",
             "--minimize",
+            "--no-rendering",
             "--mode=fast",
             str(world_path),
         ],

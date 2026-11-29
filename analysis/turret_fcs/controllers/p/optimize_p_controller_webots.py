@@ -340,6 +340,7 @@ def run_single_sim(
             f"--port={port}",
             "--batch",
             "--minimize",
+            "--no-rendering",
             "--mode=fast",
             "--stdout",
             "--stderr",

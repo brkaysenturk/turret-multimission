@@ -181,6 +181,7 @@ def run_single_simulation(
             f"--port={port}",
             "--batch",
             "--minimize",
+            "--no-rendering",
             "--mode=fast",
             "--stdout",
             "--stderr",

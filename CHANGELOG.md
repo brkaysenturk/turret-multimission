@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-11-29
+
+### Added
+- **2-Stage 6-Study Python-to-Webots Optuna Pipeline (`analysis/optuna_registry.py`, `analysis/run_optuna_pipeline.py`, `tests/platform/test_optuna_pipeline.py`):** Unified all 6 controller/filter studies (`fcs_p`, `fcs_rl`, `fcs_kalman`, `fcs_vff`, `basket_cup`, `dart_tracker`) under a single SSOT search-space registry and orchestrator: Stage 1 fast Python Optuna TPE (`*_python_presweep.json`) warm-starts Stage 2 parallel Webots Optuna TPE alongside the active production baseline (`Trial #0`).
+- **New Kalman & VFF Optimizers (`analysis/turret_fcs/kalman/optimize_kalman_webots.py`, `analysis/turret_fcs/controllers/p/optimize_kalman_vff.py`):** Added closed-loop Webots ground-truth Kalman + ego observer Optuna study (`100` Webots trials) and Stage-1 Python VFF presweep (`150` trials).
+- **MATLAB R2025b Advanced Control Verification Suite (`analysis/turret_fcs/system/matlab/`, `matlab_fig1..10`):** Added Z-domain sensitivity & 27-corner mu/disk-margin + dual-axis describing function (`robust_nonlinear_stability_analysis.m`), Stateflow MIL model (`build_turret_mil_stateflow.m`, `run_turret_mil_verification.m`), constrained linear MPC benchmark (`mpc_vs_controllers_benchmark.m`), 2-DOF CAD v10 Simscape Multibody model (`simscape_turret_dynamics.m`), and analytical Kalman DARE / Dart ILC / Basket 3D corridor verification (`kalman_ilc_ballistics_analysis.m`).
+- **Unified 3D CCD Physics Helpers (`turret_basket/rl_ballistics.py`, `turret_dart/rl_ballistics.py`):** Extracted `check_cup_ccd_3d` and `check_dartboard_ccd_3d` from Webots controllers into shared library modules with unit-test coverage.
+
+### Changed
+- **Webots CAD v10 Promoted Parameters (Selective Promotion — Kalman, VFF & Dart):**
+  - **CV Kalman & Ego Observer (`fcs_kalman` Trial #98, `100` Webots trials):** Promoted `r_var = 4.8311 px^2`, `sigma_a = 303.95 px/s^2`, velocity deadband `34.21–70.38 px/s`, and `ego_tau_s = 0.0696 s` (`cost: 29.098 -> 9.615`; MATLAB DARE velocity phase lag `169.1 ms -> 105.8 ms`, glitch rejection `100.0%`).
+  - **Kalman VFF (`fcs_vff` Trial #62, `80` Webots trials):** Promoted `vff_gain = 0.9213`, speed deadband `5.2370–10.1232 deg/s`, `max_vff_speed_deg_s = 19.8356 deg/s` (`rob9: 126.152 -> 125.255`, `mean_rms: 4.361 -> 4.096 deg`, `mean_lock: 54.7% -> 57.7%`, `P0 flip = 0.00%`; Simulink MIL Figure-8 `3.032 -> 2.932 deg`, MPC Figure-8 `2.857 -> 2.698 deg`).
+  - **Dart Bullseye Tracker (`dart_tracker` Trial #95, `120` Webots trials):** Promoted updated tracker wrapper parameters (`cost: 10.136 -> 10.076`, `lock: 53.65% -> 54.15%`, `rms: 0.967 -> 0.956 deg`, `settling: 1.275 -> 1.269 s`, `flip: 0.21% -> 0.00%`).
+  - **Retained v4.0 Optimal Baselines:** Kept `fcs_p` (`Trial #103`), `fcs_rl` (`Trial #5`), and `basket_cup` (`Trial #158`) unchanged where Trial #0 outperformed candidate trials across real-world margins.
+- **Regenerated Academic Figures, Diagrams & Docs:** Regenerated `webots_optuna_convergence_all6.png`, `webots_optuna_before_after_comparison.png`, consolidated Python figures (`python_fig1..11`, `turret_dart/python_fig1..4`), `matlab_fig1..10`, all 7 tri-mission SVG diagrams, and expanded CI test suite (`99` tracked / `110` local passing tests); bumped `DEFAULT_RELEASE_TAG = "v4.1"`.
+
 ## [4.0.0] - 2026-11-26
 
 ### Added

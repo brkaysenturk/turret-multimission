@@ -14,10 +14,10 @@ analysis/turret_fcs/
 │   ├── matlab/                # MATLAB & Simulink sistem modelleri ve HIL testleri
 │   │   ├── system_id_turret.m          # FOPDT/SOPDT transfer fonksiyonu ve gecikme kestirimi
 │   │   ├── control_stability_analysis.m # Root Locus, Bode, Nyquist kararlılık payları analizi
-│   │   ├── build_turret_simulink.m     # Simulink dijital ikiz modeli oluşturucu
-│   │   ├── run_turret_simulation.m     # Simulink kapalı çevrim benzetim çalıştırıcısı
+│   │   ├── build_turret_mil_stateflow.m # Stateflow MIL hibrit Simulink modeli oluşturucu
+│   │   ├── run_turret_mil_verification.m # Stateflow güvenlik MIL ve kontrolcü doğrulama betiği
 │   │   ├── turret_hil_runner.m         # Donanım döngüde (HIL) gerçek zamanlı STM32 aracı
-│   │   ├── turret_digital_twin.slx     # Simulink blok diyagramı
+│   │   ├── turret_mil_stateflow.slx    # Stateflow MIL Simulink blok diyagramı
 │   │   └── README.md                   # MATLAB & Simulink modül kılavuzu
 │   └── python/                # Python analitik transfer fonksiyonu ve gecikme kestirimleri
 │       ├── run_tau_identification.py   # Gerçek donanım saf basamak ve Bode tau/gecikme tanılama
@@ -26,38 +26,39 @@ analysis/turret_fcs/
 │   ├── inspect_logs.py                 # Kilit süresi, açısal hata, salınım ve rezonans dedektörü
 │   └── consolidate_telemetry_logs.py   # Parçalı telemetrileri birleştirme ve KPI özeti
 ├── controllers/               # FCS kontrolcü optimizasyon ve tarama araçları
-│   ├── p/                     # Tip-1 P kontrolcü doğrulama ve tarama araçları
-│   │   ├── optimize_p_controller.py    # Optuna TPE ile Kp kazancı hiperparametre optimizasyonu
-│   │   ├── p_controller_benchmark.py   # Farklı hedef profillerinde P adım yanıtı benchmark'ı
-│   │   ├── p_controller_validation.py  # Webots telemetrisinden balon yer gerçeği nişan analizi
-│   │   ├── p_gain_sweep.py             # Kazanç taraması ve doyum analizi
-│   │   ├── p_profile_sweep.py          # 6 farklı hedef uçuş profiline karşı kazanç matrisi
-│   │   └── p_optuna_results.json
+│   ├── p/                     # Tip-1 P ve Kalman VFF kontrolcü optimizasyon ve tarama araçları
+│   │   ├── optimize_p_controller.py       # Aşama 1: Hızlı Python Optuna TPE (fcs_p_python_presweep.json)
+│   │   ├── optimize_p_controller_webots.py # Aşama 2: Webots Optuna TPE (P & RL warm-start)
+│   │   ├── optimize_kalman_vff.py         # Aşama 1: Hızlı Python Optuna TPE (fcs_vff_python_presweep.json)
+│   │   ├── optimize_kalman_vff_webots.py  # Aşama 2: Webots Optuna TPE (Kalman VFF)
+│   │   ├── p_controller_benchmark.py      # Farklı hedef profillerinde P adım yanıtı benchmark'ı
+│   │   ├── p_controller_validation.py     # Webots telemetrisinden balon yer gerçeği nişan analizi
+│   │   └── p_profile_sweep.py             # 6 farklı hedef uçuş profiline karşı kazanç matrisi
 │   └── rl/                    # PPO Pekiştirmeli Öğrenme kontrolcü araçları
-│       ├── optimize_rl_wrapper.py      # RL sarmalayıcı sönümleme ve ölü bölge optimizasyonu
-│       ├── export_rl_policy.py         # PyTorch politikasını hafif 15-64-64-2 NumPy MLP'ye aktarır
-│       ├── rl_diagnose.py              # PPO politikasının eylem sürekliliği ve başarım teşhisi
-│       └── best_rl_wrapper_params.json
+│       ├── optimize_rl_wrapper.py         # Aşama 1: RL sarmalayıcı hızlı Python ön taraması
+│       ├── export_rl_policy.py            # PyTorch politikasını hafif 15-64-64-2 NumPy MLP'ye aktarır
+│       └── rl_diagnose.py                 # PPO politikasının eylem sürekliliği ve başarım teşhisi
 ├── kalman/                    # CV Kalman filtresi optimizasyon ve kestirim doğrulaması
-│   ├── optimize_kalman.py              # Süreç ve ölçüm kovaryansı optimizasyonu
-│   ├── generate_kalman_plots.py        # CV Kalman hız kestirimi vs yer gerçeği karşılaştırması
-│   └── best_kalman_params.json
+│   ├── optimize_kalman.py                 # Aşama 1: Süreç/ölçüm kovaryansı ve ego tau ön taraması
+│   ├── optimize_kalman_webots.py          # Aşama 2: Webots CV Kalman + ego Optuna TPE
+│   └── generate_kalman_plots.py           # CV Kalman hız kestirimi vs yer gerçeği karşılaştırması
 ├── patrol/                    # Otonom devriye ve alan tarama analiz araçları
 │   └── plot_patrol_log.py              # Lissajous devriye tarama yörüngesi ve servo adımları
 ├── comparison/                # Çoklu kontrolcü kıyaslama ve genel sistem analizleri
-│   ├── generate_benchmark_plots.py     # Saf PPO RL vs Tip-1 P TurretEnv karşılaştırması (fig11)
+│   ├── generate_benchmark_plots.py     # Saf PPO RL vs Tip-1 P TurretEnv karşılaştırması (python_fig7)
 │   ├── generate_readme_diagrams.py     # Güncel CONFIG SVG mimari şemaları üreticisi
-│   ├── plot_controller_evolution.py    # Eski vs yeni kontrolcü evrimi ve P/P+VFF/RL kıyaslaması (fig19-20)
-│   ├── plot_robustness_monte_carlo.py  # Gecikme ve gürültü Monte Carlo dayanıklılık analizi (fig16)
-│   ├── plot_tuned_system.py            # 8 panelli analitik model ve faz portresi (fig1-fig8)
+│   ├── plot_controller_evolution.py    # Eski vs yeni kontrolcü evrimi ve P/P+VFF/RL kıyaslaması (python_fig10-11)
+│   ├── plot_robustness_monte_carlo.py  # Gecikme ve gürültü Monte Carlo dayanıklılık analizi (python_fig9)
+│   ├── plot_tuned_system.py            # Analitik basamak, faz portresi, Lissajous, balistik ve kilit (python_fig1-5)
+│   ├── run_all_profiles_benchmark.py   # Webots çoklu profil tam kıyaslama koşucusu
 │   ├── run_webots_benchmark.py         # Webots simülasyon benchmark yürütücüsü
-│   ├── optimize_ballistics_roc.py      # Atış kapılama ve Precision-Capture Pareto optimizasyonu (fig14)
-│   ├── optimize_selector_evt.py        # Hedef seçici EVT eşik optimizasyonu (fig12)
+│   ├── optimize_ballistics_roc.py      # Atış kapılama ve Precision-Capture Pareto optimizasyonu (python_fig8)
+│   ├── optimize_selector_evt.py        # Hedef seçici EVT eşik optimizasyonu
 │   ├── optimal_lock_params.json
 │   └── optimal_selector_params.json
 └── figures/                   # Tüm akademik analiz ve doğrulama grafikleri
-    ├── python/                # Python analiz figürleri (gerçek loglu fig12/13/15/17/18 yerelde üretilir, Git'te tutulmaz)
-    └── matlab/                # MATLAB & Simulink figürleri (matlab_fig2 - matlab_fig6; matlab_fig1 yerelde üretilir)
+    ├── python/                # Python analiz figürleri (python_fig1-11)
+    └── matlab/                # MATLAB & Simulink figürleri (matlab_fig1-10)
 ```
 
 ---
@@ -72,8 +73,8 @@ matlab -batch "addpath('analysis/turret_fcs/system/matlab'); system_id_turret; e
 # MATLAB Klasik Kontrol Kararlılık Analizi (Bode, Root Locus, Nyquist)
 matlab -batch "addpath('analysis/turret_fcs/system/matlab'); control_stability_analysis; exit"
 
-# Simulink Dijital İkiz Benzetimi (Kapalı Çevrim P Takip)
-matlab -batch "addpath('analysis/turret_fcs/system/matlab'); run_turret_simulation; exit"
+# Stateflow MIL Simulink Doğrulaması (4 Güvenlik Testi + Figure-8 Kıyaslama)
+matlab -batch "addpath('analysis/turret_fcs/system/matlab'); run_turret_mil_verification; exit"
 
 # Donanım Döngüde (HIL) Canlı Test (Port: COM1 veya Otomatik Mock Fallback)
 matlab -batch "addpath('analysis/turret_fcs/system/matlab'); turret_hil_runner; exit"
@@ -90,17 +91,17 @@ python analysis/turret_fcs/controllers/p/optimize_p_controller.py
 # P Kontrolcü Farklı Hedef Profili Doğrulaması
 python analysis/turret_fcs/controllers/p/p_controller_benchmark.py
 
-# P vs P+VFF vs RL Nihai TurretEnv Benchmark Karşılaştırması (fig11 & fig19-20)
+# P vs P+VFF vs RL Nihai TurretEnv Benchmark Karşılaştırması (python_fig7 & python_fig10-11)
 python analysis/turret_fcs/comparison/generate_benchmark_plots.py
 python analysis/turret_fcs/comparison/plot_controller_evolution.py
 
-# 8 Panelli Taret Dinamik Davranış Figürleri (fig1 - fig8)
+# Analitik Taret Dinamik Davranış Figürleri (python_fig1 - python_fig5)
 python analysis/turret_fcs/comparison/plot_tuned_system.py
 ```
 
 ### 3. Kalman ve Telemetri İnceleme
 ```bash
-# Kalman Filtresi Hız Kestirim Başarımı (fig10)
+# Kalman Filtresi Hız Kestirim Başarımı (python_fig6)
 python analysis/turret_fcs/kalman/generate_kalman_plots.py
 
 # En Son Telemetri Kütüğünün Hızlı İncelenmesi

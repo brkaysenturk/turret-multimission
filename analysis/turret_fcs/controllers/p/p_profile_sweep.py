@@ -48,7 +48,7 @@ def run_one(profile, kp_pan, kp_tilt, seconds, label):
     env["WEBOTS_TELEMETRY_ENABLED"] = "1"
 
     proc = subprocess.Popen(
-        [WEBOTS, "--batch", "--mode=fast", "--stdout", "--stderr", str(WORLD)],
+        [WEBOTS, "--batch", "--no-rendering", "--mode=fast", "--stdout", "--stderr", str(WORLD)],
         env=env,
         cwd=str(ROOT),
         stdout=subprocess.DEVNULL,
