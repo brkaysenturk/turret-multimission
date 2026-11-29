@@ -372,7 +372,7 @@ def generate_plots():
             else:
                 cell.set_text_props(ha="center")
 
-    out_file = FIG_DIR / "python_fig11_p_vs_rl_final_benchmark.png"
+    out_file = FIG_DIR / "python_fig7_p_vs_rl_final_benchmark.png"
     safe_savefig(fig, out_file)
     print(f"[OK] Saved P vs P+VFF vs RL benchmark figure: {out_file}")
 

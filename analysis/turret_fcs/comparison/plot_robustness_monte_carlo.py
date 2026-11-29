@@ -332,7 +332,7 @@ def generate_plots(data):
     ax4.legend(loc="lower right", fontsize=8.8)
     style_axes(ax4)
 
-    out_file = FIG_DIR / "python_fig16_robustness_monte_carlo.png"
+    out_file = FIG_DIR / "python_fig9_robustness_monte_carlo.png"
     safe_savefig(fig, out_file)
     print(f"[OK] Saved Monte-Carlo robustness figure: {out_file}")
 

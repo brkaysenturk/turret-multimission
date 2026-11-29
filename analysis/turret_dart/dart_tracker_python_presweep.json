@@ -1,0 +1,88 @@
+{
+  "schema_version": "2.0",
+  "stage": "python_presweep",
+  "study_key": "dart_tracker",
+  "label": "Dart Bullseye Tracker (6D)",
+  "timestamp": "2026-11-29 00:56:01",
+  "search_space": {
+    "deadband_pan_deg": [
+      0.04,
+      0.4
+    ],
+    "deadband_tilt_deg": [
+      0.04,
+      0.35
+    ],
+    "taper_pan_deg": [
+      0.1,
+      2.5
+    ],
+    "taper_tilt_deg": [
+      0.08,
+      3.0
+    ],
+    "in_flight_damping": [
+      0.15,
+      1.4
+    ],
+    "reversal_damping": [
+      0.2,
+      0.98
+    ]
+  },
+  "n_trials": 200,
+  "best_trial_number": 176,
+  "baseline_cost": 5.324131850791099,
+  "best_cost": 5.133851792720168,
+  "accepted": true,
+  "baseline_params": {
+    "deadband_pan_deg": 0.35492272339424574,
+    "deadband_tilt_deg": 0.13501800787460216,
+    "taper_pan_deg": 0.14324823833122904,
+    "taper_tilt_deg": 0.4147509678351032,
+    "in_flight_damping": 1.3793273009416587,
+    "reversal_damping": 0.2711475709228839
+  },
+  "best_params": {
+    "deadband_pan_deg": 0.31983345632438415,
+    "deadband_tilt_deg": 0.10129900055665711,
+    "taper_pan_deg": 0.10405924122336116,
+    "taper_tilt_deg": 0.689829235484878,
+    "in_flight_damping": 1.2515880359445428,
+    "reversal_damping": 0.37027772365503236
+  },
+  "top_k_params": [
+    {
+      "deadband_pan_deg": 0.31983345632438415,
+      "deadband_tilt_deg": 0.10129900055665711,
+      "taper_pan_deg": 0.10405924122336116,
+      "taper_tilt_deg": 0.689829235484878,
+      "in_flight_damping": 1.2515880359445428,
+      "reversal_damping": 0.37027772365503236
+    },
+    {
+      "deadband_pan_deg": 0.3405232071090465,
+      "deadband_tilt_deg": 0.11148089760300871,
+      "taper_pan_deg": 0.10305502195889536,
+      "taper_tilt_deg": 0.6566308318899643,
+      "in_flight_damping": 1.2874072961182292,
+      "reversal_damping": 0.28134214572411786
+    },
+    {
+      "deadband_pan_deg": 0.34763124621470626,
+      "deadband_tilt_deg": 0.10210170247341122,
+      "taper_pan_deg": 0.1203828895660263,
+      "taper_tilt_deg": 0.648337338561981,
+      "in_flight_damping": 1.2832502036220008,
+      "reversal_damping": 0.3344062471983634
+    }
+  ],
+  "extra": {
+    "fixed_params": {
+      "cmd_accel_pan_deg_s2": 192.86465510950563,
+      "cmd_accel_tilt_deg_s2": 158.41156360022785,
+      "d_err_ema_alpha": 0.7309,
+      "aim_center_ratio": 0.5
+    }
+  }
+}

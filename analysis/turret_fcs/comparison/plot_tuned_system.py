@@ -407,7 +407,7 @@ style_axes(ax_bode_p)
 ax_bode_p.grid(True, which="both", color="#D8DEE9", linestyle="--", linewidth=0.6, alpha=0.75)
 
 fig3.tight_layout()
-safe_savefig(fig3, FIG_DIR / "python_fig3_tuned_bode_stability.png")
+plt.close(fig3)  # Redundant with MATLAB matlab_fig2_stability_bode_nyquist.png & matlab_fig4
 
 
 # =========================================================================
@@ -499,7 +499,7 @@ ax_d2.text(
 style_axes(ax_d2)
 
 fig4.tight_layout()
-safe_savefig(fig4, FIG_DIR / "python_fig4_tuned_dynamic_tracking.png")
+plt.close(fig4)  # Redundant with MATLAB matlab_fig6_simulink_mil_stateflow.png & python_fig11
 
 
 # =========================================================================
@@ -549,7 +549,7 @@ ax_pat2.view_init(elev=24, azim=42)
 ax_pat2.legend(loc="upper left", fontsize=8.4)
 
 fig5.tight_layout(pad=2.0)
-safe_savefig(fig5, FIG_DIR / "python_fig5_tuned_lissajous_coverage.png")
+safe_savefig(fig5, FIG_DIR / "python_fig3_tuned_lissajous_coverage.png")
 
 
 # =========================================================================
@@ -612,7 +612,7 @@ ax_b2.spines["right"].set_color(COLOR_PRIMARY)
 ax_b2.grid(False)
 
 fig6.tight_layout()
-safe_savefig(fig6, FIG_DIR / "python_fig6_tuned_ballistic_characteristics.png")
+safe_savefig(fig6, FIG_DIR / "python_fig4_tuned_ballistic_characteristics.png")
 
 
 # =========================================================================
@@ -696,7 +696,7 @@ ax_s2.set_ylim(-1.5, 1.8)
 style_axes(ax_s2)
 
 fig7.tight_layout()
-safe_savefig(fig7, FIG_DIR / "python_fig7_sim_still_lock.png")
+safe_savefig(fig7, FIG_DIR / "python_fig5_sim_still_lock.png")
 
 
 # =========================================================================
@@ -792,7 +792,7 @@ ax_m2.text(
 style_axes(ax_m2)
 
 fig8.tight_layout()
-safe_savefig(fig8, FIG_DIR / "python_fig8_sim_moving_tracking.png")
+plt.close(fig8)  # Redundant with MATLAB matlab_fig6_simulink_mil_stateflow.png & python_fig11
 
 
 # =========================================================================

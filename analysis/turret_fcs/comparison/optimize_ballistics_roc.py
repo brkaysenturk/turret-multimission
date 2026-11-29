@@ -141,7 +141,7 @@ def run_monte_carlo_ballistics(n_sims=50000):
     ax2.legend(loc="lower left", bbox_to_anchor=(0.01, 0.16), fontsize=8.4)
     style_axes(ax2)
 
-    out_png = FIG_DIR / "python_fig14_ballistics_roc_optimization.png"
+    out_png = FIG_DIR / "python_fig8_ballistics_roc_optimization.png"
     fig.tight_layout()
     safe_savefig(fig, out_png)
     print(f"[OK] Saved Precision-Capture Pareto figure: {out_png}")

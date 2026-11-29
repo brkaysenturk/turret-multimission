@@ -4,14 +4,14 @@
 MODUL: KONTROLCU EVRIMI (ONCEKI vs GUNCEL) VE GUNCEL P / P+DOB / RL KARSILASTIRMASI
 ================================================================================
 Iki akademik grafik uretir:
-1) python_fig19_old_vs_new_controllers.png:
+1) python_fig10_old_vs_new_controllers.png:
    Onceki (v2.1: eski P, eski 1-kare gecikmesiz DOB gain=1.22, eski 9-D RL)
-   ile Guncel (Tip-1 P, 3-kare delay-aligned + step-jump korumali P+DOB,
+   ile Guncel (Tip-1 P, ego-hizali + feedback-ayrik P+Kalman VFF,
    yeni 15-D Saf Simetrik PPO RL) kontrolculerini birebir ayni gercek donanim
    plantinda (90 ms gecikme + 30 ms ZOH lag + 1.61 deg merkezlenmis backlash
    + 0.10 deg quant + 3.5 px YOLO gurultusu) 5 senaryo x 5 tohumda karsilastirir.
-2) python_fig20_current_p_pvff_rl_comparison.png:
-   Guncel P, Guncel P+DOB ve Guncel 15-D Simetrik RL'i hem 5-senaryo donanim
+2) python_fig11_current_p_pvff_rl_comparison.png:
+   Guncel P, Guncel P+VFF ve Guncel 15-D Simetrik RL'i hem 5-senaryo donanim
    plantinda hem de gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose)
    olcumlerinde yan yana karsilastirir.
 ================================================================================
@@ -300,7 +300,7 @@ def load_webots_2m_metrics():
         "P+VFF": data["P+VFF"],
         "RL": data["RL"],
         "p_best_id": data.get("p_best_id", 103),
-        "vff_best_id": data.get("vff_best_id", 70),
+        "vff_best_id": data.get("vff_best_id", 62),
         "rl_best_id": data.get("rl_best_id", 5),
     }
 
@@ -308,7 +308,7 @@ def load_webots_2m_metrics():
 def plot_fig18_old_vs_new(res: dict):
     fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
     fig.suptitle(
-        "Legacy (v2.1) vs Current (v4.0) Controllers: Static Stability, Chattering Elimination & Feedforward Upgrade\n"
+        "Legacy (v2.1) vs Current (v4.1) Controllers: Static Stability, Chattering Elimination & Feedforward Upgrade\n"
         "(Hardware-Matched Plant: 96 ms Delay + 30 ms ZOH Lag + 1.61° Backlash + 3.5 px YOLO Noise)",
         fontsize=12.4,
         fontweight="bold",
@@ -326,7 +326,7 @@ def plot_fig18_old_vs_new(res: dict):
     x = np.arange(len(groups))
     w = 0.34
     b1 = ax.bar(x - w / 2, old_st_rms, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_st_rms, w, label="Current (v4.0)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_st_rms, w, label="Current (v4.1)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -344,7 +344,7 @@ def plot_fig18_old_vs_new(res: dict):
     old_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
     new_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
     b1 = ax.bar(x - w / 2, old_mov_lock, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v4.0)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v4.1)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -362,7 +362,7 @@ def plot_fig18_old_vs_new(res: dict):
     old_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("old_p", "old_pdob", "old_rl")]
     new_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("new_p", "new_pdob", "new_rl")]
     b1 = ax.bar(x - w / 2, old_st_flip, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v4.0)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v4.1)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -381,9 +381,9 @@ def plot_fig18_old_vs_new(res: dict):
     table_data = [
         ["Controller", "Static RMS", "Mov. Lock", "Static Flip", "Architectural Upgrade"],
         ["Legacy Pure P", f"{old_st_rms[0]:.2f}°", f"{old_mov_lock[0]:.1f}%", f"{old_st_flip[0]:.2f}%", "Fixed Kp=0.22 (Resonance risk)"],
-        ["Current Pure P (v4.0)", f"{new_st_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_flip[0]:.2f}%", "Optuna T#103 (-43% Static RMS)"],
+        ["Current Pure P (v4.1)", f"{new_st_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_flip[0]:.2f}%", "Optuna T#103 (-43% Static RMS)"],
         ["Legacy P+DOB (g=1.22)", f"{old_st_rms[1]:.2f}°", f"{old_mov_lock[1]:.1f}%", f"{old_st_flip[1]:.2f}%", "1-f delay mismatch (Chatters)"],
-        [f"Current P+VFF (g={CONFIG.control.vff_gain:.2f})", f"{new_st_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_flip[1]:.2f}%", "Kalman VFF (0% Flip, +12pp Lock)"],
+        [f"Current P+VFF (g={CONFIG.control.vff_gain:.2f})", f"{new_st_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_flip[1]:.2f}%", "Kalman VFF (0% Flip, Optuna T#62)"],
         ["Legacy RL (9-D)", f"{old_st_rms[2]:.2f}°", f"{old_mov_lock[2]:.1f}%", f"{old_st_flip[2]:.2f}%", "Asymmetric 9-D (Not Webots-safe)"],
         ["Current RL (15-D Sym)", f"{new_st_rms[2]:.2f}°", f"{new_mov_lock[2]:.1f}%", f"{new_st_flip[2]:.2f}%", "15-D Sym + Braking (81% Webots)"],
     ]
@@ -401,10 +401,10 @@ def plot_fig18_old_vs_new(res: dict):
             cell.set_facecolor("#F8FAFC")
             if c == 0:
                 cell.set_text_props(ha="left", color=PALETTE["slate"])
-    ax.set_title("Legacy (v2.1) vs Current (v4.0) Upgrade Summary", pad=10)
+    ax.set_title("Legacy (v2.1) vs Current (v4.1) Upgrade Summary", pad=10)
 
     fig.tight_layout(rect=[0, 0, 1, 0.94])
-    out = FIG_DIR / "python_fig19_old_vs_new_controllers.png"
+    out = FIG_DIR / "python_fig10_old_vs_new_controllers.png"
     safe_savefig(fig, out)
     print(f"[OK] Saved: {out}")
 
@@ -412,10 +412,10 @@ def plot_fig18_old_vs_new(res: dict):
 def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
     p_id = webots_2m.get("p_best_id", 103)
-    best_id = webots_2m.get("vff_best_id", 70)
+    best_id = webots_2m.get("vff_best_id", 62)
     rl_id = webots_2m.get("rl_best_id", 5)
     fig.suptitle(
-        f"Controllers Comparison (v4.0): Pure P (T#{p_id}) vs P+Kalman VFF (T#{best_id}) vs 15-D Symmetric RL (T#{rl_id})\n"
+        f"Controllers Comparison (v4.1): Pure P (T#{p_id}) vs P+Kalman VFF (T#{best_id}) vs 15-D Symmetric RL (T#{rl_id})\n"
         "(Top & Right: 5-Scenario Hardware-Matched Plant | Bottom-Left: Webots 2.0 m Closed-Loop Validation)",
         fontsize=12.6,
         fontweight="bold",
@@ -517,7 +517,7 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     ax.set_title("Current Controllers Decision Matrix", pad=10)
 
     fig.tight_layout(rect=[0, 0, 1, 0.94])
-    out = FIG_DIR / "python_fig20_current_p_pvff_rl_comparison.png"
+    out = FIG_DIR / "python_fig11_current_p_pvff_rl_comparison.png"
     safe_savefig(fig, out)
     print(f"[OK] Saved: {out}")
 

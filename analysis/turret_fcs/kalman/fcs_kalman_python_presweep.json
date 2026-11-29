@@ -1,0 +1,108 @@
+{
+  "schema_version": "2.0",
+  "stage": "python_presweep",
+  "study_key": "fcs_kalman",
+  "label": "FCS CV Kalman Filter (5D)",
+  "timestamp": "2026-11-29 00:50:00",
+  "search_space": {
+    "sigma_a": [
+      150.0,
+      600.0
+    ],
+    "r_var": [
+      4.0,
+      100.0
+    ],
+    "deadband_low": [
+      15.0,
+      45.0
+    ],
+    "deadband_span": [
+      10.0,
+      50.0
+    ],
+    "ego_tau_s": [
+      0.015,
+      0.07
+    ]
+  },
+  "n_trials": 160,
+  "best_trial_number": 156,
+  "baseline_cost": 12.210359528630182,
+  "best_cost": 10.900150765164339,
+  "accepted": true,
+  "baseline_params": {
+    "sigma_a": 478.19,
+    "r_var": 63.21,
+    "deadband_low": 30.0,
+    "deadband_span": 30.0,
+    "ego_tau_s": 0.03
+  },
+  "best_params": {
+    "sigma_a": 570.0451153266686,
+    "r_var": 23.0393261216783,
+    "deadband_low": 44.47974807168507,
+    "deadband_span": 39.312703603566035,
+    "ego_tau_s": 0.022711156787931487
+  },
+  "top_k_params": [
+    {
+      "sigma_a": 570.0451153266686,
+      "r_var": 23.0393261216783,
+      "deadband_low": 44.47974807168507,
+      "deadband_span": 39.312703603566035,
+      "ego_tau_s": 0.022711156787931487
+    },
+    {
+      "sigma_a": 554.2377507065634,
+      "r_var": 23.520769718176822,
+      "deadband_low": 43.65197923335516,
+      "deadband_span": 38.916478597687565,
+      "ego_tau_s": 0.015605763942973624
+    },
+    {
+      "sigma_a": 596.0128760822641,
+      "r_var": 27.085843884283168,
+      "deadband_low": 42.86237749269089,
+      "deadband_span": 38.18491073421373,
+      "ego_tau_s": 0.018631296722360646
+    }
+  ],
+  "metrics_comparison": {
+    "baseline": {
+      "cost": 12.210359528630182,
+      "robust_synth_cost": 7.473939210992612,
+      "vel_rmse_deg_s": 2.815742270439598,
+      "sign_mismatch_pct": 2.200401420410684,
+      "pos_innov_rmse_px": 8.122679628797396,
+      "vel_jitter_deg_s": 0.250878204812891,
+      "static_leak_deg_s": 0.0,
+      "static_nonzero_pct": 0.0,
+      "csv_frames": 3338,
+      "csv_pos_rmse": 25.89436609360291
+    },
+    "optimized": {
+      "cost": 10.900150765164339,
+      "robust_synth_cost": 6.672949530134383,
+      "vel_rmse_deg_s": 2.6453908167260196,
+      "sign_mismatch_pct": 1.6366533864541832,
+      "pos_innov_rmse_px": 7.60736063058126,
+      "vel_jitter_deg_s": 0.3530990436562257,
+      "static_leak_deg_s": 0.001063038217782181,
+      "static_nonzero_pct": 0.0,
+      "csv_frames": 3338,
+      "csv_pos_rmse": 22.245897043377553
+    }
+  },
+  "extra": {
+    "resolved_best_params": {
+      "sigma_a": 570.0451153266686,
+      "r_var": 23.0393261216783,
+      "deadband_low": 44.47974807168507,
+      "deadband_span": 39.312703603566035,
+      "ego_tau_s": 0.022711156787931487,
+      "deadband_high": 83.7924516752511
+    },
+    "csv_source": "C:\\YTU\\turret-multimission\\logs\\turret_fcs\\2026-10-25\\telemetry_test_20261025_054723.csv"
+  }
+}

@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-WEBOTS OPTUNA TPE BEFORE vs AFTER COMPARISON & 5-STUDY CONVERGENCE FIGURES
+WEBOTS OPTUNA TPE BEFORE vs AFTER COMPARISON & 6-STUDY CONVERGENCE FIGURES
 ================================================================================
-Reads the 5 completed Webots Optuna study JSONs:
+Reads all 6 Webots Optuna study JSONs:
   1. FCS P Controller    (8D, N=160, startup=48)
   2. FCS RL Wrapper      (6D, N=120, startup=36)
-  3. FCS Kalman VFF      (4D, N=80,  startup=24)
-  4. Basket Cup Tracker  (8D, N=160, startup=48)
-  5. Dart Tracker        (6D, N=120, startup=36)
+  3. FCS CV Kalman       (5D, N=100, startup=30)
+  4. FCS Kalman VFF      (4D, N=80,  startup=24)
+  5. Basket Cup Tracker  (8D, N=160, startup=48)
+  6. Dart Tracker        (6D, N=120, startup=36)
 
 Generates two 300 DPI thesis-grade figures in `analysis/`:
   - webots_optuna_before_after_comparison.png
-  - webots_optuna_convergence_all5.png
+  - webots_optuna_convergence_all6.png
 ================================================================================
 """
 
@@ -46,20 +47,47 @@ ANALYSIS_DIR = PROJECT_ROOT / "analysis"
 def _worst_cost(metrics_dict: dict) -> float:
     if not isinstance(metrics_dict, dict):
         return 0.0
-    costs = [float(v["cost"]) for v in metrics_dict.values() if isinstance(v, dict) and "cost" in v]
+    costs = [
+        float(v["cost"])
+        for k, v in metrics_dict.items()
+        if k != "p0_200cm" and isinstance(v, dict) and "cost" in v
+    ]
     return max(costs) if costs else 0.0
 
 
 def _agg_fcs_metrics(metrics_dict: dict) -> dict[str, float] | None:
     if not isinstance(metrics_dict, dict) or "failure" in metrics_dict or not metrics_dict:
         return None
-    vals = [v for v in metrics_dict.values() if isinstance(v, dict) and "rms_deg" in v]
+    vals = [
+        v
+        for k, v in metrics_dict.items()
+        if k != "p0_200cm" and isinstance(v, dict) and "rms_deg" in v
+    ]
     if not vals:
         return None
     return {
         "rms": float(np.mean([v["rms_deg"] for v in vals])),
         "lock": float(np.mean([v["lock_pct"] for v in vals])),
         "flip": float(np.mean([v["flip_pct"] for v in vals])),
+        "worst_cost": _worst_cost(metrics_dict),
+    }
+
+
+def _agg_kalman_metrics(metrics_dict: dict) -> dict[str, float] | None:
+    if not isinstance(metrics_dict, dict) or "failure" in metrics_dict or not metrics_dict:
+        return None
+    vals = [
+        v
+        for k, v in metrics_dict.items()
+        if k != "p0_200cm" and isinstance(v, dict) and "vel_rmse_deg_s" in v
+    ]
+    if not vals:
+        return None
+    p0 = metrics_dict.get("p0_200cm", {})
+    return {
+        "rms": float(np.mean([v["vel_rmse_deg_s"] for v in vals])),
+        "lock": float(100.0 - np.mean([v["sign_mismatch_pct"] for v in vals])),
+        "flip": float(p0.get("static_nonzero_pct", 0.0)) if isinstance(p0, dict) else 0.0,
         "worst_cost": _worst_cost(metrics_dict),
     }
 
@@ -84,6 +112,9 @@ def load_all_studies() -> list[dict]:
     fcs_rl = json.loads(
         (ANALYSIS_DIR / "turret_fcs" / "controllers" / "p" / "p_webots_optuna_rl_results.json").read_text(encoding="utf-8")
     )
+    fcs_kalman = json.loads(
+        (ANALYSIS_DIR / "turret_fcs" / "kalman" / "kalman_webots_optuna_results.json").read_text(encoding="utf-8")
+    )
     fcs_vff = json.loads(
         (ANALYSIS_DIR / "turret_fcs" / "controllers" / "p" / "p_webots_optuna_vff_results.json").read_text(encoding="utf-8")
     )
@@ -94,7 +125,7 @@ def load_all_studies() -> list[dict]:
     p_base_agg = _agg_fcs_metrics(fcs_p["baseline_metrics"])
     p_best_agg = _agg_fcs_metrics(fcs_p["best_metrics"])
 
-    # FCS RL (use direct baseline metrics when valid, fall back to git HEAD only if T0 failed)
+    # FCS RL
     rl_base_cost = float(fcs_rl.get("baseline_cost") or 1e9)
     rl_base_agg = _agg_fcs_metrics(fcs_rl.get("baseline_metrics", {}))
     rl_used_fallback = False
@@ -103,9 +134,13 @@ def load_all_studies() -> list[dict]:
         rl_base_cost = float(rl_head["best_cost"]) if rl_head and rl_head.get("best_cost") else 204.36
         rl_base_agg = _agg_fcs_metrics(rl_head.get("best_metrics", {})) if rl_head else None
         if rl_base_agg is None:
-            rl_base_agg = {"rms": 3.344, "lock": 51.47, "flip": 3.99}
+            rl_base_agg = {"rms": 3.344, "lock": 51.47, "flip": 3.99, "worst_cost": 1.0}
         rl_used_fallback = True
     rl_best_agg = _agg_fcs_metrics(fcs_rl["best_metrics"])
+
+    # FCS Kalman
+    kf_base_agg = _agg_kalman_metrics(fcs_kalman["baseline_metrics"])
+    kf_best_agg = _agg_kalman_metrics(fcs_kalman["best_metrics"])
 
     # FCS Kalman VFF
     vff_base_agg = _agg_fcs_metrics(fcs_vff["baseline_metrics"])
@@ -140,6 +175,8 @@ def load_all_studies() -> list[dict]:
             "after_flip": p_best_agg["flip"],
             "trials": fcs_p["trials"],
             "fail_thresh": 1e5,
+            "has_warm": bool(fcs_p.get("presweep_meta", {}).get("n_presweep_enqueued", 0)),
+            "is_kalman": False,
             "note": "",
         },
         {
@@ -162,7 +199,33 @@ def load_all_studies() -> list[dict]:
             "after_flip": rl_best_agg["flip"],
             "trials": fcs_rl["trials"],
             "fail_thresh": 1e5,
+            "has_warm": bool(fcs_rl.get("presweep_meta", {}).get("n_presweep_enqueued", 0)),
+            "is_kalman": False,
             "note": "*Prev. 12-trial baseline" if rl_used_fallback else "",
+        },
+        {
+            "key": "fcs_kalman",
+            "label": f"FCS Kalman†\n(5D, N={len(fcs_kalman['trials'])})",
+            "short": "FCS Kalman† (5D)",
+            "dim": 5,
+            "n_trials": len(fcs_kalman["trials"]),
+            "n_startup": int(fcs_kalman.get("n_startup_trials", 30)),
+            "best_trial": int(fcs_kalman["best_trial"]),
+            "before_cost": float(fcs_kalman["baseline_cost"]),
+            "after_cost": float(fcs_kalman["best_cost"]),
+            "before_worst": kf_base_agg["worst_cost"],
+            "after_worst": kf_best_agg["worst_cost"],
+            "before_rms": kf_base_agg["rms"],
+            "after_rms": kf_best_agg["rms"],
+            "before_lock": kf_base_agg["lock"],
+            "after_lock": kf_best_agg["lock"],
+            "before_flip": kf_base_agg["flip"],
+            "after_flip": kf_best_agg["flip"],
+            "trials": fcs_kalman["trials"],
+            "fail_thresh": 1e5,
+            "has_warm": bool(fcs_kalman.get("presweep_meta", {}).get("n_presweep_enqueued", 0)),
+            "is_kalman": True,
+            "note": "",
         },
         {
             "key": "fcs_vff",
@@ -184,11 +247,13 @@ def load_all_studies() -> list[dict]:
             "after_flip": vff_best_agg["flip"],
             "trials": fcs_vff["trials"],
             "fail_thresh": 1e5,
+            "has_warm": bool(fcs_vff.get("presweep_meta", {}).get("n_presweep_enqueued", 0)),
+            "is_kalman": False,
             "note": "",
         },
         {
             "key": "basket",
-            "label": "Basket Cup\n(8D, N=160)",
+            "label": f"Basket Cup\n(8D, N={len(basket['trials'])})",
             "short": "Basket (8D)",
             "dim": 8,
             "n_trials": len(basket["trials"]),
@@ -206,11 +271,13 @@ def load_all_studies() -> list[dict]:
             "after_flip": float(b_best["avg_flip"]),
             "trials": basket["trials"],
             "fail_thresh": 900.0,
+            "has_warm": bool(basket.get("presweep_meta", {}).get("n_presweep_enqueued", 0)),
+            "is_kalman": False,
             "note": "",
         },
         {
             "key": "dart",
-            "label": "Dart Bullseye\n(6D, N=120)",
+            "label": f"Dart Bullseye\n(6D, N={len(dart['trials'])})",
             "short": "Dart (6D)",
             "dim": 6,
             "n_trials": len(dart["trials"]),
@@ -228,16 +295,19 @@ def load_all_studies() -> list[dict]:
             "after_flip": float(d_best["avg_flip"]),
             "trials": dart["trials"],
             "fail_thresh": 900.0,
+            "has_warm": bool(dart.get("presweep_meta", {}).get("n_presweep_enqueued", 0)),
+            "is_kalman": False,
             "note": "",
         },
     ]
 
 
 def plot_before_after(studies: list[dict]) -> Path:
-    fig, axes = plt.subplots(2, 3, figsize=(17.2, 9.8), dpi=300)
+    total_trials = sum(s["n_trials"] for s in studies)
+    fig, axes = plt.subplots(2, 3, figsize=(18.2, 10.2), dpi=300)
     fig.suptitle(
-        "Webots Optuna TPE Optimization: Before (Baseline) vs After (Dimension-Scaled Full Runs)\n"
-        "Persistent Real-Physics Webots Evaluation (640 Total Trials Across 5 Controllers)",
+        "Webots Optuna TPE Optimization: Before (Baseline) vs After (2-Stage / Full Runs)\n"
+        f"Persistent Real-Physics Webots Evaluation ({total_trials} Total Trials Across {len(studies)} Studies)",
         fontsize=13.0,
         fontweight="bold",
         y=0.98,
@@ -261,12 +331,12 @@ def plot_before_after(studies: list[dict]) -> Path:
             f"{p:+.1f}%\n({fmt})",
             ha="center",
             va="bottom",
-            fontsize=7.6,
+            fontsize=7.2,
             fontweight="bold",
             color="#0F172A",
         )
     ax1.set_xticks(x)
-    ax1.set_xticklabels(labels, fontsize=8.2)
+    ax1.set_xticklabels(labels, fontsize=7.6)
     ax1.set_ylim(0, max(-p for p in pct_drops) * 1.28)
     ax1.set_ylabel("Objective Cost Reduction (%)")
     ax1.set_title("(a) Robust Objective Cost Reduction")
@@ -284,95 +354,100 @@ def plot_before_after(studies: list[dict]) -> Path:
         delta_wc = v_pct - 100.0
         raw_lbl = f"{s['before_worst']:.2f}->{s['after_worst']:.2f}" if s["before_worst"] < 5.0 else f"{s['before_worst']:.0f}->{s['after_worst']:.0f}"
         ax_wc.text(
-            r2.get_x() + r2.get_width() / 2 + 0.03,
+            r2.get_x() + r2.get_width() / 2 + 0.02,
             v_pct + 2.5,
             f"{delta_wc:+.1f}%\n({raw_lbl})",
             ha="center",
             va="bottom",
-            fontsize=7.0,
+            fontsize=6.8,
             fontweight="bold",
             color=PALETTE["purple"],
-            bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.88),
+            bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.88),
             zorder=5,
         )
     ax_wc.set_xticks(x)
-    ax_wc.set_xticklabels(labels, fontsize=8.2)
-    ax_wc.set_ylim(0, 128.0)
+    ax_wc.set_xticklabels(labels, fontsize=7.6)
+    ax_wc.set_ylim(0, 130.0)
     ax_wc.set_ylabel("Relative Bottleneck Cost (% of Baseline)")
     ax_wc.set_title("(b) Worst-Case / Far-Range* Cost")
     ax_wc.legend(loc="lower right", fontsize=8.0)
     style_axes(ax_wc, grid_axis="y")
 
-    # Panel (c): Mean RMS Error (deg)
+    # Panel (c): Mean RMS Error (deg or deg/s for Kalman)
     ax2 = axes[0, 2]
     b_rms = [s["before_rms"] for s in studies]
     a_rms = [s["after_rms"] for s in studies]
     rects1 = ax2.bar(x - w / 2, b_rms, width=w, label="Before (Baseline)", color=PALETTE["light_gray"], edgecolor="#1E293B")
     rects2 = ax2.bar(x + w / 2, a_rms, width=w, label="After (Optuna Best)", color=PALETTE["navy"], edgecolor="#1E293B")
     for r in rects1:
-        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.5, color="#334155")
+        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.0, color="#334155")
     for r in rects2:
-        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.5, fontweight="bold", color=PALETTE["navy"])
+        ax2.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}", ha="center", va="bottom", fontsize=7.0, fontweight="bold", color=PALETTE["navy"])
     ax2.set_xticks(x)
-    ax2.set_xticklabels(labels, fontsize=8.2)
-    ax2.set_ylim(0, max(max(b_rms), max(a_rms)) * 1.22)
-    ax2.set_ylabel("Mean Steady/Tracking RMS Error (deg)")
-    ax2.set_title("(c) Mean Angular RMS Error")
-    ax2.legend(loc="upper right", fontsize=8.2)
+    ax2.set_xticklabels(labels, fontsize=7.6)
+    ax2.set_ylim(0, max(max(b_rms), max(a_rms)) * 1.24)
+    ax2.set_ylabel("Mean Tracking (deg) / Vel† (deg/s) RMS")
+    ax2.set_title("(c) Mean Tracking / Velocity† RMS Error")
+    ax2.legend(loc="upper right", fontsize=8.0)
     style_axes(ax2, grid_axis="y")
 
-    # Panel (d): Lock-On Rate (%)
+    # Panel (d): Lock-On Rate (%) / Kalman Sign Accuracy (%)
     ax3 = axes[1, 0]
     b_lock = [s["before_lock"] for s in studies]
     a_lock = [s["after_lock"] for s in studies]
     rects1 = ax3.bar(x - w / 2, b_lock, width=w, label="Before (Baseline)", color=PALETTE["light_gray"], edgecolor="#1E293B")
     rects2 = ax3.bar(x + w / 2, a_lock, width=w, label="After (Optuna Best)", color=PALETTE["teal"], edgecolor="#1E293B")
     for r in rects1:
-        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2, f"{r.get_height():.1f}%", ha="center", va="bottom", fontsize=7.4, color="#334155")
+        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2, f"{r.get_height():.1f}%", ha="center", va="bottom", fontsize=6.9, color="#334155")
     for r in rects2:
-        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2, f"{r.get_height():.1f}%", ha="center", va="bottom", fontsize=7.4, fontweight="bold", color=PALETTE["teal"])
+        ax3.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2, f"{r.get_height():.1f}%", ha="center", va="bottom", fontsize=6.9, fontweight="bold", color=PALETTE["teal"])
     ax3.set_xticks(x)
-    ax3.set_xticklabels(labels, fontsize=8.2)
-    ax3.set_ylim(0, 115)
-    ax3.set_ylabel("Mean Lock-On Rate (%)")
-    ax3.set_title("(d) Target Lock-On Rate")
-    ax3.legend(loc="upper left", fontsize=8.2)
+    ax3.set_xticklabels(labels, fontsize=7.6)
+    ax3.set_ylim(0, 118)
+    ax3.set_ylabel("Lock-On Rate / Sign Accuracy† (%)")
+    ax3.set_title("(d) Target Lock-On Rate / Sign Accuracy†")
+    ax3.legend(loc="lower right", fontsize=8.0)
     style_axes(ax3, grid_axis="y")
 
-    # Panel (e): Sign Flip / Chattering Rate (%)
+    # Panel (e): Sign Flip / Static Leak Rate (%)
     ax4 = axes[1, 1]
-    b_flip = [s["before_flip"] for s in studies]
-    a_flip = [s["after_flip"] for s in studies]
-    rects1 = ax4.bar(x - w / 2, b_flip, width=w, label="Before (Baseline)", color=PALETTE["light_gray"], edgecolor="#1E293B")
-    rects2 = ax4.bar(x + w / 2, a_flip, width=w, label="After (Optuna Best)", color=PALETTE["amber"], edgecolor="#1E293B")
+    ctrl_studies = [s for s in studies if not s["is_kalman"]]
+    cx = np.arange(len(ctrl_studies))
+    b_flip = [s["before_flip"] for s in ctrl_studies]
+    a_flip = [s["after_flip"] for s in ctrl_studies]
+    rects1 = ax4.bar(cx - w / 2, b_flip, width=w, label="Before (Baseline)", color=PALETTE["light_gray"], edgecolor="#1E293B")
+    rects2 = ax4.bar(cx + w / 2, a_flip, width=w, label="After (Optuna Best)", color=PALETTE["amber"], edgecolor="#1E293B")
     for r in rects1:
-        ax4.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}%", ha="center", va="bottom", fontsize=7.4, color="#334155")
+        ax4.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}%", ha="center", va="bottom", fontsize=7.2, color="#334155")
     for r in rects2:
-        ax4.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}%", ha="center", va="bottom", fontsize=7.4, fontweight="bold", color=PALETTE["amber"])
+        ax4.text(r.get_x() + r.get_width() / 2, r.get_height() + 0.08, f"{r.get_height():.2f}%", ha="center", va="bottom", fontsize=7.2, fontweight="bold", color=PALETTE["amber"])
     ax4.axhline(2.0, color=PALETTE["crimson"], linestyle=":", linewidth=1.1, label="2.0% Static/P Chattering Ref")
-    ax4.text(
-        0.98,
-        0.74,
-        "FCS RL 3.65% is active moving\nmicro-correction (0.00% static)",
-        transform=ax4.transAxes,
-        ha="right",
-        fontsize=7.3,
-        style="italic",
-        color=PALETTE["slate"],
-    )
-    ax4.set_xticks(x)
-    ax4.set_xticklabels(labels, fontsize=8.2)
-    ax4.set_ylim(0, max(max(b_flip), max(a_flip)) * 1.24)
+    kf_s = next((s for s in studies if s["is_kalman"]), None)
+    if kf_s is not None:
+        ax4.text(
+            0.98,
+            0.70,
+            f"Kalman† P0 static leak:\n{kf_s['before_flip']:.2f}% -> {kf_s['after_flip']:.2f}%",
+            transform=ax4.transAxes,
+            ha="right",
+            fontsize=7.4,
+            style="italic",
+            color=PALETTE["slate"],
+            bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=PALETTE["light_gray"], alpha=0.9),
+        )
+    ax4.set_xticks(cx)
+    ax4.set_xticklabels([s["label"] for s in ctrl_studies], fontsize=7.6)
+    ax4.set_ylim(0, max(max(b_flip), max(a_flip)) * 1.26)
     ax4.set_ylabel("Command Sign-Flip Rate (%)")
     ax4.set_title("(e) Actuator Direction Reversal / Chattering Rate")
-    ax4.legend(loc="upper right", fontsize=8.0)
+    ax4.legend(loc="upper right", fontsize=7.8)
     style_axes(ax4, grid_axis="y")
 
-    # Panel (f): Compact Summary Table
+    # Panel (f): Compact Summary Table (All 6 Studies)
     ax_tbl = axes[1, 2]
     ax_tbl.axis("off")
-    ax_tbl.set_title("(f) Webots Optuna Summary Matrix", fontsize=10.5, pad=8)
-    col_labels = ["Study", "Best #", "Cost Δ", "Worst Δ", "Lock Δ", "Flip"]
+    ax_tbl.set_title("(f) Webots Optuna Summary Matrix (6 Studies)", fontsize=10.2, pad=8)
+    col_labels = ["Study", "Best #", "Cost Δ", "Worst Δ", "Lock/Acc Δ", "Flip/Leak†"]
     rows_tbl = []
     for s in studies:
         c_d = ((s["after_cost"] - s["before_cost"]) / s["before_cost"]) * 100.0
@@ -389,12 +464,12 @@ def plot_before_after(studies: list[dict]) -> Path:
     tbl = ax_tbl.table(
         cellText=rows_tbl,
         colLabels=col_labels,
-        colWidths=[0.24, 0.13, 0.16, 0.16, 0.17, 0.14],
+        colWidths=[0.26, 0.12, 0.15, 0.15, 0.17, 0.15],
         cellLoc="center",
         loc="center",
-        bbox=[0.0, 0.12, 1.0, 0.76],
+        bbox=[0.0, 0.10, 1.0, 0.80],
     )
-    style_table(tbl, font_size=7.9)
+    style_table(tbl, font_size=7.6)
     for (r, c), cell in tbl.get_celld().items():
         if r == 0:
             cell.set_text_props(color="#FFFFFF", fontweight="bold")
@@ -402,21 +477,22 @@ def plot_before_after(studies: list[dict]) -> Path:
             cell.set_text_props(color=PALETTE["teal"], fontweight="bold")
 
     note_parts = [
-        "*Basket panel (b) tracks 2.6 m far-range cost (1.37 -> 0.57; 1.0 m lock improved 81.2% -> 96.9%).",
+        "*Basket panel (b) tracks 2.6 m far-range cost (1.37 -> 0.57).",
+        "†FCS Kalman: vel RMSE (deg/s), sign accuracy (100 - mismatch%), and P0 static leak (%).",
     ]
     if any(s.get("note") for s in studies):
-        note_parts.append("FCS RL* Trial #0 dropped 1.0 m P2 (1.3e6); Before uses prior 12-trial baseline (204.36).")
-    fig.text(0.5, 0.01, " ".join(note_parts), ha="center", fontsize=8.0, color=PALETTE["slate"], style="italic")
+        note_parts.append("FCS RL* uses prior 12-trial baseline when T0 failed.")
+    fig.text(0.5, 0.01, " ".join(note_parts), ha="center", fontsize=7.9, color=PALETTE["slate"], style="italic")
     fig.tight_layout(rect=[0, 0.03, 1, 0.93])
     return safe_savefig(fig, ANALYSIS_DIR / "webots_optuna_before_after_comparison.png")
 
 
-def plot_convergence_all5(studies: list[dict]) -> Path:
-    fig, axes = plt.subplots(2, 3, figsize=(16.0, 9.8), dpi=300)
+def plot_convergence_all6(studies: list[dict]) -> Path:
+    fig, axes = plt.subplots(2, 3, figsize=(17.2, 10.2), dpi=300)
     fig.suptitle(
-        "Webots Optuna TPE Convergence Trajectories Across All 5 Controllers\n"
-        "Dimension-Scaled Startup Exploration (n_startup = 48 / 36 / 24) and Best-So-Far Envelopes",
-        fontsize=13.0,
+        "Webots Optuna TPE Convergence Trajectories Across All 6 Studies\n"
+        "Dimension-Scaled Startup Exploration, Python Presweep Warm-Starts (Trial #1), and Best-So-Far Envelopes",
+        fontsize=12.8,
         fontweight="bold",
         y=0.98,
     )
@@ -437,7 +513,6 @@ def plot_convergence_all5(studies: list[dict]) -> Path:
                 valid_x.append(int(t["trial"]))
                 valid_y.append(c)
 
-        # Best-so-far envelope across all trials (clamped to valid range for display)
         bsf_x, bsf_y = [], []
         cur = float("inf")
         for t in trials:
@@ -468,6 +543,18 @@ def plot_convergence_all5(studies: list[dict]) -> Path:
             zorder=5,
             label=f"Before ({s['before_cost']:.2f})",
         )
+        t1 = next((t for t in trials if int(t["trial"]) == 1), None)
+        if s.get("has_warm") and t1 is not None and float(t1["cost"]) < thresh:
+            ax.scatter(
+                [1],
+                [float(t1["cost"])],
+                marker="D",
+                color=PALETTE["purple"],
+                s=52,
+                zorder=5,
+                label=f"Py Warm #1 ({float(t1['cost']):.2f})",
+            )
+
         ax.scatter(
             [s["best_trial"]],
             [s["after_cost"]],
@@ -494,48 +581,17 @@ def plot_convergence_all5(studies: list[dict]) -> Path:
         fail_note = f" | fails={n_fail}" if n_fail > 0 else ""
         ax.set_title(f"{s['short']} — N={s['n_trials']}{fail_note}", fontsize=10.5)
         ax.set_xlabel("Trial Index")
-        ax.legend(loc="upper right", fontsize=7.6)
+        ax.legend(loc="upper right", fontsize=7.3)
         style_axes(ax)
 
-    # Panel 6: Summary Table
-    ax_tbl = flat_axes[5]
-    ax_tbl.axis("off")
-    ax_tbl.set_title("Summary: Before vs After Webots Optuna", fontsize=10.5, pad=10)
-
-    col_labels = ["Study", "d / N", "Startup", "Best #", "Before", "After", "Delta"]
-    cell_rows = []
-    for s in studies:
-        delta = ((s["after_cost"] - s["before_cost"]) / s["before_cost"]) * 100.0
-        cell_rows.append(
-            [
-                s["short"],
-                f"{s['dim']} / {s['n_trials']}",
-                str(s["n_startup"]),
-                f"#{s['best_trial']}",
-                f"{s['before_cost']:.2f}",
-                f"{s['after_cost']:.2f}",
-                f"{delta:+.1f}%",
-            ]
-        )
-
-    tbl = ax_tbl.table(
-        cellText=cell_rows,
-        colLabels=col_labels,
-        colWidths=[0.24, 0.14, 0.12, 0.11, 0.13, 0.13, 0.13],
-        cellLoc="center",
-        loc="center",
-        bbox=[0.0, 0.12, 1.0, 0.76],
-    )
-    style_table(tbl, font_size=8.1)
-
     fig.tight_layout(rect=[0, 0.01, 1, 0.93])
-    return safe_savefig(fig, ANALYSIS_DIR / "webots_optuna_convergence_all5.png")
+    return safe_savefig(fig, ANALYSIS_DIR / "webots_optuna_convergence_all6.png")
 
 
 def main() -> None:
     studies = load_all_studies()
     fig1 = plot_before_after(studies)
-    fig2 = plot_convergence_all5(studies)
+    fig2 = plot_convergence_all6(studies)
     print(f"[OK] Saved: {fig1}")
     print(f"[OK] Saved: {fig2}")
 

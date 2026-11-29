@@ -1,7 +1,7 @@
 {
-  "version": "v4.0",
+  "version": "v4.1",
   "p_best_id": 103,
-  "vff_best_id": 70,
+  "vff_best_id": 62,
   "rl_best_id": 5,
   "P": {
     "p2_200cm": {
@@ -54,34 +54,34 @@
       "profile": 2,
       "dist_m": 2.0,
       "frames": 156,
-      "rms_deg": 2.512,
+      "rms_deg": 2.519,
       "overshoot_deg": 0.0,
       "lock_pct": 71.15,
-      "flip_pct": 1.09,
+      "flip_pct": 1.11,
       "jerk_deg": 0.0126,
-      "cost": -59.619
+      "cost": -59.468
     },
     "p7_200cm": {
       "profile": 7,
       "dist_m": 2.0,
       "frames": 187,
-      "rms_deg": 2.857,
+      "rms_deg": 2.862,
       "overshoot_deg": 0.0,
       "lock_pct": 76.47,
       "flip_pct": 1.03,
-      "jerk_deg": 0.0149,
-      "cost": -61.438
+      "jerk_deg": 0.015,
+      "cost": -61.343
     },
     "p8_200cm": {
       "profile": 8,
       "dist_m": 2.0,
       "frames": 198,
-      "rms_deg": 1.62,
-      "overshoot_deg": 1.495,
+      "rms_deg": 1.626,
+      "overshoot_deg": 1.382,
       "lock_pct": 100.0,
-      "flip_pct": 1.64,
+      "flip_pct": 1.69,
       "jerk_deg": 0.0082,
-      "cost": -47.173
+      "cost": -49.395
     },
     "p8_300cm": {
       "profile": 8,
@@ -92,7 +92,7 @@
       "lock_pct": 100.0,
       "flip_pct": 1.35,
       "jerk_deg": 0.0053,
-      "cost": -61.081
+      "cost": -61.256
     }
   },
   "RL": {

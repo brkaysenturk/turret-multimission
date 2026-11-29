@@ -52,12 +52,14 @@ def generate_kalman_plots():
     true_vx = 280.0 * np.sin(0.4 * np.pi * t_vec) + 60.0 * np.cos(0.9 * np.pi * t_vec)
     true_cx = 640.0 + np.cumsum(true_vx * dt)
 
-    measurement_noise = np.random.normal(0, 5.5, size=N)
+    sigma_meas = float(CONFIG.kalman.r_var ** 0.5)
+    measurement_noise = np.random.normal(0, sigma_meas, size=N)
     outlier_idx = np.random.choice(N, size=int(N * 0.03), replace=False)
+    outlier_set = set(outlier_idx.tolist())
     measurement_noise[outlier_idx] += np.random.choice([-18.0, 18.0], size=len(outlier_idx))
 
     measured_cx = true_cx + measurement_noise
-    measured_cy = np.full(N, 360.0) + np.random.normal(0, 3.0, size=N)
+    measured_cy = np.full(N, 360.0) + np.random.normal(0, sigma_meas, size=N)
 
     kf = KalmanFilter()
     filtered_cx = []
@@ -75,7 +77,7 @@ def generate_kalman_plots():
         state = kf.update((measured_cx[i], measured_cy[i]), dt=dt, ego_dx=0.0, ego_dy=0.0)
         filtered_cx.append(state[0])
         est_vx.append(state[2])
-        if i >= 15 and kf.last_nis > 0.0:
+        if i >= 15 and i not in outlier_set and kf.last_nis > 0.0:
             nis_vals.append(float(kf.last_nis))
     cpu_ms_per_frame = ((time.perf_counter() - t_cpu0) / N) * 1000.0
 
@@ -216,7 +218,7 @@ def generate_kalman_plots():
             else:
                 cell.set_text_props(ha="center")
 
-    out_file = FIG_DIR / "python_fig10_kalman_tracking_performance.png"
+    out_file = FIG_DIR / "python_fig6_kalman_tracking_performance.png"
     safe_savefig(fig, out_file)
     print(f"[OK] Saved Kalman performance figure: {out_file}")
 

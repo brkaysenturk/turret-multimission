@@ -329,7 +329,7 @@ def architecture() -> None:
     # Layer 3
     svg.band(28, 568, 1544, 230, "3. CONTROL LAYER - TWO INDEPENDENT MODES", "#b45309")
     vff_bullet = (
-        f"Kalman VFF (#70): gain {C.control.vff_gain:.2f}, DB {C.control.vff_deadband_low_deg_s:.2f}-{C.control.vff_deadband_high_deg_s:.2f} deg/s"
+        f"Kalman VFF (#62): gain {C.control.vff_gain:.2f}, DB {C.control.vff_deadband_low_deg_s:.2f}-{C.control.vff_deadband_high_deg_s:.2f} deg/s"
         if C.control.vff_enabled
         else "Kalman VFF disabled ([F] toggle in P mode)"
     )
@@ -983,7 +983,7 @@ def dart_architecture() -> None:
         "15-64-64-2 Symmetric PPO | dart_tracker_policy.npz",
         [
             "20-sector polar offset centering (BULL, T20, D16...)",
-            f"Optuna #94: DB {db_p:.3f}/{db_t:.3f} deg, taper {tp_p:.2f}/{tp_t:.2f} deg",
+            f"Optuna #95: DB {db_p:.3f}/{db_t:.3f} deg, taper {tp_p:.2f}/{tp_t:.2f} deg",
             f"In-flight {inf_d:.2f} (tau 145 ms), reversal {rev_d:.2f}",
             "1-6 quick sectors & [T] console custom sector/score input",
         ],
@@ -1152,7 +1152,7 @@ def dart_flowchart() -> None:
     ], "#0f766e")
     step(858, 86, "7. Stage 1: Sector centering (RLTracker)", [
         "15-D Symmetric PPO 15-64-64-2 NumPy MLP (dart_tracker_policy.npz)",
-        "Generate d_pan/d_tilt via Optuna #94 wrapper",
+        "Generate d_pan/d_tilt via Optuna #95 wrapper",
     ], "#0f766e")
     svg.arrow([(590, 576), (590, 630)], "#7c3aed", label="YES", label_at=(620, 606))
     svg.arrow([(590, 714), (590, 744)], "#0f766e")
