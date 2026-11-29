@@ -21,7 +21,6 @@ Sonuclar `p_optuna_results.json` dosyasina yazilir ve istenirse
 
 import argparse
 from collections import deque
-import json
 import math
 import sys
 import time
@@ -36,6 +35,7 @@ if str(PROJECT_ROOT) not in sys.path:
 if str(PROJECT_ROOT / "turret_fcs" / "rl") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "turret_fcs" / "rl"))
 
+from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result
 from analysis.turret_fcs.optuna_utils import recommended_startup_trials
 from turret_fcs.config import CONFIG
 from turret_fcs.p_controller import PController
@@ -304,14 +304,17 @@ def compute_cost(m: dict[str, float]) -> float:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="P Kontrolcu 8-Parametre Optuna TPE Optimizasyonu")
+    spec = get_study_spec("fcs_p")
+    space = spec.search_space
+    parser = argparse.ArgumentParser(description="P Kontrolcu 8-Parametre Optuna TPE On Tarama")
     parser.add_argument("trials_pos", nargs="?", type=int, default=None, help="Deneme sayisi (konumsal)")
-    parser.add_argument("--trials", type=int, default=400, help="Optuna deneme sayisi")
+    parser.add_argument("--trials", type=int, default=spec.default_presweep_trials, help="Optuna deneme sayisi")
+    parser.add_argument("--out", type=Path, default=None, help="Ozel presweep JSON cikti yolu")
     args = parser.parse_args()
 
     n_trials = args.trials_pos if args.trials_pos is not None else args.trials
     print("=" * 80, flush=True)
-    print(f" P KONTROLCU 8-PARAMETRE OPTUNA TPE ({n_trials} DENEME, SAF P)", flush=True)
+    print(f" P KONTROLCU 8-PARAMETRE OPTUNA TPE ON TARAMA ({n_trials} DENEME, SAF P)", flush=True)
     print(f" Tesis: Backlash={CONFIG.actuator.backlash_deg:.2f} deg | Delay=3f (96 ms) | ZOH Tau={CONFIG.mount.servo_tau*1000:.1f} ms", flush=True)
     print("=" * 80, flush=True)
 
@@ -338,16 +341,7 @@ def main():
     print("-" * 80, flush=True)
 
     def objective(trial: optuna.Trial) -> float:
-        params = {
-            "kp_pan": trial.suggest_float("kp_pan", 0.130, 0.240),
-            "kp_tilt": trial.suggest_float("kp_tilt", 0.080, 0.200),
-            "deadband_pan_deg": trial.suggest_float("deadband_pan_deg", 0.450, 1.000),
-            "deadband_tilt_deg": trial.suggest_float("deadband_tilt_deg", 0.250, 1.000),
-            "alpha_filter": trial.suggest_float("alpha_filter", 0.700, 0.980),
-            "cmd_accel_pan_deg_s2": trial.suggest_float("cmd_accel_pan_deg_s2", 250.0, 700.0),
-            "cmd_accel_tilt_deg_s2": trial.suggest_float("cmd_accel_tilt_deg_s2", 140.0, 400.0),
-            "in_flight_damping": trial.suggest_float("in_flight_damping", 0.200, 0.900),
-        }
+        params = {k: trial.suggest_float(k, *space[k]) for k in space}
         m = evaluate_p_params(params)
         cost = compute_cost(m)
         for k, v in m.items():
@@ -356,7 +350,7 @@ def main():
         trial.set_user_attr("scenarios", m["scenarios"])
         return cost
 
-    n_startup = recommended_startup_trials(8, n_trials)
+    n_startup = recommended_startup_trials(len(space), n_trials)
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=n_startup, multivariate=True)
     study = optuna.create_study(direction="minimize", sampler=sampler)
     study.enqueue_trial(baseline)
@@ -398,27 +392,26 @@ def main():
         )
     print("=" * 80, flush=True)
 
-    out_path = Path(__file__).resolve().parent / "p_optuna_results.json"
-    result_data = {
-        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "plant": {
-            "backlash_deg": CONFIG.actuator.backlash_deg,
-            "latency_frames": 3,
-            "latency_ms": 96.0,
-            "servo_tau_s": CONFIG.mount.servo_tau,
+    out_path = save_presweep_result(
+        "fcs_p",
+        n_trials=n_trials,
+        best_trial_number=best.number,
+        baseline_cost=cur_cost,
+        best_cost=float(best.value),
+        baseline_params=baseline,
+        best_params=best.params,
+        top_k_params=extract_top_k_distinct(study, space, k=3),
+        metrics_comparison={"baseline": cur, "optimized": dict(bm)},
+        extra={
+            "plant": {
+                "backlash_deg": CONFIG.actuator.backlash_deg,
+                "latency_frames": 3,
+                "latency_ms": 96.0,
+                "servo_tau_s": CONFIG.mount.servo_tau,
+            }
         },
-        "n_trials": n_trials,
-        "best_trial_number": best.number,
-        "baseline_cost": cur_cost,
-        "best_cost": float(best.value),
-        "baseline_params": baseline,
-        "best_params": best.params,
-        "metrics_comparison": {
-            "baseline": cur,
-            "optimized": dict(bm),
-        },
-    }
-    out_path.write_text(json.dumps(result_data, indent=2), encoding="utf-8")
+        out_path=args.out,
+    )
     print(f"[+] Kaydedildi: {out_path}", flush=True)
 
 

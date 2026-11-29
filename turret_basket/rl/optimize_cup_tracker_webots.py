@@ -38,6 +38,7 @@ if str(PROJECT_ROOT) not in sys.path:
 if str(PROJECT_ROOT / "analysis" / "turret_fcs") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "analysis" / "turret_fcs"))
 
+from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
 from optuna_utils import recommended_startup_trials  # noqa: E402
 from webots_optuna_runtime import (  # noqa: E402
     WEBOTS_EXE,
@@ -53,10 +54,11 @@ from webots_optuna_runtime import (  # noqa: E402
     snap_motors_to_zero,
 )
 
+SPEC = get_study_spec("basket_cup")
 WORLD_PATH = PROJECT_ROOT / "webots" / "worlds" / "turret_basket.wbt"
 ANALYSIS_DIR = PROJECT_ROOT / "analysis" / "turret_basket"
-DB_PATH = ANALYSIS_DIR / "webots_cup_tracker.db"
-RES_FILE = ANALYSIS_DIR / "webots_cup_tracker_trials.json"
+DB_PATH = SPEC.webots_db
+RES_FILE = SPEC.webots_json
 STUDY_NAME = "basket_cup_tracker"
 
 # 6 mesafe x ofset senaryosu: (Mesafe Y metre, Ofset X metre, Sure saniye, Agirlik)
@@ -81,16 +83,7 @@ BASELINE_PARAMS = {
     "cmd_accel_tilt_deg_s2": 121.88,
 }
 
-SEARCH_SPACE = {
-    "deadband_pan_deg": (0.04, 0.25),
-    "deadband_tilt_deg": (0.04, 0.25),
-    "taper_pan_deg": (0.40, 3.80),
-    "taper_tilt_deg": (0.40, 2.80),
-    "in_flight_damping": (0.30, 1.75),
-    "reversal_damping": (0.20, 0.98),
-    "cmd_accel_pan_deg_s2": (90.0, 420.0),
-    "cmd_accel_tilt_deg_s2": (70.0, 240.0),
-}
+SEARCH_SPACE = SPEC.search_space
 
 
 def _score_det_arrays(
@@ -590,6 +583,7 @@ def main():
     parser.add_argument("--trials", type=int, default=160, help="Number of Optuna trials (default: 160)")
     parser.add_argument("--workers", type=int, default=3, help="Number of parallel Webots workers")
     parser.add_argument("--port", type=int, default=1335, help="Base Webots TCP/IPC port")
+    parser.add_argument("--presweep-json", type=Path, default=None, help="Asama 1 Python presweep JSON yolu")
     parser.add_argument("--fresh", action="store_true", help="Reset existing SQLite study and start fresh")
     parser.add_argument("--sync-dart", action="store_true", help="Also copy optimized cup params to dart_tracker_params.json")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
@@ -606,25 +600,31 @@ def main():
     fixed_d_err_alpha = float(raw_active.get("d_err_ema_alpha", 0.7309))
     n_startup = recommended_startup_trials(len(SEARCH_SPACE), args.trials)
 
-    enqueued = [dict(baseline_params)]
-    for cand in (
-        BASELINE_PARAMS,
-        {
-            "deadband_pan_deg": 0.10,
-            "deadband_tilt_deg": 0.10,
-            "taper_pan_deg": 1.00,
-            "taper_tilt_deg": 0.60,
-            "in_flight_damping": 1.00,
-            "reversal_damping": 0.90,
-            "cmd_accel_pan_deg_s2": 260.0,
-            "cmd_accel_tilt_deg_s2": 160.0,
-        },
-    ):
-        if all(any(abs(cand[k] - prev[k]) > 1e-4 for k in SEARCH_SPACE) for prev in enqueued):
-            enqueued.append(dict(cand))
+    enqueued, presweep_meta = build_webots_enqueued_trials(
+        "basket_cup",
+        baseline_params,
+        extra_anchors=[
+            BASELINE_PARAMS,
+            {
+                "deadband_pan_deg": 0.10,
+                "deadband_tilt_deg": 0.10,
+                "taper_pan_deg": 1.00,
+                "taper_tilt_deg": 0.60,
+                "in_flight_damping": 1.00,
+                "reversal_damping": 0.90,
+                "cmd_accel_pan_deg_s2": 260.0,
+                "cmd_accel_tilt_deg_s2": 160.0,
+            },
+        ],
+        presweep_path=args.presweep_json,
+    )
 
     print("=" * 78)
     print(f"  WEBOTS KALICI PARALEL OPTUNA: CUP TRACKER (N={args.trials}, startup={n_startup}, workers={args.workers})")
+    print(
+        f"  Presweep Warm-Start: {presweep_meta['n_presweep_enqueued']} aday "
+        f"(Kaynak: {presweep_meta['presweep_source'] or 'yok'})"
+    )
     print(f"  Senaryolar: {[f'{int(s[0]*100)}cm' for s in SCENARIOS]}")
     print("=" * 78, flush=True)
 
@@ -650,6 +650,8 @@ def main():
 
     study = optuna.load_study(study_name=STUDY_NAME, storage=make_rdb_storage(DB_PATH))
     payload = _write_checkpoint_from_study(study, args.trials, n_startup, baseline_params)
+    payload["presweep_meta"] = presweep_meta
+    atomic_write_json(RES_FILE, payload)
 
     print("\n" + "=" * 78)
     print(f"  BASKET OPTIMIZASYONU TAMAMLANDI! En Iyi: Trial #{payload['best_trial']}")
@@ -662,16 +664,21 @@ def main():
     best_params_out["d_err_ema_alpha"] = fixed_d_err_alpha
     best_params_out["aim_mouth_ratio"] = 0.10
     atomic_write_json(out_dir / "cup_tracker_params_webots.json", best_params_out)
-    atomic_write_json(out_dir / "cup_tracker_params.json", best_params_out)
-
-    if args.sync_dart:
-        dart_params = dict(best_params_out)
-        dart_params.pop("aim_mouth_ratio", None)
-        dart_params["aim_center_ratio"] = 0.5
-        dart_dir = PROJECT_ROOT / "turret_dart" / "rl" / "models"
-        if dart_dir.exists():
-            atomic_write_json(dart_dir / "dart_tracker_params.json", dart_params)
-            atomic_write_json(dart_dir / "dart_tracker_params_webots.json", dart_params)
+    accepted = (
+        payload["best_value"] is not None
+        and payload["baseline_value"] is not None
+        and float(payload["best_value"]) < float(payload["baseline_value"])
+    )
+    if accepted:
+        atomic_write_json(out_dir / "cup_tracker_params.json", best_params_out)
+        if args.sync_dart:
+            dart_params = dict(best_params_out)
+            dart_params.pop("aim_mouth_ratio", None)
+            dart_params["aim_center_ratio"] = 0.5
+            dart_dir = PROJECT_ROOT / "turret_dart" / "rl" / "models"
+            if dart_dir.exists():
+                atomic_write_json(dart_dir / "dart_tracker_params.json", dart_params)
+                atomic_write_json(dart_dir / "dart_tracker_params_webots.json", dart_params)
 
 
 if __name__ == "__main__":

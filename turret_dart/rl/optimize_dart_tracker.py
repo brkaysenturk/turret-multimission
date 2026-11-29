@@ -1,19 +1,20 @@
 """
 ================================================================================
-DART CHALLENGE: STATIK DART TAHTASI ICIN OPTUNA TPE HASSAS TAKIP OPTIMIZASYONU
+DART CHALLENGE: STATIK DART TAHTASI ICIN OPTUNA TPE HASSAS TAKIP ON TARAMASI
 ================================================================================
 38 cm Hsport cirt cirtli dart tahtasi icin 9 kanonik senaryoda:
 - 3 Farkli Mesafe: 1.0m (Yakin), 2.0m (Nominal), 3.0m (Uzak)
 - 3 Farkli Aci/Konum: Sol (X = -0.35m), Merkez (X = 0.0m), Sag (X = +0.35m)
 
-1. Model (RLTracker / PPO) katsayilarini (deadband, taper, in_flight_damping,
-reversal_damping) Optuna TPE ile optimize eder ve sonuclari
-`turret_dart/rl/models/dart_tracker_params.json` dosyasina kaydeder.
+1. Model (RLTracker / PPO) 6D sarmalayici katsayilarini Optuna TPE ile tarar ve
+izole presweep JSON dosyasina kaydeder; uretim `dart_tracker_params.json`
+yalnizca `--apply` bayragi verilirse guncellenir.
 ================================================================================
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import sys
@@ -28,9 +29,11 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result
+from analysis.turret_fcs.optuna_utils import recommended_startup_trials
+from turret_dart.config import CONFIG as DART_CONFIG
 from turret_fcs.config import CONFIG as FCS_CONFIG
 from turret_fcs.rl_controller import RLController
-from turret_dart.config import CONFIG as DART_CONFIG
 
 
 class StaticDartboardSimulator:
@@ -90,11 +93,10 @@ class StaticDartboardSimulator:
         cmd_tilt_history = []
 
         time_to_lock = None
-        LOCK_THRESHOLD_DEG = 0.70
+        lock_threshold_deg = 0.70
 
         for step in range(time_steps):
             t = step * dt
-
             target_pan_deg = math.degrees(math.atan2(board_x, board_y))
             target_tilt_deg = math.degrees(math.atan2(self.board_z - self.turret_z, board_y))
 
@@ -145,7 +147,7 @@ class StaticDartboardSimulator:
             err_pan_records.append(err_pan)
             err_tilt_records.append(err_tilt)
 
-            if tot_err < LOCK_THRESHOLD_DEG and time_to_lock is None:
+            if tot_err < lock_threshold_deg and time_to_lock is None:
                 time_to_lock = t
 
         ss_steps = int(1.0 / dt)
@@ -188,41 +190,54 @@ TEST_SCENARIOS = [
     (+0.35, 3.0, "3m_Sag", 0.9),
 ]
 
+DEFAULT_6D = {
+    "deadband_pan_deg": 0.0656,
+    "deadband_tilt_deg": 0.1440,
+    "taper_pan_deg": 0.5169,
+    "taper_tilt_deg": 2.5824,
+    "in_flight_damping": 0.6752,
+    "reversal_damping": 0.7168,
+}
 
-def objective(trial: optuna.Trial) -> float:
-    """Optuna TPE amac fonksiyonu: 9 kanonik senaryoda sifir-overshoot agirlikli maliyeti minimize eder."""
-    deadband_pan = trial.suggest_float("deadband_pan_deg", 0.06, 0.25)
-    deadband_tilt = trial.suggest_float("deadband_tilt_deg", 0.06, 0.25)
-    taper_pan = trial.suggest_float("taper_pan_deg", 1.20, 3.80)
-    taper_tilt = trial.suggest_float("taper_tilt_deg", 0.80, 2.80)
-    in_flight_damping = trial.suggest_float("in_flight_damping", 0.90, 1.75)
-    reversal_damping = trial.suggest_float("reversal_damping", 0.25, 0.75)
-    cmd_accel_pan = trial.suggest_float("cmd_accel_pan_deg_s2", 90.0, 240.0)
-    cmd_accel_tilt = trial.suggest_float("cmd_accel_tilt_deg_s2", 70.0, 180.0)
 
-    policy_path = ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_policy.npz"
+def _load_active_baseline(space: dict[str, tuple[float, float]]) -> tuple[dict[str, float], dict[str, float]]:
+    baseline_path = Path(__file__).resolve().parent / "models" / "dart_tracker_params.json"
+    raw = {}
+    if baseline_path.exists():
+        try:
+            raw = json.loads(baseline_path.read_text(encoding="utf-8"))
+        except Exception:
+            raw = {}
+    base_6d = {}
+    for k, (lo, hi) in space.items():
+        base_6d[k] = float(np.clip(float(raw.get(k, DEFAULT_6D[k])), lo, hi))
+    fixed = {
+        "cmd_accel_pan_deg_s2": float(raw.get("cmd_accel_pan_deg_s2", 192.8647)),
+        "cmd_accel_tilt_deg_s2": float(raw.get("cmd_accel_tilt_deg_s2", 158.4116)),
+        "d_err_ema_alpha": float(raw.get("d_err_ema_alpha", FCS_CONFIG.rl.d_err_ema_alpha)),
+        "aim_center_ratio": 0.50,
+    }
+    return base_6d, fixed
+
+
+def _evaluate_params(params: dict[str, float], fixed: dict[str, float], policy_path: Path) -> float:
     controller = RLController(
         model_path=str(policy_path),
-        deadband_pan_deg=deadband_pan,
-        deadband_tilt_deg=deadband_tilt,
-        taper_pan_deg=taper_pan,
-        taper_tilt_deg=taper_tilt,
-        in_flight_damping=in_flight_damping,
-        reversal_damping=reversal_damping,
-        cmd_accel_pan_deg_s2=cmd_accel_pan,
-        cmd_accel_tilt_deg_s2=cmd_accel_tilt,
+        deadband_pan_deg=params["deadband_pan_deg"],
+        deadband_tilt_deg=params["deadband_tilt_deg"],
+        taper_pan_deg=params["taper_pan_deg"],
+        taper_tilt_deg=params["taper_tilt_deg"],
+        in_flight_damping=params["in_flight_damping"],
+        reversal_damping=params["reversal_damping"],
+        cmd_accel_pan_deg_s2=fixed["cmd_accel_pan_deg_s2"],
+        cmd_accel_tilt_deg_s2=fixed["cmd_accel_tilt_deg_s2"],
+        d_err_ema_alpha=fixed["d_err_ema_alpha"],
         soft_deadband_enabled=True,
     )
-
     sim = StaticDartboardSimulator()
     scenario_costs = []
-
     for board_x, board_y, _, weight in TEST_SCENARIOS:
-        res = sim.run_scenario(
-            board_x=board_x,
-            board_y=board_y,
-            tracker=controller,
-        )
+        res = sim.run_scenario(board_x=board_x, board_y=board_y, tracker=controller)
         cost = (
             0.35 * res["settling_time_s"]
             + 6.0 * res["steady_state_rms_deg"]
@@ -232,43 +247,84 @@ def objective(trial: optuna.Trial) -> float:
             + 4.0 * res["final_err_deg"]
         ) * weight
         scenario_costs.append(cost)
-
-    mean_cost = float(np.mean(scenario_costs))
-    worst_cost = float(np.max(scenario_costs))
-    return mean_cost + 0.30 * worst_cost
+    return float(np.mean(scenario_costs) + 0.30 * np.max(scenario_costs))
 
 
-def main(n_trials: int = 100):
-    print("=" * 70)
-    print("DART CHALLENGE: 38 CM TAHTA ICIN OPTUNA TPE TAKIP OPTIMIZASYONU")
-    print(f"Toplam Deneme Sayisi: {n_trials} | 9 Kanonik Senaryo (1.0m, 2.0m, 3.0m)")
-    print("=" * 70)
+def run_optimization(
+    n_trials: int | None = None,
+    out_path: Path | None = None,
+    apply_prod: bool = False,
+) -> dict:
+    spec = get_study_spec("dart_tracker")
+    space = spec.search_space
+    if n_trials is None:
+        n_trials = spec.default_presweep_trials
 
-    sampler = optuna.samplers.TPESampler(seed=42)
+    policy_path = Path(__file__).resolve().parent / "models" / "dart_tracker_policy.npz"
+    baseline_6d, fixed = _load_active_baseline(space)
+    base_cost = _evaluate_params(baseline_6d, fixed, policy_path)
+
+    print("=" * 70, flush=True)
+    print("DART CHALLENGE: 38 CM TAHTA ICIN OPTUNA TPE TAKIP ON TARAMASI", flush=True)
+    print(f"Toplam Deneme Sayisi: {n_trials} | 9 Kanonik Senaryo (1.0m, 2.0m, 3.0m)", flush=True)
+    print(f"Baseline Cost: {base_cost:.4f}", flush=True)
+    print("=" * 70, flush=True)
+
+    def objective(trial: optuna.Trial) -> float:
+        params = {k: trial.suggest_float(k, *space[k]) for k in space}
+        return _evaluate_params(params, fixed, policy_path)
+
+    n_startup = recommended_startup_trials(len(space), n_trials)
+    sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=n_startup, multivariate=True)
     study = optuna.create_study(direction="minimize", sampler=sampler)
+    study.enqueue_trial(baseline_6d)
     study.optimize(objective, n_trials=n_trials, show_progress_bar=False)
 
     best_params = dict(study.best_params)
-    best_params["aim_center_ratio"] = 0.50
-
-    print("\n" + "=" * 70)
-    print("OPTIMIZASYON TAMAMLANDI!")
-    print(f"En Iyi Robust Maliyet: {study.best_value:.4f}")
-    print("=" * 70)
-    print("BULUNAN EN IYI RL TAKIP KATSAYILARI:")
+    print("\n" + "=" * 70, flush=True)
+    print(f"ON TARAMA TAMAMLANDI! (Trial #{study.best_trial.number})", flush=True)
+    print(f"Robust Maliyet: {base_cost:.4f} -> {study.best_value:.4f}", flush=True)
+    print("=" * 70, flush=True)
     for k, v in best_params.items():
-        print(f"  {k:22s}: {v:.4f}")
+        print(f"  {k:22s}: {v:.4f} (eski: {baseline_6d[k]:.4f})", flush=True)
 
-    out_dir = Path(__file__).resolve().parent / "models"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_path = out_dir / "dart_tracker_params.json"
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(best_params, f, indent=4)
+    saved_path = save_presweep_result(
+        "dart_tracker",
+        n_trials=n_trials,
+        best_trial_number=study.best_trial.number,
+        baseline_cost=base_cost,
+        best_cost=float(study.best_value),
+        baseline_params=baseline_6d,
+        best_params=best_params,
+        top_k_params=extract_top_k_distinct(study, space, k=3),
+        extra={"fixed_params": fixed},
+        out_path=out_path,
+    )
+    print(f"\n[+] Presweep kaydedildi: {saved_path}", flush=True)
 
-    print(f"\n[OK] En iyi parametreler kaydedildi: {out_path}")
-    print("=" * 70)
+    if apply_prod:
+        prod_path = Path(__file__).resolve().parent / "models" / "dart_tracker_params.json"
+        prod_path.parent.mkdir(parents=True, exist_ok=True)
+        prod_payload = dict(fixed)
+        prod_payload.update(best_params)
+        prod_path.write_text(json.dumps(prod_payload, indent=2), encoding="utf-8")
+        print(f"[+] Uretim dosyasi guncellendi (--apply): {prod_path}", flush=True)
+
+    print("=" * 70, flush=True)
+    return {"best_trial": study.best_trial.number, "best_params": best_params, "out_path": str(saved_path)}
+
+
+def main() -> None:
+    spec = get_study_spec("dart_tracker")
+    parser = argparse.ArgumentParser(description="Dart Bullseye Tracker Optuna TPE On Tarama")
+    parser.add_argument("trials_pos", nargs="?", type=int, default=None, help="Deneme sayisi (konumsal)")
+    parser.add_argument("--trials", type=int, default=spec.default_presweep_trials, help="Optuna deneme sayisi")
+    parser.add_argument("--out", type=Path, default=None, help="Ozel presweep JSON cikti yolu")
+    parser.add_argument("--apply", action="store_true", help="Uretim dart_tracker_params.json dosyasini guncelle")
+    args = parser.parse_args()
+    n_trials = args.trials_pos if args.trials_pos is not None else args.trials
+    run_optimization(n_trials=n_trials, out_path=args.out, apply_prod=args.apply)
 
 
 if __name__ == "__main__":
-    trials = int(sys.argv[1]) if len(sys.argv) > 1 else 100
-    main(trials)
+    main()

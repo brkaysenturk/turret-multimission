@@ -33,6 +33,7 @@ if str(PROJECT_ROOT) not in sys.path:
 if str(PROJECT_ROOT / "analysis" / "turret_fcs") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "analysis" / "turret_fcs"))
 
+from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
 from optuna_utils import recommended_startup_trials  # noqa: E402
 from webots_optuna_runtime import (  # noqa: E402
     WEBOTS_EXE,
@@ -48,10 +49,11 @@ from webots_optuna_runtime import (  # noqa: E402
     snap_motors_to_zero,
 )
 
+SPEC = get_study_spec("dart_tracker")
 WORLD_PATH = PROJECT_ROOT / "webots" / "worlds" / "turret_dart.wbt"
 ANALYSIS_DIR = PROJECT_ROOT / "analysis" / "turret_dart"
-DB_PATH = ANALYSIS_DIR / "webots_dart_tracker.db"
-RES_FILE = ANALYSIS_DIR / "webots_dart_tracker_trials.json"
+DB_PATH = SPEC.webots_db
+RES_FILE = SPEC.webots_json
 STUDY_NAME = "dart_bullseye_tracker"
 
 SCENARIOS = [
@@ -63,14 +65,7 @@ SCENARIOS = [
     (3.00, +0.18, 1.8, 1.1),
 ]
 
-SEARCH_SPACE = {
-    "deadband_pan_deg": (0.04, 0.40),
-    "deadband_tilt_deg": (0.04, 0.35),
-    "taper_pan_deg": (0.10, 2.50),
-    "taper_tilt_deg": (0.08, 3.00),
-    "in_flight_damping": (0.15, 1.40),
-    "reversal_damping": (0.20, 0.98),
-}
+SEARCH_SPACE = SPEC.search_space
 
 
 def _score_det_arrays(
@@ -567,6 +562,7 @@ def main():
     parser.add_argument("--trials", type=int, default=120, help="Number of Optuna trials (default: 120)")
     parser.add_argument("--workers", type=int, default=3, help="Number of parallel Webots workers")
     parser.add_argument("--port", type=int, default=1340, help="Base Webots TCP/IPC port")
+    parser.add_argument("--presweep-json", type=Path, default=None, help="Asama 1 Python presweep JSON yolu")
     parser.add_argument("--fresh", action="store_true", help="Reset existing SQLite study and start fresh")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker-trials", type=int, default=1, help=argparse.SUPPRESS)
@@ -580,16 +576,25 @@ def main():
 
     baseline_6d, fixed_params = _load_active_baseline()
     n_startup = recommended_startup_trials(len(SEARCH_SPACE), args.trials)
+    enqueued, presweep_meta = build_webots_enqueued_trials(
+        "dart_tracker",
+        baseline_6d,
+        presweep_path=args.presweep_json,
+    )
 
     print("=" * 78)
     print(f"  WEBOTS KALICI PARALEL OPTUNA: DART TRACKER (N={args.trials}, startup={n_startup}, workers={args.workers})")
+    print(
+        f"  Presweep Warm-Start: {presweep_meta['n_presweep_enqueued']} aday "
+        f"(Kaynak: {presweep_meta['presweep_source'] or 'yok'})"
+    )
     print(f"  Senaryolar: {[f'{int(s[0]*100)}cm' for s in SCENARIOS]}")
     print("=" * 78, flush=True)
 
     init_wal_study(
         db_path=DB_PATH,
         study_name=STUDY_NAME,
-        enqueued_trials=[dict(baseline_6d)],
+        enqueued_trials=enqueued,
         fresh=args.fresh,
         ckpt_path=RES_FILE,
     )
@@ -608,6 +613,8 @@ def main():
 
     study = optuna.load_study(study_name=STUDY_NAME, storage=make_rdb_storage(DB_PATH))
     payload = _write_checkpoint_from_study(study, args.trials, n_startup, baseline_6d, fixed_params)
+    payload["presweep_meta"] = presweep_meta
+    atomic_write_json(RES_FILE, payload)
 
     print("\n" + "=" * 78)
     print(f"  DART OPTIMIZASYONU TAMAMLANDI! En Iyi: Trial #{payload['best_trial']}")
@@ -619,7 +626,13 @@ def main():
     best_params_out = dict(fixed_params)
     best_params_out.update(payload["best_params"])
     atomic_write_json(out_dir / "dart_tracker_params_webots.json", best_params_out)
-    atomic_write_json(out_dir / "dart_tracker_params.json", best_params_out)
+    accepted = (
+        payload["best_value"] is not None
+        and payload["baseline_value"] is not None
+        and float(payload["best_value"]) < float(payload["baseline_value"])
+    )
+    if accepted:
+        atomic_write_json(out_dir / "dart_tracker_params.json", best_params_out)
 
 
 if __name__ == "__main__":

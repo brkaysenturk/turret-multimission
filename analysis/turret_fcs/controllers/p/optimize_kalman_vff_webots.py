@@ -41,6 +41,7 @@ if str(ROOT / "analysis" / "turret_fcs") not in sys.path:
 if str(ROOT / "analysis" / "turret_fcs" / "controllers" / "p") not in sys.path:
     sys.path.insert(0, str(ROOT / "analysis" / "turret_fcs" / "controllers" / "p"))
 
+from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
 from optuna_utils import recommended_startup_trials  # noqa: E402
 from turret_fcs.config import CONFIG  # noqa: E402
 from webots_optuna_runtime import (  # noqa: E402
@@ -64,16 +65,12 @@ from optimize_p_controller_webots import (  # noqa: E402
 
 WORLD = ROOT / "webots" / "worlds" / "turret_fcs.wbt"
 OUT_DIR = Path(__file__).resolve().parent
-DB_PATH = OUT_DIR / "p_webots_optuna_vff.db"
-OUT_PATH = OUT_DIR / "p_webots_optuna_vff_results.json"
+SPEC = get_study_spec("fcs_vff")
+DB_PATH = SPEC.webots_db
+OUT_PATH = SPEC.webots_json
 STUDY_NAME = "fcs_webots_kalman_vff"
 
-VFF_SPACE = {
-    "vff_gain": (0.15, 1.00),
-    "vff_deadband_low_deg_s": (0.50, 5.50),
-    "vff_deadband_span_deg_s": (0.50, 6.00),
-    "vff_max_speed_deg_s": (8.0, 35.0),
-}
+VFF_SPACE = SPEC.search_space
 
 VFF_BASELINE = {
     "vff_gain": float(CONFIG.control.vff_gain),
@@ -387,14 +384,30 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
         cleanup_webots(hw.robot if hw is not None else None, proc)
 
 
-def optimize_kalman_vff(n_trials: int = 80, workers: int = 2, port: int = 1360, fresh: bool = False) -> dict:
+def optimize_kalman_vff(
+    n_trials: int = 80,
+    workers: int = 2,
+    port: int = 1360,
+    fresh: bool = False,
+    presweep_path: Path | None = None,
+) -> dict:
     n_startup = recommended_startup_trials(len(VFF_SPACE), n_trials)
-    enqueued = [dict(VFF_BASELINE), dict(VFF_MID_ANCHOR)]
+    enqueued, presweep_meta = build_webots_enqueued_trials(
+        "fcs_vff",
+        VFF_BASELINE,
+        extra_anchors=[VFF_MID_ANCHOR],
+        presweep_path=presweep_path,
+    )
 
     print("=" * 85, flush=True)
     print(
         f"  WEBOTS KALICI PARALEL OPTUNA // MOD: KALMAN_VFF | "
         f"N={n_trials} (startup={n_startup}, dim={len(VFF_SPACE)}, workers={workers})",
+        flush=True,
+    )
+    print(
+        f"  Presweep Warm-Start: {presweep_meta['n_presweep_enqueued']} aday "
+        f"(Kaynak: {presweep_meta['presweep_source'] or 'yok'})",
         flush=True,
     )
     print("=" * 85, flush=True)
@@ -421,6 +434,8 @@ def optimize_kalman_vff(n_trials: int = 80, workers: int = 2, port: int = 1360, 
 
     study = optuna.load_study(study_name=STUDY_NAME, storage=make_rdb_storage(DB_PATH))
     summary = _write_checkpoint_from_study(study, n_trials, n_startup)
+    summary["presweep_meta"] = presweep_meta
+    atomic_write_json(OUT_PATH, summary)
     print(
         f"\n[OK] FCS-KALMAN-VFF Tamamlandi ({summary['n_complete']} trial) | "
         f"Baseline={summary['baseline_cost']:.3f} -> Best={summary['best_cost']:.3f} "
@@ -435,6 +450,7 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=80)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--port", type=int, default=1360)
+    parser.add_argument("--presweep-json", type=Path, default=None, help="Asama 1 Python presweep JSON yolu")
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker-trials", type=int, default=1, help=argparse.SUPPRESS)
@@ -446,7 +462,13 @@ def main() -> None:
         sys.stderr.flush()
         os._exit(0)
 
-    optimize_kalman_vff(n_trials=args.trials, workers=args.workers, port=args.port, fresh=args.fresh)
+    optimize_kalman_vff(
+        n_trials=args.trials,
+        workers=args.workers,
+        port=args.port,
+        fresh=args.fresh,
+        presweep_path=args.presweep_json,
+    )
 
 
 if __name__ == "__main__":

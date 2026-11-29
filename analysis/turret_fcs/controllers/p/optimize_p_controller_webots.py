@@ -39,6 +39,7 @@ if str(ROOT) not in sys.path:
 if str(ROOT / "analysis" / "turret_fcs") not in sys.path:
     sys.path.insert(0, str(ROOT / "analysis" / "turret_fcs"))
 
+from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
 from optuna_utils import recommended_startup_trials  # noqa: E402
 from turret_fcs.config import CONFIG  # noqa: E402
 from webots_optuna_runtime import (  # noqa: E402
@@ -90,16 +91,7 @@ P_BASELINE = {
     "alpha_filter": CONFIG.control.alpha_filter,
 }
 
-P_SPACE = {
-    "kp_pan": (0.13, 0.32),
-    "kp_tilt": (0.08, 0.24),
-    "in_flight_damping": (0.00, 0.90),
-    "deadband_pan_deg": (0.25, 0.70),
-    "deadband_tilt_deg": (0.25, 0.70),
-    "cmd_accel_pan_deg_s2": (250.0, 750.0),
-    "cmd_accel_tilt_deg_s2": (140.0, 450.0),
-    "alpha_filter": (0.65, 0.98),
-}
+P_SPACE = get_study_spec("fcs_p").search_space
 
 RL_BASELINE = {
     "rl_in_flight_damping": CONFIG.rl.in_flight_damping,
@@ -110,14 +102,7 @@ RL_BASELINE = {
     "rl_deadband_tilt_deg": CONFIG.rl.deadband_tilt_deg,
 }
 
-RL_SPACE = {
-    "rl_in_flight_damping": (0.00, 0.70),
-    "reversal_damping": (0.30, 1.00),
-    "taper_pan_deg": (0.20, 1.50),
-    "taper_tilt_deg": (0.20, 1.50),
-    "rl_deadband_pan_deg": (0.25, 0.95),
-    "rl_deadband_tilt_deg": (0.25, 0.95),
-}
+RL_SPACE = get_study_spec("fcs_rl").search_space
 
 # Balon hareket profilleri (webots/controllers/balloon_mover/balloon_mover.py SSOT)
 BALLOON_PROFILES = {
@@ -396,21 +381,6 @@ def evaluate_multi_scenario(
 
     robust_cost = float(np.mean(scenario_costs) + 0.30 * np.max(scenario_costs))
     return robust_cost, scenario_metrics
-
-
-def _load_python_warm_start(space: dict[str, tuple[float, float]]) -> dict[str, float] | None:
-    """Hizli Python on taramasindan (p_optuna_results.json) warm-start adayi okur."""
-    warm_path = OUT_DIR / "p_optuna_results.json"
-    if not warm_path.exists():
-        return None
-    try:
-        data = json.loads(warm_path.read_text(encoding="utf-8"))
-        bp = data.get("best_params", {})
-        if all(k in bp for k in space):
-            return {k: float(np.clip(float(bp[k]), space[k][0], space[k][1])) for k in space}
-    except Exception:
-        return None
-    return None
 
 
 def _mode_specs(mode: str):
@@ -720,23 +690,30 @@ def optimize_multi_profile(
     workers: int = 3,
     port: int = 1320,
     fresh: bool = False,
+    presweep_path: Path | None = None,
 ) -> dict:
     if n_trials is None:
         n_trials = DEFAULT_TRIALS_BY_MODE[mode]
     _, baseline, space = _mode_specs(mode)
+    study_key = "fcs_p" if mode == "P" else "fcs_rl"
     n_startup = recommended_startup_trials(len(space), n_trials)
     db_path, out_path, study_name = _study_paths(mode)
 
-    enqueued: list[dict[str, float]] = [dict(baseline)]
-    if mode == "P":
-        warm = _load_python_warm_start(space)
-        if warm is not None and any(abs(warm[k] - baseline[k]) > 1e-4 for k in space):
-            enqueued.append(warm)
+    enqueued, presweep_meta = build_webots_enqueued_trials(
+        study_key,
+        baseline,
+        presweep_path=presweep_path,
+    )
 
     print("=" * 85, flush=True)
     print(
         f"  WEBOTS KALICI PARALEL OPTUNA // MOD: {mode} | "
         f"N={n_trials} (startup={n_startup}, dim={len(space)}, workers={workers})",
+        flush=True,
+    )
+    print(
+        f"  Presweep Warm-Start: {presweep_meta['n_presweep_enqueued']} aday "
+        f"(Kaynak: {presweep_meta['presweep_source'] or 'yok'})",
         flush=True,
     )
     print("=" * 85, flush=True)
@@ -763,6 +740,8 @@ def optimize_multi_profile(
 
     study = optuna.load_study(study_name=study_name, storage=make_rdb_storage(db_path))
     summary = _write_checkpoint_from_study(study, mode, n_trials, n_startup, baseline, out_path)
+    summary["presweep_meta"] = presweep_meta
+    atomic_write_json(out_path, summary)
     print(
         f"\n[OK] FCS-{mode} Tamamlandi ({summary['n_complete']} trial) | "
         f"Baseline={summary['baseline_cost']:.3f} -> Best={summary['best_cost']:.3f} (Trial #{summary['best_trial']})",
@@ -790,6 +769,7 @@ def main():
     parser.add_argument("--trials", type=int, default=None)
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--port", type=int, default=1320)
+    parser.add_argument("--presweep-json", type=Path, default=None, help="Asama 1 Python presweep JSON yolu")
     parser.add_argument("--fresh", action="store_true", help="Mevcut SQLite veritabanini sifirlayip bastan basla")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker-trials", type=int, default=1, help=argparse.SUPPRESS)
@@ -821,6 +801,7 @@ def main():
             workers=args.workers,
             port=args.port + idx * 10,
             fresh=args.fresh,
+            presweep_path=args.presweep_json,
         )
 
 

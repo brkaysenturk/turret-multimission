@@ -15,8 +15,8 @@ uzerinde RLController sarmalayicisinin TUM katsayilarini Optuna TPE ile bulur:
 ================================================================================
 """
 
+import argparse
 from collections import deque
-import json
 import math
 import sys
 from pathlib import Path
@@ -30,6 +30,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result
 from analysis.turret_fcs.optuna_utils import recommended_startup_trials
 from turret_fcs.config import CONFIG
 from turret_fcs.rl_controller import RLController
@@ -266,18 +267,36 @@ def evaluate_wrapper(
     }
 
 
-def run_rl_wrapper_optimization(n_trials: int = 300, d_err_ema_alpha: float | None = None):
+def run_rl_wrapper_optimization(
+    n_trials: int | None = None,
+    d_err_ema_alpha: float | None = None,
+    out_path: Path | None = None,
+):
+    spec = get_study_spec("fcs_rl")
+    space = spec.search_space
+    if n_trials is None:
+        n_trials = spec.default_presweep_trials
+
     print("=" * 72, flush=True)
-    print(f"  TURRET FCS // 15-D SIMETRIK RL SARMALAYICI OPTUNA TPE ({n_trials} DENEME)", flush=True)
+    print(f"  TURRET FCS // 15-D SIMETRIK RL SARMALAYICI ON TARAMA ({n_trials} DENEME)", flush=True)
     print("=" * 72, flush=True)
 
+    baseline = {
+        "rl_deadband_pan_deg": float(CONFIG.rl.deadband_pan_deg),
+        "rl_deadband_tilt_deg": float(CONFIG.rl.deadband_tilt_deg),
+        "taper_pan_deg": float(CONFIG.rl.taper_pan_deg),
+        "taper_tilt_deg": float(CONFIG.rl.taper_tilt_deg),
+        "reversal_damping": float(CONFIG.rl.reversal_damping),
+        "rl_in_flight_damping": float(CONFIG.rl.in_flight_damping),
+    }
+
     base_eval = evaluate_wrapper(
-        deadband_pan_deg=CONFIG.rl.deadband_pan_deg,
-        deadband_tilt_deg=CONFIG.rl.deadband_tilt_deg,
-        taper_pan_deg=CONFIG.rl.taper_pan_deg,
-        taper_tilt_deg=CONFIG.rl.taper_tilt_deg,
-        reversal_damping=CONFIG.rl.reversal_damping,
-        in_flight_damping=CONFIG.rl.in_flight_damping,
+        deadband_pan_deg=baseline["rl_deadband_pan_deg"],
+        deadband_tilt_deg=baseline["rl_deadband_tilt_deg"],
+        taper_pan_deg=baseline["taper_pan_deg"],
+        taper_tilt_deg=baseline["taper_tilt_deg"],
+        reversal_damping=baseline["reversal_damping"],
+        in_flight_damping=baseline["rl_in_flight_damping"],
         d_err_ema_alpha=d_err_ema_alpha,
     )
     print(
@@ -288,45 +307,33 @@ def run_rl_wrapper_optimization(n_trials: int = 300, d_err_ema_alpha: float | No
     )
 
     def objective(trial: optuna.Trial):
-        db_pan = trial.suggest_float("deadband_pan_deg", 0.30, 1.00)
-        db_tilt = trial.suggest_float("deadband_tilt_deg", 0.30, 1.00)
-        taper_pan = trial.suggest_float("taper_pan_deg", 0.25, 3.00)
-        taper_tilt = trial.suggest_float("taper_tilt_deg", 0.25, 3.00)
-        rev_damp = trial.suggest_float("reversal_damping", 0.20, 1.00)
-        in_flight = trial.suggest_float("in_flight_damping", 0.00, 0.70)
+        p = {k: trial.suggest_float(k, *space[k]) for k in space}
         return evaluate_wrapper(
-            deadband_pan_deg=db_pan,
-            deadband_tilt_deg=db_tilt,
-            taper_pan_deg=taper_pan,
-            taper_tilt_deg=taper_tilt,
-            reversal_damping=rev_damp,
-            in_flight_damping=in_flight,
+            deadband_pan_deg=p["rl_deadband_pan_deg"],
+            deadband_tilt_deg=p["rl_deadband_tilt_deg"],
+            taper_pan_deg=p["taper_pan_deg"],
+            taper_tilt_deg=p["taper_tilt_deg"],
+            reversal_damping=p["reversal_damping"],
+            in_flight_damping=p["rl_in_flight_damping"],
             d_err_ema_alpha=d_err_ema_alpha,
         )["cost"]
 
-    n_startup = recommended_startup_trials(6, n_trials)
+    n_startup = recommended_startup_trials(len(space), n_trials)
     sampler = optuna.samplers.TPESampler(
         seed=42, multivariate=True, n_startup_trials=n_startup
     )
     study = optuna.create_study(direction="minimize", sampler=sampler)
-    study.enqueue_trial({
-        "deadband_pan_deg": CONFIG.rl.deadband_pan_deg,
-        "deadband_tilt_deg": CONFIG.rl.deadband_tilt_deg,
-        "taper_pan_deg": CONFIG.rl.taper_pan_deg,
-        "taper_tilt_deg": CONFIG.rl.taper_tilt_deg,
-        "reversal_damping": CONFIG.rl.reversal_damping,
-        "in_flight_damping": CONFIG.rl.in_flight_damping,
-    })
+    study.enqueue_trial(baseline)
     study.optimize(objective, n_trials=n_trials)
 
-    best_p = study.best_params
+    best_p = dict(study.best_params)
     best_eval = evaluate_wrapper(
-        deadband_pan_deg=best_p["deadband_pan_deg"],
-        deadband_tilt_deg=best_p["deadband_tilt_deg"],
+        deadband_pan_deg=best_p["rl_deadband_pan_deg"],
+        deadband_tilt_deg=best_p["rl_deadband_tilt_deg"],
         taper_pan_deg=best_p["taper_pan_deg"],
         taper_tilt_deg=best_p["taper_tilt_deg"],
         reversal_damping=best_p["reversal_damping"],
-        in_flight_damping=best_p["in_flight_damping"],
+        in_flight_damping=best_p["rl_in_flight_damping"],
         d_err_ema_alpha=d_err_ema_alpha,
     )
 
@@ -334,7 +341,7 @@ def run_rl_wrapper_optimization(n_trials: int = 300, d_err_ema_alpha: float | No
     print(f"  EN IYI RL SARMALAYICI (Trial #{study.best_trial.number})", flush=True)
     print("=" * 72, flush=True)
     for k, v in best_p.items():
-        print(f"    - {k:20s}: {v:.4f}", flush=True)
+        print(f"    - {k:22s}: {v:.4f}", flush=True)
     print("-" * 72, flush=True)
     print(
         f"    - Cost             : {best_eval['cost']:.3f} (Eski: {base_eval['cost']:.3f})\n"
@@ -354,19 +361,40 @@ def run_rl_wrapper_optimization(n_trials: int = 300, d_err_ema_alpha: float | No
             flush=True,
         )
 
-    out_json = BASE_DIR / "best_rl_wrapper_params.json"
-    results = {
-        "best_trial": study.best_trial.number,
-        "best_params": best_p,
-        "d_err_ema_alpha": CONFIG.rl.d_err_ema_alpha if d_err_ema_alpha is None else d_err_ema_alpha,
-        "best_metrics": best_eval,
-        "baseline_metrics": base_eval,
-    }
-    out_json.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print(f"[+] Kaydedildi: {out_json}", flush=True)
-    return results
+    saved_path = save_presweep_result(
+        "fcs_rl",
+        n_trials=n_trials,
+        best_trial_number=study.best_trial.number,
+        baseline_cost=float(base_eval["cost"]),
+        best_cost=float(best_eval["cost"]),
+        baseline_params=baseline,
+        best_params=best_p,
+        top_k_params=extract_top_k_distinct(study, space, k=3),
+        metrics_comparison={"baseline": base_eval, "optimized": best_eval},
+        extra={
+            "d_err_ema_alpha": CONFIG.rl.d_err_ema_alpha if d_err_ema_alpha is None else d_err_ema_alpha,
+        },
+        out_path=out_path,
+    )
+    print(f"[+] Kaydedildi: {saved_path}", flush=True)
+    return {"best_trial": study.best_trial.number, "best_params": best_p, "out_path": str(saved_path)}
+
+
+def main():
+    spec = get_study_spec("fcs_rl")
+    parser = argparse.ArgumentParser(description="15-D RL Sarmalayici Optuna TPE On Tarama")
+    parser.add_argument("trials_pos", nargs="?", type=int, default=None, help="Deneme sayisi (konumsal)")
+    parser.add_argument("--trials", type=int, default=spec.default_presweep_trials, help="Optuna deneme sayisi")
+    parser.add_argument("--d-err-ema-alpha", type=float, default=None, help="Opsiyonel d_err EMA katsayisi")
+    parser.add_argument("--out", type=Path, default=None, help="Ozel presweep JSON cikti yolu")
+    args = parser.parse_args()
+    n_trials = args.trials_pos if args.trials_pos is not None else args.trials
+    run_rl_wrapper_optimization(
+        n_trials=n_trials,
+        d_err_ema_alpha=args.d_err_ema_alpha,
+        out_path=args.out,
+    )
 
 
 if __name__ == "__main__":
-    trials = int(sys.argv[1]) if len(sys.argv) > 1 else 300
-    run_rl_wrapper_optimization(n_trials=trials)
+    main()
