@@ -115,6 +115,45 @@ def compute_dart_3d_geometry(
     return float(d_flight), float(delta_z_m)
 
 
+def check_dartboard_ccd_3d(
+    prev_pos,
+    curr_pos,
+    board_pos,
+    board_rot=None,
+    board_face_local_y: float = -0.016,
+    capture_margin_m: float = 0.068,
+    board_radius_m: float = CONFIG.board.board_radius_m,
+    velocity_world=None,
+    substeps: int = 20,
+) -> Tuple[bool, float, float]:
+    """20 alt adimli yerel tahta ekseni 3B CCD + ODE sekme sigortasi."""
+    board_vec = np.asarray(board_pos, dtype=np.float64)
+    rot = np.eye(3, dtype=np.float64) if board_rot is None else np.asarray(board_rot, dtype=np.float64).reshape(3, 3)
+    prev_local = rot.T @ (np.asarray(prev_pos, dtype=np.float64) - board_vec)
+    curr_local = rot.T @ (np.asarray(curr_pos, dtype=np.float64) - board_vec)
+    capture_local_y = float(board_face_local_y) - float(capture_margin_m)
+
+    for step_i in range(1, max(1, int(substeps)) + 1):
+        alpha_s = step_i / float(substeps)
+        loc_i = prev_local + alpha_s * (curr_local - prev_local)
+        if capture_local_y <= float(loc_i[1]) <= 0.08:
+            r_i = math.hypot(float(loc_i[0]), float(loc_i[2]))
+            if r_i <= float(board_radius_m) + 0.012:
+                return True, float(loc_i[0]), float(loc_i[2])
+
+    if velocity_world is not None and len(velocity_world) >= 3:
+        vel_local = rot.T @ np.asarray(velocity_world[:3], dtype=np.float64)
+        r_curr = math.hypot(float(curr_local[0]), float(curr_local[2]))
+        if (
+            -0.14 <= float(curr_local[1]) <= 0.06
+            and r_curr <= float(board_radius_m) + 0.015
+            and float(vel_local[1]) <= 0.8
+        ):
+            return True, float(curr_local[0]), float(curr_local[2])
+
+    return False, float(curr_local[0]), float(curr_local[2])
+
+
 def _predict_crosswind_drift_m(wind_mps: float, dist_m: float, speed_mps: float) -> float:
     """
     Karesel yanal hava direnci (a_x = k_side * |w - vx| * (w - vx)) altinda

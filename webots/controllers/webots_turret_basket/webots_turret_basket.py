@@ -35,7 +35,7 @@ from turret_fcs.config import CONFIG as FCS_CONFIG
 from turret_basket.config import CONFIG
 from turret_basket.yolo.cup_detector import CupDetector
 from turret_basket.cup_tracker import CupTracker
-from turret_basket.rl_ballistics import RLBallistics, compute_basket_3d_geometry
+from turret_basket.rl_ballistics import RLBallistics, check_cup_ccd_3d, compute_basket_3d_geometry
 from turret_basket.basket_hud import BasketHUD
 
 BARREL_WORLD_Z_M = 1.0387
@@ -526,19 +526,14 @@ def main():
                         dz = dart_pos[2] - cup_pos[2]
                         dist_to_cup = math.hypot(dx, dy)
 
-                        is_inside_cup = False
-                        best_radial_off = dist_to_cup
-                        for step_i in range(1, 21):
-                            alpha_s = step_i / 20.0
-                            sx_i = prev_pos[0] + alpha_s * (dart_pos[0] - prev_pos[0])
-                            sy_i = prev_pos[1] + alpha_s * (dart_pos[1] - prev_pos[1])
-                            sz_i = prev_pos[2] + alpha_s * (dart_pos[2] - prev_pos[2])
-                            r_i = math.hypot(sx_i - cup_pos[0], sy_i - cup_pos[1])
-                            dz_i = sz_i - cup_pos[2]
-                            if (r_i <= CUP_INNER_R_M) and (0.015 <= dz_i <= CUP_HEIGHT_M + 0.0085):
-                                is_inside_cup = True
-                                if r_i < best_radial_off:
-                                    best_radial_off = r_i
+                        is_inside_cup, best_radial_off = check_cup_ccd_3d(
+                            prev_pos,
+                            dart_pos,
+                            cup_pos,
+                            cup_inner_r_m=CUP_INNER_R_M,
+                            cup_height_m=CUP_HEIGHT_M,
+                            substeps=20,
+                        )
 
                         entry[2] = [dart_pos[0], dart_pos[1], dart_pos[2]]
 

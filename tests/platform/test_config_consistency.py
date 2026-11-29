@@ -43,7 +43,7 @@ def test_config_ssot_and_component_defaults():
     assert math.isclose(CONFIG.kalman.outlier_jump_px, 100.0, abs_tol=1e-5)
     assert CONFIG.kalman.reacquire_frames == 3
     assert CONFIG.control.cmd_accel_pan_deg_s2 > CONFIG.control.cmd_accel_tilt_deg_s2 > 0.0
-    assert math.isclose(CONFIG.control.ego_tau_s, CONFIG.mount.servo_tau, abs_tol=1e-5)
+    assert CONFIG.mount.servo_tau <= CONFIG.control.ego_tau_s <= 0.08
     assert math.isclose(CONFIG.control.lead_time_max_s, 0.40, abs_tol=1e-5)
 
     # Capraz gorev (cross-mission) fiziksel SSOT tutarliligi

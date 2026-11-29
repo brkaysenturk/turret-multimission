@@ -3,10 +3,10 @@
   "cmd_accel_tilt_deg_s2": 158.41156360022785,
   "d_err_ema_alpha": 0.7309,
   "aim_center_ratio": 0.5,
-  "deadband_pan_deg": 0.35492272339424574,
-  "deadband_tilt_deg": 0.13501800787460216,
-  "taper_pan_deg": 0.14324823833122904,
-  "taper_tilt_deg": 0.4147509678351032,
-  "in_flight_damping": 1.3793273009416587,
-  "reversal_damping": 0.2711475709228839
+  "deadband_pan_deg": 0.3388164385778567,
+  "deadband_tilt_deg": 0.09837578954099573,
+  "taper_pan_deg": 0.1383573492857834,
+  "taper_tilt_deg": 0.5994218014767622,
+  "in_flight_damping": 1.383940389130912,
+  "reversal_damping": 0.3121142387524253
 }

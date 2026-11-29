@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from turret_basket.config import CONFIG
-from turret_basket.rl_ballistics import RLBallistics, LaunchParameters
+from turret_basket.rl_ballistics import LaunchParameters, RLBallistics, check_cup_ccd_3d
 from turret_basket.rl.cup_env import (
     BallisticBasketEnv,
     simulate_cup_shot,
@@ -140,19 +140,24 @@ def test_webots_3d_muzzle_ballistics_and_ccd():
             z_c = sz + ((vz0 + g / b) / b) * (1.0 - math.exp(-b * t_c)) - (g / b) * t_c
             assert (cup_z + 0.02) <= z_c <= cup_rim_z
 
-    # 2. 20 alt adimli CCD (Surekli Carpisma Tespiti) dogrulamasi:
+    # 2. 20 alt adimli gercek uretim CCD (check_cup_ccd_3d) dogrulamasi:
     # Kare basinda kupanin ustunde (z=0.85m), kare sonunda kupanin altinda (z=0.70m) olan hizli dart yakalanmali
     cup_pos = [0.0, 2.00, 0.71]
-    prev_pos = [0.0, 1.96, 0.85]
-    dart_pos = [0.0, 2.05, 0.70]
-    caught = False
-    for step_i in range(1, 21):
-        a = step_i / 20.0
-        sx_i = prev_pos[0] + a * (dart_pos[0] - prev_pos[0])
-        sy_i = prev_pos[1] + a * (dart_pos[1] - prev_pos[1])
-        sz_i = prev_pos[2] + a * (dart_pos[2] - prev_pos[2])
-        if math.hypot(sx_i - cup_pos[0], sy_i - cup_pos[1]) <= 0.043 and (0.015 <= (sz_i - cup_pos[2]) <= 0.115):
-            caught = True
-            break
+    cup_inner_r = CONFIG.cup.inner_mouth_diameter_m / 2.0
+    caught, best_r = check_cup_ccd_3d(
+        prev_pos=[0.0, 1.96, 0.85],
+        curr_pos=[0.0, 2.05, 0.70],
+        cup_pos=cup_pos,
+        cup_inner_r_m=cup_inner_r,
+    )
     assert caught is True
+    assert best_r <= cup_inner_r
+
+    missed, _ = check_cup_ccd_3d(
+        prev_pos=[0.12, 1.96, 0.85],
+        curr_pos=[0.12, 2.05, 0.70],
+        cup_pos=cup_pos,
+        cup_inner_r_m=cup_inner_r,
+    )
+    assert missed is False
 

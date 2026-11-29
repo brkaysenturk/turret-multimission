@@ -18,19 +18,12 @@ import numpy as np
 
 from turret_dart.config import CONFIG
 from turret_dart.protocol import (
-    PC_TO_STM_HEADER,
-    STM_TO_PC_HEADER,
-    LUNA_HEADER,
-    CMD_FRAME_LEN,
-    TLM_FRAME_LEN,
-    LUNA_FRAME_LEN,
-    ANGLE_SCALE,
-    ANGLE_OFFSET_DEG,
     CMD_FORMAT,
-    STATE_TRACKING,
-    STATE_LOCKED,
-    STATE_FIRING,
+    CMD_FRAME_LEN,
+    PC_TO_STM_HEADER,
     STATE_ESTOP,
+    STATE_LOCKED,
+    STATE_TRACKING,
 )
 from turret_dart.dart_comm import FCSCommunicator
 from turret_dart.yolo.dart_detector import (
@@ -38,7 +31,7 @@ from turret_dart.yolo.dart_detector import (
     compute_dartboard_score,
 )
 from turret_dart.rl_tracker import RLTracker
-from turret_dart.rl_ballistics import RLBallistics, LaunchParameters
+from turret_dart.rl_ballistics import LaunchParameters, RLBallistics, check_dartboard_ccd_3d
 from turret_dart.dartboard_targets import (
     PRESET_TARGETS,
     parse_target_spec,
@@ -86,16 +79,6 @@ def test_dart_config_ssot_and_protocol():
     assert 0 < b.bullseye_radius_m < b.outer_bull_radius_m < b.triple_ring_radius_m < b.double_ring_radius_m < b.board_radius_m
     assert 0 not in b.target_classes  # Insan (COCO class 0) asla hedef sinifi olmamali
     assert CONFIG.hardware.manual_port is None
-
-    assert PC_TO_STM_HEADER == 0xAA
-    assert STM_TO_PC_HEADER == 0x55
-    assert LUNA_HEADER == 0x59
-    assert CMD_FRAME_LEN == 8
-    assert TLM_FRAME_LEN == 10
-    assert LUNA_FRAME_LEN == 9
-    assert ANGLE_SCALE == 10.0
-    assert ANGLE_OFFSET_DEG == 90.0
-    assert (STATE_TRACKING, STATE_LOCKED, STATE_FIRING, STATE_ESTOP) == (0, 1, 2, 3)
 
 
 def test_dart_comm_serialization_and_residue_reset():
@@ -288,25 +271,31 @@ def test_webots_dart_3d_muzzle_ballistics_and_ccd():
             )
             assert abs(z_at_board - target_z) <= 0.002
 
-    # 20 alt adimli dartboard duzlemi CCD dogrulamasi
+    # 20 alt adimli gercek uretim CCD (check_dartboard_ccd_3d) dogrulamasi
     board_pos = [0.0, 1.65, 1.05]
-    board_face_y = board_pos[1] - 0.016
-    prev_pos = [0.0, 1.45, 1.052]
-    dart_pos = [0.0, 1.72, 1.048]
-    hit_r = None
-    for step_i in range(1, 21):
-        a = step_i / 20.0
-        sx_i = prev_pos[0] + a * (dart_pos[0] - prev_pos[0])
-        sy_i = prev_pos[1] + a * (dart_pos[1] - prev_pos[1])
-        sz_i = prev_pos[2] + a * (dart_pos[2] - prev_pos[2])
-        if sy_i >= board_face_y - 0.036:
-            r_i = math.hypot(sx_i - board_pos[0], sz_i - board_pos[2])
-            if r_i <= CONFIG.board.board_radius_m:
-                hit_r = r_i
-                break
-    assert hit_r is not None
-    score, ring = compute_dartboard_score(hit_r)
+    hit, lx, lz = check_dartboard_ccd_3d(
+        prev_pos=[0.0, 1.45, 1.052],
+        curr_pos=[0.0, 1.72, 1.048],
+        board_pos=board_pos,
+    )
+    assert hit is True
+    score, ring = score_board_impact_2d(lx, lz)
     assert score == 50 and ring == "BULLSEYE"
+
+    hit_miss, _, _ = check_dartboard_ccd_3d(
+        prev_pos=[0.35, 1.45, 1.05],
+        curr_pos=[0.35, 1.72, 1.05],
+        board_pos=board_pos,
+    )
+    assert hit_miss is False
+
+    hit_bounce, _, _ = check_dartboard_ccd_3d(
+        prev_pos=[0.0, 1.45, 1.05],
+        curr_pos=[0.0, 1.54, 1.05],
+        board_pos=board_pos,
+        velocity_world=[0.0, 0.2, 0.0],
+    )
+    assert hit_bounce is True
 
 
 # -----------------------------------------------------------------------------

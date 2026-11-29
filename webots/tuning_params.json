@@ -19,8 +19,8 @@
   "taper_tilt_deg": 0.4368,
   "d_err_ema_alpha": 0.7309,
   "vff_enabled": 0.0,
-  "vff_gain": 0.8369,
-  "max_vff_speed_deg_s": 20.207,
-  "vff_deadband_low_deg_s": 5.1243,
-  "vff_deadband_high_deg_s": 9.7589
+  "vff_gain": 0.9213,
+  "max_vff_speed_deg_s": 19.8356,
+  "vff_deadband_low_deg_s": 5.237,
+  "vff_deadband_high_deg_s": 10.1232
 }

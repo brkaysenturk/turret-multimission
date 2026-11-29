@@ -61,15 +61,15 @@ class ControlConfig:
     lead_time_min_s: float = 0.03        # Lead sure alt siniri
     lead_time_max_s: float = 0.40        # Lead sure ust siniri (dart ucus suresi olcegi)
     alpha_filter: float = 0.9536         # P giris EMA'sinda yeni deger agirligi (Webots Optuna Trial #103)
-    ego_tau_s: float = 0.0300            # Ego icin komut adimi servo zaman sabiti (30 ms fiziksel taret)
+    ego_tau_s: float = 0.0696            # Ego gozlemcisi zaman sabiti (Webots 100-trial Kalman Optuna Trial #98)
     ego_delay_frames: int = 3            # Kamera gecikmesine ego-hareket faz hizalamasi (3 kare ~ 96 ms)
     ego_motion_uncertainty_ratio: float = 0.35  # Olculmeyen servo hareketi bagil standart sapmasi
     ego_backlash_uncertainty_ratio: float = 0.25  # Disli boslugu alimi sirasindaki belirsizlik orani
     vff_enabled: bool = False            # Varsayilan Saf P (statik sifir salinim); P modunda [F] tusu ile acilir
-    vff_gain: float = 0.8369             # Kalman VFF kazanci (Webots 9-senaryo Optuna TPE Trial #70)
-    vff_deadband_low_deg_s: float = 5.1243   # VFF yumusak hiz olu bolgesi alt esigi (deg/s, Optuna TPE Trial #70)
-    vff_deadband_high_deg_s: float = 9.7589  # VFF yumusak hiz olu bolgesi ust esigi (deg/s, Optuna TPE Trial #70)
-    max_vff_speed_deg_s: float = 20.2070 # VFF maksimum ileri besleme hiz siniri (deg/s, Optuna TPE Trial #70)
+    vff_gain: float = 0.9213             # Kalman VFF kazanci (Webots 9-senaryo Optuna TPE Trial #62)
+    vff_deadband_low_deg_s: float = 5.2370   # VFF yumusak hiz olu bolgesi alt esigi (deg/s, Optuna TPE Trial #62)
+    vff_deadband_high_deg_s: float = 10.1232 # VFF yumusak hiz olu bolgesi ust esigi (deg/s, Optuna TPE Trial #62)
+    max_vff_speed_deg_s: float = 19.8356 # VFF maksimum ileri besleme hiz siniri (deg/s, Optuna TPE Trial #62)
 
 
 @dataclass(frozen=True)
@@ -84,15 +84,15 @@ class ActuatorConfig:
 @dataclass(frozen=True)
 class KalmanConfig:
     """Sabit hizli (CV) Kalman filtresi: CWNA Q/R cifti, NIS ve 100 px tekil-sicrama kapisi."""
-    r_var: float = 63.21                 # Olcum gurultusu varyansi (px^2), Bayesyen Optuna TPE optimal
-    sigma_a: float = 478.19              # Surec ivme gurultusu (px/s^2), Bayesyen Optuna TPE optimal
+    r_var: float = 4.8311                # Olcum gurultusu varyansi (px^2), Webots 100-trial Optuna TPE Trial #98
+    sigma_a: float = 303.95              # Surec ivme gurultusu (px/s^2), Webots 100-trial Optuna TPE Trial #98
     noise_reference_dt_s: float = 1.0 / 30.0  # CWNA spektral yogunluk referans periyodu (sigma_a^2 * dt_ref)
     innovation_gate_chi2: float = 13.81551056  # 2 serbestlik derecesi, %99.9 istatistiksel inovasyon kapisi
     max_prediction_step_s: float = 0.10  # Uzun dt araliklarinda maksimum alt-adim (sub-step) suresi
     reacquire_window_s: float = 0.35     # Aykiri adaylarin gecerlilik zaman penceresi (saniye)
     initial_velocity_var: float = 90000.0  # Ilk hiz kovaryansi (px/s)^2, hizli yakinsama icin
-    velocity_deadband_low_px_s: float = 30.0   # Bu hizin altinda cikis hizi sifir
-    velocity_deadband_high_px_s: float = 60.0  # Bu hizdan itibaren cikis hizi tam gecerli
+    velocity_deadband_low_px_s: float = 34.21  # Bu hizin altinda cikis hizi sifir (Webots Trial #98)
+    velocity_deadband_high_px_s: float = 70.38 # Bu hizdan itibaren cikis hizi tam gecerli (Webots Trial #98)
     outlier_jump_px: float = 100.0       # Tekil sahte kutu sicrama esigi (piksel inovasyon normu)
     reacquire_frames: int = 3            # Ust uste aykiri deger sonrasi yeni takip baslatma esigi
 

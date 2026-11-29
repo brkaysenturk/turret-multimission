@@ -102,7 +102,7 @@ def test_target_selector_tracking_and_spatial_gating():
     assert sel_acq.locked_track_id == 7
 
 
-def test_uart_communication_rx_and_tx():
+def test_uart_communication_rx_and_tx(monkeypatch):
     """UART paket ayristirma (gurultu/parcalanma) ve eksen basina kalinti (residue) gonderimini dogrular."""
     # 1. RX paket cozumu ve bozuk veri ayiklama
     comm = object.__new__(FCSCommunicator)
@@ -164,6 +164,38 @@ def test_uart_communication_rx_and_tx():
     comm.send(0.05, 0.0, 0, speed_pwm=75)
     assert comm.residue_pan == pytest.approx(0.0)
     assert comm.residue_tilt == 0.0
+
+    # 3. Explicit port baska porta dusmemeli; bagli degilken send() senkron connect() cagirmamali ve disconnect artiklari sifirlamali
+    from types import SimpleNamespace
+    from turret_fcs import fcs_comm as fcs_comm_mod
+
+    fake_ports = [SimpleNamespace(device="COM3", description="STMicroelectronics STLink", hwid="VID:PID=0483:374B")]
+    if fcs_comm_mod.serial is not None:
+        monkeypatch.setattr(fcs_comm_mod.serial.tools.list_ports, "comports", lambda: fake_ports)
+        comm_exp = object.__new__(fcs_comm_mod.FCSCommunicator)
+        comm_exp._explicit_port = "COM99"
+        comm_exp.port = "COM99"
+        assert comm_exp._find_target_port() is None
+
+    comm_off = object.__new__(fcs_comm_mod.FCSCommunicator)
+    comm_off._lock = threading.Lock()
+    comm_off._connect_lock = threading.Lock()
+    comm_off.ser = None
+    comm_off.last_reconnect_attempt = 0.0
+    comm_off.reconnect_interval = 2.0
+    comm_off._rx_buffer = bytearray(b"123")
+    comm_off.residue_pan = 0.4
+    comm_off.residue_tilt = -0.3
+    comm_off.has_servo_telemetry = True
+    called_connect = []
+    monkeypatch.setattr(comm_off, "connect", lambda: called_connect.append(True))
+    comm_off.send(1.0, 1.0, 0)
+    assert called_connect == []
+    comm_off._disconnect_port()
+    assert len(comm_off._rx_buffer) == 0
+    assert comm_off.residue_pan == 0.0
+    assert comm_off.residue_tilt == 0.0
+    assert comm_off.has_servo_telemetry is False
 
 
 def test_turret_env_backlash_does_not_eat_deadband():

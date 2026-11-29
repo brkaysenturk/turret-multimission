@@ -74,8 +74,9 @@ def test_kalman_reversal_and_deadband():
     assert slow.smooth_vx == 0.0
 
     fast = KalmanFilter()
+    fast_step = 1.3 * CONFIG.kalman.velocity_deadband_high_px_s * 0.033
     for i in range(61):
-        fast.update((640.0 + 2.0 * i, 360.0), dt=0.033)
+        fast.update((640.0 + fast_step * i, 360.0), dt=0.033)
     assert fast.smooth_vx > CONFIG.kalman.velocity_deadband_high_px_s
 
 
@@ -190,7 +191,8 @@ def test_kalman_cwna_substep_and_ego_variance_nis_gate():
     # 3. ServoMotionEstimator disli boslugu (backlash) ve 3B pinhole kaymasi
     est = ServoMotionEstimator()
     est.command(1.5, 0.0)
-    step_fwd, _, var_fwd = est.advance(0.033, 1411.0, 1411.0)
+    for _ in range(3):
+        step_fwd, _, var_fwd = est.advance(0.033, 1411.0, 1411.0)
     assert step_fwd[0] > 0.0
     assert var_fwd[0] > 0.0
 
@@ -203,12 +205,14 @@ def test_kalman_cwna_substep_and_ego_variance_nis_gate():
     # Kismi geri donuste bosluk tam 1.61 deg olarak sifirlanmaz (merkezli histerezis)
     est_partial = ServoMotionEstimator(delay_frames=0)
     est_partial.command(2.0, 0.0)
-    for _ in range(10):
+    for _ in range(15):
         est_partial.advance(0.033, 1411.0, 1411.0)
     est_partial.command(-0.3, 0.0)
-    est_partial.advance(0.033, 1411.0, 1411.0)
+    for _ in range(6):
+        est_partial.advance(0.033, 1411.0, 1411.0)
     est_partial.command(0.1, 0.0)
-    est_partial.advance(0.033, 1411.0, 1411.0)
+    for _ in range(6):
+        est_partial.advance(0.033, 1411.0, 1411.0)
     assert est_partial.slack[0] < 0.8 * CONFIG.actuator.backlash_deg
 
     # 3-kare gecikmeli ego modeli + sabit hedef donusunde hayalet hiz uretilmemeli

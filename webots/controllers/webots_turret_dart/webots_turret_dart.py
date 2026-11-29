@@ -40,7 +40,7 @@ from turret_dart.dartboard_targets import (
 )
 from turret_dart.yolo.dart_detector import DartDetector
 from turret_dart.dart_tracker import DartTracker
-from turret_dart.rl_ballistics import RLBallistics, compute_dart_3d_geometry
+from turret_dart.rl_ballistics import RLBallistics, check_dartboard_ccd_3d, compute_dart_3d_geometry
 from turret_dart.dart_hud import DartHUD
 
 BOARD_FACE_LOCAL_Y = -0.012  # turret_dart.wbt front texture yuzeyi (-0.011 - 0.001)
@@ -510,8 +510,6 @@ def main():
                 else np.eye(3, dtype=np.float64)
             )
             board_face_local_y = BOARD_FACE_LOCAL_Y
-            # ODE 4ms sekme yarisini onlemek icin 32ms oncesinde yakalama marji (0.036 yariboy + 0.032 marj)
-            capture_local_y = board_face_local_y - 0.068
 
             for entry in list(active_darts):
                 dart_node, spawn_t, prev_pos = entry
@@ -541,39 +539,18 @@ def main():
                         entry[2] = [float(dart_pos[0]), float(dart_pos[1]), float(dart_pos[2])]
                         continue
 
-                    prev_vec = np.array(prev_pos, dtype=np.float64)
-                    prev_local = board_rot.T @ (prev_vec - board_pos)
-                    curr_local = board_rot.T @ (dart_pos - board_pos)
-
-                    hit_board = False
-                    impact_lx = float(curr_local[0])
-                    impact_lz = float(curr_local[2])
-
-                    # 1. 32 ms kareler arasindaki ucus dogru parcasini yerel tahta ekseninde 20 alt adimda tara
-                    for step_i in range(1, 21):
-                        alpha_s = step_i / 20.0
-                        loc_i = prev_local + alpha_s * (curr_local - prev_local)
-                        if capture_local_y <= loc_i[1] <= 0.08:
-                            r_i = math.hypot(float(loc_i[0]), float(loc_i[2]))
-                            if r_i <= CONFIG.board.board_radius_m + 0.012:
-                                hit_board = True
-                                impact_lx = float(loc_i[0])
-                                impact_lz = float(loc_i[2])
-                                break
-
-                    # 2. Ek sigorta: ODE ara adimda (4 ms) carptirip geri sektirdiyse hiz dususunden yakala
-                    if not hit_board:
-                        vel = dart_node.getVelocity()
-                        vel_local = board_rot.T @ np.array(vel[:3], dtype=np.float64) if vel else np.zeros(3)
-                        r_curr = math.hypot(float(curr_local[0]), float(curr_local[2]))
-                        if (
-                            -0.14 <= curr_local[1] <= 0.06
-                            and r_curr <= CONFIG.board.board_radius_m + 0.015
-                            and float(vel_local[1]) <= 0.8
-                        ):
-                            hit_board = True
-                            impact_lx = float(curr_local[0])
-                            impact_lz = float(curr_local[2])
+                    vel = dart_node.getVelocity()
+                    hit_board, impact_lx, impact_lz = check_dartboard_ccd_3d(
+                        prev_pos,
+                        dart_pos,
+                        board_pos,
+                        board_rot=board_rot,
+                        board_face_local_y=board_face_local_y,
+                        capture_margin_m=0.068,
+                        board_radius_m=CONFIG.board.board_radius_m,
+                        velocity_world=vel,
+                        substeps=20,
+                    )
 
                     entry[2] = [float(dart_pos[0]), float(dart_pos[1]), float(dart_pos[2])]
 

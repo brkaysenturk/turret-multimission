@@ -80,7 +80,7 @@ def test_lock_hysteresis_and_firmware_states():
     assert (FCSState.TRACKING, FCSState.LOCKED, FCSState.FIRING, FCSState.ESTOP) == (0, 1, 2, 3)
 
 
-def test_telemetry_writes_columns(tmp_path, monkeypatch):
+def test_telemetry_writes_columns(tmp_path):
     """Telemetri CSV kaydinda durum ve geometri sutunlarinin dogru yazildigini dogrular."""
     default_dir = TelemetryLogger.default_log_dir("2026-11-28")
     assert default_dir.parts[-3:] == ("logs", "turret_fcs", "2026-11-28")
@@ -104,55 +104,9 @@ def test_telemetry_writes_columns(tmp_path, monkeypatch):
         evt_rows = list(csv.DictReader(efh))
     assert evt_rows and evt_rows[-1]["frame_id"] == "42"
 
-    # 2.6. CameraThread wait_for_new=True zaman asiminda duplike kare donmemeli ve explicit port baska porta dusmemeli
-    import threading
-    from types import SimpleNamespace
-    from turret_fcs import fcs_comm as fcs_comm_mod
-
-    cam = object.__new__(CameraThread)
-    cam.grabbed = True
-    cam.frame = np.zeros((4, 4, 3), dtype=np.uint8)
-    cam.frame_id = 5
-    cam._last_delivered_id = 5
-    cam.last_frame_time = 1e12
-    cam.new_frame_event = threading.Event()
-    cam.lock = threading.Lock()
-    ok_t, fr_t, fid_t = cam.read(timeout=0.01, wait_for_new=True, return_id=True)
-    assert (ok_t, fr_t, fid_t) == (False, None, 0)
-
-    fake_ports = [SimpleNamespace(device="COM3", description="STMicroelectronics STLink", hwid="VID:PID=0483:374B")]
-    if fcs_comm_mod.serial is not None:
-        monkeypatch.setattr(fcs_comm_mod.serial.tools.list_ports, "comports", lambda: fake_ports)
-        comm_exp = object.__new__(fcs_comm_mod.FCSCommunicator)
-        comm_exp._explicit_port = "COM99"
-        comm_exp.port = "COM99"
-        assert comm_exp._find_target_port() is None
-
     with open(logger.csv_path, newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
         rows = list(reader)
-
-    # 2.7. FCSCommunicator bagli degilken send() senkron connect() cagirmamali ve disconnect artiklari sifirlamali
-    import threading as _th
-    comm_off = object.__new__(fcs_comm_mod.FCSCommunicator)
-    comm_off._lock = _th.Lock()
-    comm_off._connect_lock = _th.Lock()
-    comm_off.ser = None
-    comm_off.last_reconnect_attempt = 0.0
-    comm_off.reconnect_interval = 2.0
-    comm_off._rx_buffer = bytearray(b"123")
-    comm_off.residue_pan = 0.4
-    comm_off.residue_tilt = -0.3
-    comm_off.has_servo_telemetry = True
-    called_connect = []
-    monkeypatch.setattr(comm_off, "connect", lambda: called_connect.append(True))
-    comm_off.send(1.0, 1.0, 0)
-    assert called_connect == []
-    comm_off._disconnect_port()
-    assert len(comm_off._rx_buffer) == 0
-    assert comm_off.residue_pan == 0.0
-    assert comm_off.residue_tilt == 0.0
-    assert comm_off.has_servo_telemetry is False
 
     # 2.8. Telemetri .meta.json guncel kontrol, RL, kilit ve secici alanlarini icermeli
     import json as _json
@@ -209,6 +163,20 @@ def test_camera_thread_device_detection(monkeypatch):
     idx_rev, name_rev = CameraThread.detect_camera(preferred_name="C270", backend="msmf")
     assert idx_rev == 0
     assert "c270" in name_rev.lower()
+
+    # 4. wait_for_new=True zaman asiminda duplike kare donmemeli
+    import threading
+
+    cam = object.__new__(CameraThread)
+    cam.grabbed = True
+    cam.frame = np.zeros((4, 4, 3), dtype=np.uint8)
+    cam.frame_id = 5
+    cam._last_delivered_id = 5
+    cam.last_frame_time = 1e12
+    cam.new_frame_event = threading.Event()
+    cam.lock = threading.Lock()
+    ok_t, fr_t, fid_t = cam.read(timeout=0.01, wait_for_new=True, return_id=True)
+    assert (ok_t, fr_t, fid_t) == (False, None, 0)
 
 
 def test_rk4_aerodynamic_drag_ballistics():

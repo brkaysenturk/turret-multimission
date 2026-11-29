@@ -50,6 +50,32 @@ def compute_basket_3d_geometry(
     return float(d_flight), float(delta_z_m)
 
 
+def check_cup_ccd_3d(
+    prev_pos,
+    curr_pos,
+    cup_pos,
+    cup_inner_r_m: float,
+    cup_height_m: float = 0.1065,
+    substeps: int = 20,
+) -> Tuple[bool, float]:
+    """20 alt adimli 3B surekli carpisma tespiti (CCD) ile dartin kupa agzindan girisini denetler."""
+    dist_to_cup = math.hypot(float(curr_pos[0]) - float(cup_pos[0]), float(curr_pos[1]) - float(cup_pos[1]))
+    is_inside_cup = False
+    best_radial_off = dist_to_cup
+    for step_i in range(1, max(1, int(substeps)) + 1):
+        alpha_s = step_i / float(substeps)
+        sx_i = float(prev_pos[0]) + alpha_s * (float(curr_pos[0]) - float(prev_pos[0]))
+        sy_i = float(prev_pos[1]) + alpha_s * (float(curr_pos[1]) - float(prev_pos[1]))
+        sz_i = float(prev_pos[2]) + alpha_s * (float(curr_pos[2]) - float(prev_pos[2]))
+        r_i = math.hypot(sx_i - float(cup_pos[0]), sy_i - float(cup_pos[1]))
+        dz_i = sz_i - float(cup_pos[2])
+        if (r_i <= float(cup_inner_r_m)) and (0.015 <= dz_i <= float(cup_height_m) + 0.0085):
+            is_inside_cup = True
+            if r_i < best_radial_off:
+                best_radial_off = r_i
+    return is_inside_cup, float(best_radial_off)
+
+
 class LaunchParameters(NamedTuple):
     tilt_offset_deg: float
     speed_mps: float

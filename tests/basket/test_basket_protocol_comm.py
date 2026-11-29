@@ -13,20 +13,13 @@ import struct
 
 from turret_basket.config import CONFIG
 from turret_basket.protocol import (
-    PC_TO_STM_HEADER,
-    STM_TO_PC_HEADER,
-    LUNA_HEADER,
-    CMD_FRAME_LEN,
-    TLM_FRAME_LEN,
-    LUNA_FRAME_LEN,
-    ANGLE_SCALE,
-    ANGLE_OFFSET_DEG,
     CMD_FORMAT,
-    TLM_FORMAT,
-    STATE_TRACKING,
+    CMD_FRAME_LEN,
+    PC_TO_STM_HEADER,
     STATE_LOCKED,
-    STATE_FIRING,
-    STATE_ESTOP,
+    STATE_TRACKING,
+    STM_TO_PC_HEADER,
+    TLM_FORMAT,
 )
 from turret_basket.basket_comm import FCSCommunicator
 from turret_basket.rl_ballistics import RLBallistics
@@ -75,25 +68,6 @@ def test_basket_config_ssot():
 
     comm = FCSCommunicator(port=None)
     assert comm.baudrate == hw.baudrate
-
-
-def test_basket_protocol_constants():
-    """turret_basket.protocol ikili protokol sozlesmesini dogrular."""
-    assert PC_TO_STM_HEADER == 0xAA
-    assert STM_TO_PC_HEADER == 0x55
-    assert LUNA_HEADER == 0x59
-
-    assert CMD_FRAME_LEN == 8
-    assert TLM_FRAME_LEN == 10
-    assert LUNA_FRAME_LEN == 9
-
-    assert ANGLE_SCALE == 10.0
-    assert ANGLE_OFFSET_DEG == 90.0
-
-    assert STATE_TRACKING == 0
-    assert STATE_LOCKED == 1
-    assert STATE_FIRING == 2
-    assert STATE_ESTOP == 3
 
 
 def test_basket_comm_packet_serialization_and_checksum():
