@@ -71,6 +71,9 @@ def _simulate_vff_scenario(
     bl = CONFIG.actuator.backlash_deg
     q_step = CONFIG.actuator.servo_deadband_deg
     alpha_zoh = 1.0 - math.exp(-dt / CONFIG.mount.servo_tau)
+    alpha_ode = 1.0 - math.exp(-dt / 0.015)
+    max_ode_pan = CONFIG.actuator.max_step_pan_deg * (dt / CONFIG.rl.nominal_dt_s)
+    max_ode_tilt = CONFIG.actuator.max_step_tilt_deg * (dt / CONFIG.rl.nominal_dt_s)
     w, h = float(CONFIG.optics.default_width), float(CONFIG.optics.default_height)
     cx, cy = w / 2.0, h / 2.0
     fx = CONFIG.optics.compute_fx(int(w))
@@ -88,7 +91,7 @@ def _simulate_vff_scenario(
     bw = 2.0 * fx * (CONFIG.lock.target_radius_m / dist_m)
     bh = 2.0 * fy * (CONFIG.lock.target_radius_m / dist_m)
 
-    cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = 0.0
+    cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = ode_p = ode_t = 0.0
     sign = 1.0 if seed % 2 == 0 else -1.0
     if scenario in ("near_lock_static", "corner_step"):
         cmd_p = -sign * (0.5 * bl)
@@ -120,15 +123,15 @@ def _simulate_vff_scenario(
         else:
             tgt_p, tgt_t = 0.0, 0.0
 
-        true_ep, true_et = tgt_p - out_p, tgt_t - out_t
+        true_ep, true_et = tgt_p - ode_p, tgt_t - ode_t
         if scenario == "corner_step":
             max_overshoot = max(max_overshoot, max(0.0, -sign * true_ep))
 
         px = cx + math.tan(math.radians(true_ep)) * fx + float(rng.normal(0.0, 3.5))
         py = cy - math.tan(math.radians(true_et)) * fy + float(rng.normal(0.0, 3.5))
-        obs_q.append((px, py, out_p, out_t))
+        obs_q.append((px, py, ode_p, ode_t))
         while len(obs_q) < delay_frames + 1:
-            obs_q.append((px, py, out_p, out_t))
+            obs_q.append((px, py, ode_p, ode_t))
 
         d_px, d_py, d_out_p, d_out_t = obs_q[0]
         fcs.sync_turret_pose(d_out_p, d_out_t)
@@ -153,6 +156,8 @@ def _simulate_vff_scenario(
         lag_t += alpha_zoh * (qt - lag_t)
         out_p = _apply_backlash(lag_p, out_p, bl)
         out_t = _apply_backlash(lag_t, out_t, bl)
+        ode_p += float(np.clip(alpha_ode * (out_p - ode_p), -max_ode_pan, max_ode_pan))
+        ode_t += float(np.clip(alpha_ode * (out_t - ode_t), -max_ode_tilt, max_ode_tilt))
 
         if k >= 40:
             err_deg = math.hypot(true_ep, true_et)
@@ -278,7 +283,7 @@ def run_vff_presweep(n_trials: int | None = None, out_path: Path | None = None) 
         best_cost=float(best_eval["cost"]),
         baseline_params=baseline,
         best_params=best_p,
-        top_k_params=extract_top_k_distinct(study, space, k=3),
+        top_k_params=extract_top_k_distinct(study, space, k=6, min_norm_dist=0.18),
         metrics_comparison={"baseline": base_eval, "optimized": best_eval},
         extra={"resolved_best_params": resolved_best},
         out_path=out_path,

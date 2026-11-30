@@ -3,21 +3,16 @@
 ================================================================================
 MODUL: P KONTROLCU 8-PARAMETRE BAYESYEN TPE OPTIMIZASYONU (HIZLI ON TARAMA)
 ================================================================================
-Gercek donanim tesis dinamikleri (96 ms 3-kare kamera gecikmesi, 30 ms ZOH servo
-lag, +/-0.805 deg merkezli 1.61 deg disli boslugu, 0.10 deg STM32 kuantalama,
-3.5 px YOLO gurultusu) altinda PController'in TUM 8 parametresini 2-eksenli
-(Pan + Tilt) olcumlerle Optuna TPE (multivariate) ile optimize eder:
-
-1. kp_pan, kp_tilt             : Pan/Tilt oransal kazanclar (30 FPS bazinda)
-2. deadband_pan_deg, tilt_deg  : Yumusak olu bolge esikleri (derece)
-3. alpha_filter                : Giris EMA filtresi agirligi
-4. cmd_accel_pan/tilt_deg_s2   : Komut ivme sinirlari (deg/s^2)
-5. in_flight_damping           : 3-kare yoldaki komut yaklasim sonumlemesi
-
-Sonuclar `p_optuna_results.json` dosyasina yazilir ve istenirse
-`optimize_p_controller_webots.py` tarafindan warm-start olarak okunur.
+Stage 2 Webots ile hizali hizli Python dijital ikiz (9 TUNING_SCENARIOS:
+1.5 m / 2.0 m / 3.0 m x P8/P7/P2/P3 + P0_200cm statik koruma, 3-kare kamera
+gecikmesi, 30 ms ZOH servo lag, 1.61 deg merkezli backlash, 15 ms ODE motor
+kaskadi, 0.10 deg kuantalama ve YOLO jitter) uzerinde PController'in 8
+parametresini Optuna TPE ile tarar ve izole `fcs_p_python_presweep.json`
+dosyasini uretir.
 ================================================================================
 """
+
+from __future__ import annotations
 
 import argparse
 from collections import deque
@@ -32,18 +27,34 @@ import optuna
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
-if str(PROJECT_ROOT / "turret_fcs" / "rl") not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT / "turret_fcs" / "rl"))
+if str(PROJECT_ROOT / "analysis" / "turret_fcs") not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT / "analysis" / "turret_fcs"))
+if str(PROJECT_ROOT / "analysis" / "turret_fcs" / "controllers" / "p") not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT / "analysis" / "turret_fcs" / "controllers" / "p"))
 
-from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result
-from analysis.turret_fcs.optuna_utils import recommended_startup_trials
-from turret_fcs.config import CONFIG
-from turret_fcs.p_controller import PController
-from turret_fcs.rl.turret_env import TurretEnv
+from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result  # noqa: E402
+from analysis.turret_fcs.optuna_utils import recommended_startup_trials  # noqa: E402
+from optimize_p_controller_webots import (  # noqa: E402
+    BALLOON_FIXED_Z,
+    BALLOON_OFFSET_X,
+    BALLOON_OFFSET_Y,
+    BALLOON_OFFSET_Z,
+    BALLOON_PROFILES,
+    BALLOON_START_X,
+    BALLOON_TREMOR_M,
+    STATIC_GUARD_SCENARIO,
+    TUNING_SCENARIOS,
+    TURRET_CAM_Y_M,
+    TURRET_CAM_Z_M,
+    _balloon_target_offsets,
+    _score_det_arrays,
+    compute_static_guard_penalty,
+)
+from turret_fcs.config import CONFIG  # noqa: E402
+from turret_fcs.lock_manager import LockManager  # noqa: E402
+from turret_fcs.p_controller import PController  # noqa: E402
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
-
-EVAL_SEEDS = list(range(100, 120))  # 20 sabit tohum (karma TurretEnv senaryolari)
 
 
 def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
@@ -57,28 +68,39 @@ def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
     return prev_out
 
 
-def sign_flip_rate(arr: np.ndarray, thresh: float = 0.05) -> float:
-    """Fiziksel motor esigi (0.05 deg) ustundeki gercek yon degistirme yuzdesi."""
-    a = np.asarray(arr, dtype=np.float32)
-    moves = a[np.abs(a) >= thresh]
-    if moves.size < 3:
-        return 0.0
-    return float(np.mean(np.sign(moves[1:]) != np.sign(moves[:-1])) * 100.0)
+def _balloon_cam_angles(prof: int, dist_m: float, t: float) -> tuple[float, float] | None:
+    dx, dz = _balloon_target_offsets(prof, t, dist_m)
+    if dx is None or dz is None:
+        return None
+    if BALLOON_PROFILES[prof]["kind"] != "static":
+        dx += BALLOON_TREMOR_M * math.sin(5.3 * t)
+        dz += BALLOON_TREMOR_M * math.sin(7.7 * t + 0.4)
+    gx = BALLOON_START_X + dx + BALLOON_OFFSET_X
+    gy = max(0.20, dist_m + BALLOON_OFFSET_Y - TURRET_CAM_Y_M)
+    gz = (BALLOON_FIXED_Z + dz + BALLOON_OFFSET_Z) - TURRET_CAM_Z_M
+    az = math.degrees(math.atan2(gx, gy))
+    el = math.degrees(math.atan2(gz, math.hypot(gx, gy)))
+    return az, el
 
 
-def _simulate_deterministic_scenario(
+def _simulate_webots_aligned_p(
     params: dict[str, float],
-    scenario: str,
+    prof: int,
+    dist_m: float,
+    sim_t: float,
     seed: int = 42,
-    steps: int = 240,
-) -> dict[str, float]:
-    """Gercek donanim plantinda (3f delay + 30ms ZOH + 1.61 deg backlash + 3.5px YOLO) tek senaryo."""
-    rng = np.random.default_rng(seed)
+) -> tuple[float, dict]:
+    """Stage-2 Webots senaryo ve skorlamasiyla hizali hizli Python kapali-cevrim simulasyonu."""
+    rng = np.random.default_rng(seed + prof * 31 + int(round(dist_m * 100)))
     dt = 0.032
     delay_frames = 3
     bl = CONFIG.actuator.backlash_deg
     q = CONFIG.actuator.servo_deadband_deg
     alpha_zoh = 1.0 - math.exp(-dt / CONFIG.mount.servo_tau)
+    alpha_ode = 1.0 - math.exp(-dt / 0.015)
+    max_ode_pan = CONFIG.actuator.max_step_pan_deg * (dt / CONFIG.rl.nominal_dt_s)
+    max_ode_tilt = CONFIG.actuator.max_step_tilt_deg * (dt / CONFIG.rl.nominal_dt_s)
+
     w, h = float(CONFIG.optics.default_width), float(CONFIG.optics.default_height)
     cx, cy = w / 2.0, h / 2.0
     fx = CONFIG.optics.compute_fx(int(w))
@@ -94,216 +116,128 @@ def _simulate_deterministic_scenario(
         cmd_accel_tilt_deg_s2=params["cmd_accel_tilt_deg_s2"],
         in_flight_damping=params["in_flight_damping"],
     )
+    lock_mgr = LockManager()
 
-    cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = 0.0
-    sign = 1.0 if seed % 2 == 0 else -1.0
-    if scenario in ("near_lock_static", "corner_step"):
-        cmd_p = -sign * (0.5 * bl)
-        lag_p = cmd_p
+    cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = ode_p = ode_t = 0.0
+    obs_q: deque[tuple[float, float, float, float, bool]] = deque(maxlen=delay_frames + 1)
+    det_t, det_ep, det_et, det_cp, det_ct, det_lk = [], [], [], [], [], []
+    was_lost = True
+    lost_frames = 0
 
-    obs_q = deque(maxlen=delay_frames + 1)
-    errs, cmds_p, cmds_t, locks = [], [], [], 0
-    max_overshoot = 0.0
-
-    for k in range(steps):
-        t = k * dt
-        if scenario == "near_lock_static":
-            tgt_p, tgt_t = sign * 1.2, sign * 0.4
-        elif scenario == "corner_step":
-            tgt_p = sign * max(0.0, 16.0 - 1.4 * t) + 0.18 * math.sin(5.3 * t)
-            tgt_t = sign * max(0.0, 5.5 - 0.65 * t) + 0.15 * math.sin(7.7 * t + 0.4)
-        elif scenario == "static_step":
-            tgt_p, tgt_t = 8.0, 2.5
-        elif scenario == "slow_sine":
-            tgt_p, tgt_t = 10.0 * math.sin(0.70 * t), 3.0 * math.sin(0.55 * t + 0.4)
-        elif scenario == "zigzag":
-            period = 3.2
-            phase = (t % period) / period
-            tri = 4.0 * phase if phase < 0.25 else (2.0 - 4.0 * phase if phase < 0.75 else -4.0 + 4.0 * phase)
-            tgt_p, tgt_t = 11.0 * tri, 2.8 * math.sin(0.9 * t)
+    n_steps = max(30, int(round(sim_t / dt)))
+    for k in range(n_steps):
+        ep_t = (k + 1) * dt
+        angles = _balloon_cam_angles(prof, dist_m, ep_t)
+        if angles is None:
+            obs_q.append((cx, cy, 0.0, 0.0, False))
         else:
-            tgt_p, tgt_t = 0.0, 0.0
+            tgt_p, tgt_t = angles
+            true_ep = tgt_p - ode_p
+            true_et = tgt_t - ode_t
+            jx = 3.0 * (0.65 * math.sin(7.3 * ep_t) + 0.35 * math.sin(17.1 * ep_t)) + float(rng.normal(0.0, 1.5))
+            jy = 3.0 * (0.60 * math.sin(9.7 * ep_t + 0.7) + 0.40 * math.sin(21.3 * ep_t)) + float(rng.normal(0.0, 1.5))
+            px = float(np.clip(cx + math.tan(math.radians(true_ep)) * fx + jx, 0.0, w - 1.0))
+            py = float(np.clip(cy - math.tan(math.radians(true_et)) * fy + jy, 0.0, h - 1.0))
+            obs_q.append((px, py, true_ep, true_et, True))
 
-        true_ep, true_et = tgt_p - out_p, tgt_t - out_t
-        if scenario == "corner_step":
-            max_overshoot = max(max_overshoot, max(0.0, -sign * true_ep))
-        elif scenario == "static_step":
-            max_overshoot = max(max_overshoot, max(0.0, -true_ep))
+        d_px, d_py, d_true_ep, d_true_et, visible = obs_q[0]
+        if not visible:
+            lost_frames += 1
+            if lost_frames > CONFIG.selector.max_lost_frames:
+                p.on_target_lost()
+                lock_mgr.reset()
+                was_lost = True
+            continue
 
-        px = cx + math.tan(math.radians(true_ep)) * fx + float(rng.normal(0.0, 3.5))
-        py = cy - math.tan(math.radians(true_et)) * fy + float(rng.normal(0.0, 3.5))
-        obs_q.append((px, py))
-        while len(obs_q) < delay_frames + 1:
-            obs_q.append((px, py))
-
-        d_px, d_py = obs_q[0]
+        lost_frames = 0
+        was_lost = False
         pan_deg, tilt_deg = p.compute_angles(d_px, d_py, cx, cy, fx, fy, dt=dt)
-        dp, dt_cmd = p.compute_p(pan_deg, tilt_deg, dt=dt, record_history=True)
+        dp, dt_cmd = p.compute_p(pan_deg, tilt_deg, dt=dt, record_history=False)
 
-        cmd_p = float(np.clip(cmd_p + dp, -75.0, 75.0))
-        cmd_t = float(np.clip(cmd_t + dt_cmd, -25.0, 25.0))
-        qp, qt = round(cmd_p / q) * q, round(cmd_t / q) * q
+        new_p = float(np.clip(cmd_p + dp, CONFIG.mount.pan_limit_min, CONFIG.mount.pan_limit_max))
+        new_t = float(np.clip(cmd_t + dt_cmd, CONFIG.mount.tilt_limit_min, CONFIG.mount.tilt_limit_max))
+        app_p, app_t = new_p - cmd_p, new_t - cmd_t
+        cmd_p, cmd_t = new_p, new_t
+        p.record_applied(app_p, app_t, dt=dt)
+
+        qp = round(cmd_p / q) * q if q > 0.0 else cmd_p
+        qt = round(cmd_t / q) * q if q > 0.0 else cmd_t
         lag_p += alpha_zoh * (qp - lag_p)
         lag_t += alpha_zoh * (qt - lag_t)
         out_p = _apply_backlash(lag_p, out_p, bl)
         out_t = _apply_backlash(lag_t, out_t, bl)
+        ode_p += float(np.clip(alpha_ode * (out_p - ode_p), -max_ode_pan, max_ode_pan))
+        ode_t += float(np.clip(alpha_ode * (out_t - ode_t), -max_ode_tilt, max_ode_tilt))
 
-        if k >= 45:
-            err_deg = math.hypot(true_ep, true_et)
-            errs.append(err_deg)
-            cmds_p.append(dp)
-            cmds_t.append(dt_cmd)
-            if err_deg <= CONFIG.lock.gate_slow_deg:
-                locks += 1
-
-    arr_p = np.asarray(cmds_p, dtype=np.float64)
-    arr_t = np.asarray(cmds_t, dtype=np.float64)
-    flip_pct = 0.5 * (sign_flip_rate(arr_p, thresh=0.05) + sign_flip_rate(arr_t, thresh=0.05))
-    jerk_p = float(np.mean(np.abs(np.diff(arr_p)))) if arr_p.size >= 2 else 0.0
-    jerk_t = float(np.mean(np.abs(np.diff(arr_t)))) if arr_t.size >= 2 else 0.0
-    return {
-        "rms_deg": float(math.sqrt(float(np.mean(np.square(errs))))),
-        "lock_pct": 100.0 * locks / max(1, len(errs)),
-        "flip_pct": flip_pct,
-        "jerk_deg": 0.5 * (jerk_p + jerk_t),
-        "overshoot_deg": float(max_overshoot),
-    }
-
-
-def evaluate_p_params(
-    params: dict[str, float],
-    seeds: list[int] = EVAL_SEEDS,
-) -> dict[str, float]:
-    """8 P parametresini hem TurretEnv (20 tohum) hem 5 stres senaryosunda 2-eksenli test eder."""
-    # 1. TurretEnv karma dagilim (20 tohum, Domain Randomization acik)
-    rms_list, med_list, pan_flips, tilt_flips, pan_jerks, tilt_jerks = [], [], [], [], [], []
-    lock_steps = total_steps = 0
-
-    for seed in seeds:
-        env = TurretEnv(
-            render_mode=None,
-            latency_steps=3,
-            backlash_deg=CONFIG.actuator.backlash_deg,
-            enable_randomization=True,
-        )
-        obs, _ = env.reset(seed=seed)
-        p_ctrl = PController(
-            kp_pan=params["kp_pan"],
-            kp_tilt=params["kp_tilt"],
-            deadband_pan=params["deadband_pan_deg"],
-            deadband_tilt=params["deadband_tilt_deg"],
-            alpha=params["alpha_filter"],
-            cmd_accel_pan_deg_s2=params["cmd_accel_pan_deg_s2"],
-            cmd_accel_tilt_deg_s2=params["cmd_accel_tilt_deg_s2"],
-            in_flight_damping=params["in_flight_damping"],
+        raw_err_p = math.degrees(math.atan((d_px - cx) / max(fx, 1e-6)))
+        raw_err_t = math.degrees(math.atan(-(d_py - cy) / max(fy, 1e-6)))
+        angular_err = math.hypot(pan_deg, tilt_deg)
+        lock_mgr.update(
+            angular_err,
+            np.zeros(2, dtype=float),
+            is_firing=False,
+            dist_m=dist_m,
+            fx=fx,
+            fy=fy,
+            target_pos_deg=(pan_deg, tilt_deg),
         )
 
-        ep_err_px, ep_u_pan, ep_u_tilt = [], [], []
-        for _ in range(env.max_steps):
-            bx = env.center_x + float(obs[0]) * (env.screen_w / 2.0)
-            by = env.center_y + float(obs[1]) * (env.screen_h / 2.0)
-            pan_deg, tilt_deg = p_ctrl.compute_angles(
-                bx, by, env.center_x, env.center_y, env.fx, env.fy, dt=env.dt
-            )
-            u_pan_deg, u_tilt_deg = p_ctrl.compute_p(pan_deg, tilt_deg, dt=env.dt, record_history=True)
+        if not was_lost:
+            det_t.append(ep_t)
+            det_ep.append(raw_err_p)
+            det_et.append(raw_err_t)
+            det_cp.append(cmd_p)
+            det_ct.append(cmd_t)
+            det_lk.append(1 if lock_mgr.is_locked else 0)
 
-            action = np.array(
-                [u_pan_deg / env.max_step_pan_deg, u_tilt_deg / env.max_step_tilt_deg],
-                dtype=np.float32,
-            )
-            obs, _, terminated, truncated, info = env.step(action)
-            err_norm = float(info.get("pixel_dist", 0.0))
-            ep_err_px.append(err_norm * (env.screen_w / 2.0))
-            ep_u_pan.append(u_pan_deg)
-            ep_u_tilt.append(u_tilt_deg)
-            if err_norm < 0.05:
-                lock_steps += 1
-            total_steps += 1
-            if terminated or truncated:
-                break
-
-        e_arr = np.asarray(ep_err_px, dtype=np.float32)
-        u_p = np.asarray(ep_u_pan, dtype=np.float32)
-        u_t = np.asarray(ep_u_tilt, dtype=np.float32)
-        rms_list.append(float(np.sqrt(np.mean(e_arr ** 2))))
-        med_list.append(float(np.median(e_arr)))
-        pan_flips.append(sign_flip_rate(u_p))
-        tilt_flips.append(sign_flip_rate(u_t))
-        pan_jerks.append(float(np.mean(np.abs(np.diff(u_p)))) if u_p.size >= 2 else 0.0)
-        tilt_jerks.append(float(np.mean(np.abs(np.diff(u_t)))) if u_t.size >= 2 else 0.0)
-
-    # 2. Gercek donanim 5-senaryo stres testi (3 tohum)
-    stress_seeds = (11, 23, 42)
-    sc_names = ("near_lock_static", "static_step", "corner_step", "slow_sine", "zigzag")
-    sc_summary = {}
-    for sc in sc_names:
-        runs = [_simulate_deterministic_scenario(params, sc, seed=s) for s in stress_seeds]
-        sc_summary[sc] = {k: float(np.mean([r[k] for r in runs])) for k in runs[0]}
-
-    static_rms = float(np.mean([sc_summary[s]["rms_deg"] for s in ("near_lock_static", "static_step", "corner_step")]))
-    static_flip = float(np.mean([sc_summary[s]["flip_pct"] for s in ("near_lock_static", "static_step", "corner_step")]))
-    static_lock = float(np.mean([sc_summary[s]["lock_pct"] for s in ("near_lock_static", "static_step", "corner_step")]))
-    corner_overshoot = sc_summary["corner_step"]["overshoot_deg"]
-    step_overshoot = sc_summary["static_step"]["overshoot_deg"]
-    slow_sine_rms = sc_summary["slow_sine"]["rms_deg"]
-    slow_sine_lock = sc_summary["slow_sine"]["lock_pct"]
-    moving_rms = float(np.mean([sc_summary[s]["rms_deg"] for s in ("slow_sine", "zigzag")]))
-    moving_lock = float(np.mean([sc_summary[s]["lock_pct"] for s in ("slow_sine", "zigzag")]))
-    moving_flip = float(np.mean([sc_summary[s]["flip_pct"] for s in ("slow_sine", "zigzag")]))
-    env_mean_jerk = 0.5 * (float(np.mean(pan_jerks)) + float(np.mean(tilt_jerks)))
-
-    return {
-        "env_rms_px": float(np.mean(rms_list)),
-        "env_med_px": float(np.mean(med_list)),
-        "env_lock_pct": float(lock_steps / max(1, total_steps) * 100.0),
-        "env_pan_flip_pct": float(np.mean(pan_flips)),
-        "env_tilt_flip_pct": float(np.mean(tilt_flips)),
-        "env_mean_jerk_deg": env_mean_jerk,
-        "static_rms_deg": static_rms,
-        "static_lock_pct": static_lock,
-        "static_flip_pct": static_flip,
-        "corner_overshoot_deg": corner_overshoot,
-        "step_overshoot_deg": step_overshoot,
-        "slow_sine_rms_deg": slow_sine_rms,
-        "slow_sine_lock_pct": slow_sine_lock,
-        "moving_rms_deg": moving_rms,
-        "moving_lock_pct": moving_lock,
-        "moving_flip_pct": moving_flip,
-        "scenarios": sc_summary,
-    }
-
-
-def compute_cost(m: dict[str, float]) -> float:
-    """Statik kose girisi (minimum overshoot + sifir 2-eksen salinim) ve yavas suzulme odakli maliyet."""
-    corner_over = m["corner_overshoot_deg"]
-    step_over = m["step_overshoot_deg"]
-    overshoot_pen = (
-        14.0 * corner_over
-        + 25.0 * (max(0.0, corner_over - 0.50) ** 2)
-        + 6.0 * step_over
-        + 12.0 * (max(0.0, step_over - 0.50) ** 2)
-    )
-    static_flip_pen = 6.0 * m["static_flip_pct"] + 20.0 * (max(0.0, m["static_flip_pct"] - 0.5) ** 2)
-    moving_flip_pen = 2.5 * m["moving_flip_pct"] + 8.0 * (max(0.0, m["moving_flip_pct"] - 2.0) ** 2)
-    env_flip_pen = 3.5 * (m["env_pan_flip_pct"] + m["env_tilt_flip_pct"])
-    return float(
-        0.35 * m["env_rms_px"]
-        + 16.0 * m["static_rms_deg"]
-        + 14.0 * m["slow_sine_rms_deg"]
-        + 8.0 * m["moving_rms_deg"]
-        + overshoot_pen
-        + static_flip_pen
-        + moving_flip_pen
-        + env_flip_pen
-        + 50.0 * m["env_mean_jerk_deg"]
-        - 0.65 * m["static_lock_pct"]
-        - 0.60 * m["slow_sine_lock_pct"]
-        - 0.30 * m["moving_lock_pct"]
-        - 0.35 * m["env_lock_pct"]
+    return _score_det_arrays(
+        sim_t=np.asarray(det_t, dtype=float),
+        err_p=np.asarray(det_ep, dtype=float),
+        err_t=np.asarray(det_et, dtype=float),
+        cmd_p=np.asarray(det_cp, dtype=float),
+        cmd_t=np.asarray(det_ct, dtype=float),
+        locked=np.asarray(det_lk, dtype=int),
+        profile=prof,
+        distance_m=dist_m,
+        sim_time_sec=sim_t,
     )
 
 
-def main():
+def evaluate_p_params(params: dict[str, float]) -> dict:
+    """Stage-2 Webots ile ayni 9 senaryo + P0 statik koruma uzerinde 8 P parametresini degerlendirir."""
+    scenario_costs = []
+    scenario_metrics = {}
+    for prof, dist_m, sim_t, weight in TUNING_SCENARIOS:
+        c, m = _simulate_webots_aligned_p(params, prof=prof, dist_m=dist_m, sim_t=sim_t)
+        scenario_costs.append(c * weight)
+        scenario_metrics[f"p{prof}_{int(dist_m * 100)}cm"] = m
+
+    robust_cost_9 = float(np.mean(scenario_costs) + 0.30 * np.max(scenario_costs))
+    p0_prof, p0_dist, p0_t = STATIC_GUARD_SCENARIO
+    _, p0_m = _simulate_webots_aligned_p(params, prof=p0_prof, dist_m=p0_dist, sim_t=p0_t)
+    scenario_metrics["p0_200cm"] = p0_m
+
+    static_pen = compute_static_guard_penalty(p0_m)
+    total_cost = float(robust_cost_9 + static_pen)
+
+    vals = [v for k, v in scenario_metrics.items() if k != "p0_200cm"]
+    return {
+        "cost": total_cost,
+        "robust_cost_9": robust_cost_9,
+        "mean_rms_deg": float(np.mean([v["rms_deg"] for v in vals])),
+        "mean_lock_pct": float(np.mean([v["lock_pct"] for v in vals])),
+        "mean_flip_pct": float(np.mean([v["flip_pct"] for v in vals])),
+        "p8_150cm_overshoot_deg": float(scenario_metrics["p8_150cm"]["overshoot_deg"]),
+        "p0_flip_pct": float(p0_m["flip_pct"]),
+        "p0_rms_deg": float(p0_m["rms_deg"]),
+        "p0_settle_flip_pct": float(p0_m.get("settle_flip_pct", p0_m["flip_pct"])),
+        "p0_settle_rms_deg": float(p0_m.get("settle_rms_deg", p0_m["rms_deg"])),
+        "p0_settle_lock_pct": float(p0_m.get("settle_lock_pct", p0_m["lock_pct"])),
+        "scenarios": scenario_metrics,
+    }
+
+
+def main() -> None:
     spec = get_study_spec("fcs_p")
     space = spec.search_space
     parser = argparse.ArgumentParser(description="P Kontrolcu 8-Parametre Optuna TPE On Tarama")
@@ -314,28 +248,32 @@ def main():
 
     n_trials = args.trials_pos if args.trials_pos is not None else args.trials
     print("=" * 80, flush=True)
-    print(f" P KONTROLCU 8-PARAMETRE OPTUNA TPE ON TARAMA ({n_trials} DENEME, SAF P)", flush=True)
-    print(f" Tesis: Backlash={CONFIG.actuator.backlash_deg:.2f} deg | Delay=3f (96 ms) | ZOH Tau={CONFIG.mount.servo_tau*1000:.1f} ms", flush=True)
+    print(f" P KONTROLCU 8-PARAMETRE OPTUNA TPE ON TARAMA ({n_trials} DENEME, WEBOTS-ALIGNED)", flush=True)
+    print(
+        f" Tesis: Backlash={CONFIG.actuator.backlash_deg:.2f} deg | Delay=3f (96 ms) | "
+        f"ZOH Tau={CONFIG.mount.servo_tau*1000:.1f} ms + ODE 15 ms",
+        flush=True,
+    )
     print("=" * 80, flush=True)
 
     baseline = {
-        "kp_pan": CONFIG.control.kp_pan,
-        "kp_tilt": CONFIG.control.kp_tilt,
-        "deadband_pan_deg": CONFIG.control.deadband_pan_deg,
-        "deadband_tilt_deg": CONFIG.control.deadband_tilt_deg,
-        "alpha_filter": CONFIG.control.alpha_filter,
-        "cmd_accel_pan_deg_s2": CONFIG.control.cmd_accel_pan_deg_s2,
-        "cmd_accel_tilt_deg_s2": CONFIG.control.cmd_accel_tilt_deg_s2,
-        "in_flight_damping": CONFIG.control.in_flight_damping,
+        "kp_pan": float(CONFIG.control.kp_pan),
+        "kp_tilt": float(CONFIG.control.kp_tilt),
+        "in_flight_damping": float(CONFIG.control.in_flight_damping),
+        "deadband_pan_deg": float(CONFIG.control.deadband_pan_deg),
+        "deadband_tilt_deg": float(CONFIG.control.deadband_tilt_deg),
+        "cmd_accel_pan_deg_s2": float(CONFIG.control.cmd_accel_pan_deg_s2),
+        "cmd_accel_tilt_deg_s2": float(CONFIG.control.cmd_accel_tilt_deg_s2),
+        "alpha_filter": float(CONFIG.control.alpha_filter),
     }
 
     cur = evaluate_p_params(baseline)
-    cur_cost = compute_cost(cur)
+    cur_cost = float(cur["cost"])
     print(
-        f"[MEVCUT CONFIG #0] cost={cur_cost:.2f} | env_rms={cur['env_rms_px']:.1f}px | "
-        f"st_rms={cur['static_rms_deg']:.2f} deg | st_lock=%{cur['static_lock_pct']:.1f} | "
-        f"st_flip=%{cur['static_flip_pct']:.2f} | c_over={cur['corner_overshoot_deg']:.2f} deg | "
-        f"slow_lock=%{cur['slow_sine_lock_pct']:.1f}",
+        f"[MEVCUT CONFIG #0] cost={cur_cost:.2f} (rob9={cur['robust_cost_9']:.2f}) | "
+        f"rms={cur['mean_rms_deg']:.2f} deg | lock=%{cur['mean_lock_pct']:.1f} | "
+        f"p0_sflip=%{cur['p0_settle_flip_pct']:.2f} | p0_slock=%{cur['p0_settle_lock_pct']:.1f} | "
+        f"p8_150_ov={cur['p8_150cm_overshoot_deg']:.2f} deg",
         flush=True,
     )
     print("-" * 80, flush=True)
@@ -343,12 +281,11 @@ def main():
     def objective(trial: optuna.Trial) -> float:
         params = {k: trial.suggest_float(k, *space[k]) for k in space}
         m = evaluate_p_params(params)
-        cost = compute_cost(m)
         for k, v in m.items():
             if k != "scenarios":
                 trial.set_user_attr(k, float(v))
         trial.set_user_attr("scenarios", m["scenarios"])
-        return cost
+        return float(m["cost"])
 
     n_startup = recommended_startup_trials(len(space), n_trials)
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=n_startup, multivariate=True)
@@ -364,32 +301,17 @@ def main():
     print(f"\n[OK] {n_trials} Deneme Tamamlandi ({elapsed:.1f}s) | En Iyi: Trial #{best.number}", flush=True)
     print(f"Maliyet: {cur_cost:.2f} -> {best.value:.2f}", flush=True)
     print("-" * 80, flush=True)
-    print(" EN IYI 8 P KONTROLCU PARAMETRESI (SAF P):", flush=True)
     for k, v in best.params.items():
         print(f"   - {k:24s}: {v:.4f} (eski: {baseline[k]:.4f})", flush=True)
     print("-" * 80, flush=True)
-    print(" KARSILASTIRMA (MEVCUT vs OPTUNA YENI):", flush=True)
-    print(f"   - TurretEnv RMS (20 tohum) : {cur['env_rms_px']:.2f} px   ->  {bm['env_rms_px']:.2f} px", flush=True)
-    print(f"   - TurretEnv Kilit Orani    : %{cur['env_lock_pct']:.2f}    ->  %{bm['env_lock_pct']:.2f}", flush=True)
-    print(f"   - Statik RMS (3 profil)    : {cur['static_rms_deg']:.2f} deg ->  {bm['static_rms_deg']:.2f} deg", flush=True)
-    print(f"   - Statik Kilit Orani       : %{cur['static_lock_pct']:.1f}     ->  %{bm['static_lock_pct']:.1f}", flush=True)
-    print(f"   - Statik Flip Orani        : %{cur['static_flip_pct']:.2f}    ->  %{bm['static_flip_pct']:.2f}", flush=True)
-    print(f"   - Kose Overshoot           : {cur['corner_overshoot_deg']:.2f} deg ->  {bm['corner_overshoot_deg']:.2f} deg", flush=True)
-    print(f"   - Basamak Overshoot        : {cur['step_overshoot_deg']:.2f} deg ->  {bm['step_overshoot_deg']:.2f} deg", flush=True)
-    print(f"   - Yavas Suzulme RMS        : {cur['slow_sine_rms_deg']:.2f} deg ->  {bm['slow_sine_rms_deg']:.2f} deg", flush=True)
-    print(f"   - Yavas Suzulme Kilit      : %{cur['slow_sine_lock_pct']:.1f}     ->  %{bm['slow_sine_lock_pct']:.1f}", flush=True)
-    print(f"   - Hareketli RMS (2 profil) : {cur['moving_rms_deg']:.2f} deg ->  {bm['moving_rms_deg']:.2f} deg", flush=True)
-    print(f"   - Hareketli Kilit Orani    : %{cur['moving_lock_pct']:.1f}     ->  %{bm['moving_lock_pct']:.1f}", flush=True)
-    print(f"   - Hareketli Flip Orani     : %{cur['moving_flip_pct']:.2f}    ->  %{bm['moving_flip_pct']:.2f}", flush=True)
-    for sc, vals in bm["scenarios"].items():
-        old_v = cur["scenarios"][sc]
-        print(
-            f"     [{sc:16s}] RMS {old_v['rms_deg']:.2f}->{vals['rms_deg']:.2f} deg | "
-            f"Lock %{old_v['lock_pct']:.1f}->%{vals['lock_pct']:.1f} | "
-            f"Flip %{old_v['flip_pct']:.2f}->%{vals['flip_pct']:.2f} | "
-            f"Over {old_v['overshoot_deg']:.2f}->{vals['overshoot_deg']:.2f} deg",
-            flush=True,
-        )
+    print(
+        f"   - Mean RMS   : {cur['mean_rms_deg']:.2f} -> {bm['mean_rms_deg']:.2f} deg\n"
+        f"   - Mean Lock  : %{cur['mean_lock_pct']:.1f} -> %{bm['mean_lock_pct']:.1f}\n"
+        f"   - Mean Flip  : %{cur['mean_flip_pct']:.2f} -> %{bm['mean_flip_pct']:.2f}\n"
+        f"   - P0 S-Flip  : %{cur['p0_settle_flip_pct']:.2f} -> %{bm['p0_settle_flip_pct']:.2f}\n"
+        f"   - P0 S-Lock  : %{cur['p0_settle_lock_pct']:.1f} -> %{bm['p0_settle_lock_pct']:.1f}",
+        flush=True,
+    )
     print("=" * 80, flush=True)
 
     out_path = save_presweep_result(
@@ -400,7 +322,7 @@ def main():
         best_cost=float(best.value),
         baseline_params=baseline,
         best_params=best.params,
-        top_k_params=extract_top_k_distinct(study, space, k=3),
+        top_k_params=extract_top_k_distinct(study, space, k=6, min_norm_dist=0.18),
         metrics_comparison={"baseline": cur, "optimized": dict(bm)},
         extra={
             "plant": {
@@ -408,6 +330,7 @@ def main():
                 "latency_frames": 3,
                 "latency_ms": 96.0,
                 "servo_tau_s": CONFIG.mount.servo_tau,
+                "ode_tau_s": 0.015,
             }
         },
         out_path=args.out,

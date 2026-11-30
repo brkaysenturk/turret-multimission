@@ -3,7 +3,7 @@
   "stage": "python_presweep",
   "study_key": "fcs_kalman",
   "label": "FCS CV Kalman Filter (5D)",
-  "timestamp": "2026-11-29 00:50:00",
+  "timestamp": "2026-11-30 15:17:34",
   "search_space": {
     "sigma_a": [
       150.0,
@@ -22,86 +22,107 @@
       50.0
     ],
     "ego_tau_s": [
-      0.015,
-      0.07
+      0.03,
+      0.075
     ]
   },
   "n_trials": 160,
-  "best_trial_number": 156,
-  "baseline_cost": 12.210359528630182,
-  "best_cost": 10.900150765164339,
+  "best_trial_number": 158,
+  "baseline_cost": 17.06178203013278,
+  "best_cost": 11.695255891724056,
   "accepted": true,
   "baseline_params": {
-    "sigma_a": 478.19,
-    "r_var": 63.21,
-    "deadband_low": 30.0,
-    "deadband_span": 30.0,
-    "ego_tau_s": 0.03
+    "sigma_a": 303.95,
+    "r_var": 4.8311,
+    "deadband_low": 34.21,
+    "deadband_span": 36.169999999999995,
+    "ego_tau_s": 0.0696
   },
   "best_params": {
-    "sigma_a": 570.0451153266686,
-    "r_var": 23.0393261216783,
-    "deadband_low": 44.47974807168507,
-    "deadband_span": 39.312703603566035,
-    "ego_tau_s": 0.022711156787931487
+    "sigma_a": 589.2487496082421,
+    "r_var": 29.815294292722864,
+    "deadband_low": 43.04827100061375,
+    "deadband_span": 45.03688534691897,
+    "ego_tau_s": 0.06963987780479278
   },
   "top_k_params": [
     {
-      "sigma_a": 570.0451153266686,
-      "r_var": 23.0393261216783,
-      "deadband_low": 44.47974807168507,
-      "deadband_span": 39.312703603566035,
-      "ego_tau_s": 0.022711156787931487
+      "sigma_a": 589.2487496082421,
+      "r_var": 29.815294292722864,
+      "deadband_low": 43.04827100061375,
+      "deadband_span": 45.03688534691897,
+      "ego_tau_s": 0.06963987780479278
     },
     {
-      "sigma_a": 554.2377507065634,
-      "r_var": 23.520769718176822,
-      "deadband_low": 43.65197923335516,
-      "deadband_span": 38.916478597687565,
-      "ego_tau_s": 0.015605763942973624
+      "sigma_a": 585.1780161345687,
+      "r_var": 40.05850497144282,
+      "deadband_low": 44.07636127755514,
+      "deadband_span": 47.25520864175809,
+      "ego_tau_s": 0.06133101891111183
     },
     {
-      "sigma_a": 596.0128760822641,
-      "r_var": 27.085843884283168,
-      "deadband_low": 42.86237749269089,
-      "deadband_span": 38.18491073421373,
-      "ego_tau_s": 0.018631296722360646
+      "sigma_a": 593.4114404177282,
+      "r_var": 60.81587454391364,
+      "deadband_low": 38.20084987138107,
+      "deadband_span": 47.94589176979386,
+      "ego_tau_s": 0.05489485055260776
+    },
+    {
+      "sigma_a": 599.0296426240973,
+      "r_var": 58.03805138753305,
+      "deadband_low": 42.40063943207819,
+      "deadband_span": 46.804906123372334,
+      "ego_tau_s": 0.07085870940868579
+    },
+    {
+      "sigma_a": 448.1350279592919,
+      "r_var": 33.92426330458345,
+      "deadband_low": 30.602040635334326,
+      "deadband_span": 31.868411173731186,
+      "ego_tau_s": 0.038318450498648716
+    },
+    {
+      "sigma_a": 592.9255642199458,
+      "r_var": 79.19616678864527,
+      "deadband_low": 37.603175286627966,
+      "deadband_span": 39.397678013617316,
+      "ego_tau_s": 0.05479534449553644
     }
   ],
   "metrics_comparison": {
     "baseline": {
-      "cost": 12.210359528630182,
-      "robust_synth_cost": 7.473939210992612,
-      "vel_rmse_deg_s": 2.815742270439598,
-      "sign_mismatch_pct": 2.200401420410684,
-      "pos_innov_rmse_px": 8.122679628797396,
-      "vel_jitter_deg_s": 0.250878204812891,
+      "cost": 17.06178203013278,
+      "robust_synth_cost": 9.117446980060876,
+      "vel_rmse_deg_s": 3.652402454898138,
+      "sign_mismatch_pct": 2.9706275033377834,
+      "pos_innov_rmse_px": 8.070411855201169,
+      "vel_jitter_deg_s": 0.3256358964649409,
+      "static_leak_deg_s": 0.16693221280934467,
+      "static_nonzero_pct": 7.6923076923076925,
+      "csv_frames": 3338,
+      "csv_pos_rmse": 20.701654787643186
+    },
+    "optimized": {
+      "cost": 11.695255891724056,
+      "robust_synth_cost": 7.473277476354185,
+      "vel_rmse_deg_s": 3.0628083191364595,
+      "sign_mismatch_pct": 1.7891924366027951,
+      "pos_innov_rmse_px": 7.730691832416937,
+      "vel_jitter_deg_s": 0.32899867299974334,
       "static_leak_deg_s": 0.0,
       "static_nonzero_pct": 0.0,
       "csv_frames": 3338,
-      "csv_pos_rmse": 25.89436609360291
-    },
-    "optimized": {
-      "cost": 10.900150765164339,
-      "robust_synth_cost": 6.672949530134383,
-      "vel_rmse_deg_s": 2.6453908167260196,
-      "sign_mismatch_pct": 1.6366533864541832,
-      "pos_innov_rmse_px": 7.60736063058126,
-      "vel_jitter_deg_s": 0.3530990436562257,
-      "static_leak_deg_s": 0.001063038217782181,
-      "static_nonzero_pct": 0.0,
-      "csv_frames": 3338,
-      "csv_pos_rmse": 22.245897043377553
+      "csv_pos_rmse": 22.505740488926662
     }
   },
   "extra": {
     "resolved_best_params": {
-      "sigma_a": 570.0451153266686,
-      "r_var": 23.0393261216783,
-      "deadband_low": 44.47974807168507,
-      "deadband_span": 39.312703603566035,
-      "ego_tau_s": 0.022711156787931487,
-      "deadband_high": 83.7924516752511
+      "sigma_a": 589.2487496082421,
+      "r_var": 29.815294292722864,
+      "deadband_low": 43.04827100061375,
+      "deadband_span": 45.03688534691897,
+      "ego_tau_s": 0.06963987780479278,
+      "deadband_high": 88.08515634753272
     },
     "csv_source": "C:\\YTU\\turret-multimission\\logs\\turret_fcs\\2026-10-25\\telemetry_test_20261025_054723.csv"
   }

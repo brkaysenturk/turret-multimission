@@ -62,8 +62,8 @@ c_amber  = [0.725, 0.467, 0.055];
 Ts = 1.0 / 30.0;
 F = [1.0, Ts; 0.0, 1.0];
 H = [1.0, 0.0];
-R_var = 4.8311;
-sigma_opt = 303.95;
+R_var = 4.4623;
+sigma_opt = 587.01;
 sigma_leg = 4.0;
 
 sig_sweep = logspace(log10(4.0), log10(1200.0), 120);

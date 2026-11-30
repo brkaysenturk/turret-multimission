@@ -292,23 +292,25 @@ def collect_benchmarks():
 
 
 def load_webots_2m_metrics():
-    """Gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose) + 3.0 m P8 dogrulama metrikleri."""
-    cmp_path = PROJECT_ROOT / "analysis" / "turret_fcs" / "comparison" / "webots_v3_4_comparison.json"
-    data = json.loads(cmp_path.read_text(encoding="utf-8"))
+    """Gercek Webots v4.2 (1.5/2.0 m P2/P3/P7/P8 + 3.0 m P8) Optuna en iyi deneme metrikleri."""
+    p_dir = PROJECT_ROOT / "analysis" / "turret_fcs" / "controllers" / "p"
+    p_res = json.loads((p_dir / "p_webots_optuna_p_results.json").read_text(encoding="utf-8"))
+    vff_res = json.loads((p_dir / "p_webots_optuna_vff_results.json").read_text(encoding="utf-8"))
+    rl_res = json.loads((p_dir / "p_webots_optuna_rl_results.json").read_text(encoding="utf-8"))
     return {
-        "P": data["P"],
-        "P+VFF": data["P+VFF"],
-        "RL": data["RL"],
-        "p_best_id": data.get("p_best_id", 103),
-        "vff_best_id": data.get("vff_best_id", 62),
-        "rl_best_id": data.get("rl_best_id", 5),
+        "P": p_res["best_metrics"],
+        "P+VFF": vff_res["best_metrics"],
+        "RL": rl_res["best_metrics"],
+        "p_best_id": int(p_res["best_trial"]),
+        "vff_best_id": int(vff_res["best_trial"]),
+        "rl_best_id": int(rl_res["best_trial"]),
     }
 
 
 def plot_fig18_old_vs_new(res: dict):
     fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
     fig.suptitle(
-        "Legacy (v2.1) vs Current (v4.1) Controllers: Static Stability, Chattering Elimination & Feedforward Upgrade\n"
+        "Legacy (v2.1) vs Current (v4.2) Controllers: Static Stability, Chattering Elimination & Feedforward Upgrade\n"
         "(Hardware-Matched Plant: 96 ms Delay + 30 ms ZOH Lag + 1.61° Backlash + 3.5 px YOLO Noise)",
         fontsize=12.4,
         fontweight="bold",
@@ -326,7 +328,7 @@ def plot_fig18_old_vs_new(res: dict):
     x = np.arange(len(groups))
     w = 0.34
     b1 = ax.bar(x - w / 2, old_st_rms, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_st_rms, w, label="Current (v4.1)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_st_rms, w, label="Current (v4.2)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -344,7 +346,7 @@ def plot_fig18_old_vs_new(res: dict):
     old_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
     new_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
     b1 = ax.bar(x - w / 2, old_mov_lock, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v4.1)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v4.2)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -362,7 +364,7 @@ def plot_fig18_old_vs_new(res: dict):
     old_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("old_p", "old_pdob", "old_rl")]
     new_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("new_p", "new_pdob", "new_rl")]
     b1 = ax.bar(x - w / 2, old_st_flip, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v4.1)", color=c_new, edgecolor="#334155")
+    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v4.2)", color=c_new, edgecolor="#334155")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -381,11 +383,11 @@ def plot_fig18_old_vs_new(res: dict):
     table_data = [
         ["Controller", "Static RMS", "Mov. Lock", "Static Flip", "Architectural Upgrade"],
         ["Legacy Pure P", f"{old_st_rms[0]:.2f}°", f"{old_mov_lock[0]:.1f}%", f"{old_st_flip[0]:.2f}%", "Fixed Kp=0.22 (Resonance risk)"],
-        ["Current Pure P (v4.1)", f"{new_st_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_flip[0]:.2f}%", "Optuna T#103 (-43% Static RMS)"],
+        ["Current Pure P (v4.2)", f"{new_st_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_flip[0]:.2f}%", f"Optuna T#145 (Kp={CONFIG.control.kp_pan:.2f}+Smith)"],
         ["Legacy P+DOB (g=1.22)", f"{old_st_rms[1]:.2f}°", f"{old_mov_lock[1]:.1f}%", f"{old_st_flip[1]:.2f}%", "1-f delay mismatch (Chatters)"],
-        [f"Current P+VFF (g={CONFIG.control.vff_gain:.2f})", f"{new_st_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_flip[1]:.2f}%", "Kalman VFF (0% Flip, Optuna T#62)"],
+        [f"Current P+VFF (g={CONFIG.control.vff_gain:.2f})", f"{new_st_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_flip[1]:.2f}%", "Kalman VFF (0% Flip, Optuna T#65)"],
         ["Legacy RL (9-D)", f"{old_st_rms[2]:.2f}°", f"{old_mov_lock[2]:.1f}%", f"{old_st_flip[2]:.2f}%", "Asymmetric 9-D (Not Webots-safe)"],
-        ["Current RL (15-D Sym)", f"{new_st_rms[2]:.2f}°", f"{new_mov_lock[2]:.1f}%", f"{new_st_flip[2]:.2f}%", "15-D Sym + Braking (81% Webots)"],
+        ["Current RL (15-D Sym)", f"{new_st_rms[2]:.2f}°", f"{new_mov_lock[2]:.1f}%", f"{new_st_flip[2]:.2f}%", "15-D Sym + Optuna T#98 (Webots-safe)"],
     ]
     tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.26, 0.13, 0.13, 0.13, 0.35])
     tbl.scale(1.0, 1.85)
@@ -401,7 +403,7 @@ def plot_fig18_old_vs_new(res: dict):
             cell.set_facecolor("#F8FAFC")
             if c == 0:
                 cell.set_text_props(ha="left", color=PALETTE["slate"])
-    ax.set_title("Legacy (v2.1) vs Current (v4.1) Upgrade Summary", pad=10)
+    ax.set_title("Legacy (v2.1) vs Current (v4.2) Upgrade Summary", pad=10)
 
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     out = FIG_DIR / "python_fig10_old_vs_new_controllers.png"
@@ -411,11 +413,11 @@ def plot_fig18_old_vs_new(res: dict):
 
 def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
-    p_id = webots_2m.get("p_best_id", 103)
-    best_id = webots_2m.get("vff_best_id", 62)
-    rl_id = webots_2m.get("rl_best_id", 5)
+    p_id = webots_2m.get("p_best_id", 145)
+    best_id = webots_2m.get("vff_best_id", 65)
+    rl_id = webots_2m.get("rl_best_id", 98)
     fig.suptitle(
-        f"Controllers Comparison (v4.1): Pure P (T#{p_id}) vs P+Kalman VFF (T#{best_id}) vs 15-D Symmetric RL (T#{rl_id})\n"
+        f"Controllers Comparison (v4.2): Pure P (T#{p_id}) vs P+Kalman VFF (T#{best_id}) vs 15-D Symmetric RL (T#{rl_id})\n"
         "(Top & Right: 5-Scenario Hardware-Matched Plant | Bottom-Left: Webots 2.0 m Closed-Loop Validation)",
         fontsize=12.6,
         fontweight="bold",
@@ -460,10 +462,10 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
 
     # Panel 3: Webots 2.0 m Lock Rate (%)
     ax = axes[1, 0]
-    w_keys = ("p2_200cm", "p7_200cm", "p8_200cm")
-    w_labels = ["2.0 m Standard\nSine (P2)", "2.0 m Figure-8\n(P7)", "2.0 m Corner\nStep Entry (P8)"]
+    w_keys = ("p3_200cm", "p7_200cm", "p8_200cm")
+    w_labels = ["2.0 m Agile\nSine (P3, 15°/s)", "2.0 m Figure-8\n(P7)", "2.0 m Corner\nStep Entry (P8)"]
     xw = np.arange(len(w_keys))
-    for idx, (name, lbl, col) in enumerate((("P", "Pure P", c_p), ("P+VFF", f"P + VFF (Webots T#{best_id})", c_dob), ("RL", "15-D Sym RL", c_rl))):
+    for idx, (name, lbl, col) in enumerate((("P", f"Pure P (T#{p_id})", c_p), ("P+VFF", f"P + VFF (T#{best_id})", c_dob), ("RL", f"15-D Sym RL (T#{rl_id})", c_rl))):
         vals = [webots_2m[name][k]["lock_pct"] for k in w_keys]
         rms_vals = [webots_2m[name][k]["rms_deg"] for k in w_keys]
         bars = ax.bar(xw + (idx - 1) * w, vals, w, label=lbl, color=col, edgecolor="#334155", alpha=0.88)
@@ -498,8 +500,8 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
         ["Near-Lock Static RMS", f"{res['new_p']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_pdob']['near_lock_static']['rms_deg']:.2f}°", f"{res['new_rl']['near_lock_static']['rms_deg']:.2f}°", _winner_3([res["new_p"]["near_lock_static"]["rms_deg"], res["new_pdob"]["near_lock_static"]["rms_deg"], res["new_rl"]["near_lock_static"]["rms_deg"]], False)],
         ["Static Step RMS", f"{res['new_p']['static_step']['rms_deg']:.2f}°", f"{res['new_pdob']['static_step']['rms_deg']:.2f}°", f"{res['new_rl']['static_step']['rms_deg']:.2f}°", _winner_3([res["new_p"]["static_step"]["rms_deg"], res["new_pdob"]["static_step"]["rms_deg"], res["new_rl"]["static_step"]["rms_deg"]], False)],
         ["Static Chattering (Flip)", f"{st_flip_p:.2f}%", f"{st_flip_dob:.2f}%", f"{st_flip_rl:.2f}%", _winner_3([st_flip_p, st_flip_dob, st_flip_rl], False)],
-        ["Webots 2m Sine Lock", f"{webots_2m['P']['p2_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p2_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p2_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p2_200cm"]["lock_pct"], webots_2m["P+VFF"]["p2_200cm"]["lock_pct"], webots_2m["RL"]["p2_200cm"]["lock_pct"]], True)],
-        ["Webots 2m Fig-8 Lock", f"{webots_2m['P']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p7_200cm"]["lock_pct"], webots_2m["P+VFF"]["p7_200cm"]["lock_pct"], webots_2m["RL"]["p7_200cm"]["lock_pct"]], True)],
+        ["Webots 2m Agile (P3)", f"{webots_2m['P']['p3_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p3_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p3_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p3_200cm"]["lock_pct"], webots_2m["P+VFF"]["p3_200cm"]["lock_pct"], webots_2m["RL"]["p3_200cm"]["lock_pct"]], True)],
+        ["Webots 2m Fig-8 (P7)", f"{webots_2m['P']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p7_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p7_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p7_200cm"]["lock_pct"], webots_2m["P+VFF"]["p7_200cm"]["lock_pct"], webots_2m["RL"]["p7_200cm"]["lock_pct"]], True)],
         ["Webots 2m Corner (P8)", f"{webots_2m['P']['p8_200cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p8_200cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p8_200cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p8_200cm"]["lock_pct"], webots_2m["P+VFF"]["p8_200cm"]["lock_pct"], webots_2m["RL"]["p8_200cm"]["lock_pct"]], True)],
         ["Webots 3m Corner (P8)", f"{webots_2m['P']['p8_300cm']['lock_pct']:.1f}%", f"{webots_2m['P+VFF']['p8_300cm']['lock_pct']:.1f}%", f"{webots_2m['RL']['p8_300cm']['lock_pct']:.1f}%", _winner_3([webots_2m["P"]["p8_300cm"]["lock_pct"], webots_2m["P+VFF"]["p8_300cm"]["lock_pct"], webots_2m["RL"]["p8_300cm"]["lock_pct"]], True)],
     ]

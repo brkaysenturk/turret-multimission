@@ -3,23 +3,24 @@
 ================================================================================
 MODUL: RL SARMALAYICI (WRAPPER) BAYESYEN OPTIMIZASYONU (OPTUNA TPE)
 ================================================================================
-Egitilmis 15-D Saf Simetrik PPO politikasi dondurulduktan sonra gercek donanim
-fiziksel plantinda (96 ms 3-kare kamera gecikmesi + 30 ms ZOH servo lag +
-1.61 deg disli boslugu + 0.10 deg STM32 kuantalama + 3.5 px YOLO gurultusu)
-5 senaryo (near_lock_static, static_step, corner_step, slow_sine, zigzag)
-uzerinde RLController sarmalayicisinin TUM katsayilarini Optuna TPE ile bulur:
-- deadband_pan_deg, deadband_tilt_deg
-- taper_pan_deg, taper_tilt_deg
-- reversal_damping
-- in_flight_damping
+Stage 2 Webots ile hizali hizli Python dijital ikiz (9 TUNING_SCENARIOS:
+1.5 m / 2.0 m / 3.0 m x P8/P7/P2/P3 + P0_200cm statik koruma, 3-kare kamera
+gecikmesi, 30 ms ZOH servo lag, 1.61 deg merkezli backlash, 15 ms ODE motor
+kaskadi, 0.10 deg kuantalama ve YOLO jitter) uzerinde RLController
+sarmalayicisinin 6 parametresini Optuna TPE ile tarar ve izole
+`fcs_rl_python_presweep.json` dosyasini uretir.
 ================================================================================
 """
+
+from __future__ import annotations
 
 import argparse
 from collections import deque
 import math
 import sys
+import time
 from pathlib import Path
+
 import numpy as np
 import optuna
 
@@ -29,11 +30,32 @@ BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+if str(PROJECT_ROOT / "analysis" / "turret_fcs") not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT / "analysis" / "turret_fcs"))
+if str(PROJECT_ROOT / "analysis" / "turret_fcs" / "controllers" / "p") not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT / "analysis" / "turret_fcs" / "controllers" / "p"))
 
-from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result
-from analysis.turret_fcs.optuna_utils import recommended_startup_trials
-from turret_fcs.config import CONFIG
-from turret_fcs.rl_controller import RLController
+from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result  # noqa: E402
+from analysis.turret_fcs.optuna_utils import recommended_startup_trials  # noqa: E402
+from optimize_p_controller_webots import (  # noqa: E402
+    BALLOON_FIXED_Z,
+    BALLOON_OFFSET_X,
+    BALLOON_OFFSET_Y,
+    BALLOON_OFFSET_Z,
+    BALLOON_PROFILES,
+    BALLOON_START_X,
+    BALLOON_TREMOR_M,
+    STATIC_GUARD_SCENARIO,
+    TUNING_SCENARIOS,
+    TURRET_CAM_Y_M,
+    TURRET_CAM_Z_M,
+    _balloon_target_offsets,
+    _score_det_arrays,
+    compute_static_guard_penalty,
+)
+from turret_fcs.config import CONFIG  # noqa: E402
+from turret_fcs.lock_manager import LockManager  # noqa: E402
+from turret_fcs.rl_controller import RLController  # noqa: E402
 
 
 def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
@@ -47,141 +69,137 @@ def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
     return prev_out
 
 
-def simulate_rl_scenario(controller: RLController, scenario: str, seed: int = 42, steps: int = 240):
-    """Gercek donanim plantinda (3f delay + 30ms ZOH + 1.61 deg backlash + 0.1 quant + 3.5px YOLO) tek senaryo."""
-    rng = np.random.default_rng(seed)
+def _balloon_cam_angles(prof: int, dist_m: float, t: float) -> tuple[float, float] | None:
+    dx, dz = _balloon_target_offsets(prof, t, dist_m)
+    if dx is None or dz is None:
+        return None
+    if BALLOON_PROFILES[prof]["kind"] != "static":
+        dx += BALLOON_TREMOR_M * math.sin(5.3 * t)
+        dz += BALLOON_TREMOR_M * math.sin(7.7 * t + 0.4)
+    gx = BALLOON_START_X + dx + BALLOON_OFFSET_X
+    gy = max(0.20, dist_m + BALLOON_OFFSET_Y - TURRET_CAM_Y_M)
+    gz = (BALLOON_FIXED_Z + dz + BALLOON_OFFSET_Z) - TURRET_CAM_Z_M
+    az = math.degrees(math.atan2(gx, gy))
+    el = math.degrees(math.atan2(gz, math.hypot(gx, gy)))
+    return az, el
+
+
+def simulate_rl_scenario(
+    controller: RLController,
+    prof: int,
+    dist_m: float,
+    sim_t: float,
+    seed: int = 42,
+) -> tuple[float, dict]:
+    """Stage-2 Webots senaryo ve skorlamasiyla hizali hizli Python RL simulasyonu."""
+    rng = np.random.default_rng(seed + prof * 31 + int(round(dist_m * 100)))
     dt = 0.032
     delay_frames = 3
-    servo_tau = CONFIG.mount.servo_tau
     bl = CONFIG.actuator.backlash_deg
     q = CONFIG.actuator.servo_deadband_deg
-    alpha_zoh = 1.0 - math.exp(-dt / servo_tau)
+    alpha_zoh = 1.0 - math.exp(-dt / CONFIG.mount.servo_tau)
+    alpha_ode = 1.0 - math.exp(-dt / 0.015)
+    max_ode_pan = CONFIG.actuator.max_step_pan_deg * (dt / CONFIG.rl.nominal_dt_s)
+    max_ode_tilt = CONFIG.actuator.max_step_tilt_deg * (dt / CONFIG.rl.nominal_dt_s)
+
     w, h = float(CONFIG.optics.default_width), float(CONFIG.optics.default_height)
     cx, cy = w / 2.0, h / 2.0
     fx = CONFIG.optics.compute_fx(int(w))
     fy = CONFIG.optics.compute_fy(int(h))
 
     controller.reset()
-    cmd_p, cmd_t = 0.0, 0.0
-    lag_p, lag_t = 0.0, 0.0
-    out_p, out_t = 0.0, 0.0
+    lock_mgr = LockManager()
+    cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = ode_p = ode_t = 0.0
+    obs_q: deque[tuple[float, float, float, float, bool]] = deque(maxlen=delay_frames + 1)
+    det_t, det_ep, det_et, det_cp, det_ct, det_lk = [], [], [], [], [], []
+    lost_frames = 0
 
-    if scenario in ("near_lock_static", "corner_step"):
-        # Ters yone yasli 1.61 deg disli boslugu
-        sign = 1.0 if seed % 2 == 0 else -1.0
-        cmd_p = -sign * (0.5 * bl)
-        lag_p = cmd_p
-        controller.gear_dir_pan = -sign
-        controller._bl_cmd_pan = cmd_p
-
-    obs_q = deque(maxlen=delay_frames + 1)
-
-    errs = []
-    cmds_p = []
-    cmds_t = []
-    locks = 0
-    eval_start = 45
-    max_over = 0.0
-
-    for k in range(steps):
-        t = k * dt
-        if scenario == "near_lock_static":
-            sign = 1.0 if seed % 2 == 0 else -1.0
-            tgt_p, tgt_t = sign * 1.2, sign * 0.4
-        elif scenario == "corner_step":
-            sign = 1.0 if seed % 2 == 0 else -1.0
-            tgt_p = sign * max(0.0, 16.0 - 1.4 * t) + 0.18 * math.sin(5.3 * t)
-            tgt_t = sign * max(0.0, 5.5 - 0.65 * t) + 0.15 * math.sin(7.7 * t + 0.4)
-        elif scenario == "static_step":
-            tgt_p, tgt_t = 8.0, 2.5
-        elif scenario == "slow_sine":
-            tgt_p = 10.0 * math.sin(0.70 * t)
-            tgt_t = 0.25 * math.sin(0.55 * t + 0.4)
-        elif scenario == "zigzag":
-            period = 3.2
-            phase = (t % period) / period
-            tri = 4.0 * phase if phase < 0.25 else (2.0 - 4.0 * phase if phase < 0.75 else -4.0 + 4.0 * phase)
-            tgt_p = 11.0 * tri
-            tgt_t = 2.0 * math.sin(0.9 * t)
+    n_steps = max(30, int(round(sim_t / dt)))
+    for k in range(n_steps):
+        ep_t = (k + 1) * dt
+        angles = _balloon_cam_angles(prof, dist_m, ep_t)
+        if angles is None:
+            obs_q.append((cx, cy, 0.0, 0.0, False))
         else:
-            tgt_p, tgt_t = 0.0, 0.0
+            tgt_p, tgt_t = angles
+            true_ep = tgt_p - ode_p
+            true_et = tgt_t - ode_t
+            jx = 3.0 * (0.65 * math.sin(7.3 * ep_t) + 0.35 * math.sin(17.1 * ep_t)) + float(rng.normal(0.0, 1.5))
+            jy = 3.0 * (0.60 * math.sin(9.7 * ep_t + 0.7) + 0.40 * math.sin(21.3 * ep_t)) + float(rng.normal(0.0, 1.5))
+            px = float(np.clip(cx + math.tan(math.radians(true_ep)) * fx + jx, 0.0, w - 1.0))
+            py = float(np.clip(cy - math.tan(math.radians(true_et)) * fy + jy, 0.0, h - 1.0))
+            meas_ep = math.degrees(math.atan((px - cx) / max(fx, 1e-6)))
+            meas_et = math.degrees(math.atan(-(py - cy) / max(fy, 1e-6)))
+            obs_q.append((px, py, meas_ep, meas_et, True))
 
-        true_ep = tgt_p - out_p
-        true_et = tgt_t - out_t
-        px = cx + math.tan(math.radians(true_ep)) * fx + float(rng.normal(0.0, 3.5))
-        py = cy - math.tan(math.radians(true_et)) * fy + float(rng.normal(0.0, 3.5))
-        meas_ep = math.degrees(math.atan((px - cx) / fx))
-        meas_et = math.degrees(math.atan(-(py - cy) / fy))
-        obs_q.append((px, py, meas_ep, meas_et))
-        while len(obs_q) < delay_frames + 1:
-            obs_q.append((px, py, meas_ep, meas_et))
+        d_px, d_py, d_ep, d_et, visible = obs_q[0]
+        if not visible:
+            lost_frames += 1
+            if lost_frames > CONFIG.selector.max_lost_frames:
+                controller.on_target_lost()
+                lock_mgr.reset()
+            continue
 
-        d_px, d_py, d_ep, d_et = obs_q[0]
+        lost_frames = 0
         dp, dt_cmd = controller.predict_angles(
-            d_px, d_py, cx, cy, w, h, 0.0, 0.0, 2.0, d_ep, d_et, dt
+            d_px, d_py, cx, cy, w, h, 0.0, 0.0, dist_m, d_ep, d_et, dt, record_history=False
         )
+        new_p = float(np.clip(cmd_p + dp, CONFIG.mount.pan_limit_min, CONFIG.mount.pan_limit_max))
+        new_t = float(np.clip(cmd_t + dt_cmd, CONFIG.mount.tilt_limit_min, CONFIG.mount.tilt_limit_max))
+        app_p, app_t = new_p - cmd_p, new_t - cmd_t
+        cmd_p, cmd_t = new_p, new_t
+        controller.record_applied(app_p, app_t, dt)
 
-        cmd_p = float(np.clip(cmd_p + dp, -75.0, 75.0))
-        cmd_t = float(np.clip(cmd_t + dt_cmd, -25.0, 25.0))
-        qp = round(cmd_p / q) * q
-        qt = round(cmd_t / q) * q
+        qp = round(cmd_p / q) * q if q > 0.0 else cmd_p
+        qt = round(cmd_t / q) * q if q > 0.0 else cmd_t
         lag_p += alpha_zoh * (qp - lag_p)
         lag_t += alpha_zoh * (qt - lag_t)
         out_p = _apply_backlash(lag_p, out_p, bl)
         out_t = _apply_backlash(lag_t, out_t, bl)
+        ode_p += float(np.clip(alpha_ode * (out_p - ode_p), -max_ode_pan, max_ode_pan))
+        ode_t += float(np.clip(alpha_ode * (out_t - ode_t), -max_ode_tilt, max_ode_tilt))
 
-        if scenario == "corner_step":
-            init_sign = 1.0 if seed % 2 == 0 else -1.0
-            max_over = max(max_over, max(0.0, -init_sign * true_ep))
-        elif scenario == "static_step":
-            max_over = max(max_over, max(0.0, -true_ep))
+        angular_err = math.hypot(d_ep, d_et)
+        lock_mgr.update(
+            angular_err,
+            np.zeros(2, dtype=float),
+            is_firing=False,
+            dist_m=dist_m,
+            fx=fx,
+            fy=fy,
+            target_pos_deg=(d_ep, d_et),
+        )
 
-        if k >= eval_start:
-            err_deg = math.hypot(true_ep, true_et)
-            errs.append(err_deg)
-            cmds_p.append(dp)
-            cmds_t.append(dt_cmd)
-            if err_deg <= 1.70:
-                locks += 1
+        det_t.append(ep_t)
+        det_ep.append(d_ep)
+        det_et.append(d_et)
+        det_cp.append(cmd_p)
+        det_ct.append(cmd_t)
+        det_lk.append(1 if lock_mgr.is_locked else 0)
 
-    rms_deg = float(math.sqrt(float(np.mean(np.square(errs)))))
-    lock_pct = 100.0 * locks / max(1, len(errs))
-
-    def _axis_flip(seq):
-        arr = np.asarray(seq, dtype=np.float64)
-        nz = arr[np.abs(arr) >= 0.05]
-        return float(np.mean(np.sign(nz[1:]) != np.sign(nz[:-1])) * 100.0) if nz.size >= 3 else 0.0
-
-    arr_p = np.asarray(cmds_p, dtype=np.float64)
-    arr_t = np.asarray(cmds_t, dtype=np.float64)
-    pan_flip_pct = _axis_flip(arr_p)
-    tilt_flip_pct = _axis_flip(arr_t)
-    flip_pct = 0.5 * (pan_flip_pct + tilt_flip_pct)
-    jerk_p = float(np.mean(np.abs(np.diff(arr_p)))) if arr_p.size >= 2 else 0.0
-    jerk_t = float(np.mean(np.abs(np.diff(arr_t)))) if arr_t.size >= 2 else 0.0
-    jerk = 0.5 * (jerk_p + jerk_t)
-    return {
-        "rms_deg": rms_deg,
-        "lock_pct": lock_pct,
-        "flip_pct": flip_pct,
-        "pan_flip_pct": pan_flip_pct,
-        "tilt_flip_pct": tilt_flip_pct,
-        "max_axis_flip_pct": max(pan_flip_pct, tilt_flip_pct),
-        "jerk": jerk,
-        "overshoot_deg": float(max_over),
-    }
+    return _score_det_arrays(
+        sim_t=np.asarray(det_t, dtype=float),
+        err_p=np.asarray(det_ep, dtype=float),
+        err_t=np.asarray(det_et, dtype=float),
+        cmd_p=np.asarray(det_cp, dtype=float),
+        cmd_t=np.asarray(det_ct, dtype=float),
+        locked=np.asarray(det_lk, dtype=int),
+        profile=prof,
+        distance_m=dist_m,
+        sim_time_sec=sim_t,
+    )
 
 
 def evaluate_wrapper(
-    deadband_pan_deg,
-    deadband_tilt_deg,
-    taper_pan_deg,
-    taper_tilt_deg,
-    reversal_damping,
-    in_flight_damping,
-    d_err_ema_alpha=None,
+    deadband_pan_deg: float,
+    deadband_tilt_deg: float,
+    taper_pan_deg: float,
+    taper_tilt_deg: float,
+    reversal_damping: float,
+    in_flight_damping: float,
+    d_err_ema_alpha: float | None = None,
     model_path=None,
-):
+) -> dict:
     ctrl = RLController(
         model_path=model_path,
         auto_load=True,
@@ -194,76 +212,36 @@ def evaluate_wrapper(
         in_flight_damping=in_flight_damping,
         d_err_ema_alpha=(CONFIG.rl.d_err_ema_alpha if d_err_ema_alpha is None else d_err_ema_alpha),
     )
-    scenarios = ("near_lock_static", "static_step", "corner_step", "slow_sine", "zigzag")
-    seeds = (11, 23, 42, 77)
-    metric_keys = (
-        "rms_deg",
-        "lock_pct",
-        "flip_pct",
-        "pan_flip_pct",
-        "tilt_flip_pct",
-        "max_axis_flip_pct",
-        "jerk",
-        "overshoot_deg",
-    )
-    per_sc = {}
-    for sc in scenarios:
-        res_list = [simulate_rl_scenario(ctrl, sc, seed=s) for s in seeds]
-        per_sc[sc] = {k: float(np.mean([r[k] for r in res_list])) for k in metric_keys}
 
-    nl = per_sc["near_lock_static"]
-    st = per_sc["static_step"]
-    cs = per_sc["corner_step"]
-    moving_rms = float(np.mean([per_sc[s]["rms_deg"] for s in ("slow_sine", "zigzag")]))
-    moving_lock = float(np.mean([per_sc[s]["lock_pct"] for s in ("slow_sine", "zigzag")]))
-    moving_flip = float(np.mean([per_sc[s]["flip_pct"] for s in ("slow_sine", "zigzag")]))
-    static_flip = float(np.mean([nl["flip_pct"], st["flip_pct"], cs["flip_pct"]]))
-    static_rms = float(np.mean([nl["rms_deg"], st["rms_deg"], cs["rms_deg"]]))
-    static_lock = float(np.mean([nl["lock_pct"], st["lock_pct"], cs["lock_pct"]]))
-    max_static_axis_flip = float(
-        np.mean([per_sc[s]["max_axis_flip_pct"] for s in ("near_lock_static", "static_step", "corner_step")])
-    )
-    max_moving_axis_flip = float(
-        np.mean([per_sc[s]["max_axis_flip_pct"] for s in ("slow_sine", "zigzag")])
-    )
-    corner_over = float(cs["overshoot_deg"])
-    mean_jerk = float(np.mean([per_sc[s]["jerk"] for s in scenarios]))
+    scenario_costs = []
+    scenario_metrics = {}
+    for prof, dist_m, sim_t, weight in TUNING_SCENARIOS:
+        c, m = simulate_rl_scenario(ctrl, prof=prof, dist_m=dist_m, sim_t=sim_t)
+        scenario_costs.append(c * weight)
+        scenario_metrics[f"p{prof}_{int(dist_m * 100)}cm"] = m
 
-    static_flip_pen = (
-        0.80 * static_flip
-        + 0.40 * (max(0.0, static_flip - 0.2) ** 2)
-        + 0.30 * (max(0.0, max_static_axis_flip - 0.5) ** 2)
-    )
-    moving_flip_pen = (
-        0.40 * moving_flip
-        + 0.35 * (max(0.0, moving_flip - 1.5) ** 2)
-        + 0.25 * (max(0.0, max_moving_axis_flip - 2.0) ** 2)
-    )
-    cost = (
-        3.5 * corner_over
-        + 4.0 * (max(0.0, corner_over - 0.50) ** 2)
-        + 2.5 * static_rms
-        + static_flip_pen
-        + moving_flip_pen
-        + 0.45 * per_sc["slow_sine"]["rms_deg"]
-        + 0.15 * moving_rms
-        + 2.0 * mean_jerk
-        - 0.030 * static_lock
-        - 0.010 * per_sc["slow_sine"]["lock_pct"]
-    )
+    robust_cost_9 = float(np.mean(scenario_costs) + 0.30 * np.max(scenario_costs))
+    p0_prof, p0_dist, p0_t = STATIC_GUARD_SCENARIO
+    _, p0_m = simulate_rl_scenario(ctrl, prof=p0_prof, dist_m=p0_dist, sim_t=p0_t)
+    scenario_metrics["p0_200cm"] = p0_m
+
+    static_pen = compute_static_guard_penalty(p0_m)
+    total_cost = float(robust_cost_9 + static_pen)
+
+    vals = [v for k, v in scenario_metrics.items() if k != "p0_200cm"]
     return {
-        "cost": float(cost),
-        "corner_over_deg": corner_over,
-        "static_lock_pct": static_lock,
-        "moving_rms_deg": moving_rms,
-        "moving_lock_pct": moving_lock,
-        "moving_flip_pct": moving_flip,
-        "static_rms_deg": static_rms,
-        "static_flip_pct": static_flip,
-        "max_static_axis_flip_pct": max_static_axis_flip,
-        "max_moving_axis_flip_pct": max_moving_axis_flip,
-        "mean_jerk": mean_jerk,
-        "scenarios": per_sc,
+        "cost": total_cost,
+        "robust_cost_9": robust_cost_9,
+        "mean_rms_deg": float(np.mean([v["rms_deg"] for v in vals])),
+        "mean_lock_pct": float(np.mean([v["lock_pct"] for v in vals])),
+        "mean_flip_pct": float(np.mean([v["flip_pct"] for v in vals])),
+        "p8_150cm_overshoot_deg": float(scenario_metrics["p8_150cm"]["overshoot_deg"]),
+        "p0_flip_pct": float(p0_m["flip_pct"]),
+        "p0_rms_deg": float(p0_m["rms_deg"]),
+        "p0_settle_flip_pct": float(p0_m.get("settle_flip_pct", p0_m["flip_pct"])),
+        "p0_settle_rms_deg": float(p0_m.get("settle_rms_deg", p0_m["rms_deg"])),
+        "p0_settle_lock_pct": float(p0_m.get("settle_lock_pct", p0_m["lock_pct"])),
+        "scenarios": scenario_metrics,
     }
 
 
@@ -278,7 +256,7 @@ def run_rl_wrapper_optimization(
         n_trials = spec.default_presweep_trials
 
     print("=" * 72, flush=True)
-    print(f"  TURRET FCS // 15-D SIMETRIK RL SARMALAYICI ON TARAMA ({n_trials} DENEME)", flush=True)
+    print(f"  TURRET FCS // 15-D SIMETRIK RL SARMALAYICI ON TARAMA ({n_trials} DENEME, WEBOTS-ALIGNED)", flush=True)
     print("=" * 72, flush=True)
 
     baseline = {
@@ -300,13 +278,13 @@ def run_rl_wrapper_optimization(
         d_err_ema_alpha=d_err_ema_alpha,
     )
     print(
-        f"[BASLANGIC] cost={base_eval['cost']:.3f} | mov_rms={base_eval['moving_rms_deg']:.2f} deg | "
-        f"mov_lock=%{base_eval['moving_lock_pct']:.1f} | st_flip=%{base_eval['static_flip_pct']:.2f} | "
-        f"mov_flip=%{base_eval['moving_flip_pct']:.2f} (max_ax=%{base_eval['max_moving_axis_flip_pct']:.2f})",
+        f"[BASLANGIC] cost={base_eval['cost']:.3f} (rob9={base_eval['robust_cost_9']:.2f}) | "
+        f"rms={base_eval['mean_rms_deg']:.2f} deg | lock=%{base_eval['mean_lock_pct']:.1f} | "
+        f"p0_sflip=%{base_eval['p0_settle_flip_pct']:.2f} | p0_slock=%{base_eval['p0_settle_lock_pct']:.1f}",
         flush=True,
     )
 
-    def objective(trial: optuna.Trial):
+    def objective(trial: optuna.Trial) -> float:
         p = {k: trial.suggest_float(k, *space[k]) for k in space}
         return evaluate_wrapper(
             deadband_pan_deg=p["rl_deadband_pan_deg"],
@@ -319,12 +297,12 @@ def run_rl_wrapper_optimization(
         )["cost"]
 
     n_startup = recommended_startup_trials(len(space), n_trials)
-    sampler = optuna.samplers.TPESampler(
-        seed=42, multivariate=True, n_startup_trials=n_startup
-    )
+    sampler = optuna.samplers.TPESampler(seed=42, multivariate=True, n_startup_trials=n_startup)
     study = optuna.create_study(direction="minimize", sampler=sampler)
     study.enqueue_trial(baseline)
+    t0 = time.time()
     study.optimize(objective, n_trials=n_trials)
+    elapsed = time.time() - t0
 
     best_p = dict(study.best_params)
     best_eval = evaluate_wrapper(
@@ -338,28 +316,21 @@ def run_rl_wrapper_optimization(
     )
 
     print("\n" + "=" * 72, flush=True)
-    print(f"  EN IYI RL SARMALAYICI (Trial #{study.best_trial.number})", flush=True)
+    print(f"  EN IYI RL SARMALAYICI (Trial #{study.best_trial.number}, {elapsed:.1f}s)", flush=True)
     print("=" * 72, flush=True)
     for k, v in best_p.items():
-        print(f"    - {k:22s}: {v:.4f}", flush=True)
+        print(f"    - {k:22s}: {v:.4f} (eski: {baseline[k]:.4f})", flush=True)
     print("-" * 72, flush=True)
     print(
-        f"    - Cost             : {best_eval['cost']:.3f} (Eski: {base_eval['cost']:.3f})\n"
-        f"    - Kose Overshoot   : {best_eval['corner_over_deg']:.2f} deg (Eski: {base_eval['corner_over_deg']:.2f})\n"
-        f"    - Statik RMS       : {best_eval['static_rms_deg']:.2f} deg (Eski: {base_eval['static_rms_deg']:.2f})\n"
-        f"    - Statik Flip      : %{best_eval['static_flip_pct']:.2f} (Eski: %{base_eval['static_flip_pct']:.2f})\n"
-        f"    - Hareketli RMS    : {best_eval['moving_rms_deg']:.2f} deg (Eski: {base_eval['moving_rms_deg']:.2f})\n"
-        f"    - Hareketli Kilit  : %{best_eval['moving_lock_pct']:.1f} (Eski: %{base_eval['moving_lock_pct']:.1f})\n"
-        f"    - Hareketli Flip   : %{best_eval['moving_flip_pct']:.2f} (Eski: %{base_eval['moving_flip_pct']:.2f})",
+        f"    - Cost       : {base_eval['cost']:.3f} -> {best_eval['cost']:.3f}\n"
+        f"    - Mean RMS   : {base_eval['mean_rms_deg']:.2f} -> {best_eval['mean_rms_deg']:.2f} deg\n"
+        f"    - Mean Lock  : %{base_eval['mean_lock_pct']:.1f} -> %{best_eval['mean_lock_pct']:.1f}\n"
+        f"    - Mean Flip  : %{base_eval['mean_flip_pct']:.2f} -> %{best_eval['mean_flip_pct']:.2f}\n"
+        f"    - P0 S-Flip  : %{base_eval['p0_settle_flip_pct']:.2f} -> %{best_eval['p0_settle_flip_pct']:.2f}\n"
+        f"    - P0 S-Lock  : %{base_eval['p0_settle_lock_pct']:.1f} -> %{best_eval['p0_settle_lock_pct']:.1f}",
         flush=True,
     )
-    for sc, vals in best_eval["scenarios"].items():
-        print(
-            f"      [{sc:16s}] rms={vals['rms_deg']:.2f} deg | lock=%{vals['lock_pct']:5.1f} | "
-            f"flip=%{vals['flip_pct']:5.2f} (P=%{vals['pan_flip_pct']:4.2f} T=%{vals['tilt_flip_pct']:4.2f}) | "
-            f"jerk={vals['jerk']:.3f}",
-            flush=True,
-        )
+    print("=" * 72, flush=True)
 
     saved_path = save_presweep_result(
         "fcs_rl",
@@ -369,10 +340,11 @@ def run_rl_wrapper_optimization(
         best_cost=float(best_eval["cost"]),
         baseline_params=baseline,
         best_params=best_p,
-        top_k_params=extract_top_k_distinct(study, space, k=3),
+        top_k_params=extract_top_k_distinct(study, space, k=6, min_norm_dist=0.18),
         metrics_comparison={"baseline": base_eval, "optimized": best_eval},
         extra={
             "d_err_ema_alpha": CONFIG.rl.d_err_ema_alpha if d_err_ema_alpha is None else d_err_ema_alpha,
+            "ode_tau_s": 0.015,
         },
         out_path=out_path,
     )
@@ -380,7 +352,7 @@ def run_rl_wrapper_optimization(
     return {"best_trial": study.best_trial.number, "best_params": best_p, "out_path": str(saved_path)}
 
 
-def main():
+def main() -> None:
     spec = get_study_spec("fcs_rl")
     parser = argparse.ArgumentParser(description="15-D RL Sarmalayici Optuna TPE On Tarama")
     parser.add_argument("trials_pos", nargs="?", type=int, default=None, help="Deneme sayisi (konumsal)")

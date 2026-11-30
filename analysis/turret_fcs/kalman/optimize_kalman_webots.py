@@ -41,7 +41,7 @@ if str(ROOT / "analysis" / "turret_fcs" / "controllers" / "p") not in sys.path:
     sys.path.insert(0, str(ROOT / "analysis" / "turret_fcs" / "controllers" / "p"))
 
 from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
-from optuna_utils import recommended_startup_trials  # noqa: E402
+from optuna_utils import recommended_startup_trials, recommended_webots_startup_trials  # noqa: E402
 from turret_fcs.config import CONFIG  # noqa: E402
 from webots_optuna_runtime import (  # noqa: E402
     atomic_write_json,
@@ -57,10 +57,15 @@ from webots_optuna_runtime import (  # noqa: E402
 )
 from optimize_p_controller_webots import (  # noqa: E402
     BALLOON_FIXED_Z,
+    BALLOON_OFFSET_X,
+    BALLOON_OFFSET_Y,
+    BALLOON_OFFSET_Z,
     BALLOON_PROFILES,
     BALLOON_START_X,
     BALLOON_TREMOR_M,
     TUNING_SCENARIOS,
+    TURRET_CAM_Y_M,
+    TURRET_CAM_Z_M,
     _balloon_target_offsets,
     _reset_bytetrack,
     _set_balloon_pose,
@@ -84,7 +89,6 @@ KALMAN_BASELINE = {
 }
 
 STATIC_GUARD_SCENARIO = (0, 2.0, 3.5)
-TURRET_CAM_Z_M = 0.9817
 
 
 def _resolve_params(params: dict[str, float]) -> dict[str, float]:
@@ -107,11 +111,11 @@ def _balloon_world_az_el(prof: int, dist_m: float, t: float) -> tuple[float, flo
     if BALLOON_PROFILES[prof]["kind"] != "static":
         dx += BALLOON_TREMOR_M * math.sin(5.3 * t)
         dz += BALLOON_TREMOR_M * math.sin(7.7 * t + 0.4)
-    gx = BALLOON_START_X + dx
-    gy = dist_m
-    gz = BALLOON_FIXED_Z + dz
-    az = math.degrees(math.atan2(gx, max(0.1, gy)))
-    el = math.degrees(math.atan2(gz - TURRET_CAM_Z_M, max(0.1, math.hypot(gx, gy))))
+    gx = BALLOON_START_X + dx + BALLOON_OFFSET_X
+    gy = max(0.20, dist_m + BALLOON_OFFSET_Y - TURRET_CAM_Y_M)
+    gz = (BALLOON_FIXED_Z + dz + BALLOON_OFFSET_Z) - TURRET_CAM_Z_M
+    az = math.degrees(math.atan2(gx, gy))
+    el = math.degrees(math.atan2(gz, math.hypot(gx, gy)))
     return az, el
 
 
@@ -198,7 +202,12 @@ def _write_checkpoint_from_study(
     return summary
 
 
-def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> None:
+def _run_persistent_worker(
+    total_trials: int,
+    port: int,
+    worker_trials: int,
+    startup_trials: int | None = None,
+) -> None:
     setup_webots_python_env(ROOT)
 
     from ultralytics import YOLO  # noqa: E402
@@ -206,7 +215,11 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
     from turret_fcs.target_selector import resolve_target_classes  # noqa: E402
     from webots_hardware_interface import WebotsHardwareInterface  # noqa: E402
 
-    n_startup = recommended_startup_trials(len(KALMAN_SPACE), total_trials)
+    n_startup = (
+        int(startup_trials)
+        if startup_trials is not None
+        else recommended_startup_trials(len(KALMAN_SPACE), total_trials)
+    )
     tmp_world_dir = Path(tempfile.gettempdir()) / "turret_webots_extern_worlds"
     world_copy = create_extern_world(
         orig_world=WORLD,
@@ -335,7 +348,8 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
                     if fcs.tracker.measurement_status == "accepted":
                         innovs.append(float(fcs.tracker.last_residual))
                     if prof == 0:
-                        static_speeds.append(math.hypot(est_vp, est_vt))
+                        if ep_t >= 1.00:
+                            static_speeds.append(math.hypot(est_vp, est_vt))
                     elif true_vel is not None:
                         true_vp, true_vt = true_vel
                         vel_errs.append(math.hypot(est_vp - true_vp, est_vt - true_vt))
@@ -384,8 +398,9 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
             }
 
         storage = make_rdb_storage(DB_PATH)
+        existing_trials = len(optuna.load_study(study_name=STUDY_NAME, storage=storage).trials)
         sampler = optuna.samplers.TPESampler(
-            seed=751 + port,
+            seed=751 + port + 17 * existing_trials,
             n_startup_trials=n_startup,
             multivariate=True,
         )
@@ -463,12 +478,12 @@ def optimize_kalman_webots(
 ) -> dict:
     if n_trials is None:
         n_trials = SPEC.default_webots_trials
-    n_startup = recommended_startup_trials(len(KALMAN_SPACE), n_trials)
     enqueued, presweep_meta = build_webots_enqueued_trials(
         "fcs_kalman",
         KALMAN_BASELINE,
         presweep_path=presweep_path,
     )
+    n_startup = recommended_webots_startup_trials(len(KALMAN_SPACE), n_trials, n_enqueued=len(enqueued))
 
     print("=" * 85, flush=True)
     print(
@@ -494,7 +509,7 @@ def optimize_kalman_webots(
     run_parallel_worker_pool(
         python_exe=sys.executable,
         worker_script=Path(__file__).resolve(),
-        common_args=["--trials", str(n_trials)],
+        common_args=["--trials", str(n_trials), "--startup-trials", str(n_startup)],
         ports=ports,
         total_trials=n_trials,
         db_path=DB_PATH,
@@ -523,10 +538,16 @@ def main() -> None:
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker-trials", type=int, default=1, help=argparse.SUPPRESS)
+    parser.add_argument("--startup-trials", type=int, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     if args.worker:
-        _run_persistent_worker(total_trials=args.trials, port=args.port, worker_trials=args.worker_trials)
+        _run_persistent_worker(
+            total_trials=args.trials,
+            port=args.port,
+            worker_trials=args.worker_trials,
+            startup_trials=args.startup_trials,
+        )
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(0)

@@ -42,6 +42,15 @@ from analysis.thesis_style import (  # noqa: E402
 apply_thesis_style()
 
 ANALYSIS_DIR = PROJECT_ROOT / "analysis"
+FCS_COST_FLOOR_SHIFT = 150.0
+
+
+def _relative_cost_change_pct(before: float, after: float, signed_fcs: bool) -> float:
+    """Return percentage change (negative = improvement), shifting signed FCS costs by +150 floor."""
+    if signed_fcs:
+        denom = max(1e-6, before + FCS_COST_FLOOR_SHIFT)
+        return ((after - before) / denom) * 100.0
+    return ((after - before) / max(1e-9, abs(before))) * 100.0
 
 
 def _worst_cost(metrics_dict: dict) -> float:
@@ -319,12 +328,20 @@ def plot_before_after(studies: list[dict]) -> Path:
 
     # Panel (a): Cost Reduction (%)
     ax1 = axes[0, 0]
-    pct_drops = [((s["after_cost"] - s["before_cost"]) / s["before_cost"]) * 100.0 for s in studies]
+    pct_drops = [
+        _relative_cost_change_pct(
+            s["before_cost"],
+            s["after_cost"],
+            s["key"] in ("fcs_p", "fcs_rl", "fcs_vff"),
+        )
+        for s in studies
+    ]
+    reductions = [-p for p in pct_drops]
     bar_cols = [PALETTE["teal"] if p <= -10.0 else PALETTE["sky"] for p in pct_drops]
-    bars = ax1.bar(x, [-p for p in pct_drops], width=0.55, color=bar_cols, edgecolor="#1E293B", linewidth=0.7)
+    bars = ax1.bar(x, reductions, width=0.55, color=bar_cols, edgecolor="#1E293B", linewidth=0.7)
     for bar, s, p in zip(bars, studies, pct_drops, strict=True):
         h = bar.get_height()
-        fmt = f"{s['before_cost']:.2f}->{s['after_cost']:.2f}" if s["before_cost"] < 5.0 else f"{s['before_cost']:.1f}->{s['after_cost']:.1f}"
+        fmt = f"{s['before_cost']:.2f}->{s['after_cost']:.2f}" if abs(s["before_cost"]) < 5.0 else f"{s['before_cost']:.1f}->{s['after_cost']:.1f}"
         ax1.text(
             bar.get_x() + bar.get_width() / 2.0,
             h + 1.5,
@@ -337,22 +354,29 @@ def plot_before_after(studies: list[dict]) -> Path:
         )
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, fontsize=7.6)
-    ax1.set_ylim(0, max(-p for p in pct_drops) * 1.28)
+    ax1.set_ylim(0, max(10.0, max(reductions) * 1.30))
     ax1.set_ylabel("Objective Cost Reduction (%)")
-    ax1.set_title("(a) Robust Objective Cost Reduction")
+    ax1.set_title("(a) Robust Objective Cost Reduction§")
     style_axes(ax1, grid_axis="y")
 
     # Panel (b): Worst-Case / Bottleneck Cost (Normalized to Baseline = 100%)
     ax_wc = axes[0, 1]
-    wc_after_pct = [(s["after_worst"] / max(1e-9, s["before_worst"])) * 100.0 for s in studies]
+    wc_delta_pct = [
+        _relative_cost_change_pct(
+            s["before_worst"],
+            s["after_worst"],
+            s["key"] in ("fcs_p", "fcs_rl", "fcs_vff"),
+        )
+        for s in studies
+    ]
+    wc_after_pct = [100.0 + d for d in wc_delta_pct]
     wc_before_pct = [100.0] * len(studies)
     ax_wc.bar(x - w / 2, wc_before_pct, width=w, label="Baseline (100%)", color=PALETTE["light_gray"], edgecolor="#1E293B")
     r_wc2 = ax_wc.bar(x + w / 2, wc_after_pct, width=w, label="Optuna Best", color=PALETTE["purple"], edgecolor="#1E293B")
     ax_wc.axhline(100.0, color=PALETTE["slate"], linestyle="--", lw=1.1)
-    for r2, s in zip(r_wc2, studies, strict=True):
+    for r2, s, delta_wc in zip(r_wc2, studies, wc_delta_pct, strict=True):
         v_pct = r2.get_height()
-        delta_wc = v_pct - 100.0
-        raw_lbl = f"{s['before_worst']:.2f}->{s['after_worst']:.2f}" if s["before_worst"] < 5.0 else f"{s['before_worst']:.0f}->{s['after_worst']:.0f}"
+        raw_lbl = f"{s['before_worst']:.2f}->{s['after_worst']:.2f}" if abs(s["before_worst"]) < 5.0 else f"{s['before_worst']:.0f}->{s['after_worst']:.0f}"
         ax_wc.text(
             r2.get_x() + r2.get_width() / 2 + 0.02,
             v_pct + 2.5,
@@ -367,9 +391,9 @@ def plot_before_after(studies: list[dict]) -> Path:
         )
     ax_wc.set_xticks(x)
     ax_wc.set_xticklabels(labels, fontsize=7.6)
-    ax_wc.set_ylim(0, 130.0)
+    ax_wc.set_ylim(0, max(130.0, max(wc_after_pct) * 1.22))
     ax_wc.set_ylabel("Relative Bottleneck Cost (% of Baseline)")
-    ax_wc.set_title("(b) Worst-Case / Far-Range* Cost")
+    ax_wc.set_title("(b) Worst-Case / Far-Range* Cost§")
     ax_wc.legend(loc="lower right", fontsize=8.0)
     style_axes(ax_wc, grid_axis="y")
 
@@ -450,8 +474,9 @@ def plot_before_after(studies: list[dict]) -> Path:
     col_labels = ["Study", "Best #", "Cost Δ", "Worst Δ", "Lock/Acc Δ", "Flip/Leak†"]
     rows_tbl = []
     for s in studies:
-        c_d = ((s["after_cost"] - s["before_cost"]) / s["before_cost"]) * 100.0
-        w_d = ((s["after_worst"] - s["before_worst"]) / max(1e-9, s["before_worst"])) * 100.0
+        signed_fcs = s["key"] in ("fcs_p", "fcs_rl", "fcs_vff")
+        c_d = _relative_cost_change_pct(s["before_cost"], s["after_cost"], signed_fcs)
+        w_d = _relative_cost_change_pct(s["before_worst"], s["after_worst"], signed_fcs)
         l_d = s["after_lock"] - s["before_lock"]
         rows_tbl.append([
             s["short"],
@@ -479,6 +504,7 @@ def plot_before_after(studies: list[dict]) -> Path:
     note_parts = [
         "*Basket panel (b) tracks 2.6 m far-range cost (1.37 -> 0.57).",
         "†FCS Kalman: vel RMSE (deg/s), sign accuracy (100 - mismatch%), and P0 static leak (%).",
+        "§FCS P/RL/VFF % changes measured against +150 shifted distance to theoretical -150 perfect-lock floor.",
     ]
     if any(s.get("note") for s in studies):
         note_parts.append("FCS RL* uses prior 12-trial baseline when T0 failed.")

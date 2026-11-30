@@ -152,7 +152,7 @@ def test_presweep_roundtrip_and_legacy_aliases(tmp_path: Path):
 
 @pytest.mark.parametrize(
     "study_key",
-    ["fcs_kalman", "fcs_vff", "basket_cup", "dart_tracker"],
+    ["fcs_p", "fcs_rl", "fcs_kalman", "fcs_vff", "basket_cup", "dart_tracker"],
 )
 def test_stage1_presweep_smoke_isolated(study_key: str, tmp_path: Path):
     spec = get_study_spec(study_key)
@@ -200,3 +200,93 @@ def test_master_pipeline_dry_run():
     assert res.returncode == 0, res.stderr
     for key in STUDY_ORDER:
         assert key in res.stdout
+
+
+def test_webots_optuna_geometry_scoring_and_startup_fixes():
+    import math
+    import numpy as np
+
+    opt_paths = [
+        str(ROOT / "analysis" / "turret_fcs"),
+        str(ROOT / "analysis" / "turret_fcs" / "controllers" / "p"),
+        str(ROOT / "analysis" / "turret_fcs" / "kalman"),
+    ]
+    for p in opt_paths:
+        if p not in sys.path:
+            sys.path.insert(0, p)
+
+    import optimize_kalman_webots as kf_webots
+    import optimize_p_controller_webots as p_webots
+    from optuna_utils import recommended_startup_trials, recommended_webots_startup_trials
+
+    # 1. No broken 1.0 m scenario; P3 present at 2.0/3.0 m; p8_300cm duration == 7.0 s
+    min_dist_m = min(d for _, d, _, _ in p_webots.TUNING_SCENARIOS)
+    assert min_dist_m >= 1.5
+    assert (3, 2.0, 6.0, 1.0) in p_webots.TUNING_SCENARIOS
+    assert (3, 3.0, 6.0, 0.9) in p_webots.TUNING_SCENARIOS
+    assert (8, 3.0, 7.0, 1.0) in p_webots.TUNING_SCENARIOS
+    cam_dist_m = min_dist_m + p_webots.BALLOON_OFFSET_Y - p_webots.TURRET_CAM_Y_M
+    fx = CONFIG.optics.compute_fx(CONFIG.optics.default_width)
+    fy = CONFIG.optics.compute_fy(CONFIG.optics.default_height)
+    proj_area = (2.0 * fx * (0.15 / cam_dist_m)) * (2.0 * fy * (0.15 / cam_dist_m))
+    assert proj_area < CONFIG.selector.max_area
+
+    # 1b. P0_200cm post-settle static guard allows a 1-frame settle correction before t=1.0 s
+    #     while strictly penalizing sustained post-settle oscillation (t >= 1.0 s).
+    p0_t = np.arange(0.0, 3.5, 0.032)
+    p0_ep = np.where(p0_t < 1.0, 1.5 * np.maximum(0.0, 1.0 - p0_t), 0.1)
+    p0_et = np.where(p0_t < 1.0, 6.3 * np.maximum(0.0, 1.0 - p0_t), 0.1)
+    p0_lk = np.where(p0_t < 1.0, 0, 1)
+    p0_cp = np.where(p0_t < 0.8, 1.0 * np.minimum(p0_t / 0.032, 25), 25.0)
+    # Single settling reversal at k=10 (t < 1.0 s), zero moves after t >= 1.0 s
+    p0_cp[10:12] += np.array([0.2, -0.2])
+    p0_ct = np.where(p0_t < 0.8, 0.25 * np.minimum(p0_t / 0.032, 25), 6.25)
+    _, p0_clean = p_webots._score_det_arrays(
+        p0_t, p0_ep, p0_et, p0_cp, p0_ct, p0_lk, profile=0, distance_m=2.0, sim_time_sec=3.5
+    )
+    assert p0_clean["settle_flip_pct"] == 0.0
+    assert p0_clean["settle_lock_pct"] == 100.0
+    assert p_webots.compute_static_guard_penalty(p0_clean) == pytest.approx(0.0)
+
+    p0_cp_osc = p0_cp.copy()
+    mask_settle = p0_t >= 1.0
+    p0_cp_osc[mask_settle] += 0.3 * np.where(np.arange(np.sum(mask_settle)) % 2 == 0, 1.0, -1.0)
+    _, p0_osc = p_webots._score_det_arrays(
+        p0_t, p0_ep, p0_et, p0_cp_osc, p0_ct, p0_lk, profile=0, distance_m=2.0, sim_time_sec=3.5
+    )
+    assert p0_osc["settle_flip_pct"] > 5.0
+    assert p_webots.compute_static_guard_penalty(p0_osc) > 50.0
+
+    # 2. _score_det_arrays on Profile 8 has no 14-vs-15 settle frame cliff and ignores stale t < 5.16 s
+    t_base = np.concatenate([np.arange(0.16, 1.45, 0.032), np.arange(5.00, 5.20, 0.032)])
+    ep_base = np.where(t_base < 5.0, 1.0, 15.0)
+    et_base = np.zeros_like(t_base)
+    cp_base = np.zeros_like(t_base)
+    ct_base = np.zeros_like(t_base)
+    lk_base = np.ones_like(t_base, dtype=int)
+
+    _, m14 = p_webots._score_det_arrays(t_base, ep_base, et_base, cp_base, ct_base, lk_base, profile=8, distance_m=2.0)
+    t_15 = np.insert(t_base, 40, 1.448)
+    ep_15 = np.insert(ep_base, 40, 1.0)
+    et_15 = np.zeros_like(t_15)
+    cp_15 = np.zeros_like(t_15)
+    ct_15 = np.zeros_like(t_15)
+    lk_15 = np.ones_like(t_15, dtype=int)
+    _, m15 = p_webots._score_det_arrays(t_15, ep_15, et_15, cp_15, ct_15, lk_15, profile=8, distance_m=2.0)
+
+    assert abs(m14["rms_deg"] - m15["rms_deg"]) < 0.05
+    assert m14["overshoot_deg"] == 0.0
+    assert m15["overshoot_deg"] == 0.0
+
+    # 3. _balloon_world_az_el uses true camera-relative distance (dist_m - 0.440)
+    az_el = kf_webots._balloon_world_az_el(2, 2.0, 0.5)
+    assert az_el is not None
+    dx, dz = p_webots._balloon_target_offsets(2, 0.5, 2.0)
+    dx += p_webots.BALLOON_TREMOR_M * math.sin(5.3 * 0.5)
+    expected_gx = p_webots.BALLOON_START_X + dx + p_webots.BALLOON_OFFSET_X
+    expected_gy = 2.0 + p_webots.BALLOON_OFFSET_Y - p_webots.TURRET_CAM_Y_M
+    assert az_el[0] == pytest.approx(math.degrees(math.atan2(expected_gx, expected_gy)), abs=1e-6)
+
+    # 4. Warm-start startup budget is substantially lower than cold-start budget
+    assert recommended_webots_startup_trials(8, 160, n_enqueued=7) < recommended_startup_trials(8, 160)
+    assert recommended_webots_startup_trials(6, 120, n_enqueued=7) < recommended_startup_trials(6, 120)

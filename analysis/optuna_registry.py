@@ -117,7 +117,7 @@ STUDY_SPECS: dict[str, StudySpec] = {
             "r_var": (4.0, 100.0),
             "deadband_low": (15.0, 45.0),
             "deadband_span": (10.0, 50.0),
-            "ego_tau_s": (0.015, 0.070),
+            "ego_tau_s": (0.030, 0.075),
         },
         param_aliases={},
         presweep_script=PROJECT_ROOT / "analysis" / "turret_fcs" / "kalman" / "optimize_kalman.py",
@@ -292,24 +292,32 @@ def is_distinct_candidate(
 def extract_top_k_distinct(
     study: Any,
     space: dict[str, tuple[float, float]],
-    k: int = 3,
-    min_norm_dist: float = 0.05,
+    k: int = 6,
+    min_norm_dist: float = 0.18,
 ) -> list[dict[str, float]]:
-    """Extracts up to `k` best, diverse complete trials from an Optuna study."""
+    """Extracts up to `k` best, diverse complete trials from an Optuna study across distinct regions."""
     complete = [
         t for t in study.get_trials(deepcopy=False)
         if getattr(t.state, "name", "") == "COMPLETE" and t.value is not None
     ]
     complete.sort(key=lambda t: float(t.value))
+    target_k = max(1, int(k))
     selected: list[dict[str, float]] = []
-    for t in complete:
-        normed = normalize_params(dict(t.params), space)
-        if normed is None:
-            continue
-        if not selected or is_distinct_candidate(normed, selected, space, min_norm_dist=min_norm_dist):
-            selected.append(normed)
-            if len(selected) >= max(1, int(k)):
-                break
+    thresholds = (
+        float(min_norm_dist),
+        max(0.08, 0.6 * float(min_norm_dist)),
+        0.04,
+        0.015,
+    )
+    for thresh in thresholds:
+        for t in complete:
+            normed = normalize_params(dict(t.params), space)
+            if normed is None:
+                continue
+            if not selected or is_distinct_candidate(normed, selected, space, min_norm_dist=thresh):
+                selected.append(normed)
+                if len(selected) >= target_k:
+                    return selected
     return selected
 
 
@@ -368,7 +376,7 @@ def save_presweep_result(
 
 def load_presweep_candidates(
     study_key: str,
-    max_candidates: int = 3,
+    max_candidates: int = 6,
     presweep_path: Path | str | None = None,
 ) -> tuple[list[dict[str, float]], Path | None]:
     """Loads up to `max_candidates` normalized warm-start parameter dicts from Stage-1 JSON."""
@@ -402,7 +410,7 @@ def load_presweep_candidates(
             normed = normalize_params(raw, spec.search_space, spec.param_aliases)
             if normed is None:
                 continue
-            if not out or is_distinct_candidate(normed, out, spec.search_space, min_norm_dist=0.02):
+            if not out or is_distinct_candidate(normed, out, spec.search_space, min_norm_dist=0.04):
                 out.append(normed)
                 if len(out) >= max(1, int(max_candidates)):
                     break
@@ -415,7 +423,7 @@ def build_webots_enqueued_trials(
     study_key: str,
     active_baseline: dict[str, Any],
     extra_anchors: list[dict[str, Any]] | None = None,
-    max_presweep: int = 3,
+    max_presweep: int = 6,
     presweep_path: Path | str | None = None,
 ) -> tuple[list[dict[str, float]], dict[str, Any]]:
     """Builds the Webots enqueue list: Trial #0 = active baseline, Trial #1..K = Stage-1 presweep, then anchors."""
@@ -432,13 +440,13 @@ def build_webots_enqueued_trials(
     )
     n_presweep_added = 0
     for cand in presweep_cands:
-        if is_distinct_candidate(cand, enqueued, spec.search_space, min_norm_dist=0.015):
+        if is_distinct_candidate(cand, enqueued, spec.search_space, min_norm_dist=0.03):
             enqueued.append(cand)
             n_presweep_added += 1
 
     for anchor in extra_anchors or []:
         norm_anchor = normalize_params(anchor, spec.search_space, spec.param_aliases)
-        if norm_anchor is not None and is_distinct_candidate(norm_anchor, enqueued, spec.search_space, min_norm_dist=0.015):
+        if norm_anchor is not None and is_distinct_candidate(norm_anchor, enqueued, spec.search_space, min_norm_dist=0.03):
             enqueued.append(norm_anchor)
 
     meta = {

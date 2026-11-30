@@ -108,6 +108,9 @@ def _simulate_synthetic_kalman(
     bl = CONFIG.actuator.backlash_deg
     q_step = CONFIG.actuator.servo_deadband_deg
     alpha_zoh = 1.0 - math.exp(-dt / CONFIG.mount.servo_tau)
+    alpha_ode = 1.0 - math.exp(-dt / 0.015)
+    max_ode_pan = CONFIG.actuator.max_step_pan_deg * (dt / CONFIG.rl.nominal_dt_s)
+    max_ode_tilt = CONFIG.actuator.max_step_tilt_deg * (dt / CONFIG.rl.nominal_dt_s)
     w, h = float(CONFIG.optics.default_width), float(CONFIG.optics.default_height)
     cx, cy = w / 2.0, h / 2.0
     fx = CONFIG.optics.compute_fx(int(w))
@@ -124,7 +127,7 @@ def _simulate_synthetic_kalman(
     ego_model = ServoMotionEstimator(delay_frames=delay_frames)
     p_ctrl = PController()
 
-    cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = 0.0
+    cmd_p = cmd_t = lag_p = lag_t = out_p = out_t = ode_p = ode_t = 0.0
     obs_q: deque[tuple[float, float, float, float, float]] = deque(maxlen=delay_frames + 1)
     ego_tau = float(params["ego_tau_s"])
 
@@ -141,8 +144,8 @@ def _simulate_synthetic_kalman(
         true_vp = (tgt_p_plus - tgt_p_minus) / (2.0 * dt_fd)
         true_vt = (tgt_t_plus - tgt_t_minus) / (2.0 * dt_fd)
 
-        true_ep = tgt_p - out_p
-        true_et = tgt_t - out_t
+        true_ep = tgt_p - ode_p
+        true_et = tgt_t - ode_t
         px = cx + math.tan(math.radians(true_ep)) * fx + float(rng.normal(0.0, 3.5))
         py = cy - math.tan(math.radians(true_et)) * fy + float(rng.normal(0.0, 3.5))
         is_outlier = scenario == "outlier_spike" and (k in (70, 130, 175))
@@ -203,6 +206,8 @@ def _simulate_synthetic_kalman(
         lag_t += alpha_zoh * (qt - lag_t)
         out_p = _apply_backlash(lag_p, out_p, bl)
         out_t = _apply_backlash(lag_t, out_t, bl)
+        ode_p += float(np.clip(alpha_ode * (out_p - ode_p), -max_ode_pan, max_ode_pan))
+        ode_t += float(np.clip(alpha_ode * (out_t - ode_t), -max_ode_tilt, max_ode_tilt))
 
     if scenario == "static_guard":
         sp = np.asarray(static_speeds, dtype=float)
@@ -414,7 +419,7 @@ def run_kalman_optimization(
         best_cost=float(best_eval["cost"]),
         baseline_params=baseline,
         best_params=best_p,
-        top_k_params=extract_top_k_distinct(study, space, k=3),
+        top_k_params=extract_top_k_distinct(study, space, k=6, min_norm_dist=0.18),
         metrics_comparison={"baseline": base_eval, "optimized": best_eval},
         extra={
             "resolved_best_params": best_resolved,

@@ -12,9 +12,9 @@ altinda Kalman Velocity Feedforward (VFF) parametrelerini:
 kalici Webots oturumlari ve paralel isci havuzu ile optimize eder.
 
 Amac fonksiyonu:
-  cost = robust_cost_9 + 10.0 * p0_200cm["flip_pct"]
+  cost = robust_cost_9 + compute_static_guard_penalty(p0_200cm)
 Boylece 9-senaryo coklu mesafe/profil maliyeti (DOB calismasiyla birebir ayni olcek)
-korunurken statik hedefte titreme (P0 flip_pct > 0) sert bicimde cezalandirilir.
+korunurken oturmus statik pencerede (t >= 1.0 s) titreme/kilit kaybi cezalandirilir.
 ================================================================================
 """
 
@@ -42,7 +42,7 @@ if str(ROOT / "analysis" / "turret_fcs" / "controllers" / "p") not in sys.path:
     sys.path.insert(0, str(ROOT / "analysis" / "turret_fcs" / "controllers" / "p"))
 
 from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
-from optuna_utils import recommended_startup_trials  # noqa: E402
+from optuna_utils import recommended_startup_trials, recommended_webots_startup_trials  # noqa: E402
 from turret_fcs.config import CONFIG  # noqa: E402
 from webots_optuna_runtime import (  # noqa: E402
     atomic_write_json,
@@ -61,6 +61,7 @@ from optimize_p_controller_webots import (  # noqa: E402
     _reset_bytetrack,
     _score_det_arrays,
     _set_balloon_pose,
+    compute_static_guard_penalty,
 )
 
 WORLD = ROOT / "webots" / "worlds" / "turret_fcs.wbt"
@@ -171,7 +172,12 @@ def _write_checkpoint_from_study(
     return summary
 
 
-def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> None:
+def _run_persistent_worker(
+    total_trials: int,
+    port: int,
+    worker_trials: int,
+    startup_trials: int | None = None,
+) -> None:
     setup_webots_python_env(ROOT)
 
     from ultralytics import YOLO  # noqa: E402
@@ -179,7 +185,11 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
     from turret_fcs.target_selector import resolve_target_classes  # noqa: E402
     from webots_hardware_interface import WebotsHardwareInterface  # noqa: E402
 
-    n_startup = recommended_startup_trials(len(VFF_SPACE), total_trials)
+    n_startup = (
+        int(startup_trials)
+        if startup_trials is not None
+        else recommended_startup_trials(len(VFF_SPACE), total_trials)
+    )
     tmp_world_dir = Path(tempfile.gettempdir()) / "turret_webots_extern_worlds"
     world_copy = create_extern_world(
         orig_world=WORLD,
@@ -314,11 +324,13 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
                 locked=np.array(det_lk, dtype=int),
                 profile=prof,
                 distance_m=dist_m,
+                sim_time_sec=sim_t,
             )
 
         storage = make_rdb_storage(DB_PATH)
+        existing_trials = len(optuna.load_study(study_name=STUDY_NAME, storage=storage).trials)
         sampler = optuna.samplers.TPESampler(
-            seed=741 + port,
+            seed=741 + port + 17 * existing_trials,
             n_startup_trials=n_startup,
             multivariate=True,
         )
@@ -353,7 +365,7 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
                     p0_prof, p0_dist, p0_t = STATIC_GUARD_SCENARIO
                     _, p0_m = run_scenario(resolved, prof=p0_prof, dist_m=p0_dist, sim_t=p0_t)
                     scenario_metrics["p0_200cm"] = p0_m
-                    static_flip_pen = 10.0 * float(p0_m["flip_pct"])
+                    static_flip_pen = compute_static_guard_penalty(p0_m)
                     total_cost = float(robust_cost_9 + static_flip_pen)
                 except Exception as exc:
                     scenario_metrics["failure_p0"] = str(exc)
@@ -391,13 +403,13 @@ def optimize_kalman_vff(
     fresh: bool = False,
     presweep_path: Path | None = None,
 ) -> dict:
-    n_startup = recommended_startup_trials(len(VFF_SPACE), n_trials)
     enqueued, presweep_meta = build_webots_enqueued_trials(
         "fcs_vff",
         VFF_BASELINE,
         extra_anchors=[VFF_MID_ANCHOR],
         presweep_path=presweep_path,
     )
+    n_startup = recommended_webots_startup_trials(len(VFF_SPACE), n_trials, n_enqueued=len(enqueued))
 
     print("=" * 85, flush=True)
     print(
@@ -423,7 +435,7 @@ def optimize_kalman_vff(
     run_parallel_worker_pool(
         python_exe=sys.executable,
         worker_script=Path(__file__).resolve(),
-        common_args=["--trials", str(n_trials)],
+        common_args=["--trials", str(n_trials), "--startup-trials", str(n_startup)],
         ports=ports,
         total_trials=n_trials,
         db_path=DB_PATH,
@@ -454,10 +466,16 @@ def main() -> None:
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker-trials", type=int, default=1, help=argparse.SUPPRESS)
+    parser.add_argument("--startup-trials", type=int, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     if args.worker:
-        _run_persistent_worker(total_trials=args.trials, port=args.port, worker_trials=args.worker_trials)
+        _run_persistent_worker(
+            total_trials=args.trials,
+            port=args.port,
+            worker_trials=args.worker_trials,
+            startup_trials=args.startup_trials,
+        )
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(0)

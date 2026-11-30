@@ -5,8 +5,8 @@
 %   Quantitative side-by-side benchmark of 5 controllers on the IDENTICAL
 %   nonlinear 2-axis turret plant (tau = 30 ms, 90 ms delay, 1.61 deg centered
 %   backlash, 0.10 deg quantization + residue, 3.5 px YOLO noise):
-%     1) Production Tip-1 P (Optuna Trial #103)
-%     2) Tip-1 P + Kalman Velocity Feedforward (Optuna Trial #62)
+%     1) Production Tip-1 P (v4.2 Optuna Trial #145)
+%     2) Tip-1 P + Kalman Velocity Feedforward (v4.2 Optuna Trial #65)
 %     3) Classical Smith Predictor (delay-free internal model + P)
 %     4) Constrained Linear MPC (MPC Toolbox: H_p=15, H_c=4, MV & rate bounds)
 %     5) 15-D Symmetric PPO RL (rl_v2_1_policy.mat, Klein Z2xZ2 symmetry)
@@ -76,37 +76,37 @@ cfg.fx = 640.0 / tand(48.8 / 2.0);
 cfg.fy = 360.0 / tand(28.6 / 2.0);
 cfg.noise_px = 3.5;
 
-% Production P & VFF
-cfg.kp_pan = 0.1485;
-cfg.kp_tilt = 0.1704;
-cfg.db_pan = 0.6018;
-cfg.db_tilt = 0.3950;
-cfg.alpha_ema = 0.9536;
-cfg.accel_pan = 331.10;
-cfg.accel_tilt = 162.35;
-cfg.in_flight_damping = 0.8415;
+% Production P & VFF (v4.2 SSOT)
+cfg.kp_pan = 0.2792;
+cfg.kp_tilt = 0.1707;
+cfg.db_pan = 0.3092;
+cfg.db_tilt = 0.2696;
+cfg.alpha_ema = 0.9751;
+cfg.accel_pan = 665.69;
+cfg.accel_tilt = 316.54;
+cfg.in_flight_damping = 0.8942;
 cfg.max_step_pan = 1.50;
 cfg.max_step_tilt = 0.75;
 cfg.lock_gate = 1.50;
 
-% VFF (Trial #62) & Kalman (Trial #98)
-cfg.vff_gain = 0.9213;
-cfg.vff_db_low = 5.2370;
-cfg.vff_db_high = 10.1232;
-cfg.vff_max_pan = 19.8356;
+% VFF (v4.2 Trial #65) & Kalman (v4.2 Trial #58)
+cfg.vff_gain = 0.9841;
+cfg.vff_db_low = 2.8176;
+cfg.vff_db_high = 4.3800;
+cfg.vff_max_pan = 19.6374;
 cfg.vff_max_tilt = 18.0;
-cfg.kalman_r = 4.8311;
-cfg.kalman_sigma_a = 303.95;
-cfg.ego_tau = 0.0696;
+cfg.kalman_r = 4.4623;
+cfg.kalman_sigma_a = 587.01;
+cfg.ego_tau = 0.0726;
 
-% RL Wrapper (Trial #5)
-cfg.rl_db_pan = 0.7789;
-cfg.rl_db_tilt = 0.5037;
-cfg.rl_taper_pan = 0.7788;
-cfg.rl_taper_tilt = 0.4368;
-cfg.rl_rev_damp = 0.7912;
+% RL Wrapper (v4.2 Trial #98)
+cfg.rl_db_pan = 0.3160;
+cfg.rl_db_tilt = 0.2716;
+cfg.rl_taper_pan = 0.2686;
+cfg.rl_taper_tilt = 0.2290;
+cfg.rl_rev_damp = 0.9455;
 cfg.rl_rev_hold = 3;
-cfg.rl_in_flight = 0.3014;
+cfg.rl_in_flight = 0.6565;
 cfg.rl_accel_pan = 414.84;
 cfg.rl_accel_tilt = 187.31;
 cfg.rl_d_alpha = 0.7309;
@@ -663,7 +663,7 @@ function [x, P, init_flag, svx, svy] = kf_step(x, P, init_flag, mx, my, ego_dx, 
     I_KH = eye(4) - K * H;
     P = 0.5 * (I_KH * Pp * I_KH' + K * R * K') + 0.5 * (I_KH * Pp * I_KH' + K * R * K')';
     spd = hypot(x(3), x(4));
-    sc = max(0.0, min(1.0, (spd - 34.21) / (70.38 - 34.21)));
+    sc = max(0.0, min(1.0, (spd - 28.16) / (40.56 - 28.16)));
     svx = x(3) * sc; svy = x(4) * sc;
 end
 

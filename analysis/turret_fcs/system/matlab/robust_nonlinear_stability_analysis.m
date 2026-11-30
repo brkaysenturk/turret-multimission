@@ -1,19 +1,18 @@
 %% ==============================================================================
 % TURRET FCS // ROBUST CONTROL, EXACT Z-DOMAIN & DESCRIBING FUNCTION ANALYSIS
 % ==============================================================================
-% Module A (Dual-Axis: Pan Kp = 0.1485 / DB = 0.6018° & Tilt Kp = 0.1704 / DB = 0.3950°):
+% Module A (Dual-Axis v4.2: Pan Kp = 0.2792 / DB = 0.3092° & Tilt Kp = 0.1707 / DB = 0.2696°):
 %   1) Exact discrete-time (ZOH, Ts = 1/30 s, z^-3 delay) sensitivity S(z) and
 %      complementary sensitivity T(z) comparing Pure Tip-1 P vs P + 3-frame
-%      Smith Predictor (in_flight_damping = 0.8415) + EMA (alpha = 0.9536)
+%      Smith Predictor (in_flight_damping = 0.8942) + EMA (alpha = 0.9751)
 %      for BOTH Pan and Tilt axes.
 %   2) Robust Control Toolbox analysis: 27-corner parametric uncertainty grid
 %      (K in [0.85, 1.15], tau in [20, 50] ms, delay in {2, 3, 4} frames) ->
 %      worst-case Disk Margin (diskmargin) and mu-stability margin (robstab)
-%      across Kp = 0.05..0.38, verifying BOTH Pan (0.1485) and Tilt (0.1704)
-%      vs FAZ 10 field resonance (0.30).
+%      across Kp = 0.05..0.38, verifying BOTH Pan (0.2792) and Tilt (0.1707).
 %   3) Exact Z-plane closed-loop pole map inside/outside unit circle |z|=1.
 %   4) Describing function (-1/N(A)) limit-cycle proof for 1.61 deg backlash
-%      vs Pan (±0.6018°) & Tilt (±0.3950°) Soft Deadband + nonlinear sweep.
+%      vs Pan (±0.3092°) & Tilt (±0.2696°) Soft Deadband + nonlinear sweep.
 %
 % Outputs:
 %   - analysis/turret_fcs/figures/matlab/matlab_fig4_robust_zdomain_sensitivity.png
@@ -63,12 +62,12 @@ tau_nom = 0.0300;                % Nominal servo time constant (s)
 d_nom = 3;                       % 3-frame transport delay (90 ms)
 theta_nom = d_nom * Ts;          % Effective discrete delay (s)
 backlash_deg = 1.61;             % MG996R centered backlash (deg)
-kp_pan = 0.1485;                 % Production Pan Kp (Trial #103)
-kp_tilt = 0.1704;                % Production Tilt Kp (Trial #103)
-deadband_pan = 0.6018;           % Soft deadband Pan (deg)
-deadband_tilt = 0.3950;          % Soft deadband Tilt (deg)
-alpha_ema = 0.9536;              % Single-stage EMA alpha
-in_flight_damping = 0.8415;      % 3-frame Smith Predictor coefficient
+kp_pan = 0.2792;                 % Production Pan Kp (v4.2 Trial #145)
+kp_tilt = 0.1707;                % Production Tilt Kp (v4.2 Trial #145)
+deadband_pan = 0.3092;           % Soft deadband Pan (deg)
+deadband_tilt = 0.2696;          % Soft deadband Tilt (deg)
+alpha_ema = 0.9751;              % Single-stage EMA alpha
+in_flight_damping = 0.8942;      % 3-frame Smith Predictor coefficient
 
 c_navy   = [0.106, 0.310, 0.447];
 c_crim   = [0.663, 0.196, 0.149];
@@ -267,10 +266,10 @@ ax2.YAxis(2).Color = c_purple;
 
 xline(kp_pan,  '--', 'Color', c_teal,   'LineWidth', 1.6, 'HandleVisibility', 'off');
 xline(kp_tilt, ':',  'Color', c_purple, 'LineWidth', 1.6, 'HandleVisibility', 'off');
-text(kp_pan - 0.004, 2.28, sprintf('Pan Kp=%.4f\n(\\mu=%.2f)', kp_pan, sm_pan.LowerBound), ...
-    'Color', c_teal, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
-text(kp_tilt + 0.004, 1.92, sprintf('Tilt Kp=%.4f\n(\\mu=%.2f)', kp_tilt, sm_tilt.LowerBound), ...
-    'Color', c_purple, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'left');
+text(kp_pan + 0.004, 1.85, sprintf('Pan Kp=%.4f\n(\\mu=%.2f)', kp_pan, sm_pan.LowerBound), ...
+    'Color', c_teal, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'left');
+text(kp_tilt - 0.004, 2.20, sprintf('Tilt Kp=%.4f\n(\\mu=%.2f)', kp_tilt, sm_tilt.LowerBound), ...
+    'Color', c_purple, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
 grid on; box on;
 xlim([0.05, 0.38]);
 xlabel('Discrete Proportional Gain K_p (deg/frame)', 'FontSize', 10, 'FontWeight', 'bold');
@@ -311,9 +310,9 @@ p_aggr  = pole(feedback(absorbDelay(0.35 * H_ema * G_d_nom), 1));
 C_pi_d  = kp_pan + (2.5 * Ts^2) / (1 - z^(-1));
 p_pi    = pole(feedback(absorbDelay(C_pi_d * H_ema * G_d_nom), 1));
 
-plot(real(p_pan),   imag(p_pan),   'o', 'Color', c_navy,   'MarkerFaceColor', c_navy,   'MarkerSize', 7,   'DisplayName', sprintf('Pan P 0.1485 (max|z|=%.3f)', max(abs(p_pan))));
-plot(real(p_tilt),  imag(p_tilt),  'd', 'Color', c_purple, 'MarkerFaceColor', c_purple, 'MarkerSize', 6.5, 'DisplayName', sprintf('Tilt P 0.1704 (max|z|=%.3f)', max(abs(p_tilt))));
-plot(real(p_smith), imag(p_smith), 's', 'Color', c_teal,   'MarkerFaceColor', c_teal,   'MarkerSize', 6,   'DisplayName', sprintf('Pan+Smith (max|z|=%.3f)', max(abs(p_smith))));
+plot(real(p_pan),   imag(p_pan),   'o', 'Color', c_navy,   'MarkerFaceColor', c_navy,   'MarkerSize', 7,   'DisplayName', sprintf('Pan Pure P %.4f (max|z|=%.3f)', kp_pan, max(abs(p_pan))));
+plot(real(p_tilt),  imag(p_tilt),  'd', 'Color', c_purple, 'MarkerFaceColor', c_purple, 'MarkerSize', 6.5, 'DisplayName', sprintf('Tilt Pure P %.4f (max|z|=%.3f)', kp_tilt, max(abs(p_tilt))));
+plot(real(p_smith), imag(p_smith), 's', 'Color', c_teal,   'MarkerFaceColor', c_teal,   'MarkerSize', 6,   'DisplayName', sprintf('Pan+Smith %.4f (max|z|=%.3f)', kp_pan, max(abs(p_smith))));
 plot(real(p_aggr),  imag(p_aggr),  '^', 'Color', c_amber,  'MarkerFaceColor', c_amber,  'MarkerSize', 6.5, 'DisplayName', sprintf('Kp=0.35 (max|z|=%.3f)', max(abs(p_aggr))));
 plot(real(p_pi),    imag(p_pi),    'x', 'Color', c_crim,   'LineWidth', 1.8, 'MarkerSize', 8, 'DisplayName', sprintf('PI Ki=2.5 (max|z|=%.3f)', max(abs(p_pi))));
 axis equal; grid on; box on;
@@ -323,9 +322,9 @@ ylabel('Imag(z)', 'FontSize', 10, 'FontWeight', 'bold');
 title('Panel 4: Exact Z-Plane Closed-Loop Poles (Pan & Tilt)', 'FontSize', 10.5, 'FontWeight', 'bold');
 legend('Location', 'southwest', 'FontSize', 7.2);
 
-sgtitle(sprintf('Turret FCS — Dual-Axis Exact Z-Domain & Robust Control Analysis (T_s = 33.3 ms)\n[Pan Kp=0.1485: DGM=%.2f dB, \\mu=%.2f | Tilt Kp=0.1704: DGM=%.2f dB, \\mu=%.2f]', ...
-    20*log10(dm_pan.GainMargin(2)), sm_pan.LowerBound, 20*log10(dm_tilt.GainMargin(2)), sm_tilt.LowerBound), ...
-    'FontSize', 11.4, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+sgtitle(sprintf('Turret FCS — Dual-Axis Exact Z-Domain & Robust Control Analysis (T_s = 33.3 ms)\n[Pan Kp=%.4f (+Smith DGM=%.2f dB, \\mu=%.2f) | Tilt Kp=%.4f (DGM=%.2f dB, \\mu=%.2f)]', ...
+    kp_pan, 20*log10(dm_pan_smith.GainMargin(2)), sm_pan.LowerBound, kp_tilt, 20*log10(dm_tilt.GainMargin(2)), sm_tilt.LowerBound), ...
+    'FontSize', 11.0, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig4_path = fullfile(fig_dir, 'matlab_fig4_robust_zdomain_sensitivity.png');
 exportgraphics(fig4, fig4_path, 'Resolution', 300, 'BackgroundColor', 'white');
@@ -404,10 +403,10 @@ ax5_2.YAxis(2).Color = c_purple;
 
 xline(kp_pan,  '--', 'Color', c_teal,   'LineWidth', 1.5, 'HandleVisibility', 'off');
 xline(kp_tilt, ':',  'Color', c_purple, 'LineWidth', 1.5, 'HandleVisibility', 'off');
-text(kp_pan - 0.004, max(max(flip_no_db), 5) * 0.78, sprintf('Pan 0.1485\n(%.1f flips/s)', flip_pan_op), ...
-    'Color', c_teal, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
-text(kp_tilt + 0.004, max(max(flip_no_db), 5) * 0.65, sprintf('Tilt 0.1704\n(%.1f flips/s)', flip_tilt_op), ...
-    'Color', c_purple, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'left');
+text(kp_pan + 0.004, max(max(flip_no_db), 5) * 0.78, sprintf('Pan %.4f\n(%.1f flips/s)', kp_pan, flip_pan_op), ...
+    'Color', c_teal, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'left');
+text(kp_tilt - 0.004, max(max(flip_no_db), 5) * 0.65, sprintf('Tilt %.4f\n(%.1f flips/s)', kp_tilt, flip_tilt_op), ...
+    'Color', c_purple, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
 grid on; box on;
 xlim([0.08, 0.38]);
 xlabel('Discrete Proportional Gain K_p (deg/frame)', 'FontSize', 10, 'FontWeight', 'bold');

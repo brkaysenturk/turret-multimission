@@ -3,10 +3,11 @@
 ================================================================================
 MODUL: WEBOTS COKLU MESAFE & COKLU PROFIL P / RL / DOB OPTUNA TPE OPTIMIZASYONU
 ================================================================================
-3 farkli mesafede (1.0 m, 2.0 m, 3.0 m) ve 3 tamamlayici profilde
-(8-Kose Giris, 7-Figure-8, 2-Standart Sinus) gercek Webots + YOLOv8n + ByteTrack
-+ 30 ms ZOH servo lag + 1.61 deg backlash altinda P, RL ve DOB parametrelerini
-kalici Webots oturumlari ve paralel isci havuzu ile optimize eder:
+3 farkli mesafede (1.5 m, 2.0 m, 3.0 m) ve tamamlayici profillerde
+(8-Kose Giris, 7-Figure-8, 2-Standart Sinus, 3-Cevik Sinus + P0 Statik Koruma)
+gercek Webots + YOLOv8n + ByteTrack + 30 ms ZOH servo lag + 1.61 deg backlash
+altinda P, RL ve DOB parametrelerini kalici Webots oturumlari ve paralel isci
+havuzu ile optimize eder:
 
     Robust Cost = Ortalama(Senaryo Maliyetleri) + 0.30 * En_Kotu_Senaryo_Maliyeti
 
@@ -40,7 +41,7 @@ if str(ROOT / "analysis" / "turret_fcs") not in sys.path:
     sys.path.insert(0, str(ROOT / "analysis" / "turret_fcs"))
 
 from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
-from optuna_utils import recommended_startup_trials  # noqa: E402
+from optuna_utils import recommended_startup_trials, recommended_webots_startup_trials  # noqa: E402
 from turret_fcs.config import CONFIG  # noqa: E402
 from webots_optuna_runtime import (  # noqa: E402
     WEBOTS_EXE,
@@ -65,20 +66,23 @@ DEFAULT_TRIALS_BY_MODE = {
 }
 
 # Arama senaryolari: (Profil ID, Mesafe metre, Sure saniye, Senaryo Agirligi)
+# Not: Webots dunyasinda balon kure merkezi (fixed_y - 0.385), c270 kamerasi (y = +0.055) konumundadir.
+# fixed_y = 1.5 m -> gercek kamera mesafesi 1.060 m (399x400 px, alan 159,609 <= max_area 400,000).
 TUNING_SCENARIOS = [
-    # 1.0 Metre (Yakin mesafe: yuksek acisal dinamik, maksimum salinim riski)
-    (8, 1.0, 7.0, 1.5),
-    (7, 1.0, 6.0, 1.3),
-    (2, 1.0, 5.0, 1.1),
-    # 2.0 Metre (Nominal calisma mesafesi)
+    # 1.5 Metre (~1.06 m gercek kamera mesafesi: yakin mesafe, standart hiz)
+    (8, 1.5, 7.0, 1.3),
+    (7, 1.5, 6.0, 1.2),
+    (2, 1.5, 5.0, 1.0),
+    # 2.0 Metre (~1.56 m gercek kamera mesafesi: nominal mesafe + hizli cevik hedef)
     (8, 2.0, 7.0, 1.2),
     (7, 2.0, 6.0, 1.0),
-    (2, 2.0, 5.0, 0.9),
-    # 3.0 Metre (Uzak mesafe: dar aci, kucuk hedef boyutu ve balistik hassasiyet)
-    (8, 3.0, 6.0, 1.0),
+    (3, 2.0, 6.0, 1.0),
+    # 3.0 Metre (~2.56 m gercek kamera mesafesi: uzak mesafe + hizli cevik hedef)
+    (8, 3.0, 7.0, 1.0),
     (7, 3.0, 5.0, 0.9),
-    (2, 3.0, 5.0, 0.8),
+    (3, 3.0, 6.0, 0.9),
 ]
+STATIC_GUARD_SCENARIO = (0, 2.0, 3.5)
 
 P_BASELINE = {
     "kp_pan": CONFIG.control.kp_pan,
@@ -120,6 +124,11 @@ CORNER_SEQUENCE = ((1.0, 1.0), (-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0))
 BALLOON_START_X = 0.0
 BALLOON_FIXED_Z = 0.9
 BALLOON_TREMOR_M = 0.005
+BALLOON_OFFSET_X = -0.033
+BALLOON_OFFSET_Y = -0.385
+BALLOON_OFFSET_Z = 0.255
+TURRET_CAM_Y_M = 0.055
+TURRET_CAM_Z_M = 0.9817
 
 
 def _triangle(phase: float) -> float:
@@ -193,6 +202,16 @@ def _sign_flip_rate(arr: np.ndarray, thresh: float = 0.05) -> float:
     return float(np.mean(np.sign(moves[1:]) != np.sign(moves[:-1])) * 100.0)
 
 
+def _expected_visible_duration_s(profile: int, sim_time_sec: float) -> float:
+    """Profil 8'in 0.60 s gizli fazini hesaba katarak beklenen gorunur hedef suresini dondurur."""
+    total_s = max(0.0, float(sim_time_sec))
+    if profile != 8:
+        return total_s
+    full_cycles = int(total_s // 5.0)
+    rem = total_s - full_cycles * 5.0
+    return full_cycles * 4.40 + min(4.40, rem)
+
+
 def _score_det_arrays(
     sim_t: np.ndarray,
     err_p: np.ndarray,
@@ -202,6 +221,7 @@ def _score_det_arrays(
     locked: np.ndarray,
     profile: int,
     distance_m: float,
+    sim_time_sec: float | None = None,
 ) -> tuple[float, dict]:
     if len(sim_t) < 25:
         raise ValueError(f"Insufficient detected frames ({len(sim_t)})")
@@ -210,21 +230,37 @@ def _score_det_arrays(
     step_p = np.diff(cmd_p, prepend=cmd_p[0])
     step_t = np.diff(cmd_t, prepend=cmd_t[0])
 
+    coverage_pct = 100.0
+    coverage_pen = 0.0
+    if sim_time_sec is not None and profile in (2, 3, 7, 8):
+        visible_s = _expected_visible_duration_s(profile, sim_time_sec)
+        expected_frames = max(1.0, visible_s / 0.032 - 4.0)
+        coverage = min(1.0, float(len(sim_t)) / expected_frames)
+        coverage_pct = coverage * 100.0
+        coverage_pen = 120.0 * max(0.0, 0.85 - coverage)
+
+    settle_metrics: dict[str, float] = {}
     if profile == 8:
         local_t = np.mod(sim_t, 5.0)
-        active_mask = local_t <= 3.40
+        # Ilk 5 kare (~0.16 s) gozlem kuyrugundaki eski/sifir pencere artiklarini disla
+        active_mask = (local_t >= 0.16) & (local_t <= 3.40)
+        if np.sum(active_mask) < 3:
+            active_mask = np.ones_like(sim_t, dtype=bool)
         settle_mask = (local_t >= 1.00) & (local_t <= 3.40)
-        if np.sum(settle_mask) < 15:
+        if np.sum(settle_mask) < 3:
             settle_mask = active_mask
 
         overshoots = []
         n_windows = max(1, int(np.max(sim_t) // 5.0) + 1)
         for w_idx in range(n_windows):
-            w_mask = (sim_t >= w_idx * 5.0) & (sim_t < w_idx * 5.0 + 3.40)
-            if np.sum(w_mask) < 10:
+            w_start = w_idx * 5.0 + 0.16
+            w_end = w_idx * 5.0 + 3.40
+            w_mask = (sim_t >= w_start) & (sim_t < w_end)
+            if np.sum(w_mask) < 5 or float(sim_t[w_mask][-1] - sim_t[w_mask][0]) < 0.60:
                 continue
             w_err_p = err_p[w_mask]
-            init_sign = float(np.sign(w_err_p[0])) if abs(w_err_p[0]) > 2.0 else 0.0
+            init_err = float(np.median(w_err_p[: min(3, len(w_err_p))]))
+            init_sign = float(np.sign(init_err)) if abs(init_err) > 2.0 else 0.0
             if init_sign != 0.0:
                 opp_excursion = np.maximum(0.0, -init_sign * w_err_p - 0.70)
                 overshoots.append(float(np.max(opp_excursion)))
@@ -236,7 +272,7 @@ def _score_det_arrays(
         flip_pct = 0.5 * (_sign_flip_rate(step_p[settle_mask]) + _sign_flip_rate(step_t[settle_mask]))
         settling_jerk_deg = float(
             0.5 * (np.mean(np.abs(np.diff(step_p[settle_mask]))) + np.mean(np.abs(np.diff(step_t[settle_mask]))))
-        )
+        ) if np.sum(settle_mask) >= 2 else 0.0
 
         cost = (
             10.0 * tail_rms_deg
@@ -244,6 +280,7 @@ def _score_det_arrays(
             + 20.0 * max_overshoot_deg
             + 1.8 * flip_pct
             + 25.0 * settling_jerk_deg
+            + coverage_pen
             - 1.20 * lock_pct
         )
     else:
@@ -257,21 +294,67 @@ def _score_det_arrays(
             18.0 * tail_rms_deg
             + 1.5 * flip_pct
             + 20.0 * settling_jerk_deg
+            + coverage_pen
             - 1.50 * lock_pct
         )
+        if profile == 0:
+            p0_settle_mask = sim_t >= 1.00
+            if np.sum(p0_settle_mask) < 5:
+                p0_settle_mask = np.ones_like(sim_t, dtype=bool)
+            s_rms = float(np.sqrt(np.mean(err_tot[p0_settle_mask] ** 2)))
+            s_lock = float(np.mean(locked[p0_settle_mask]) * 100.0)
+            s_flip = 0.5 * (_sign_flip_rate(step_p[p0_settle_mask]) + _sign_flip_rate(step_t[p0_settle_mask]))
+            s_jerk = (
+                float(
+                    0.5
+                    * (
+                        np.mean(np.abs(np.diff(step_p[p0_settle_mask])))
+                        + np.mean(np.abs(np.diff(step_t[p0_settle_mask])))
+                    )
+                )
+                if np.sum(p0_settle_mask) >= 2
+                else 0.0
+            )
+            settle_metrics = {
+                "settle_rms_deg": round(s_rms, 3),
+                "settle_lock_pct": round(s_lock, 2),
+                "settle_flip_pct": round(s_flip, 2),
+                "settle_jerk_deg": round(s_jerk, 4),
+            }
 
     metrics = {
         "profile": profile,
         "dist_m": distance_m,
         "frames": int(len(sim_t)),
+        "coverage_pct": round(coverage_pct, 2),
         "rms_deg": round(tail_rms_deg, 3),
         "overshoot_deg": round(max_overshoot_deg, 3),
         "lock_pct": round(lock_pct, 2),
         "flip_pct": round(flip_pct, 2),
         "jerk_deg": round(settling_jerk_deg, 4),
         "cost": round(float(cost), 3),
+        **settle_metrics,
     }
     return float(cost), metrics
+
+
+def compute_static_guard_penalty(p0_m: dict) -> float:
+    """
+    P0 statik koruma cezasi:
+    Webots dunyasinda balon kameraya gore +6.3 deg yuksekte basladigi icin
+    t < 1.0 s kismi basamak tirmanisidir; 1-2 kucuk oturma duzeltmesine izin
+    verilir. t >= 1.0 s oturmus pencerede ise sifir osilasyon ve tam kilit istenir.
+    """
+    settle_flip = float(p0_m.get("settle_flip_pct", p0_m.get("flip_pct", 0.0)))
+    settle_rms = float(p0_m.get("settle_rms_deg", p0_m.get("rms_deg", 0.0)))
+    settle_lock = float(p0_m.get("settle_lock_pct", p0_m.get("lock_pct", 100.0)))
+    full_flip = float(p0_m.get("flip_pct", 0.0))
+    return float(
+        25.0 * settle_flip
+        + 12.0 * max(0.0, settle_rms - 0.65)
+        + 1.5 * max(0.0, 95.0 - settle_lock)
+        + 10.0 * max(0.0, full_flip - 3.0)
+    )
 
 
 def score_profile_trace(csv_path: Path, profile: int, distance_m: float = 2.0) -> tuple[float, dict]:
@@ -420,6 +503,7 @@ def _write_checkpoint_from_study(
             {
                 "trial": int(t.number),
                 "cost": float(t.value),
+                "robust_cost_9": t.user_attrs.get("robust_cost_9"),
                 "params": {k: float(v) for k, v in t.params.items()},
                 "metrics": t.user_attrs.get("metrics", {}),
                 "wall_s": t.user_attrs.get("wall_s"),
@@ -432,16 +516,20 @@ def _write_checkpoint_from_study(
         base_rec = next((r for r in records if r["trial"] == 0), records[0])
         best_rec = min(records, key=lambda r: r["cost"])
         baseline_cost = float(base_rec["cost"])
+        baseline_robust_9 = base_rec.get("robust_cost_9")
         baseline_metrics = base_rec["metrics"]
         best_cost = float(best_rec["cost"])
+        best_robust_9 = best_rec.get("robust_cost_9")
         best_trial = int(best_rec["trial"])
         best_params = dict(best_rec["params"])
         best_metrics = best_rec["metrics"]
         accepted = best_cost < baseline_cost
     else:
         baseline_cost = None
+        baseline_robust_9 = None
         baseline_metrics = {}
         best_cost = None
+        best_robust_9 = None
         best_trial = None
         best_params = dict(baseline)
         best_metrics = {}
@@ -454,7 +542,9 @@ def _write_checkpoint_from_study(
         "n_complete": len(records),
         "n_startup_trials": int(n_startup),
         "baseline_cost": baseline_cost,
+        "baseline_robust_cost_9": baseline_robust_9,
         "best_cost": best_cost,
+        "best_robust_cost_9": best_robust_9,
         "best_trial": best_trial,
         "baseline_params": baseline,
         "best_params": best_params,
@@ -483,6 +573,7 @@ def _run_persistent_worker(
     total_trials: int,
     port: int,
     worker_trials: int,
+    startup_trials: int | None = None,
 ) -> None:
     setup_webots_python_env(ROOT)
 
@@ -493,7 +584,11 @@ def _run_persistent_worker(
     from webots_tuning import DEFAULTS as TUNING_DEFAULTS, LIMITS as TUNING_LIMITS, apply_tuning  # noqa: E402
 
     ctrl_mode, baseline, space = _mode_specs(mode)
-    n_startup = recommended_startup_trials(len(space), total_trials)
+    n_startup = (
+        int(startup_trials)
+        if startup_trials is not None
+        else recommended_startup_trials(len(space), total_trials)
+    )
     db_path, out_path, study_name = _study_paths(mode)
 
     tmp_world_dir = Path(tempfile.gettempdir()) / "turret_webots_extern_worlds"
@@ -633,11 +728,13 @@ def _run_persistent_worker(
                 locked=np.array(det_lk, dtype=int),
                 profile=prof,
                 distance_m=dist_m,
+                sim_time_sec=sim_t,
             )
 
         storage = make_rdb_storage(db_path)
+        existing_trials = len(optuna.load_study(study_name=study_name, storage=storage).trials)
         sampler = optuna.samplers.TPESampler(
-            seed=731 + port,
+            seed=731 + port + 17 * existing_trials,
             n_startup_trials=n_startup,
             multivariate=True,
         )
@@ -651,6 +748,7 @@ def _run_persistent_worker(
             packed = _pack_params(mode, params)
             scenario_costs = []
             scenario_metrics = {}
+            failed = False
             for prof, dist_m, sim_t, weight in TUNING_SCENARIOS:
                 try:
                     c, m = run_scenario(packed, prof=prof, dist_m=dist_m, sim_t=sim_t)
@@ -659,15 +757,31 @@ def _run_persistent_worker(
                 except Exception as exc:
                     scenario_costs = [1e6]
                     scenario_metrics = {"failure": str(exc), "prof": prof, "dist_m": dist_m}
+                    failed = True
                     break
 
-            robust_cost = float(np.mean(scenario_costs) + 0.30 * np.max(scenario_costs))
+            if failed:
+                robust_cost_9 = 1e6
+                total_cost = 1e6
+            else:
+                robust_cost_9 = float(np.mean(scenario_costs) + 0.30 * np.max(scenario_costs))
+                try:
+                    p0_prof, p0_dist, p0_t = STATIC_GUARD_SCENARIO
+                    _, p0_m = run_scenario(packed, prof=p0_prof, dist_m=p0_dist, sim_t=p0_t)
+                    scenario_metrics["p0_200cm"] = p0_m
+                    static_pen = compute_static_guard_penalty(p0_m)
+                    total_cost = float(robust_cost_9 + static_pen)
+                except Exception as exc:
+                    scenario_metrics["failure_p0"] = str(exc)
+                    total_cost = 1e6
+
             attrs = {
                 "metrics": scenario_metrics,
+                "robust_cost_9": round(robust_cost_9, 4),
                 "wall_s": round(time.perf_counter() - t_tr0, 3),
                 "worker_port": port,
             }
-            return robust_cost, attrs
+            return total_cost, attrs
 
         def _after_tell(st: optuna.Study) -> None:
             _write_checkpoint_from_study(st, mode, total_trials, n_startup, baseline, out_path)
@@ -697,15 +811,14 @@ def optimize_multi_profile(
         n_trials = DEFAULT_TRIALS_BY_MODE[mode]
     _, baseline, space = _mode_specs(mode)
     study_key = "fcs_p" if mode == "P" else "fcs_rl"
-    n_startup = recommended_startup_trials(len(space), n_trials)
-    db_path, out_path, study_name = _study_paths(mode)
-
     enqueued, presweep_meta = build_webots_enqueued_trials(
         study_key,
         baseline,
         presweep_path=presweep_path,
     )
+    n_startup = recommended_webots_startup_trials(len(space), n_trials, n_enqueued=len(enqueued))
 
+    db_path, out_path, study_name = _study_paths(mode)
     print("=" * 85, flush=True)
     print(
         f"  WEBOTS KALICI PARALEL OPTUNA // MOD: {mode} | "
@@ -730,7 +843,11 @@ def optimize_multi_profile(
     run_parallel_worker_pool(
         python_exe=sys.executable,
         worker_script=Path(__file__).resolve(),
-        common_args=["--mode", mode, "--trials", str(n_trials)],
+        common_args=[
+            "--mode", mode,
+            "--trials", str(n_trials),
+            "--startup-trials", str(n_startup),
+        ],
         ports=ports,
         total_trials=n_trials,
         db_path=db_path,
@@ -774,6 +891,7 @@ def main():
     parser.add_argument("--fresh", action="store_true", help="Mevcut SQLite veritabanini sifirlayip bastan basla")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker-trials", type=int, default=1, help=argparse.SUPPRESS)
+    parser.add_argument("--startup-trials", type=int, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     if args.worker:
@@ -785,6 +903,7 @@ def main():
             total_trials=total,
             port=args.port,
             worker_trials=args.worker_trials,
+            startup_trials=args.startup_trials,
         )
         sys.stdout.flush()
         sys.stderr.flush()

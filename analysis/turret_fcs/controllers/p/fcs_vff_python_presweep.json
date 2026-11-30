@@ -3,7 +3,7 @@
   "stage": "python_presweep",
   "study_key": "fcs_vff",
   "label": "FCS Kalman VFF (4D)",
-  "timestamp": "2026-11-29 00:55:25",
+  "timestamp": "2026-11-30 15:46:12",
   "search_space": {
     "vff_gain": [
       0.15,
@@ -23,71 +23,89 @@
     ]
   },
   "n_trials": 150,
-  "best_trial_number": 144,
-  "baseline_cost": 22.652587632560028,
-  "best_cost": -26.906100484874997,
+  "best_trial_number": 76,
+  "baseline_cost": -51.9968030989934,
+  "best_cost": -79.5020067314822,
   "accepted": true,
   "baseline_params": {
-    "vff_gain": 0.8369,
-    "vff_deadband_low_deg_s": 5.1243,
-    "vff_deadband_span_deg_s": 4.634600000000001,
-    "vff_max_speed_deg_s": 20.207
+    "vff_gain": 0.9213,
+    "vff_deadband_low_deg_s": 5.237,
+    "vff_deadband_span_deg_s": 4.8862000000000005,
+    "vff_max_speed_deg_s": 19.8356
   },
   "best_params": {
-    "vff_gain": 0.9941905494578758,
-    "vff_deadband_low_deg_s": 0.9163917245629032,
-    "vff_deadband_span_deg_s": 0.7218972315433596,
-    "vff_max_speed_deg_s": 19.4291519872746
+    "vff_gain": 0.9917175674943262,
+    "vff_deadband_low_deg_s": 0.5817545903179093,
+    "vff_deadband_span_deg_s": 2.843787110998174,
+    "vff_max_speed_deg_s": 9.061026792880703
   },
   "top_k_params": [
     {
-      "vff_gain": 0.9941905494578758,
-      "vff_deadband_low_deg_s": 0.9163917245629032,
-      "vff_deadband_span_deg_s": 0.7218972315433596,
-      "vff_max_speed_deg_s": 19.4291519872746
+      "vff_gain": 0.9917175674943262,
+      "vff_deadband_low_deg_s": 0.5817545903179093,
+      "vff_deadband_span_deg_s": 2.843787110998174,
+      "vff_max_speed_deg_s": 9.061026792880703
     },
     {
-      "vff_gain": 0.9856114443281105,
-      "vff_deadband_low_deg_s": 0.5361140295151259,
-      "vff_deadband_span_deg_s": 1.2508912391140325,
-      "vff_max_speed_deg_s": 11.649319443013665
+      "vff_gain": 0.9821557719278017,
+      "vff_deadband_low_deg_s": 0.5956365764444698,
+      "vff_deadband_span_deg_s": 4.487280835350581,
+      "vff_max_speed_deg_s": 11.805209211325387
     },
     {
-      "vff_gain": 0.9982638669029186,
-      "vff_deadband_low_deg_s": 0.6589764812675821,
-      "vff_deadband_span_deg_s": 0.691742051093664,
-      "vff_max_speed_deg_s": 15.931985685235416
+      "vff_gain": 0.9900878702265813,
+      "vff_deadband_low_deg_s": 1.5256558378112643,
+      "vff_deadband_span_deg_s": 3.532309588575124,
+      "vff_max_speed_deg_s": 8.701963194039768
+    },
+    {
+      "vff_gain": 0.8316365155772371,
+      "vff_deadband_low_deg_s": 0.9097509071137576,
+      "vff_deadband_span_deg_s": 3.054005038060337,
+      "vff_max_speed_deg_s": 10.746573430953179
+    },
+    {
+      "vff_gain": 0.8755656231812028,
+      "vff_deadband_low_deg_s": 1.5475061270184174,
+      "vff_deadband_span_deg_s": 3.4932575878951577,
+      "vff_max_speed_deg_s": 18.36169798447343
+    },
+    {
+      "vff_gain": 0.9041308311898776,
+      "vff_deadband_low_deg_s": 2.8610746258097466,
+      "vff_deadband_span_deg_s": 1.1577683526606593,
+      "vff_max_speed_deg_s": 27.257609255020864
     }
   ],
   "metrics_comparison": {
     "baseline": {
-      "cost": 22.652587632560028,
-      "robust_cost": 22.652587632560028,
-      "moving_rms_deg": 2.441507492347148,
-      "moving_lock_pct": 33.161764705882355,
-      "moving_flip_pct": 1.201972600977215,
-      "corner_overshoot_deg": 1.815207741800367,
+      "cost": -51.9968030989934,
+      "robust_cost": -51.9968030989934,
+      "moving_rms_deg": 1.662694645545724,
+      "moving_lock_pct": 66.61764705882352,
+      "moving_flip_pct": 1.13886894349339,
+      "corner_overshoot_deg": 1.3957810175614807,
       "static_flip_pct": 0.0,
       "static_vff_rms_deg_s": 0.0
     },
     "optimized": {
-      "cost": -26.906100484874997,
-      "robust_cost": -26.906100484874997,
-      "moving_rms_deg": 1.9696630968356044,
-      "moving_lock_pct": 62.205882352941174,
-      "moving_flip_pct": 1.0998210128927601,
-      "corner_overshoot_deg": 1.6224424452294928,
+      "cost": -79.5020067314822,
+      "robust_cost": -80.21701770106044,
+      "moving_rms_deg": 1.3180759174868353,
+      "moving_lock_pct": 82.13235294117646,
+      "moving_flip_pct": 1.442916984810779,
+      "corner_overshoot_deg": 1.4461385876806832,
       "static_flip_pct": 0.0,
-      "static_vff_rms_deg_s": 0.0
+      "static_vff_rms_deg_s": 0.357505484789119
     }
   },
   "extra": {
     "resolved_best_params": {
-      "vff_gain": 0.9941905494578758,
-      "vff_deadband_low_deg_s": 0.9163917245629032,
-      "vff_deadband_span_deg_s": 0.7218972315433596,
-      "vff_max_speed_deg_s": 19.4291519872746,
-      "vff_deadband_high_deg_s": 1.6382889561062628
+      "vff_gain": 0.9917175674943262,
+      "vff_deadband_low_deg_s": 0.5817545903179093,
+      "vff_deadband_span_deg_s": 2.843787110998174,
+      "vff_max_speed_deg_s": 9.061026792880703,
+      "vff_deadband_high_deg_s": 3.4255417013160834
     }
   }
 }

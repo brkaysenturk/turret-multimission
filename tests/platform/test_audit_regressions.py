@@ -60,13 +60,13 @@ def test_p_controller_vff_feedback_separation_and_ramp_tracking():
     bl_p = 0.0
     half_bl = 0.5 * CONFIG.actuator.backlash_deg
     alpha_zoh = 1.0 - math.exp(-dt / CONFIG.mount.servo_tau)
-    delay_q = [0.0, 0.0, 0.0]
+    delay_q = [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)]
     errs = []
 
     for k in range(130):
         t_world_p = 15.0 * (k * dt)
-        cam_p = delay_q.pop(0)
-        e_true = t_world_p - cam_p
+        cam_target_p, cam_turret_p = delay_q.pop(0)
+        e_true = cam_target_p - cam_turret_p
         px = cx + fx * math.tan(math.radians(e_true))
         bx = [px - 25.0, cy - 25.0, px + 25.0, cy + 25.0]
         dp, _ = fcs.update(bx, cx, cy, fx, fy, dt, is_firing=False, dist_cm=200)
@@ -76,7 +76,7 @@ def test_p_controller_vff_feedback_separation_and_ramp_tracking():
         diff = lag_p - bl_p
         if abs(diff) > half_bl:
             bl_p = lag_p - math.copysign(half_bl, diff)
-        delay_q.append(bl_p)
+        delay_q.append((t_world_p, bl_p))
         if k >= 60:
             errs.append(abs(t_world_p - bl_p))
 

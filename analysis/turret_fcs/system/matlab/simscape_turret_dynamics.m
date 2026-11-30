@@ -203,10 +203,10 @@ save_system(model_name, slx_path);
 % ------------------------------------------------------------------------------
 dt_sim = 0.0002;
 
-% Scenario 1: Worst-Case FCS Dynamic Maneuver (45 deg/s, 331.1 deg/s^2 Pan; 22.5 deg/s, 162.35 deg/s^2 Tilt)
+% Scenario 1: Worst-Case FCS Dynamic Maneuver (45 deg/s, up to 665.69 deg/s^2 Pan / 316.54 deg/s^2 Tilt accel cap)
 t1 = (0:dt_sim:3.0)';
-w1_p = 2 * pi * 1.15; A1_p = 45.0 / w1_p;   % Peak vel ~ 45 deg/s, peak acc ~ 325 deg/s^2
-w1_t = 2 * pi * 1.15; A1_t = 22.5 / w1_t;   % Peak vel ~ 22.5 deg/s, peak acc ~ 162 deg/s^2
+w1_p = 2 * pi * 2.35; A1_p = 45.0 / w1_p;   % Peak vel ~ 45 deg/s, peak acc ~ 664.4 deg/s^2
+w1_t = 2 * pi * 2.23; A1_t = 22.5 / w1_t;   % Peak vel ~ 22.5 deg/s, peak acc ~ 315.3 deg/s^2
 env1 = 1.0 - exp(-(t1 / 0.22).^4);          % C^inf smooth ramp-in (zero derivative kinks)
 q1_p  = deg2rad(A1_p * sin(w1_p * t1) .* env1);
 q1_t  = deg2rad(A1_t * sin(w1_t * t1) .* env1);

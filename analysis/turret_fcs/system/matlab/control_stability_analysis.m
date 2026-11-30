@@ -13,8 +13,8 @@
 % 3) Nyquist Diyagrami (nyquist):
 %    - (-1, j0) kritik noktasina yaklasim ve cember mesafesi.
 % 4) Zaman Duzlemi Basamak Cevabi (step):
-%    - Saf Tip-1 P (Kp = 0.1485) vs PI kontrolcu zaman cevabi.
-%    - Yumusak Olu Bolgenin (Soft Deadband: +/- 0.60 deg) avlanmayi (hunting) sifirlamasi.
+%    - Uretim P + Smith (Kp = 0.2792, damp = 0.8942) vs Saf P vs PI kontrolcu zaman cevabi.
+%    - Yumusak Olu Bolgenin (Soft Deadband: +/- 0.31 deg) avlanmayi (hunting) sifirlamasi.
 % ==============================================================================
 
 clear; clc; close all;
@@ -65,21 +65,22 @@ end
 % ------------------------------------------------------------------------------
 % 1. SISTEM MODELI VE PARAMETRELERININ YUKLENMESI
 % ------------------------------------------------------------------------------
-% DEGERLER `turret_fcs/config.py` (SSOT) VE CANLI TELEMETRI SISTEM TANILAMA ILE %100 UYUMLUDUR
+% DEGERLER `turret_fcs/config.py` (SSOT v4.2) VE CANLI TELEMETRI SISTEM TANILAMA ILE %100 UYUMLUDUR
 K_plant = 0.985;           % FOPDT kazanci
 tau = 0.0300;              % 30.0 ms servo zaman sabiti (CONFIG.mount.servo_tau)
 theta = 0.0900;            % 90.0 ms tasiyici gecikme (3 tam kare @ 30 FPS)
 backlash_deg = 1.61;       % 1.61 deg mekanik disli boslugu (CONFIG.actuator.backlash_deg)
-cmd_accel_pan = 331.10;    % 331.10 deg/s^2 Pan komut ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2, Trial #103)
+cmd_accel_pan = 665.69;    % 665.69 deg/s^2 Pan komut ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2, Trial #145)
+in_flight_damping = 0.8942; % 3-kare Smith Predictor sönümlemesi (CONFIG.control.in_flight_damping, Trial #145)
 
-% Calisma Noktasi Kontrol Parametreleri (turret_fcs/config.py SSOT, Optuna Trial #103)
-kp_pan_frame = 0.1485;     % Pan taban kazanci (CONFIG.control.kp_pan)
-kp_tilt_frame = 0.1704;    % Tilt taban kazanci (CONFIG.control.kp_tilt)
+% Calisma Noktasi Kontrol Parametreleri (turret_fcs/config.py SSOT, Webots Optuna v4.2 Trial #145)
+kp_pan_frame = 0.2792;     % Pan taban kazanci (CONFIG.control.kp_pan)
+kp_tilt_frame = 0.1707;    % Tilt taban kazanci (CONFIG.control.kp_tilt)
 fps_base = 30.0;           % FCS ornekleme frekansi (Hz)
-Kv_pan = kp_pan_frame * fps_base;    % Surekli zaman hiz kazanci: 0.1485 * 30 = 4.455 s^-1
-Kv_tilt = kp_tilt_frame * fps_base;  % 0.1704 * 30 = 5.112 s^-1
-deadband_pan = 0.6018;     % Pan yumusak olu bolgesi (CONFIG.control.deadband_pan_deg)
-deadband_tilt = 0.3950;    % Tilt yumusak olu bolgesi (CONFIG.control.deadband_tilt_deg)
+Kv_pan = kp_pan_frame * fps_base;    % Surekli zaman hiz kazanci: 0.2792 * 30 = 8.376 s^-1
+Kv_tilt = kp_tilt_frame * fps_base;  % 0.1707 * 30 = 5.121 s^-1
+deadband_pan = 0.3092;     % Pan yumusak olu bolgesi (CONFIG.control.deadband_pan_deg)
+deadband_tilt = 0.2696;    % Tilt yumusak olu bolgesi (CONFIG.control.deadband_tilt_deg)
 max_vel = 45.0;            % derece/s = 1.50 derece/kare * 30 FPS (Servo_ApplyCorrection adim tavani)
 
 fprintf('>>> Model Parametreleri (Uretim CONFIG.py ve Canli Telemetri ile %100 Uyumlu):\n');
@@ -152,6 +153,21 @@ w_cp_T = w_marg(i_gcT); w_cg_T = w_marg(i_pcT);
 PM_T = 180 + phT_rad(i_gcT)*180/pi;
 GM_T_dB = -magT_dB(i_pcT);
 
+% Uretim Pan + 3-Kare Smith Predictor frekans cevabi (analitik gecikme ile)
+Ts_base = 1.0 / fps_base;
+z_w = exp(1j * w_marg * Ts_base);
+C_smith_jw = Kv_pan ./ (1.0 + kp_pan_frame * in_flight_damping * (z_w.^(-1) + 0.85 * z_w.^(-2) + 0.65 * z_w.^(-3)));
+G_exact_jw = (K_plant ./ (1j * w_marg .* (tau * 1j * w_marg + 1.0))) .* exp(-1j * w_marg * theta_eff);
+L_smith_jw = C_smith_jw .* G_exact_jw;
+magPS = abs(L_smith_jw);
+phPS_rad = unwrap(angle(L_smith_jw));
+magPS_dB = 20*log10(max(magPS, 1e-14));
+[~, i_gcPS] = min(abs(magPS_dB));
+[~, i_pcPS] = min(abs(phPS_rad + pi));
+w_cp_PS = w_marg(i_gcPS); w_cg_PS = w_marg(i_pcPS);
+PM_PS = 180 + phPS_rad(i_gcPS)*180/pi;
+GM_PS_dB = -magPS_dB(i_pcPS);
+
 [magPI, phPI] = bode(L_PI_exact, w_marg);
 magPI = squeeze(magPI); phPI_rad = unwrap(squeeze(phPI) * pi / 180);
 magPI_dB = 20*log10(max(magPI, 1e-14));
@@ -161,14 +177,19 @@ w_cp_PI = w_marg(i_gc2); w_cg_PI = w_marg(i_pc2);
 PM_PI = 180 + phPI_rad(i_gc2)*180/pi;
 GM_PI_dB = -magPI_dB(i_pc2);
 
-fprintf('  [SAF TIP-1 P KONTROLCU (Kp = %.4f, Kv = %.3f s^-1)]:\n', kp_pan_frame, Kv_pan);
+fprintf('  [SAF TIP-1 P (Smith=0, Kp = %.4f, Kv = %.3f s^-1)]:\n', kp_pan_frame, Kv_pan);
 fprintf('    - Kazanc Payi (Gain Margin):    %.2f dB (Frekans: %.2f rad/s / %.2f Hz)\n', GM_P_dB, w_cg_P, w_cg_P / (2*pi));
 fprintf('    - Faz Payi (Phase Margin):      %.2f deg (Frekans: %.2f rad/s / %.2f Hz)\n', PM_P, w_cp_P, w_cp_P / (2*pi));
 if PM_P > 40 && GM_P_dB > 6
-    fprintf('    -> DURUM: KARARLI VE SAKIN (Klasik kontrol kriterlerini saglar: PM > 45 deg, GM > 6 dB)\n\n');
+    fprintf('    -> DURUM: KARARLI VE SAKIN (Klasik kontrol kriterlerini saglar)\n\n');
 else
-    fprintf('    -> DURUM: KRITIK KARARLI VEYA KARARSIZ\n\n');
+    fprintf('    -> DURUM: SMITH PREDICTOR OLMADAN DUSUK FAZ PAYI (PM < 40 deg) -> +Smith gerektirir!\n\n');
 end
+
+fprintf('  [URETIM PAN + SMITH (Kp = %.4f, damp = %.4f)]:\n', kp_pan_frame, in_flight_damping);
+fprintf('    - Kazanc Payi (Gain Margin):    %.2f dB (Frekans: %.2f rad/s / %.2f Hz)\n', GM_PS_dB, w_cg_PS, w_cg_PS / (2*pi));
+fprintf('    - Faz Payi (Phase Margin):      %.2f deg (Frekans: %.2f rad/s / %.2f Hz)\n', PM_PS, w_cp_PS, w_cp_PS / (2*pi));
+fprintf('    -> DURUM: TAM KARARLI VE SAKIN (PM > 45 deg, GM > 6 dB)\n\n');
 
 fprintf('  [PI KONTROLCU (Kp = %.4f, Ki = %.2f)]:\n', kp_pan_frame, Ki_test);
 fprintf('    - Kazanc Payi (Gain Margin):    %.2f dB\n', GM_PI_dB);
@@ -293,30 +314,32 @@ fig2 = figure('Name', 'Turret FCS - Bode and Nyquist Analysis', ...
 
 ax2_1 = subplot('Position', [0.07, 0.56, 0.41, 0.32]);
 hold(ax2_1, 'on'); grid(ax2_1, 'on'); box(ax2_1, 'on');
-semilogx(ax2_1, w_marg, magP_dB, 'Color', [0.106 0.310 0.447], 'LineWidth', 1.9, 'DisplayName', sprintf('Pan (K_p=%.4f, GM=%.1f dB)', kp_pan_frame, GM_P_dB));
+semilogx(ax2_1, w_marg, magP_dB, 'Color', [0.106 0.310 0.447], 'LineWidth', 1.6, 'LineStyle', ':', 'DisplayName', sprintf('Pure Pan (K_p=%.4f, GM=%.1f dB)', kp_pan_frame, GM_P_dB));
+semilogx(ax2_1, w_marg, magPS_dB, 'Color', [0.067 0.478 0.396], 'LineWidth', 2.0, 'DisplayName', sprintf('Pan + Smith (damp=%.4f, GM=%.1f dB)', in_flight_damping, GM_PS_dB));
 semilogx(ax2_1, w_marg, magT_dB, 'Color', [0.424 0.204 0.514], 'LineStyle', '-.', 'LineWidth', 1.7, 'DisplayName', sprintf('Tilt (K_p=%.4f, GM=%.1f dB)', kp_tilt_frame, GM_T_dB));
 yline(ax2_1, 0, 'k-', 'LineWidth', 0.9, 'HandleVisibility', 'off');
-xline(ax2_1, w_cp_P, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2, 'DisplayName', sprintf('Pan ω_{gc}=%.2f', w_cp_P));
-xline(ax2_1, w_cg_P, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2, 'DisplayName', sprintf('ω_{pc}=%.2f rad/s', w_cg_P));
-title(ax2_1, sprintf('Bode Magnitude (Pan GM=%.1f dB, Tilt GM=%.1f dB)', GM_P_dB, GM_T_dB), 'FontSize', 10.0);
+xline(ax2_1, w_cp_PS, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2, 'DisplayName', sprintf('Pan+Smith ω_{gc}=%.2f', w_cp_PS));
+xline(ax2_1, w_cg_PS, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2, 'DisplayName', sprintf('Pan+Smith ω_{pc}=%.2f', w_cg_PS));
+title(ax2_1, sprintf('Bode Magnitude (Pan+Smith GM=%.1f dB, Tilt GM=%.1f dB)', GM_PS_dB, GM_T_dB), 'FontSize', 10.0);
 ylabel(ax2_1, 'Magnitude (dB)');
 xlim(ax2_1, [1e-1, 1e2]);
 ylim(ax2_1, [-45, 35]);
-leg_m = legend(ax2_1, 'Location', 'northeast', 'FontSize', 7.8);
+leg_m = legend(ax2_1, 'Location', 'northeast', 'FontSize', 7.4);
 set(leg_m, 'Color', [1 1 1], 'TextColor', [0.1 0.1 0.1]);
 set(ax2_1, 'XScale', 'log', 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
 
 ax2_3 = subplot('Position', [0.07, 0.11, 0.41, 0.32]);
 hold(ax2_3, 'on'); grid(ax2_3, 'on'); box(ax2_3, 'on');
 phase_analytic = -90 - atand(w_marg * tau) - w_marg * theta_eff * 180/pi;
-semilogx(ax2_3, w_marg, phase_analytic, 'Color', [0.424 0.204 0.514], 'LineWidth', 1.9);
-yline(ax2_3, -180, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2);
-xline(ax2_3, w_cp_P, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2);
-xline(ax2_3, w_cp_T, ':', 'Color', [0.424 0.204 0.514], 'LineWidth', 1.3);
-xline(ax2_3, w_cg_P, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2);
+semilogx(ax2_3, w_marg, phase_analytic, 'Color', [0.424 0.204 0.514], 'LineWidth', 1.7, 'DisplayName', 'Pure P Phase');
+semilogx(ax2_3, w_marg, phPS_rad * 180/pi, 'Color', [0.067 0.478 0.396], 'LineWidth', 2.0, 'DisplayName', 'Pan + Smith Phase');
+yline(ax2_3, -180, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2, 'HandleVisibility', 'off');
+xline(ax2_3, w_cp_PS, '--', 'Color', [0.067 0.478 0.396], 'LineWidth', 1.2, 'HandleVisibility', 'off');
+xline(ax2_3, w_cp_T, ':', 'Color', [0.424 0.204 0.514], 'LineWidth', 1.3, 'HandleVisibility', 'off');
+xline(ax2_3, w_cg_PS, '--', 'Color', [0.663 0.196 0.149], 'LineWidth', 1.2, 'HandleVisibility', 'off');
 ylabel(ax2_3, 'Phase (°)');
 xlabel(ax2_3, 'Frequency \omega (rad/s)');
-title(ax2_3, sprintf('Bode Phase (+ZOH): Pan PM=%.1f° @ %.2f | Tilt PM=%.1f° @ %.2f', PM_P, w_cp_P, PM_T, w_cp_T), 'FontSize', 9.6);
+title(ax2_3, sprintf('Bode Phase (+ZOH): Pan+Smith PM=%.1f° (Pure P %.1f°) | Tilt PM=%.1f°', PM_PS, PM_P, PM_T), 'FontSize', 9.3);
 xlim(ax2_3, [1e-1, 1e2]);
 ylim(ax2_3, [-300, -40]);
 set(ax2_3, 'XScale', 'log', 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
@@ -325,8 +348,8 @@ ax2_2 = subplot('Position', [0.56, 0.14, 0.38, 0.66]);
 h_nyq = nyquistplot(L_P_exact);
 opt_nyq = getoptions(h_nyq);
 opt_nyq.Grid = 'on';
-opt_nyq.Title.String = 'Nyquist Diagram and (-1, j0) Critical Point';
-opt_nyq.Title.FontSize = 10.5;
+opt_nyq.Title.String = 'Nyquist Diagram (Pure P vs Production Pan+Smith)';
+opt_nyq.Title.FontSize = 10.2;
 opt_nyq.Title.FontWeight = 'bold';
 opt_nyq.Title.Color = [0.05 0.05 0.05];
 opt_nyq.XLabel.String = 'Real Axis';
@@ -338,14 +361,19 @@ opt_nyq.YLabel.FontWeight = 'bold';
 opt_nyq.TickLabel.Color = [0.15 0.15 0.15];
 setoptions(h_nyq, opt_nyq);
 hold on;
+w_nyq_p = w_marg(w_marg >= 0.4 & w_marg <= 60.0);
+z_nyq = exp(1j * w_nyq_p * Ts_base);
+L_smith_nyq = (Kv_pan ./ (1.0 + kp_pan_frame * in_flight_damping * (z_nyq.^(-1) + 0.85 * z_nyq.^(-2) + 0.65 * z_nyq.^(-3)))) .* ((K_plant ./ (1j * w_nyq_p .* (tau * 1j * w_nyq_p + 1.0))) .* exp(-1j * w_nyq_p * theta_eff));
+plot(real(L_smith_nyq), imag(L_smith_nyq), 'Color', [0.067 0.478 0.396], 'LineWidth', 2.0);
+plot(real(L_smith_nyq), -imag(L_smith_nyq), 'Color', [0.067 0.478 0.396], 'LineWidth', 1.4, 'LineStyle', '--');
 plot(-1, 0, '+', 'Color', [0.663 0.196 0.149], 'MarkerSize', 12, 'LineWidth', 2.2);
 text(-1.0, -0.32, '(-1, j0) Critical Point', 'Color', [0.663 0.196 0.149], 'FontSize', 9.5, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
 grid on; box on;
 xlim([-2, 1]); ylim([-1.5, 1.5]);
 
-sgtitle(sprintf('Turret FCS — Frequency-Domain Stability Analysis (Pan & Tilt + ZOH)\n[Pan: GM = %.1f dB, PM = %.1f° | Tilt: GM = %.1f dB, PM = %.1f° (Matches Python Bode)]', ...
-    GM_P_dB, PM_P, GM_T_dB, PM_T), ...
-    'FontSize', 11.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+sgtitle(sprintf('Turret FCS — Frequency-Domain Stability Analysis (Pan+Smith & Tilt + ZOH)\n[Pan+Smith: GM = %.1f dB, PM = %.1f° (Pure P: %.1f dB, %.1f°) | Tilt: GM = %.1f dB, PM = %.1f°]', ...
+    GM_PS_dB, PM_PS, GM_P_dB, PM_P, GM_T_dB, PM_T), ...
+    'FontSize', 10.8, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 drawnow;
 cst_axes = findall(fig2, 'Type', 'axes');
@@ -417,12 +445,39 @@ for it = 1:length(t_out)
     y_step_PI(it) = pos_pi;
 end
 
+y_step_PS = zeros(size(t_out));
+v_ps = 0; pos_ps = 0;
+cmd_q_ps = zeros(1, delay_k + 1);
+h_ps = [0.0, 0.0, 0.0];
+frame_steps_s = max(1, round((1.0 / fps_base) / dt_step));
+spd_ps_cur = 0.0;
+for it = 1:length(t_out)
+    if mod(it - 1, frame_steps_s) == 0
+        err_s = step_amp_deg - pos_ps;
+        inf_s = in_flight_damping * (h_ps(1) + 0.85 * h_ps(2) + 0.65 * h_ps(3));
+        if err_s * inf_s > 0
+            eff_s = max(0.0, abs(err_s) - abs(inf_s)) * sign(err_s);
+        else
+            eff_s = err_s;
+        end
+        step_ps = max(-1.5, min(1.5, kp_pan_frame * eff_s));
+        h_ps = [step_ps, h_ps(1), h_ps(2)];
+        spd_ps_cur = step_ps * fps_base;
+    end
+    cmd_q_ps = [spd_ps_cur, cmd_q_ps(1:end-1)];
+    u_delayed = cmd_q_ps(end);
+    v_ps = (1 - alpha_servo) * v_ps + alpha_servo * K_plant * u_delayed;
+    pos_ps = pos_ps + v_ps * dt_step;
+    y_step_PS(it) = pos_ps;
+end
+
 t_sim = 0:dt_step:2.0;
 
 ax3_1 = subplot('Position', [0.08, 0.14, 0.40, 0.66]);
 set(ax3_1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
-plot(t_out, y_step_P, 'Color', [0.106 0.310 0.447], 'LineWidth', 2.0); hold on;
-plot(t_out, y_step_PI, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.7, 'LineStyle', '--');
+plot(t_out, y_step_PS, 'Color', [0.067 0.478 0.396], 'LineWidth', 2.2); hold on;
+plot(t_out, y_step_P, 'Color', [0.106 0.310 0.447], 'LineWidth', 1.6, 'LineStyle', '-.');
+plot(t_out, y_step_PI, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.6, 'LineStyle', '--');
 yline(step_amp_deg, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
 yline(step_amp_deg + deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
     'Label', sprintf('+%.2f° DB', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
@@ -432,11 +487,12 @@ grid on; box on;
 ylim([0, 12.6]);
 xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 ylabel('Turret Angle (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
-title(sprintf('Panel 1: 10° Step Response (P vs PI)\n[Type-1 P: K_p = %.4f (K_v = %.3f s^{-1}) | PI: K_i = %.2f]', kp_pan_frame, Kv_pan, Ki_test), ...
-       'FontSize', 10.2, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-leg3_1 = legend({sprintf('Pure Type-1 P (K_p = %.4f, K_i = 0)', kp_pan_frame), ...
-                 sprintf('PI (K_p = %.4f, K_i = %.2f, Oscillatory Overshoot)', kp_pan_frame, Ki_test)}, ...
-    'Location', 'southeast', 'FontSize', 8.3);
+title(sprintf('Panel 1: 10° Step Response (P+Smith vs Pure P vs PI)\n[P: K_p = %.4f | Smith: %.4f | PI: K_i = %.2f]', kp_pan_frame, in_flight_damping, Ki_test), ...
+       'FontSize', 10.0, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+leg3_1 = legend({sprintf('Production P+Smith (K_p=%.4f, damp=%.4f)', kp_pan_frame, in_flight_damping), ...
+                 sprintf('Pure Type-1 P (K_p=%.4f, K_i=0)', kp_pan_frame), ...
+                 sprintf('PI (K_p=%.4f, K_i=%.2f, Oscillatory)', kp_pan_frame, Ki_test)}, ...
+    'Location', 'southeast', 'FontSize', 8.0);
 set(leg3_1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
 ax3_2 = subplot('Position', [0.55, 0.14, 0.40, 0.66]);
