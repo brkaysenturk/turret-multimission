@@ -341,7 +341,7 @@ Ego-kompanzasyonlu CV Kalman filtresinden gelen hedef hızını (`target_velocit
 
 15-D Simetrik PPO politikasını (`Trial #14` 450k + 2-eksen Webots wrapper `Trial #98`, çalışma zamanı 4-kadran Klein simetri projeksiyonu `Z_2 x Z_2`) Stable-Baselines3 veya PyTorch gerektirmeyen 15-64-64-2 NumPy MLP ile çalıştırır (`rl_v2-1_policy.npz`). Gözlem 15 boyuttur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)` (`d_err_ema_alpha = 0.7309`), normalize mesafe, son 4 adımın normalize eylem geçmişi ve dişli yönü (`gear_dir`). Yoldaki komut sönümü `in_flight_damping = 0.6565` ile taşınır.
 
-Çıkışta bağımsız açısal yumuşak ölü bölge (`pan 0.3160°`, `tilt 0.2716°`), Hermite taper (`pan 0.2686°`, `tilt 0.2290°`), yaklaşma bölgesinde ters işaretli frenleme yerine pasif 0.0 durdurma, 3 karelik (~90 ms) yön değiştirme sönümü (`reversal_damping = 0.9455`), tilt ekseninde `0.75°` donanımsal tavan, sıfır geçişli ters yön frenlemeli `asymmetric_braking` ve ayrıştırılmış RL ivme sınırları (`RLConfig.cmd_accel_pan/tilt = 414.84 / 187.31 deg/s^2`) uygulanır. P harmanı yoktur; politika doğrudan motor adımı üretir. (Aynı `Trial #14` politikası `turret_basket` ve `turret_dart` 1. aşama takipçilerinde de `d_err_ema_alpha = 0.7309` ile kullanılır; Webots 6-mesafe wrapper Basket `Trial #158` ve Dart `Trial #95` ile doğrulanmıştır.)
+Çıkışta bağımsız açısal yumuşak ölü bölge (`pan 0.3160°`, `tilt 0.2716°`), Hermite taper (`pan 0.2686°`, `tilt 0.2290°`), yaklaşma bölgesinde ters işaretli frenleme yerine pasif 0.0 durdurma, 3 karelik (~90 ms) yön değiştirme sönümü (`reversal_damping = 0.9455`), tilt ekseninde `0.75°` donanımsal tavan, sıfır geçişli ters yön frenlemeli `asymmetric_braking` ve ayrıştırılmış RL ivme sınırları (`RLConfig.cmd_accel_pan/tilt = 414.84 / 187.31 deg/s^2`) uygulanır. P harmanı yoktur; politika doğrudan motor adımı üretir. (Aynı `Trial #14` politikası `turret_basket` ve `turret_dart` 1. aşama takipçilerinde de `d_err_ema_alpha = 0.7309` ile kullanılır; Webots 6-mesafe wrapper Basket `Trial #158` ve Dart `Trial #142` ile doğrulanmıştır.)
 
 **Ne sağlar:** Hızlı manevralarda taşıma gecikmesini eylem geçmişiyle telafi ederek kilidi korur; merkezde mikro titreşimi sönümler.
 
@@ -593,7 +593,7 @@ Fiziksel taret üzerinde kontrolcüden bağımsız donanım karakterizasyonu tam
 
 ### 9.2 v4.2 Kontrollü Kontrolcü ve Kestirim Karşılaştırması (2-Aşamalı Optuna & Webots)
 
-Güncel **v4.2** parametrelerinin (`Saf Tip-1 P Trial #145`, `15-D Simetrik PPO Trial #98`, `CV Kalman Trial #58`, `P + Kalman VFF Trial #65`, `Basket Trial #158` ve `Dart Trial #95`) 2 aşamalı Python-to-Webots Optuna hattı (`analysis/run_optuna_pipeline.py`) ile doğrulanmış dijital ikiz sonuçları:
+Güncel **v4.2** parametrelerinin (`Saf Tip-1 P Trial #145`, `15-D Simetrik PPO Trial #98`, `CV Kalman Trial #58`, `P + Kalman VFF Trial #65`, `Basket Trial #158` ve `Dart 8D Trial #142`) 2 aşamalı Python-to-Webots Optuna hattı (`analysis/run_optuna_pipeline.py`) ile doğrulanmış dijital ikiz sonuçları:
 
 | Doğrulama Paketi | Karşılaştırılan Kontrolcüler / Çalışma | Temel Bulgular |
 | :--- | :--- | :--- |
@@ -601,7 +601,7 @@ Güncel **v4.2** parametrelerinin (`Saf Tip-1 P Trial #145`, `15-D Simetrik PPO 
 | Webots RL Wrapper (`fcs_rl`, 120 deneme) | `v4.1 (#5)` -> `v4.2 (#98)` | Maliyet `-33.951 -> -47.408`; ortalama RMS `2.35 -> 2.19°`, kilit `%72.1 -> %75.8`, `P0_200cm` oturmuş flip `%0.00` (`lock %100.0`), `P8` aşımları `%30-40` düşürüldü |
 | Webots CV Kalman (`fcs_kalman`, 100 deneme) | `v4.1 (#98)` -> `v4.2 (#58)` | Maliyet `5.349 -> 4.137`; hız RMSE `3.21 -> 2.29°/s`, işaret hatası `%0.59 -> %0.29`, `P0_200cm` kaçak `0.000°/s` (`sigma_a = 587.01`, `r_var = 4.4623`, `ego_tau_s = 0.0726 s`) |
 | Webots P + Kalman VFF (`fcs_vff`, 80 deneme) | `v4.1 (#62)` -> `v4.2 (#65)` | Maliyet `-50.043 -> -73.579`; ortalama RMS `1.92 -> 1.66°`, kilit `%81.3 -> %87.8`, `P0_200cm` tam epizo flip `%3.57 -> %0.00`, `P3 2m/3m` kilit `%87.7 / %88.2` |
-| 6-mesafe Webots (`Basket` / `Dart` Tracker) | `Cup (#158)` / `Dart (#95)` | Basket maliyet `1.544 -> 1.507`, RMS `0.083°`, aşım `0.004°`, kilit `%99.48`, flip `%0.00`; Dart maliyet `10.136 -> 10.076`, kilit `%53.65 -> %54.15` (`6/6` mesafede kilit, flip `0.21% -> 0.00%`) |
+| 6-mesafe Webots (`Basket` / `Dart` Tracker) | `Cup (#158)` / `Dart (#142)` | Basket maliyet `1.544 -> 1.507`, RMS `0.083°`, aşım `0.004°`, kilit `%99.48`, flip `%0.00`; Dart 8D (`3.0 s`, `160` deneme) maliyet `4.342 -> 2.891`, RMS `0.307 -> 0.096°`, kilit `%100.0` (`6/6` mesafe), aşım `0.000°`, flip `%0.00` |
 | Stateflow MIL Simulink (`turret_mil_stateflow.slx`) | `Tip-1 P`, `P+VFF`, `15-D PPO RL` (`run_turret_mil_verification.m`) | `4/4` Stateflow güvenlik MIL testi geçti; 2-eksen Figure-8 bileşik RMS: `Tip-1 P` `3.979°`, `15-D PPO RL` `3.512°`, **`P + Kalman VFF` `2.141°` (`Lock %35.2`)** |
 
 ![2-Aşamalı Optuna Before-After Karşılaştırması](analysis/webots_optuna_before_after_comparison.png)
@@ -643,7 +643,7 @@ Tüm analiz grafikleri `analysis/turret_*/figures/` altında `python/` ve `matla
 | `python_fig1_dart_windage_ilc_convergence.png` | 20-dilim hedefleme (`BULL`, `T20`, `D16`) ve yan rüzgarda Monte Carlo ±1σ bantlı 2B ILC yakınsaması |
 | `python_fig2_dart_ballistics_policy_and_speed.png` | Direkt karesel RK4 balistik eğim karar eğrisi ve sabit ~10 m/s hızın rüzgar/düşüş avantajı |
 | `python_fig3_post_frame_alignment_backlash.png` | MG996R servo kayması altında hizalamasız vs FFT alt-piksel hizalamalı `post_frame` tespiti |
-| `python_fig4_dart_tracker_optuna.png` | Webots 120-deneme Dart takipçi Optuna TPE yakınsaması ve 1.0–3.0 m menzil bazlı kilit performansı |
+| `python_fig4_dart_tracker_optuna.png` | Webots 160-deneme (8D) Dart takipçi Optuna TPE yakınsaması ve 1.0–3.0 m menzil bazlı kilit performansı |
 
 #### MATLAB & Simulink figürleri (`analysis/turret_fcs/figures/matlab/`)
 
@@ -652,8 +652,8 @@ Tüm analiz grafikleri `analysis/turret_*/figures/` altında `python/` ve `matla
 | `matlab_fig1_stability_root_locus.png` | S-düzlemi kök-yer eğrisi (`kp_crit = 0.415`, Pan `0.2792` ile `1.49x` marj) vs PI çift kutup çöküşü |
 | `matlab_fig2_stability_bode_nyquist.png` | Üretim `Pan+Smith` (`GM = 8.46 dB`, `PM = 57.04°`), Saf P (`3.45 dB / 27.45°`) ve Tilt (`7.72 dB / 51.00°`) Bode/Nyquist analizi |
 | `matlab_fig3_stability_step_response.png` | Kapalı çevrim adım tepkisi (`P+Smith` vs `Pure P` vs `PI`) ve yumuşak ölü bölge (`±0.31°`) davranışı |
-| `matlab_fig4_robust_zdomain_sensitivity.png` | Çift-eksen tam Z-düzlemi `S(z)`/`T(z)` (`Pan+Smith Ms = 1.84`, `Tilt+Smith Ms = 1.55`), 27-köşeli Disk/mu marjı ve Z-kutupları |
-| `matlab_fig5_describing_function_limit_cycle.png` | Çift-eksen (Pan `±0.31°` / Tilt `±0.27°`) `1.61°` dişli boşluğu Describing Function (`0.00 flips/s`, `SS RMS = 0.007° / 0.103°`) |
+| `matlab_fig4_robust_zdomain_sensitivity.png` | Çift-eksen tam Z-düzlemi `S(z)`/`T(z)` (`Pan+Smith Ms = 1.84`, `Tilt+Smith Ms = 1.55`), `27/27` köşe `+Smith` Disk/mu marjı (`mu = 1.19 / 1.93 > 1.0`) ve Z-kutupları |
+| `matlab_fig5_describing_function_limit_cycle.png` | Çift-eksen (Pan `±0.31°` / Tilt `±0.27°`) `1.61°` dişli boşluğu `+Smith` Describing Function (`0.00 flips/s`, `SS RMS = 0.000°`) |
 | `matlab_fig6_simulink_mil_stateflow.png` | 2-eksen Simulink (`Tip-1 P 3.979°`, `P+VFF 2.141°`, `15-D RL 3.512°`) Figure-8 takibi ve 4/4 Stateflow güvenlik MIL doğrulaması |
 | `matlab_fig7_mpc_benchmark.png` | Kısıtlı Doğrusal MPC & Smith Predictor vs `Tip-1 P`, `P+VFF` (`P7 %39.3`, `P5 %78.6` kilit) ve `15-D PPO RL` |
 | `matlab_fig8_simscape_torque_inertia.png` | Simscape Multibody 2-DOF CAD v10 tork/atalet analizi (`< 0.45 mN·m` Euler-Lagrange uyumu, `Pan 32.6x / Tilt 11.0x` tork marjı) |

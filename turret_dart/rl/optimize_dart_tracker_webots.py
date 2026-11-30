@@ -57,12 +57,12 @@ RES_FILE = SPEC.webots_json
 STUDY_NAME = "dart_bullseye_tracker"
 
 SCENARIOS = [
-    (1.00, -0.16, 1.8, 1.3),
-    (1.40, +0.20, 1.8, 1.1),
-    (1.80, -0.18, 1.8, 1.2),
-    (2.20, +0.22, 1.8, 1.0),
-    (2.60, -0.14, 1.8, 1.2),
-    (3.00, +0.18, 1.8, 1.1),
+    (1.00, -0.16, 3.0, 1.3),
+    (1.40, +0.20, 3.0, 1.1),
+    (1.80, -0.18, 3.0, 1.2),
+    (2.20, +0.22, 3.0, 1.0),
+    (2.60, -0.14, 3.0, 1.2),
+    (3.00, +0.18, 3.0, 1.1),
 ]
 
 SEARCH_SPACE = SPEC.search_space
@@ -82,7 +82,7 @@ def _score_det_arrays(
 
     err_tot = np.hypot(err_pan, err_tilt)
     locked_idx = np.where(is_locked == 1)[0]
-    settling_time = float(sim_t[locked_idx[0]] - sim_t[0]) if len(locked_idx) > 0 else 1.8
+    settling_time = float(sim_t[locked_idx[0]] - sim_t[0]) if len(locked_idx) > 0 else float(sim_t[-1] - sim_t[0])
 
     t_end = sim_t[-1]
     tail_mask = sim_t >= (t_end - 1.0)
@@ -92,10 +92,16 @@ def _score_det_arrays(
         else float(np.sqrt(np.mean(err_tot ** 2)))
     )
 
+    init_sign_p = float(np.sign(err_pan[0])) if abs(err_pan[0]) > 1.0 else 0.0
+    over_p = float(np.max(np.maximum(0.0, -init_sign_p * err_pan))) if init_sign_p != 0.0 else 0.0
+    init_sign_t = float(np.sign(err_tilt[0])) if abs(err_tilt[0]) > 1.0 else 0.0
+    over_t = float(np.max(np.maximum(0.0, -init_sign_t * err_tilt))) if init_sign_t != 0.0 else 0.0
+    overshoot_deg = max(over_p, over_t)
+
     diff_p = np.diff(cmd_pan)
     diff_t = np.diff(cmd_tilt)
-    moves_p = diff_p[np.abs(diff_p) > 1e-4]
-    moves_t = diff_t[np.abs(diff_t) > 1e-4]
+    moves_p = diff_p[np.abs(diff_p) >= 0.05]
+    moves_t = diff_t[np.abs(diff_t) >= 0.05]
     flip_p = float(np.mean(np.sign(moves_p[1:]) != np.sign(moves_p[:-1])) * 100.0) if len(moves_p) > 2 else 0.0
     flip_t = float(np.mean(np.sign(moves_t[1:]) != np.sign(moves_t[:-1])) * 100.0) if len(moves_t) > 2 else 0.0
     flip_rate = 0.5 * (flip_p + flip_t)
@@ -103,15 +109,17 @@ def _score_det_arrays(
     tail_lock_pct = float(np.mean(is_locked[tail_mask]) * 100.0) if np.any(tail_mask) else 0.0
 
     cost = (
-        2.5 * tail_rms
-        + 1.0 * settling_time
-        + 0.04 * flip_rate
-        + 3.0 * (1.0 - tail_lock_pct / 100.0)
+        6.0 * tail_rms
+        + 0.80 * settling_time
+        + 4.0 * overshoot_deg
+        + 0.25 * flip_rate
+        + 5.0 * (1.0 - tail_lock_pct / 100.0)
     ) * weight
 
     return float(cost), {
         "settling_time": round(settling_time, 3),
         "tail_rms": round(tail_rms, 3),
+        "overshoot_deg": round(overshoot_deg, 3),
         "flip_rate": round(flip_rate, 2),
         "tail_lock_pct": round(tail_lock_pct, 1),
         "cost": round(cost, 3),
@@ -211,32 +219,32 @@ def _load_active_baseline() -> tuple[dict[str, float], dict[str, float]]:
         except Exception:
             raw = {}
 
-    defaults_6d = {
+    defaults_8d = {
         "deadband_pan_deg": 0.0656,
         "deadband_tilt_deg": 0.1440,
         "taper_pan_deg": 0.5169,
         "taper_tilt_deg": 2.5824,
         "in_flight_damping": 0.6752,
         "reversal_damping": 0.7168,
+        "cmd_accel_pan_deg_s2": 192.8647,
+        "cmd_accel_tilt_deg_s2": 158.4116,
     }
-    base_6d = {}
+    base_8d = {}
     for k, (lo, hi) in SEARCH_SPACE.items():
-        base_6d[k] = float(np.clip(float(raw.get(k, defaults_6d[k])), lo, hi))
+        base_8d[k] = float(np.clip(float(raw.get(k, defaults_8d[k])), lo, hi))
 
     fixed = {
-        "cmd_accel_pan_deg_s2": float(raw.get("cmd_accel_pan_deg_s2", 192.8647)),
-        "cmd_accel_tilt_deg_s2": float(raw.get("cmd_accel_tilt_deg_s2", 158.4116)),
         "d_err_ema_alpha": float(raw.get("d_err_ema_alpha", 0.7309)),
         "aim_center_ratio": 0.50,
     }
-    return base_6d, fixed
+    return base_8d, fixed
 
 
 def _write_checkpoint_from_study(
     study: optuna.Study,
     total_trials: int,
     n_startup: int,
-    baseline_6d: dict[str, float],
+    baseline_8d: dict[str, float],
     fixed_params: dict[str, float],
 ) -> dict:
     trials = study.get_trials(deepcopy=False)
@@ -251,9 +259,10 @@ def _write_checkpoint_from_study(
                 "trial": int(t.number),
                 "cost": float(t.value),
                 "avg_rms": float(t.user_attrs.get("avg_rms", 99.0)),
+                "avg_over": float(t.user_attrs.get("avg_over", 99.0)),
                 "avg_lock": float(t.user_attrs.get("avg_lock", 0.0)),
                 "avg_flip": float(t.user_attrs.get("avg_flip", 99.0)),
-                "avg_settling": float(t.user_attrs.get("avg_settling", 1.8)),
+                "avg_settling": float(t.user_attrs.get("avg_settling", 3.0)),
                 "params": params_full,
                 "metrics": t.user_attrs.get("metrics", {}),
                 "wall_s": t.user_attrs.get("wall_s"),
@@ -273,7 +282,7 @@ def _write_checkpoint_from_study(
         baseline_val = None
         best_val = None
         best_trial = None
-        best_params = dict(baseline_6d)
+        best_params = dict(baseline_8d)
 
     payload = {
         "best_trial": best_trial,
@@ -282,7 +291,7 @@ def _write_checkpoint_from_study(
         "n_trials_target": int(total_trials),
         "n_complete": len(history),
         "n_startup_trials": int(n_startup),
-        "baseline_params": baseline_6d,
+        "baseline_params": baseline_8d,
         "best_params": best_params,
         "fixed_params": fixed_params,
         "trials": history,
@@ -304,7 +313,7 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
     from turret_dart.yolo.dart_detector import DartDetector  # noqa: E402
     from turret_dart.dart_tracker import DartTracker  # noqa: E402
 
-    baseline_6d, fixed_params = _load_active_baseline()
+    baseline_8d, fixed_params = _load_active_baseline()
     n_startup = recommended_startup_trials(len(SEARCH_SPACE), total_trials)
 
     tmp_world_dir = Path(tempfile.gettempdir()) / "turret_webots_extern_worlds"
@@ -531,9 +540,10 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
             valid_m = [m for m in scenario_metrics.values() if "tail_rms" in m]
             attrs = {
                 "avg_rms": float(np.mean([m["tail_rms"] for m in valid_m])) if valid_m else 99.0,
+                "avg_over": float(np.mean([m["overshoot_deg"] for m in valid_m])) if valid_m else 99.0,
                 "avg_lock": float(np.mean([m["tail_lock_pct"] for m in valid_m])) if valid_m else 0.0,
                 "avg_flip": float(np.mean([m["flip_rate"] for m in valid_m])) if valid_m else 99.0,
-                "avg_settling": float(np.mean([m["settling_time"] for m in valid_m])) if valid_m else 1.8,
+                "avg_settling": float(np.mean([m["settling_time"] for m in valid_m])) if valid_m else 3.0,
                 "metrics": scenario_metrics,
                 "wall_s": round(time.perf_counter() - t_tr0, 3),
                 "worker_port": port,
@@ -541,7 +551,7 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
             return robust_cost, attrs
 
         def _after_tell(st: optuna.Study) -> None:
-            _write_checkpoint_from_study(st, total_trials, n_startup, baseline_6d, fixed_params)
+            _write_checkpoint_from_study(st, total_trials, n_startup, baseline_8d, fixed_params)
 
         run_locked_ask_tell_optimize(
             study=study,
@@ -560,7 +570,7 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
 
 def main():
     parser = argparse.ArgumentParser(description="Webots Dart Tracker Optuna Optimization")
-    parser.add_argument("--trials", type=int, default=120, help="Number of Optuna trials (default: 120)")
+    parser.add_argument("--trials", type=int, default=160, help="Number of Optuna trials (default: 160)")
     parser.add_argument("--workers", type=int, default=3, help="Number of parallel Webots workers")
     parser.add_argument("--port", type=int, default=1340, help="Base Webots TCP/IPC port")
     parser.add_argument("--presweep-json", type=Path, default=None, help="Asama 1 Python presweep JSON yolu")
@@ -575,11 +585,11 @@ def main():
         sys.stderr.flush()
         os._exit(0)
 
-    baseline_6d, fixed_params = _load_active_baseline()
+    baseline_8d, fixed_params = _load_active_baseline()
     n_startup = recommended_startup_trials(len(SEARCH_SPACE), args.trials)
     enqueued, presweep_meta = build_webots_enqueued_trials(
         "dart_tracker",
-        baseline_6d,
+        baseline_8d,
         presweep_path=args.presweep_json,
     )
 
@@ -613,7 +623,7 @@ def main():
     )
 
     study = optuna.load_study(study_name=STUDY_NAME, storage=make_rdb_storage(DB_PATH))
-    payload = _write_checkpoint_from_study(study, args.trials, n_startup, baseline_6d, fixed_params)
+    payload = _write_checkpoint_from_study(study, args.trials, n_startup, baseline_8d, fixed_params)
     payload["presweep_meta"] = presweep_meta
     atomic_write_json(RES_FILE, payload)
 

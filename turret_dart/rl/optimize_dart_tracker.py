@@ -6,7 +6,7 @@ DART CHALLENGE: STATIK DART TAHTASI ICIN OPTUNA TPE HASSAS TAKIP ON TARAMASI
 - 3 Farkli Mesafe: 1.0m (Yakin), 2.0m (Nominal), 3.0m (Uzak)
 - 3 Farkli Aci/Konum: Sol (X = -0.35m), Merkez (X = 0.0m), Sag (X = +0.35m)
 
-1. Model (RLTracker / PPO) 6D sarmalayici katsayilarini Optuna TPE ile tarar ve
+1. Model (RLTracker / PPO) 8D sarmalayici katsayilarini Optuna TPE ile tarar ve
 izole presweep JSON dosyasina kaydeder; uretim `dart_tracker_params.json`
 yalnizca `--apply` bayragi verilirse guncellenir.
 ================================================================================
@@ -67,7 +67,7 @@ class StaticDartboardSimulator:
         board_x: float,
         board_y: float,
         tracker: RLController,
-        sim_duration_s: float = 2.8,
+        sim_duration_s: float = 3.0,
         dt: float = 0.032,
     ) -> dict:
         """Belirtilen tahta konumunda (X, Y) taretin kapali cevrim bullseye takibini kosturur."""
@@ -190,13 +190,15 @@ TEST_SCENARIOS = [
     (+0.35, 3.0, "3m_Sag", 0.9),
 ]
 
-DEFAULT_6D = {
+DEFAULT_8D = {
     "deadband_pan_deg": 0.0656,
     "deadband_tilt_deg": 0.1440,
     "taper_pan_deg": 0.5169,
     "taper_tilt_deg": 2.5824,
     "in_flight_damping": 0.6752,
     "reversal_damping": 0.7168,
+    "cmd_accel_pan_deg_s2": 192.8647,
+    "cmd_accel_tilt_deg_s2": 158.4116,
 }
 
 
@@ -208,16 +210,14 @@ def _load_active_baseline(space: dict[str, tuple[float, float]]) -> tuple[dict[s
             raw = json.loads(baseline_path.read_text(encoding="utf-8"))
         except Exception:
             raw = {}
-    base_6d = {}
+    base_8d = {}
     for k, (lo, hi) in space.items():
-        base_6d[k] = float(np.clip(float(raw.get(k, DEFAULT_6D[k])), lo, hi))
+        base_8d[k] = float(np.clip(float(raw.get(k, DEFAULT_8D[k])), lo, hi))
     fixed = {
-        "cmd_accel_pan_deg_s2": float(raw.get("cmd_accel_pan_deg_s2", 192.8647)),
-        "cmd_accel_tilt_deg_s2": float(raw.get("cmd_accel_tilt_deg_s2", 158.4116)),
         "d_err_ema_alpha": float(raw.get("d_err_ema_alpha", FCS_CONFIG.rl.d_err_ema_alpha)),
         "aim_center_ratio": 0.50,
     }
-    return base_6d, fixed
+    return base_8d, fixed
 
 
 def _evaluate_params(params: dict[str, float], fixed: dict[str, float], policy_path: Path) -> float:
@@ -229,8 +229,8 @@ def _evaluate_params(params: dict[str, float], fixed: dict[str, float], policy_p
         taper_tilt_deg=params["taper_tilt_deg"],
         in_flight_damping=params["in_flight_damping"],
         reversal_damping=params["reversal_damping"],
-        cmd_accel_pan_deg_s2=fixed["cmd_accel_pan_deg_s2"],
-        cmd_accel_tilt_deg_s2=fixed["cmd_accel_tilt_deg_s2"],
+        cmd_accel_pan_deg_s2=params["cmd_accel_pan_deg_s2"],
+        cmd_accel_tilt_deg_s2=params["cmd_accel_tilt_deg_s2"],
         d_err_ema_alpha=fixed["d_err_ema_alpha"],
         soft_deadband_enabled=True,
     )
@@ -261,8 +261,8 @@ def run_optimization(
         n_trials = spec.default_presweep_trials
 
     policy_path = Path(__file__).resolve().parent / "models" / "dart_tracker_policy.npz"
-    baseline_6d, fixed = _load_active_baseline(space)
-    base_cost = _evaluate_params(baseline_6d, fixed, policy_path)
+    baseline_8d, fixed = _load_active_baseline(space)
+    base_cost = _evaluate_params(baseline_8d, fixed, policy_path)
 
     print("=" * 70, flush=True)
     print("DART CHALLENGE: 38 CM TAHTA ICIN OPTUNA TPE TAKIP ON TARAMASI", flush=True)
@@ -277,7 +277,7 @@ def run_optimization(
     n_startup = recommended_startup_trials(len(space), n_trials)
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=n_startup, multivariate=True)
     study = optuna.create_study(direction="minimize", sampler=sampler)
-    study.enqueue_trial(baseline_6d)
+    study.enqueue_trial(baseline_8d)
     study.optimize(objective, n_trials=n_trials, show_progress_bar=False)
 
     best_params = dict(study.best_params)
@@ -286,7 +286,7 @@ def run_optimization(
     print(f"Robust Maliyet: {base_cost:.4f} -> {study.best_value:.4f}", flush=True)
     print("=" * 70, flush=True)
     for k, v in best_params.items():
-        print(f"  {k:22s}: {v:.4f} (eski: {baseline_6d[k]:.4f})", flush=True)
+        print(f"  {k:22s}: {v:.4f} (eski: {baseline_8d[k]:.4f})", flush=True)
 
     saved_path = save_presweep_result(
         "dart_tracker",
@@ -294,7 +294,7 @@ def run_optimization(
         best_trial_number=study.best_trial.number,
         baseline_cost=base_cost,
         best_cost=float(study.best_value),
-        baseline_params=baseline_6d,
+        baseline_params=baseline_8d,
         best_params=best_params,
         top_k_params=extract_top_k_distinct(study, space, k=3),
         extra={"fixed_params": fixed},

@@ -364,10 +364,17 @@ hold on;
 w_nyq_p = w_marg(w_marg >= 0.4 & w_marg <= 60.0);
 z_nyq = exp(1j * w_nyq_p * Ts_base);
 L_smith_nyq = (Kv_pan ./ (1.0 + kp_pan_frame * in_flight_damping * (z_nyq.^(-1) + 0.85 * z_nyq.^(-2) + 0.65 * z_nyq.^(-3)))) .* ((K_plant ./ (1j * w_nyq_p .* (tau * 1j * w_nyq_p + 1.0))) .* exp(-1j * w_nyq_p * theta_eff));
-plot(real(L_smith_nyq), imag(L_smith_nyq), 'Color', [0.067 0.478 0.396], 'LineWidth', 2.0);
-plot(real(L_smith_nyq), -imag(L_smith_nyq), 'Color', [0.067 0.478 0.396], 'LineWidth', 1.4, 'LineStyle', '--');
-plot(-1, 0, '+', 'Color', [0.663 0.196 0.149], 'MarkerSize', 12, 'LineWidth', 2.2);
-text(-1.0, -0.32, '(-1, j0) Critical Point', 'Color', [0.663 0.196 0.149], 'FontSize', 9.5, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
+h_leg_ps = plot(real(L_smith_nyq), imag(L_smith_nyq), 'Color', [0.067 0.478 0.396], 'LineWidth', 2.0);
+plot(real(L_smith_nyq), -imag(L_smith_nyq), 'Color', [0.067 0.478 0.396], 'LineWidth', 1.4, 'LineStyle', '--', 'HandleVisibility', 'off');
+h_leg_p = plot(NaN, NaN, 'Color', [0.106 0.447 0.725], 'LineWidth', 1.3);
+h_crit = plot(-1, 0, '+', 'Color', [0.663 0.196 0.149], 'MarkerSize', 12, 'LineWidth', 2.2);
+text(-1.26, -0.25, '(-1, j0) Critical Point', 'Color', [0.663 0.196 0.149], 'FontSize', 9.0, 'FontWeight', 'bold', 'HorizontalAlignment', 'center');
+leg_nyq = legend([h_leg_p, h_leg_ps, h_crit], ...
+    {sprintf('Pure Pan (K_p=%.4f)', kp_pan_frame), ...
+     sprintf('Production Pan+Smith (damp=%.4f)', in_flight_damping), ...
+     '(-1, j0) Critical Point'}, ...
+    'Location', 'southwest', 'FontSize', 7.3);
+set(leg_nyq, 'Color', [1 1 1], 'TextColor', [0.1 0.1 0.1]);
 grid on; box on;
 xlim([-2, 1]); ylim([-1.5, 1.5]);
 
@@ -479,12 +486,12 @@ plot(t_out, y_step_PS, 'Color', [0.067 0.478 0.396], 'LineWidth', 2.2); hold on;
 plot(t_out, y_step_P, 'Color', [0.106 0.310 0.447], 'LineWidth', 1.6, 'LineStyle', '-.');
 plot(t_out, y_step_PI, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.6, 'LineStyle', '--');
 yline(step_amp_deg, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
-yline(step_amp_deg + deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
-    'Label', sprintf('+%.2f° DB', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
-yline(step_amp_deg - deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
-    'Label', sprintf('-%.2f° DB', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+yline(step_amp_deg + deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':');
+yline(step_amp_deg - deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':');
+text(2.96, step_amp_deg + deadband_pan + 0.32, sprintf('Soft DB (±%.2f°)', deadband_pan), ...
+    'Color', [0.067 0.478 0.396], 'FontSize', 8.2, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
 grid on; box on;
-ylim([0, 12.6]);
+ylim([0, 14.5]);
 xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 ylabel('Turret Angle (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 title(sprintf('Panel 1: 10° Step Response (P+Smith vs Pure P vs PI)\n[P: K_p = %.4f | Smith: %.4f | PI: K_i = %.2f]', kp_pan_frame, in_flight_damping, Ki_test), ...
@@ -497,22 +504,24 @@ set(leg3_1, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.7
 
 ax3_2 = subplot('Position', [0.55, 0.14, 0.40, 0.66]);
 set(ax3_2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15]);
-[t_nl, err_p_linear, err_p_deadband, flips_lin, flips_db] = simulate_soft_deadband(t_sim, kp_pan_frame, deadband_pan, tau, theta, backlash_deg);
+[t_nl, err_p_linear, err_p_deadband, flips_lin, flips_db] = simulate_soft_deadband(t_sim, kp_pan_frame, deadband_pan, tau, theta, backlash_deg, in_flight_damping);
 plot(t_nl, err_p_linear, 'Color', [0.663 0.196 0.149], 'LineStyle', '--', 'LineWidth', 1.6); hold on;
 plot(t_nl, err_p_deadband, 'Color', [0.067 0.478 0.396], 'LineWidth', 2.0);
 yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
-    'Label', sprintf('+%.2f°', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+    'Label', sprintf('+%.2f°', deadband_pan), 'LabelColor', [0.067 0.478 0.396], ...
+    'LabelVerticalAlignment', 'bottom');
 yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', ...
-    'Label', sprintf('-%.2f°', deadband_pan), 'LabelColor', [0.067 0.478 0.396]);
+    'Label', sprintf('-%.2f°', deadband_pan), 'LabelColor', [0.067 0.478 0.396], ...
+    'LabelVerticalAlignment', 'top');
 yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', ':');
 grid on; box on;
-ylim([-1.8, 4.8]);
+ylim([min(min(err_p_linear), -1.5) - 0.35, 4.8]);
 xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 ylabel('Residual Tracking Error (°)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
 title(sprintf('Panel 2: Hunting Elimination via Soft Deadband\n[Deadband: ±%.2f° | 30 Hz + 0.10° Quant + %.2f° Backlash]', deadband_pan, backlash_deg), ...
     'FontSize', 10.0, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
-leg3_2 = legend({sprintf('No Deadband (%d cmd reversals)', flips_lin), sprintf('Soft Deadband (%d cmd reversals, Quiet Lock)', flips_db)}, ...
-    'Location', 'northeast', 'FontSize', 8.3);
+leg3_2 = legend({sprintf('No Deadband (Smith=0, %d cmd reversals)', flips_lin), sprintf('Production P+Smith + Soft DB (%d cmd reversals, Quiet Lock)', flips_db)}, ...
+    'Location', 'northeast', 'FontSize', 7.8);
 set(leg3_2, 'TextColor', [0.1 0.1 0.1], 'Color', [1 1 1], 'EdgeColor', [0.75 0.78 0.82]);
 
 sgtitle(sprintf('Turret FCS — Closed-Loop Dynamic Response and Soft Deadband Behavior\n[Operating Gain: K_p = %.4f (K_v = %.2f s^{-1}) | Soft Deadband: ±%.2f°]', kp_pan_frame, Kv_pan, deadband_pan), ...
@@ -531,7 +540,8 @@ fprintf('====================================================================\n'
 % ==============================================================================
 % YARDIMCI NONLINEAR SIMULASYON FONKSIYONU
 % ==============================================================================
-function [t, err_lin, err_db, flips_lin, flips_db] = simulate_soft_deadband(t, Kp_frame, db, tau, theta, backlash)
+function [t, err_lin, err_db, flips_lin, flips_db] = simulate_soft_deadband(t, Kp_frame, db, tau, theta, backlash, damp)
+    if nargin < 7, damp = 0.0; end
     dt = mean(diff(t));
     delay_steps = max(1, round(theta / dt));
     frame_steps = max(1, round((1.0 / 30.0) / dt));
@@ -569,12 +579,13 @@ function [t, err_lin, err_db, flips_lin, flips_db] = simulate_soft_deadband(t, K
     nz_lin = frame_cmds_lin(abs(frame_cmds_lin) > 0.01);
     flips_lin = sum(diff(sign(nz_lin)) ~= 0);
 
-    % 2) Yumusak Olu Bolgeli Durum: eff_e = sign(e) * max(0, |e| - db)
+    % 2) Uretim P + Smith + Yumusak Olu Bolge: eff_e = sign(e) * max(0, |e| - db)
     err_db = zeros(size(t));
     err_q_db = zeros(size(t));
     pos_db = 0.0;
     cmd_tot_db = 0.0;
     lag_db = 0.0;
+    h_db = [0.0, 0.0, 0.0];
     frame_cmds_db = [];
     for k = 1:length(t)
         err_db(k) = init_err - pos_db;
@@ -582,12 +593,19 @@ function [t, err_lin, err_db, flips_lin, flips_db] = simulate_soft_deadband(t, K
         err_q_db(k) = err_db(idx_d) + noise(idx_d);
         if mod(k - 1, frame_steps) == 0
             e_m = err_q_db(k);
+            if damp > 0.0
+                inf_db = damp * (h_db(1) + 0.85 * h_db(2) + 0.65 * h_db(3));
+                if e_m * inf_db > 0.0
+                    e_m = sign(e_m) * max(0.0, abs(e_m) - abs(inf_db));
+                end
+            end
             if abs(e_m) <= db
                 eff_e = 0.0;
             else
                 eff_e = sign(e_m) * (abs(e_m) - db);
             end
             step_c = max(-1.5, min(1.5, Kp_frame * eff_e));
+            h_db = [step_c, h_db(1), h_db(2)];
             frame_cmds_db(end+1) = step_c; %#ok<AGROW>
             cmd_tot_db = cmd_tot_db + step_c;
         end

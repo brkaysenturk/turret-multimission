@@ -36,15 +36,15 @@ class RLTracker:
             except Exception:
                 pass
 
-        # Fallback varsayilanlari: Webots Dart Tracker Optuna TPE Trial #94
-        self.deadband_pan_deg = float(params.get("deadband_pan_deg", 0.3549))
-        self.deadband_tilt_deg = float(params.get("deadband_tilt_deg", 0.1350))
-        self.taper_pan_deg = float(params.get("taper_pan_deg", 0.1432))
-        self.taper_tilt_deg = float(params.get("taper_tilt_deg", 0.4148))
-        self.in_flight_damping = float(params.get("in_flight_damping", 1.3793))
-        self.reversal_damping = float(params.get("reversal_damping", 0.2711))
-        self.cmd_accel_pan_deg_s2 = float(params.get("cmd_accel_pan_deg_s2", 192.8647))
-        self.cmd_accel_tilt_deg_s2 = float(params.get("cmd_accel_tilt_deg_s2", 158.4116))
+        # Fallback varsayilanlari: Webots Dart Tracker 8D Optuna TPE Trial #142
+        self.deadband_pan_deg = float(params.get("deadband_pan_deg", 0.0445))
+        self.deadband_tilt_deg = float(params.get("deadband_tilt_deg", 0.0564))
+        self.taper_pan_deg = float(params.get("taper_pan_deg", 1.4628))
+        self.taper_tilt_deg = float(params.get("taper_tilt_deg", 2.5273))
+        self.in_flight_damping = float(params.get("in_flight_damping", 1.5880))
+        self.reversal_damping = float(params.get("reversal_damping", 0.9481))
+        self.cmd_accel_pan_deg_s2 = float(params.get("cmd_accel_pan_deg_s2", 198.2590))
+        self.cmd_accel_tilt_deg_s2 = float(params.get("cmd_accel_tilt_deg_s2", 106.2857))
         self.d_err_ema_alpha = float(params.get("d_err_ema_alpha", 0.7309))
 
         self.rl = RLController(

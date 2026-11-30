@@ -161,17 +161,20 @@ W_u = env_scale * W_base_d;
 Delta_u = ultidyn('Delta_u', [1, 1]);
 G_unc = G_d_nom_abs * (1 + W_u * Delta_u);
 
-kp_sweep = linspace(0.05, 0.38, 34);
-dgm_nom_dB    = zeros(size(kp_sweep));
-dpm_nom_deg   = zeros(size(kp_sweep));
-dgm_wc_d3_dB  = zeros(size(kp_sweep));
-dgm_wc_d4_dB  = zeros(size(kp_sweep));
-dpm_wc_d4_deg = zeros(size(kp_sweep));
-mu_stab_lb    = zeros(size(kp_sweep));
+kp_sweep        = linspace(0.05, 0.38, 34);
+smith_poly      = z^(-1) + 0.85 * z^(-2) + 0.65 * z^(-3);
+dgm_nom_dB      = zeros(size(kp_sweep));
+dpm_nom_deg     = zeros(size(kp_sweep));
+dgm_wc_d3_dB    = zeros(size(kp_sweep));
+dgm_wc_d4_dB    = zeros(size(kp_sweep));
+dpm_wc_d4_deg   = zeros(size(kp_sweep));
+mu_stab_lb      = zeros(size(kp_sweep));
+mu_stab_pure_lb = zeros(size(kp_sweep));
 
 for ik = 1:length(kp_sweep)
     kp_i = kp_sweep(ik);
-    dm_nom = diskmargin(absorbDelay(kp_i * H_ema * G_d_nom));
+    C_smith_i = kp_i / (1 + kp_i * in_flight_damping * smith_poly);
+    dm_nom = diskmargin(absorbDelay(C_smith_i * H_ema * G_d_nom));
     dgm_nom_dB(ik)  = 20 * log10(dm_nom.GainMargin(2));
     dpm_nom_deg(ik) = dm_nom.PhaseMargin(2);
 
@@ -180,13 +183,13 @@ for ik = 1:length(kp_sweep)
         for itau = 1:length(tau_vals)
             Gc_tmp = tf(K_vals(iK) / Ts, [tau_vals(itau), 1, 0]);
             Gd3 = c2d(Gc_tmp, Ts, 'zoh'); Gd3.InputDelay = 3;
-            dm3 = diskmargin(absorbDelay(kp_i * H_ema * Gd3));
+            dm3 = diskmargin(absorbDelay(C_smith_i * H_ema * Gd3));
             gm3_dB = 20 * log10(dm3.GainMargin(2));
             if dm3.PhaseMargin(2) <= 0, gm3_dB = 0; end
             min_gm3 = min(min_gm3, gm3_dB);
 
             Gd4 = c2d(Gc_tmp, Ts, 'zoh'); Gd4.InputDelay = 4;
-            dm4 = diskmargin(absorbDelay(kp_i * H_ema * Gd4));
+            dm4 = diskmargin(absorbDelay(C_smith_i * H_ema * Gd4));
             gm4_dB = 20 * log10(dm4.GainMargin(2));
             pm4_deg = dm4.PhaseMargin(2);
             if pm4_deg <= 0, gm4_dB = 0; pm4_deg = 0; end
@@ -198,31 +201,50 @@ for ik = 1:length(kp_sweep)
     dgm_wc_d4_dB(ik)  = min_gm4;
     dpm_wc_d4_deg(ik) = min_pm4;
 
-    [sm_res, ~] = robstab(feedback(kp_i * H_ema * G_unc, 1));
-    mu_stab_lb(ik) = sm_res.LowerBound;
+    [sm_res, ~]      = robstab(feedback(C_smith_i * H_ema * G_unc, 1));
+    [sm_pure_res, ~] = robstab(feedback(kp_i * H_ema * G_unc, 1));
+    mu_stab_lb(ik)      = sm_res.LowerBound;
+    mu_stab_pure_lb(ik) = sm_pure_res.LowerBound;
 end
 
-dm_pan        = diskmargin(L_pure_pan);
-dm_pan_smith  = diskmargin(L_smith_pan);
-dm_tilt       = diskmargin(L_pure_tilt);
-dm_tilt_smith = diskmargin(L_smith_tilt);
-[sm_pan, ~]   = robstab(feedback(kp_pan  * H_ema * G_unc, 1));
-[sm_tilt, ~]  = robstab(feedback(kp_tilt * H_ema * G_unc, 1));
-[sm_30, ~]    = robstab(feedback(0.30    * H_ema * G_unc, 1));
+stab27_pan_smith  = 0;
+stab27_tilt_smith = 0;
+stab27_pure_pan   = 0;
+for iK = 1:length(K_vals)
+    for itau = 1:length(tau_vals)
+        for id = 1:length(d_vals)
+            Gc_tmp = tf(K_vals(iK) / Ts, [tau_vals(itau), 1, 0]);
+            Gd_tmp = c2d(Gc_tmp, Ts, 'zoh'); Gd_tmp.InputDelay = d_vals(id);
+            Gd_tmp_abs = absorbDelay(Gd_tmp);
+            if max(abs(pole(feedback(C_smith_pan  * H_ema * Gd_tmp_abs, 1)))) < 1.0, stab27_pan_smith  = stab27_pan_smith + 1; end
+            if max(abs(pole(feedback(C_smith_tilt * H_ema * Gd_tmp_abs, 1)))) < 1.0, stab27_tilt_smith = stab27_tilt_smith + 1; end
+            if max(abs(pole(feedback(kp_pan       * H_ema * Gd_tmp_abs, 1)))) < 1.0, stab27_pure_pan   = stab27_pure_pan + 1; end
+        end
+    end
+end
+
+dm_pan             = diskmargin(L_pure_pan);
+dm_pan_smith       = diskmargin(L_smith_pan);
+dm_tilt            = diskmargin(L_pure_tilt);
+dm_tilt_smith      = diskmargin(L_smith_tilt);
+[sm_pan, ~]        = robstab(feedback(kp_pan       * H_ema * G_unc, 1));
+[sm_pan_smith, ~]  = robstab(feedback(C_smith_pan  * H_ema * G_unc, 1));
+[sm_tilt_smith, ~] = robstab(feedback(C_smith_tilt * H_ema * G_unc, 1));
+[sm_30_smith, ~]   = robstab(feedback((0.30 / (1 + 0.30 * in_flight_damping * smith_poly)) * H_ema * G_unc, 1));
 
 [~, idx_pan]  = min(abs(kp_sweep - kp_pan));
 [~, idx_tilt] = min(abs(kp_sweep - kp_tilt));
 [~, idx_30]   = min(abs(kp_sweep - 0.30));
 
-fprintf('--- 2) ROBUST CONTROL MARGINS (PAN & TILT vs FAZ 10 RESONANCE) ---\n');
-fprintf('  * Pan  Kp = %.4f (Pure P): Nom DGM=%.2f dB, DPM=%.1f° | +Smith DGM=%.2f dB, DPM=%.1f° | WC(d=4)=%.2f dB | mu-LB=%.3f\n', ...
-    kp_pan, 20*log10(dm_pan.GainMargin(2)), dm_pan.PhaseMargin(2), ...
-    20*log10(dm_pan_smith.GainMargin(2)), dm_pan_smith.PhaseMargin(2), dgm_wc_d4_dB(idx_pan), sm_pan.LowerBound);
-fprintf('  * Tilt Kp = %.4f (Pure P): Nom DGM=%.2f dB, DPM=%.1f° | +Smith DGM=%.2f dB, DPM=%.1f° | WC(d=4)=%.2f dB | mu-LB=%.3f\n', ...
-    kp_tilt, 20*log10(dm_tilt.GainMargin(2)), dm_tilt.PhaseMargin(2), ...
-    20*log10(dm_tilt_smith.GainMargin(2)), dm_tilt_smith.PhaseMargin(2), dgm_wc_d4_dB(idx_tilt), sm_tilt.LowerBound);
-fprintf('  * FAZ10 Kp = 0.3000:       Nom DGM=%.2f dB, DPM=%.1f° | WC(d=4)=%.2f dB | mu-LB=%.3f\n\n', ...
-    dgm_nom_dB(idx_30), dpm_nom_deg(idx_30), dgm_wc_d4_dB(idx_30), sm_30.LowerBound);
+fprintf('--- 2) ROBUST CONTROL MARGINS (PAN & TILT +SMITH vs PURE P) ---\n');
+fprintf('  * Pan  Kp = %.4f: +Smith (%d/27) DGM=%.2f dB, DPM=%.1f°, WC(d=4)=%.2f dB, mu-LB=%.3f | Pure P (%d/27): DGM=%.2f dB, mu-LB=%.3f\n', ...
+    kp_pan, stab27_pan_smith, 20*log10(dm_pan_smith.GainMargin(2)), dm_pan_smith.PhaseMargin(2), ...
+    dgm_wc_d4_dB(idx_pan), sm_pan_smith.LowerBound, stab27_pure_pan, 20*log10(dm_pan.GainMargin(2)), sm_pan.LowerBound);
+fprintf('  * Tilt Kp = %.4f: +Smith (%d/27) DGM=%.2f dB, DPM=%.1f°, WC(d=4)=%.2f dB, mu-LB=%.3f | Pure P DGM=%.2f dB, DPM=%.1f°\n', ...
+    kp_tilt, stab27_tilt_smith, 20*log10(dm_tilt_smith.GainMargin(2)), dm_tilt_smith.PhaseMargin(2), ...
+    dgm_wc_d4_dB(idx_tilt), sm_tilt_smith.LowerBound, 20*log10(dm_tilt.GainMargin(2)), dm_tilt.PhaseMargin(2));
+fprintf('  * FAZ10 Kp = 0.3000 (+Smith): Nom DGM=%.2f dB, DPM=%.1f° | WC(d=4)=%.2f dB | mu-LB=%.3f\n\n', ...
+    dgm_nom_dB(idx_30), dpm_nom_deg(idx_30), dgm_wc_d4_dB(idx_30), sm_30_smith.LowerBound);
 
 % ------------------------------------------------------------------------------
 % 4. FIGURE 4: Z-DOMAIN SENSITIVITY, ROBUST MARGINS, BODE ENVELOPE & POLES
@@ -241,40 +263,41 @@ semilogx(w_grid, 20*log10(mag_Tst), 'Color', c_amber,  'LineStyle', ':',  'LineW
 yline(6, ':', 'Color', c_crim, 'LineWidth', 1.1, 'DisplayName', 'Ms = 2.0 Limit (+6 dB)');
 yline(0, 'k:', 'LineWidth', 0.9, 'HandleVisibility', 'off');
 grid on; box on;
-xlim([0.2, w_nyq]); ylim([-35, 10]);
+xlim([0.2, w_nyq]); ylim([-35, 15]);
 xlabel('Frequency \omega (rad/s)', 'FontSize', 10, 'FontWeight', 'bold');
 ylabel('Magnitude (dB)', 'FontSize', 10, 'FontWeight', 'bold');
 title('Panel 1: Exact Z-Domain Sensitivity S(z) & Bandwidth T(z) (Pan & Tilt)', 'FontSize', 10.3, 'FontWeight', 'bold');
 legend('Location', 'southwest', 'FontSize', 7.3);
 
-% Panel 2: Robust Disk Margin & mu-Stability Margin vs Kp (Pan & Tilt Marked)
+% Panel 2: Robust Disk Margin & mu-Stability Margin vs Kp (Production +Smith vs Pure P)
 ax2 = subplot(2, 2, 2);
 yyaxis left;
-plot(kp_sweep, dgm_nom_dB, 'Color', c_navy, 'LineWidth', 1.9, 'DisplayName', 'Nominal DGM (d=3)'); hold on;
-plot(kp_sweep, dgm_wc_d3_dB, 'Color', c_amber, 'LineStyle', '-.', 'LineWidth', 1.7, 'DisplayName', 'Worst-Case DGM (d=3, K/\tau)');
-plot(kp_sweep, dgm_wc_d4_dB, 'Color', c_crim, 'LineWidth', 1.9, 'DisplayName', 'Worst-Case DGM (d=4, 120ms)');
+plot(kp_sweep, dgm_nom_dB, 'Color', c_navy, 'LineWidth', 1.9, 'DisplayName', 'Nominal DGM +Smith (d=3)'); hold on;
+plot(kp_sweep, dgm_wc_d3_dB, 'Color', c_amber, 'LineStyle', '-.', 'LineWidth', 1.7, 'DisplayName', 'Worst-Case DGM +Smith (d=3, K/\tau)');
+plot(kp_sweep, dgm_wc_d4_dB, 'Color', c_crim, 'LineWidth', 1.9, 'DisplayName', 'Worst-Case DGM +Smith (d=4, 120ms)');
 ylabel('Disk Gain Margin (dB)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', c_navy);
-ylim([0, 14]);
+ylim([0, 16]);
 ax2.YAxis(1).Color = c_navy;
 
 yyaxis right;
-plot(kp_sweep, mu_stab_lb, 'Color', c_purple, 'LineStyle', '--', 'LineWidth', 1.8, 'DisplayName', '\mu-Stability Margin (robstab LB)');
+plot(kp_sweep, mu_stab_lb, 'Color', c_purple, 'LineStyle', '--', 'LineWidth', 1.9, 'DisplayName', '+Smith \mu-Stability (robstab LB)');
+plot(kp_sweep, mu_stab_pure_lb, 'Color', c_slate, 'LineStyle', ':', 'LineWidth', 1.5, 'DisplayName', 'Pure P (Smith=0) \mu-LB');
 yline(1.0, ':', 'Color', c_purple, 'LineWidth', 1.2, 'DisplayName', 'Robustness Limit (\mu = 1.0)');
 ylabel('\mu Robust Stability Margin', 'FontSize', 10, 'FontWeight', 'bold', 'Color', c_purple);
-ylim([0, 2.5]);
+ylim([0, 2.8]);
 ax2.YAxis(2).Color = c_purple;
 
 xline(kp_pan,  '--', 'Color', c_teal,   'LineWidth', 1.6, 'HandleVisibility', 'off');
 xline(kp_tilt, ':',  'Color', c_purple, 'LineWidth', 1.6, 'HandleVisibility', 'off');
-text(kp_pan + 0.004, 1.85, sprintf('Pan Kp=%.4f\n(\\mu=%.2f)', kp_pan, sm_pan.LowerBound), ...
-    'Color', c_teal, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'left');
-text(kp_tilt - 0.004, 2.20, sprintf('Tilt Kp=%.4f\n(\\mu=%.2f)', kp_tilt, sm_tilt.LowerBound), ...
-    'Color', c_purple, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
+text(kp_pan - 0.005, 0.24, sprintf('Pan+Smith %.4f\n(\\mu=%.2f, %d/27)', kp_pan, sm_pan_smith.LowerBound, stab27_pan_smith), ...
+    'Color', c_teal, 'FontSize', 7.4, 'FontWeight', 'bold', 'HorizontalAlignment', 'right', 'BackgroundColor', [1 1 1], 'Margin', 1);
+text(kp_tilt - 0.005, 0.24, sprintf('Tilt+Smith %.4f\n(\\mu=%.2f, %d/27)', kp_tilt, sm_tilt_smith.LowerBound, stab27_tilt_smith), ...
+    'Color', c_purple, 'FontSize', 7.4, 'FontWeight', 'bold', 'HorizontalAlignment', 'right', 'BackgroundColor', [1 1 1], 'Margin', 1);
 grid on; box on;
 xlim([0.05, 0.38]);
 xlabel('Discrete Proportional Gain K_p (deg/frame)', 'FontSize', 10, 'FontWeight', 'bold');
-title('Panel 2: Dual-Axis Disk Margin & \mu-Stability Across K, \tau, Delay', 'FontSize', 10.3, 'FontWeight', 'bold');
-legend('Location', 'northeast', 'FontSize', 7.1);
+title('Panel 2: +Smith Disk Margin & \mu-Stability Across K, \tau, Delay', 'FontSize', 10.3, 'FontWeight', 'bold');
+legend('Location', 'northeast', 'FontSize', 6.8);
 
 % Panel 3: 27-Corner Parametric Uncertainty Bode Envelope (Pan & Tilt)
 ax3 = subplot(2, 2, 3);
@@ -322,9 +345,10 @@ ylabel('Imag(z)', 'FontSize', 10, 'FontWeight', 'bold');
 title('Panel 4: Exact Z-Plane Closed-Loop Poles (Pan & Tilt)', 'FontSize', 10.5, 'FontWeight', 'bold');
 legend('Location', 'southwest', 'FontSize', 7.2);
 
-sgtitle(sprintf('Turret FCS — Dual-Axis Exact Z-Domain & Robust Control Analysis (T_s = 33.3 ms)\n[Pan Kp=%.4f (+Smith DGM=%.2f dB, \\mu=%.2f) | Tilt Kp=%.4f (DGM=%.2f dB, \\mu=%.2f)]', ...
-    kp_pan, 20*log10(dm_pan_smith.GainMargin(2)), sm_pan.LowerBound, kp_tilt, 20*log10(dm_tilt.GainMargin(2)), sm_tilt.LowerBound), ...
-    'FontSize', 11.0, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
+sgtitle(sprintf('Turret FCS — Dual-Axis Exact Z-Domain & Robust Control Analysis (T_s = 33.3 ms)\n[Pan+Smith Kp=%.4f (DGM=%.2f dB, \\mu=%.2f, %d/27) | Tilt+Smith Kp=%.4f (DGM=%.2f dB, \\mu=%.2f, %d/27)]', ...
+    kp_pan, 20*log10(dm_pan_smith.GainMargin(2)), sm_pan_smith.LowerBound, stab27_pan_smith, ...
+    kp_tilt, 20*log10(dm_tilt_smith.GainMargin(2)), sm_tilt_smith.LowerBound, stab27_tilt_smith), ...
+    'FontSize', 10.8, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig4_path = fullfile(fig_dir, 'matlab_fig4_robust_zdomain_sensitivity.png');
 exportgraphics(fig4, fig4_path, 'Resolution', 300, 'BackgroundColor', 'white');
@@ -346,9 +370,11 @@ inv_N_bl = -1.0 ./ N_bl;
 inv_N_pan  = calc_cascaded_inv_N(h_bl, deadband_pan);
 inv_N_tilt = calc_cascaded_inv_N(h_bl, deadband_tilt);
 
-L_pan_d  = reshape(freqresp(L_pure_pan, w_grid), 1, []);
-L_tilt_d = reshape(freqresp(L_pure_tilt, w_grid), 1, []);
-L_hi_d   = reshape(freqresp(absorbDelay(0.32 * H_ema * G_d_nom), w_grid), 1, []);
+L_pan_d        = reshape(freqresp(L_pure_pan, w_grid), 1, []);
+L_tilt_d       = reshape(freqresp(L_pure_tilt, w_grid), 1, []);
+L_pan_smith_d  = reshape(freqresp(L_smith_pan, w_grid), 1, []);
+L_tilt_smith_d = reshape(freqresp(L_smith_tilt, w_grid), 1, []);
+L_hi_d         = reshape(freqresp(absorbDelay(0.32 * H_ema * G_d_nom), w_grid), 1, []);
 
 kp_nl = linspace(0.08, 0.38, 16);
 rms_no_db    = zeros(size(kp_nl));  flip_no_db    = zeros(size(kp_nl));
@@ -356,24 +382,25 @@ rms_pan_db   = zeros(size(kp_nl));  flip_pan_db   = zeros(size(kp_nl));
 rms_tilt_db  = zeros(size(kp_nl));  flip_tilt_db  = zeros(size(kp_nl));
 
 for i = 1:length(kp_nl)
-    [rms_no_db(i),   flip_no_db(i)]   = sim_nonlinear_limit_cycle(kp_nl(i), 0.0,           tau_nom, theta_nom, backlash_deg, alpha_ema);
-    [rms_pan_db(i),  flip_pan_db(i)]  = sim_nonlinear_limit_cycle(kp_nl(i), deadband_pan,  tau_nom, theta_nom, backlash_deg, alpha_ema);
-    [rms_tilt_db(i), flip_tilt_db(i)] = sim_nonlinear_limit_cycle(kp_nl(i), deadband_tilt, tau_nom, theta_nom, backlash_deg, alpha_ema);
+    [rms_no_db(i),   flip_no_db(i)]   = sim_nonlinear_limit_cycle(kp_nl(i), 0.0,           tau_nom, theta_nom, backlash_deg, alpha_ema, 0.0);
+    [rms_pan_db(i),  flip_pan_db(i)]  = sim_nonlinear_limit_cycle(kp_nl(i), deadband_pan,  tau_nom, theta_nom, backlash_deg, alpha_ema, in_flight_damping);
+    [rms_tilt_db(i), flip_tilt_db(i)] = sim_nonlinear_limit_cycle(kp_nl(i), deadband_tilt, tau_nom, theta_nom, backlash_deg, alpha_ema, in_flight_damping);
 end
 
-[rms_pan_op,  flip_pan_op]  = sim_nonlinear_limit_cycle(kp_pan,  deadband_pan,  tau_nom, theta_nom, backlash_deg, alpha_ema);
-[rms_tilt_op, flip_tilt_op] = sim_nonlinear_limit_cycle(kp_tilt, deadband_tilt, tau_nom, theta_nom, backlash_deg, alpha_ema);
+[rms_pan_op,  flip_pan_op]  = sim_nonlinear_limit_cycle(kp_pan,  deadband_pan,  tau_nom, theta_nom, backlash_deg, alpha_ema, in_flight_damping);
+[rms_tilt_op, flip_tilt_op] = sim_nonlinear_limit_cycle(kp_tilt, deadband_tilt, tau_nom, theta_nom, backlash_deg, alpha_ema, in_flight_damping);
 fprintf('--- 3) DUAL-AXIS DESCRIBING FUNCTION & LIMIT-CYCLE VERIFICATION ---\n');
-fprintf('  * Pan  (Kp=%.4f, DB=±%.4f°): SS RMS = %.3f deg, Flips = %.2f flips/s\n', kp_pan,  deadband_pan,  rms_pan_op,  flip_pan_op);
-fprintf('  * Tilt (Kp=%.4f, DB=±%.4f°): SS RMS = %.3f deg, Flips = %.2f flips/s\n\n', kp_tilt, deadband_tilt, rms_tilt_op, flip_tilt_op);
+fprintf('  * Pan+Smith  (Kp=%.4f, DB=±%.4f°, damp=%.4f): SS RMS = %.3f deg, Flips = %.2f flips/s\n', kp_pan,  deadband_pan,  in_flight_damping, rms_pan_op,  flip_pan_op);
+fprintf('  * Tilt+Smith (Kp=%.4f, DB=±%.4f°, damp=%.4f): SS RMS = %.3f deg, Flips = %.2f flips/s\n\n', kp_tilt, deadband_tilt, in_flight_damping, rms_tilt_op, flip_tilt_op);
 
 fig5 = figure('Name', 'Turret FCS - Dual-Axis Describing Function Limit Cycle Proof', ...
     'Units', 'pixels', 'Position', [100, 120, 1260, 560], 'Color', [1 1 1]);
 
 ax5_1 = subplot(1, 2, 1);
-plot(real(L_pan_d),  imag(L_pan_d),  'Color', c_navy,   'LineWidth', 2.0, 'DisplayName', sprintf('L_{Pan}(e^{jω T_s}) Kp=%.4f', kp_pan)); hold on;
-plot(real(L_tilt_d), imag(L_tilt_d), 'Color', c_purple, 'LineStyle', '-.', 'LineWidth', 1.8, 'DisplayName', sprintf('L_{Tilt}(e^{jω T_s}) Kp=%.4f', kp_tilt));
-plot(real(L_hi_d),   imag(L_hi_d),   'Color', c_amber,  'LineStyle', '--', 'LineWidth', 1.7, 'DisplayName', 'L(e^{jω T_s}) High Kp=0.32');
+plot(real(L_pan_smith_d),  imag(L_pan_smith_d),  'Color', c_navy,   'LineWidth', 2.0, 'DisplayName', sprintf('L_{Pan+Smith}(e^{jω T_s}) Kp=%.4f', kp_pan)); hold on;
+plot(real(L_tilt_smith_d), imag(L_tilt_smith_d), 'Color', c_purple, 'LineStyle', '-.', 'LineWidth', 1.8, 'DisplayName', sprintf('L_{Tilt+Smith}(e^{jω T_s}) Kp=%.4f', kp_tilt));
+plot(real(L_pan_d),        imag(L_pan_d),        'Color', c_slate,  'LineStyle', ':', 'LineWidth', 1.3, 'DisplayName', sprintf('L_{Pan}(e^{jω T_s}) Pure P (Smith=0)', kp_pan));
+plot(real(L_hi_d),         imag(L_hi_d),         'Color', c_amber,  'LineStyle', '--', 'LineWidth', 1.6, 'DisplayName', 'L(e^{jω T_s}) High Kp=0.32 (Smith=0)');
 plot(real(inv_N_bl), imag(inv_N_bl), 'Color', c_crim,   'LineWidth', 2.0, 'DisplayName', '-1/N_{bl}(A) (1.61° Pure Backlash)');
 plot(real(inv_N_pan),  imag(inv_N_pan),  'Color', c_teal, 'LineStyle', '-.', 'LineWidth', 1.9, 'DisplayName', sprintf('-1/(N_{db}·N_{bl}) Pan (±%.2f°)', deadband_pan));
 plot(real(inv_N_tilt), imag(inv_N_tilt), 'Color', [0.2 0.6 0.2], 'LineStyle', ':', 'LineWidth', 1.9, 'DisplayName', sprintf('-1/(N_{db}·N_{bl}) Tilt (±%.2f°)', deadband_tilt));
@@ -382,36 +409,37 @@ grid on; box on;
 xlim([-3.5, 0.8]); ylim([-2.2, 0.6]);
 xlabel('Real Axis', 'FontSize', 10, 'FontWeight', 'bold');
 ylabel('Imaginary Axis', 'FontSize', 10, 'FontWeight', 'bold');
-title('Panel 1: Nyquist Plane & Describing Function -1/N(A) (Pan & Tilt)', 'FontSize', 10.3, 'FontWeight', 'bold');
-legend('Location', 'southwest', 'FontSize', 7.3);
+title('Panel 1: Nyquist Plane & Describing Function -1/N(A) (+Smith vs Pure P)', 'FontSize', 10.0, 'FontWeight', 'bold');
+legend('Location', 'southwest', 'FontSize', 7.0);
 
 ax5_2 = subplot(1, 2, 2);
 yyaxis left;
-plot(kp_nl, rms_no_db,   '-o', 'Color', c_crim,   'LineWidth', 1.8, 'MarkerSize', 4.5, 'DisplayName', 'No Deadband SS RMS (deg)'); hold on;
-plot(kp_nl, rms_pan_db,  '-s', 'Color', c_teal,   'LineWidth', 1.9, 'MarkerSize', 4.5, 'DisplayName', sprintf('Pan Soft DB ±%.2f° RMS', deadband_pan));
-plot(kp_nl, rms_tilt_db, '-d', 'Color', c_purple, 'LineWidth', 1.7, 'MarkerSize', 4.5, 'DisplayName', sprintf('Tilt Soft DB ±%.2f° RMS', deadband_tilt));
+plot(kp_nl, rms_no_db,   '-o', 'Color', c_crim,   'LineWidth', 1.8, 'MarkerSize', 4.5, 'DisplayName', 'No Deadband (Smith=0) RMS'); hold on;
+plot(kp_nl, rms_pan_db,  '-s', 'Color', c_teal,   'LineWidth', 1.9, 'MarkerSize', 4.5, 'DisplayName', sprintf('Pan +Smith Soft DB ±%.2f° RMS', deadband_pan));
+plot(kp_nl, rms_tilt_db, '-d', 'Color', c_purple, 'LineWidth', 1.7, 'MarkerSize', 4.5, 'DisplayName', sprintf('Tilt +Smith Soft DB ±%.2f° RMS', deadband_tilt));
 ylabel('Steady-State Oscillation RMS (deg)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', c_navy);
 ylim([0, max(max(rms_no_db), 1.2) * 1.15]);
 ax5_2.YAxis(1).Color = c_navy;
 
 yyaxis right;
 plot(kp_nl, flip_no_db,  '--^', 'Color', c_amber, 'LineWidth', 1.5, 'MarkerSize', 4.5, 'DisplayName', 'No Deadband Flips/s');
-plot(kp_nl, flip_pan_db, '--v', 'Color', c_navy,  'LineWidth', 1.4, 'MarkerSize', 4.0, 'DisplayName', 'Pan/Tilt Soft DB Flips/s');
+plot(kp_nl, flip_pan_db, '--v', 'Color', c_navy,  'LineWidth', 1.4, 'MarkerSize', 4.0, 'DisplayName', 'Pan/Tilt +Smith Soft DB Flips/s');
 ylabel('Command Reversal Rate (flips/s)', 'FontSize', 10, 'FontWeight', 'bold', 'Color', c_purple);
-ylim([0, max(max(flip_no_db), 5) * 1.15]);
+y_flip_top = max(max(flip_no_db), 5) * 1.38;
+ylim([0, y_flip_top]);
 ax5_2.YAxis(2).Color = c_purple;
 
 xline(kp_pan,  '--', 'Color', c_teal,   'LineWidth', 1.5, 'HandleVisibility', 'off');
 xline(kp_tilt, ':',  'Color', c_purple, 'LineWidth', 1.5, 'HandleVisibility', 'off');
-text(kp_pan + 0.004, max(max(flip_no_db), 5) * 0.78, sprintf('Pan %.4f\n(%.1f flips/s)', kp_pan, flip_pan_op), ...
-    'Color', c_teal, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'left');
-text(kp_tilt - 0.004, max(max(flip_no_db), 5) * 0.65, sprintf('Tilt %.4f\n(%.1f flips/s)', kp_tilt, flip_tilt_op), ...
-    'Color', c_purple, 'FontSize', 7.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
+text(kp_pan - 0.004, y_flip_top * 0.42, sprintf('Pan %.4f\n(%.1f flips/s)', kp_pan, flip_pan_op), ...
+    'Color', c_teal, 'FontSize', 7.6, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
+text(kp_tilt + 0.004, y_flip_top * 0.62, sprintf('Tilt %.4f\n(%.1f flips/s)', kp_tilt, flip_tilt_op), ...
+    'Color', c_purple, 'FontSize', 7.6, 'FontWeight', 'bold', 'HorizontalAlignment', 'left');
 grid on; box on;
 xlim([0.08, 0.38]);
 xlabel('Discrete Proportional Gain K_p (deg/frame)', 'FontSize', 10, 'FontWeight', 'bold');
-title('Panel 2: Dual-Axis Nonlinear Limit-Cycle Verification', 'FontSize', 10.3, 'FontWeight', 'bold');
-legend('Location', 'northwest', 'FontSize', 7.2);
+title('Panel 2: Dual-Axis Nonlinear Limit-Cycle Verification (+Smith)', 'FontSize', 10.3, 'FontWeight', 'bold');
+legend('Location', 'northwest', 'FontSize', 6.8, 'NumColumns', 2);
 
 sgtitle(sprintf('Turret FCS — Dual-Axis Describing Function Limit-Cycle Elimination (Pan ±%.2f° / Tilt ±%.2f°)', ...
     deadband_pan, deadband_tilt), 'FontSize', 11.6, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
@@ -437,7 +465,8 @@ function inv_N = calc_cascaded_inv_N(h_bl, d_db)
     inv_N = -1.0 ./ (N_db .* (re_c + 1j * im_c));
 end
 
-function [ss_rms, flip_rate] = sim_nonlinear_limit_cycle(Kp_frame, db, tau, theta, backlash, alpha_ema)
+function [ss_rms, flip_rate] = sim_nonlinear_limit_cycle(Kp_frame, db, tau, theta, backlash, alpha_ema, damp)
+    if nargin < 7, damp = 0.0; end
     dt = 0.001;
     t = 0:dt:4.0;
     frame_steps = max(1, round((1.0 / 30.0) / dt));
@@ -450,6 +479,7 @@ function [ss_rms, flip_rate] = sim_nonlinear_limit_cycle(Kp_frame, db, tau, thet
     init_err = 4.0;
     pos = 0.0; lag = 0.0; cmd_tot = 0.0; residue = 0.0;
     ema_err = init_err; has_ema = false;
+    h_cmds = [0.0, 0.0, 0.0];
 
     err_hist = zeros(size(t));
     frame_cmds = [];
@@ -464,12 +494,20 @@ function [ss_rms, flip_rate] = sim_nonlinear_limit_cycle(Kp_frame, db, tau, thet
             else
                 ema_err = alpha_ema * meas_err + (1.0 - alpha_ema) * ema_err;
             end
-            if abs(ema_err) <= db
+            e_comp = ema_err;
+            if damp > 0.0
+                inf_step = damp * (h_cmds(1) + 0.85 * h_cmds(2) + 0.65 * h_cmds(3));
+                if e_comp * inf_step > 0.0
+                    e_comp = sign(e_comp) * max(0.0, abs(e_comp) - abs(inf_step));
+                end
+            end
+            if abs(e_comp) <= db
                 eff_e = 0.0;
             else
-                eff_e = sign(ema_err) * (abs(ema_err) - db);
+                eff_e = sign(e_comp) * (abs(e_comp) - db);
             end
             step_c = max(-1.5, min(1.5, Kp_frame * eff_e));
+            h_cmds = [step_c, h_cmds(1), h_cmds(2)];
             frame_cmds(end+1) = step_c; %#ok<AGROW>
             if abs(step_c) < 1e-6
                 residue = 0.0; q_step = 0.0;
