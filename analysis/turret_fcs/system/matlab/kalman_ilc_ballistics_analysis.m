@@ -22,33 +22,10 @@ fprintf('====================================================================\n'
 fprintf('  TURRET MULTI-MISSION // KALMAN DARE, DART ILC & BASKET 3D PROOF   \n');
 fprintf('====================================================================\n\n');
 
-script_dir = fileparts(mfilename('fullpath'));
-curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
-    parent = fileparts(curr);
-    if strcmp(parent, curr), break; end
-    curr = parent;
-end
-project_root = curr;
-fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
-if ~exist(fig_dir, 'dir')
-    mkdir(fig_dir);
-end
-
-% Academic theme
-set(groot, 'defaultFigureColor', [1 1 1]);
-set(groot, 'defaultAxesColor', [1 1 1]);
-set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
-set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
-set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
-set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
-set(groot, 'defaultAxesGridAlpha', 0.75);
-set(groot, 'defaultAxesFontName', 'Times New Roman');
-set(groot, 'defaultTextFontName', 'Times New Roman');
-set(groot, 'defaultLegendFontName', 'Times New Roman');
+ssot = load_ssot_params();
+script_dir = ssot.script_dir;
+project_root = ssot.project_root;
+fig_dir = ssot.fig_dir;
 
 c_navy   = [0.106, 0.310, 0.447];
 c_crim   = [0.663, 0.196, 0.149];
@@ -57,13 +34,13 @@ c_purple = [0.424, 0.204, 0.514];
 c_amber  = [0.725, 0.467, 0.055];
 
 % ------------------------------------------------------------------------------
-% 1. KALMAN FILTER STEADY-STATE DARE ANALYSIS (turret_fcs/kalman_filter.py)
+% 1. KALMAN FILTER STEADY-STATE DARE ANALYSIS (ssot_params.json)
 % ------------------------------------------------------------------------------
-Ts = 1.0 / 30.0;
+Ts = ssot.plant.ts_s;
 F = [1.0, Ts; 0.0, 1.0];
 H = [1.0, 0.0];
-R_var = 4.4623;
-sigma_opt = 587.01;
+R_var = ssot.fcs.kalman.r_var;
+sigma_opt = ssot.fcs.kalman.sigma_a;
 sigma_leg = 4.0;
 
 sig_sweep = logspace(log10(4.0), log10(1200.0), 120);
@@ -96,11 +73,12 @@ meas = pos_true + meas_noise + is_glitch .* (sign(randn(N_sim, 1)) .* (120.0 + 3
 q_opt = sigma_opt^2 * Ts;
 Q_opt = q_opt * [Ts^3/3, Ts^2/2; Ts^2/2, Ts];
 x_k = [meas(1); 0];
-P_k = diag([R_var, 90000.0]);
+P_k = diag([R_var, ssot.fcs.kalman.initial_velocity_var]);
 nis_nom = [];
 glitch_caught = 0;
 false_alarms = 0;
-chi2_gate = 13.81551056;
+chi2_gate = ssot.fcs.kalman.innovation_gate_chi2;
+outlier_px = ssot.fcs.kalman.outlier_jump_px;
 
 for k = 2:N_sim
     xp = F * x_k;
@@ -112,7 +90,7 @@ for k = 2:N_sim
     nu_y = sqrt(R_var) * randn();
     nis_2d = nis_1d + (nu_y^2) / (S);
 
-    if abs(nu) > 100.0 && nis_2d > chi2_gate
+    if abs(nu) > outlier_px && nis_2d > chi2_gate
         if is_glitch(k)
             glitch_caught = glitch_caught + 1;
         else
@@ -140,10 +118,10 @@ fprintf('  * Glitch Rejection Rate: %.1f%% (%d/%d), False-Alarm Rate: %.2f%%\n\n
 % ------------------------------------------------------------------------------
 % 3. DART CHALLENGE 2D CROSSWIND ILC CONTRACTION & CONVERGENCE (turret_dart)
 % ------------------------------------------------------------------------------
-k_drag_dart = (0.5 * 1.225 * 0.60 * 1.131e-4) / 0.00125; % 0.03325 1/m
-k_side_dart = 0.53;                                     % 1/m
-v0_dart = 10.0;
-d_dart = 2.0;
+k_drag_dart = ssot.dart.ballistics.drag_k;
+k_side_dart = ssot.dart.ballistics.wind_side_drag_k;
+v0_dart = ssot.fcs.ballistics.projectile_speed_mps;
+d_dart = ssot.fcs.ballistics.default_distance_m;
 
 gamma_grid = linspace(0.10, 1.50, 141);
 mismatch_vals = [0.65, 1.00, 1.35]; % +/- 35% aerodynamic mismatch
@@ -156,7 +134,7 @@ end
 winds = [1.5, 2.5, -3.0];
 n_shots = 6;
 err_shots = zeros(length(winds), n_shots);
-pan_gain_ilc = 0.75;
+pan_gain_ilc = ssot.dart.ilc_pan_gain;
 for iw = 1:length(winds)
     w_true = winds(iw);
     w_est = 0.0;
@@ -189,9 +167,9 @@ fprintf('\n');
 % ------------------------------------------------------------------------------
 % 4. BASKET CHALLENGE 3D PARALLAX & CUP-MOUTH SENSITIVITY (turret_basket)
 % ------------------------------------------------------------------------------
-k_drag_bask = (0.5 * 1.225 * 0.60 * 1.131e-4) / 0.0012; % 0.03464 1/m
-g_acc = 9.80665;
-r_in_cm = 4.30; % inner cup mouth radius = 4.3 cm (diameter 8.6 cm)
+k_drag_bask = ssot.basket.ballistics.drag_k;
+g_acc = ssot.basket.ballistics.gravity;
+r_in_cm = ssot.basket.cup.inner_mouth_radius_cm;
 dist_vec = linspace(1.0, 3.0, 21);
 sens_theta_cm_deg = zeros(size(dist_vec));
 sens_vel_cm_mps   = zeros(size(dist_vec));
@@ -235,8 +213,7 @@ fprintf('  * @ 2.5 m: dx/dtheta = %.2f cm/deg (allow +/-%.2f deg), dx/dv = %.2f 
 % ------------------------------------------------------------------------------
 % 5. FIGURE 12: 4-PANEL MULTI-MISSION MATHEMATICAL VERIFICATION
 % ------------------------------------------------------------------------------
-fig12 = figure('Name', 'Turret Multi-Mission - Kalman DARE, Dart ILC & Basket Sensitivity', ...
-    'Units', 'pixels', 'Position', [70, 70, 1280, 860], 'Color', [1 1 1]);
+fig12 = create_thesis_figure([70, 70, 1280, 860], 'Turret Multi-Mission - Kalman DARE, Dart ILC & Basket Sensitivity');
 
 % Panel 1: Kalman DARE Pareto Curve
 ax1 = subplot(2, 2, 1);
@@ -306,8 +283,7 @@ sgtitle('Turret Multi-Mission — Kalman DARE Riccati, Dart Quadratic ILC & Bask
     'FontSize', 11.8, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig12_path = fullfile(fig_dir, 'matlab_fig9_kalman_dare_and_ilc_stability.png');
-exportgraphics(fig12, fig12_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig12);
+save_thesis_figure(fig12, fig12_path);
 fprintf('>>> Saved 300 DPI Multi-Mission Analysis Figure: %s\n\n', fig12_path);
 
 fprintf('====================================================================\n');

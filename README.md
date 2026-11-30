@@ -8,9 +8,10 @@ Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10-3.12](https://img.shields.io/badge/Python-3.10--3.12-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml/badge.svg)](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-102%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-113%20passed-brightgreen.svg)](tests/)
 [![Hardware](https://img.shields.io/badge/Hardware-STM32F401RE-002B49.svg)](https://www.st.com/)
 [![Simulation](https://img.shields.io/badge/Simulation-Webots%20R2025a-red.svg)](https://cyberbotics.com/)
+[![MATLAB](https://img.shields.io/badge/MATLAB%20%26%20Simulink-R2025b-0076A8.svg)](analysis/turret_fcs/system/matlab/)
 [![LiDAR](https://img.shields.io/badge/LiDAR-TF--Luna%20ToF-blueviolet.svg)](https://en.benewake.com/)
 [![Detection](https://img.shields.io/badge/Detection-YOLOv8n%20%2B%20ByteTrack-00AEEF.svg)](https://ultralytics.com/)
 [![Control](https://img.shields.io/badge/Control-Type--1%20P%20%2B%20Kalman%20VFF%20%2B%2015--D%20PPO-orange.svg)](turret_fcs/p_controller.py)
@@ -409,8 +410,8 @@ Gerçek plant kısıtlarını modeller: 1.61° ölçülmüş merkezli dişli bo�
 | **Optuna Orkestratörü** | `analysis/optuna_registry.py` / `analysis/run_optuna_pipeline.py` | 6 çalışma için 2 aşamalı (Python TPE -> Webots TPE warm-start) orkestrasyon ve `plot_webots_optuna_before_after.py` |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/plot_tuned_system.py` | 20° basamak, faz portresi, Lissajous, balistik ve kapalı çevrim kilit figürleri (`python_fig1-5`) |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/generate_benchmark_plots.py` | TurretEnv üzerinde P, P+VFF ve PPO RL karşılaştırma paneli (`python_fig7`) |
-| **Karşılaştırma** | `analysis/turret_fcs/comparison/plot_controller_evolution.py` | Legacy vs Current kontrolcü evrimi ve Webots 2m kıyaslaması (`python_fig10-11`) |
-| **Karşılaştırma** | `analysis/turret_fcs/comparison/generate_readme_diagrams.py` | Mimari, akış ve donanım SVG şemalarını üretir |
+| **Karşılaştırma** | `analysis/turret_fcs/comparison/plot_controller_evolution.py` | Güncel `P`, `P+VFF` ve `RL` 5-senaryo + Webots 2m kıyaslaması (`python_fig10`) |
+| **Karşılaştırma** | `analysis/generate_diagrams.py` | Mimari, akış ve donanım SVG şemalarını üretir |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/optimize_selector_evt.py` | EVT ile hedef seçici güven eşiği optimizasyonu |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/optimize_ballistics_roc.py` | Vuruş olasılığı ROC / Youden J eşik optimizasyonu (`python_fig8`) |
 | **Sistem** | `analysis/turret_fcs/system/python/system_identification.py` | Sentetik FOPDT/SOPDT model uydurma ve kök-yer eğrisi |
@@ -633,8 +634,7 @@ Tüm analiz grafikleri `analysis/turret_*/figures/` altında `python/` ve `matla
 | `python_fig7_p_vs_rl_final_benchmark.png` | Kapalı çevrim TurretEnv üzerinde P (`%82.4`), P+VFF (`%94.6`) ve PPO RL (`%77.6`) karşılaştırması |
 | `python_fig8_ballistics_roc_optimization.png` | Hız-planlı kilit kapısı Precision-Capture Pareto ödünleşimi |
 | `python_fig9_robustness_monte_carlo.png` | Monte Carlo gecikme ve ölçüm gürültüsü dayanıklılık analizi |
-| `python_fig10_old_vs_new_controllers.png` | Legacy (v2.1) vs Current (v4.2) kontrolcü evrimi (`P`, `P+VFF`, `15-D Simetrik PPO RL`) |
-| `python_fig11_current_p_pvff_rl_comparison.png` | Güncel `P vs P+VFF vs RL` 5-senaryo donanım plantı + Webots (`P3/P7/P8`) karşılaştırması |
+| `python_fig10_current_p_pvff_rl_comparison.png` | Güncel `P vs P+VFF vs RL` 5-senaryo donanım plantı + Webots (`P3/P7/P8`) karşılaştırması |
 
 #### Dart Görevi doğrulama figürleri (`analysis/turret_dart/figures/python/`)
 
@@ -680,9 +680,7 @@ Tüm analiz grafikleri `analysis/turret_*/figures/` altında `python/` ve `matla
 
 ![Monte Carlo Dayanıklılık Analizi](analysis/turret_fcs/figures/python/python_fig9_robustness_monte_carlo.png)
 
-![Önceki vs Güncel Kontrolcüler](analysis/turret_fcs/figures/python/python_fig10_old_vs_new_controllers.png)
-
-![Güncel P vs P+VFF vs RL Karşılaştırması](analysis/turret_fcs/figures/python/python_fig11_current_p_pvff_rl_comparison.png)
+![Güncel P vs P+VFF vs RL Karşılaştırması](analysis/turret_fcs/figures/python/python_fig10_current_p_pvff_rl_comparison.png)
 
 ![MATLAB Kök-Yer Eğrisi](analysis/turret_fcs/figures/matlab/matlab_fig1_stability_root_locus.png)
 
@@ -733,7 +731,7 @@ setup_env.bat
 venv\Scripts\python.exe -m pytest -q
 ```
 
-102 CI testi (yerel kalibrasyon betikleriyle toplam 113 test); P kontrolcü, Kalman aday geri oynatma, Kalman Velocity Feedforward (`VelocityFeedforward`), kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, `F` tuşu Kalman VFF geçişi, Webots tuning, 2 aşamalı Optuna kayıt defteri sözleşmesi, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, 3B kupa CCD, BasketManager eğik menzil trigonometrisi, telemetri, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, 3B tahta CCD, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, telemetri, UART, HUD) sözleşmelerini donanım olmadan doğrular.
+113 otomatik test (donanım kalibrasyon testleri dahil); P kontrolcü, Kalman aday geri oynatma, Kalman Velocity Feedforward (`VelocityFeedforward`), kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, `F` tuşu Kalman VFF geçişi, Webots tuning, 2 aşamalı Optuna kayıt defteri sözleşmesi, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, 3B kupa CCD, BasketManager eğik menzil trigonometrisi, telemetri, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, 3B tahta CCD, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, telemetri, UART, HUD) sözleşmelerini donanım olmadan doğrular.
 
 ### 10.4 Sistemi başlatma
 
@@ -870,7 +868,7 @@ venv\Scripts\python.exe analysis\turret_fcs\kalman\generate_kalman_plots.py
 venv\Scripts\python.exe analysis\turret_fcs\comparison\generate_benchmark_plots.py
 
 # Mimari, akış ve donanım SVG şemalarını üret
-venv\Scripts\python.exe analysis\turret_fcs\comparison\generate_readme_diagrams.py
+venv\Scripts\python.exe analysis\generate_diagrams.py
 ```
 
 ### 12.3 RL politikasını yeniden eğitme
@@ -895,6 +893,7 @@ turret-multimission/
 ├── analysis/                         # Üç görev için doğrulama, benchmark, log ve figür araçları
 │   ├── README.md                     # Analiz paketi dizini
 │   ├── thesis_style.py               # Ortak 300 DPI IEEE / tez Matplotlib stili
+│   ├── generate_diagrams.py          # Üç görev için tek noktadan SVG mimari/akış/donanım üreteci
 │   ├── turret_fcs/                   # FCS Python & MATLAB analiz betikleri ve figürleri
 │   ├── turret_basket/                # Basket 7 adet 300 DPI figür ve Optuna analizleri
 │   └── turret_dart/                  # Dart 4 adet 300 DPI figür üreticisi

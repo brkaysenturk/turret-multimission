@@ -46,8 +46,7 @@ analysis/turret_fcs/
 │   └── plot_patrol_log.py              # Lissajous devriye tarama yörüngesi ve servo adımları
 ├── comparison/                # Çoklu kontrolcü kıyaslama ve genel sistem analizleri
 │   ├── generate_benchmark_plots.py     # Saf PPO RL vs Tip-1 P TurretEnv karşılaştırması (python_fig7)
-│   ├── generate_readme_diagrams.py     # Güncel CONFIG SVG mimari şemaları üreticisi
-│   ├── plot_controller_evolution.py    # Eski vs yeni kontrolcü evrimi ve P/P+VFF/RL kıyaslaması (python_fig10-11)
+│   ├── plot_controller_evolution.py    # Güncel P/P+VFF/RL donanım plantı + Webots kıyaslaması (python_fig10)
 │   ├── plot_robustness_monte_carlo.py  # Gecikme ve gürültü Monte Carlo dayanıklılık analizi (python_fig9)
 │   ├── plot_tuned_system.py            # Analitik basamak, faz portresi, Lissajous, balistik ve kilit (python_fig1-5)
 │   ├── run_all_profiles_benchmark.py   # Webots çoklu profil tam kıyaslama koşucusu
@@ -57,7 +56,7 @@ analysis/turret_fcs/
 │   ├── optimal_lock_params.json
 │   └── optimal_selector_params.json
 └── figures/                   # Tüm akademik analiz ve doğrulama grafikleri
-    ├── python/                # Python analiz figürleri (python_fig1-11)
+    ├── python/                # Python analiz figürleri (python_fig1-10)
     └── matlab/                # MATLAB & Simulink figürleri (matlab_fig1-10)
 ```
 
@@ -91,7 +90,7 @@ python analysis/turret_fcs/controllers/p/optimize_p_controller.py
 # P Kontrolcü Farklı Hedef Profili Doğrulaması
 python analysis/turret_fcs/controllers/p/p_controller_benchmark.py
 
-# P vs P+VFF vs RL Nihai TurretEnv Benchmark Karşılaştırması (python_fig7 & python_fig10-11)
+# P vs P+VFF vs RL Nihai TurretEnv Benchmark Karşılaştırması (python_fig7 & python_fig10)
 python analysis/turret_fcs/comparison/generate_benchmark_plots.py
 python analysis/turret_fcs/comparison/plot_controller_evolution.py
 

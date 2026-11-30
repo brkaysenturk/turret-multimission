@@ -23,45 +23,22 @@ fprintf('====================================================================\n'
 fprintf('  TURRET FCS // SIMSCAPE MULTIBODY 2-DOF DYNAMICS & TORQUE ANALYSIS \n');
 fprintf('====================================================================\n\n');
 
-script_dir = fileparts(mfilename('fullpath'));
-curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
-    parent = fileparts(curr);
-    if strcmp(parent, curr), break; end
-    curr = parent;
-end
-project_root = curr;
-fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
-if ~exist(fig_dir, 'dir')
-    mkdir(fig_dir);
-end
-
-% Academic theme
-set(groot, 'defaultFigureColor', [1 1 1]);
-set(groot, 'defaultAxesColor', [1 1 1]);
-set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
-set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
-set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
-set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
-set(groot, 'defaultAxesGridAlpha', 0.75);
-set(groot, 'defaultAxesFontName', 'Times New Roman');
-set(groot, 'defaultTextFontName', 'Times New Roman');
-set(groot, 'defaultLegendFontName', 'Times New Roman');
+ssot = load_ssot_params();
+script_dir = ssot.script_dir;
+project_root = ssot.project_root;
+fig_dir = ssot.fig_dir;
 
 % ------------------------------------------------------------------------------
-% 1. CAD v10 & MG996R PHYSICAL PARAMETERS (webots/worlds/turret_fcs.wbt)
+% 1. CAD v10 & MG996R PHYSICAL PARAMETERS (ssot_params.json)
 % ------------------------------------------------------------------------------
-g_acc = 9.80665;
-m_fork = 0.16;   dim_fork = [0.171, 0.118, 0.210];  com_fork = [-0.0188, 0.0, 0.0954];
-m_head = 0.44;   dim_head = [0.118, 0.180, 0.149];  com_head = [0.0, 0.0196, 0.004];
-z_pan  = 0.1152;
-z_tilt = 0.1879;
+g_acc = ssot.cad_v10.gravity;
+m_fork = ssot.cad_v10.m_fork_kg;   dim_fork = ssot.cad_v10.dim_fork_m(:)';  com_fork = ssot.cad_v10.com_fork_m(:)';
+m_head = ssot.cad_v10.m_head_kg;   dim_head = ssot.cad_v10.dim_head_m(:)';  com_head = ssot.cad_v10.com_head_m(:)';
+z_pan  = ssot.cad_v10.z_pan_m;
+z_tilt = ssot.cad_v10.z_tilt_m;
 
-mg_stall_nm = 1.08;   % MG996R @ 6V (~11 kg*cm)
-mg_cont_nm  = 0.32;   % Safe continuous thermal rating (~30% stall)
+mg_stall_nm = ssot.cad_v10.mg996r_stall_nm;
+mg_cont_nm  = ssot.cad_v10.mg996r_cont_nm;
 
 % ------------------------------------------------------------------------------
 % 2. BUILD SIMSCAPE MULTIBODY MODEL PROGRAMMATICALLY
@@ -245,8 +222,7 @@ c_teal   = [0.067, 0.478, 0.396];
 c_purple = [0.424, 0.204, 0.514];
 c_amber  = [0.725, 0.467, 0.055];
 
-fig11 = figure('Name', 'Turret FCS - Simscape Multibody 2-DOF Dynamics', ...
-    'Units', 'pixels', 'Position', [70, 70, 1280, 860], 'Color', [1 1 1]);
+fig11 = create_thesis_figure([70, 70, 1280, 860], 'Turret FCS - Simscape Multibody 2-DOF Dynamics');
 
 % Panel 1: Simscape vs Analytical Euler-Lagrange (Scenario 1)
 ax1 = subplot(2, 2, 1);
@@ -323,8 +299,7 @@ sgtitle('Turret FCS — Simscape Multibody 2-DOF CAD v10 Torque, Gravity & MG996
     'FontSize', 11.8, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig11_path = fullfile(fig_dir, 'matlab_fig8_simscape_torque_inertia.png');
-exportgraphics(fig11, fig11_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig11);
+save_thesis_figure(fig11, fig11_path);
 fprintf('>>> Saved 300 DPI Simscape Multibody Figure: %s\n\n', fig11_path);
 
 % ==============================================================================

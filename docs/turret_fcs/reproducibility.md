@@ -105,5 +105,5 @@ python analysis/turret_fcs/kalman/generate_kalman_plots.py
 python analysis/turret_fcs/comparison/generate_benchmark_plots.py
 
 # 5. Mimari, Akış ve Donanım SVG Şemaları
-python analysis/turret_fcs/comparison/generate_readme_diagrams.py
+python analysis/generate_diagrams.py
 ```

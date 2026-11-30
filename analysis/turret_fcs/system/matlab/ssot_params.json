@@ -1,0 +1,265 @@
+{
+  "schema_version": "1.0",
+  "source": "turret_fcs/config.py + turret_basket/config.py + turret_dart/config.py",
+  "fcs": {
+    "optics": {
+      "h_fov_deg": 48.8,
+      "v_fov_deg": 28.6,
+      "default_width": 1280,
+      "default_height": 720,
+      "default_fps": 30,
+      "fx": 1410.8721689658532,
+      "fy": 1412.3362658864278
+    },
+    "control": {
+      "kp_pan": 0.2792,
+      "kp_tilt": 0.1707,
+      "deadband_pan_deg": 0.3092,
+      "deadband_tilt_deg": 0.2696,
+      "max_output_deg": 1.5,
+      "max_command_step_deg": 1.5,
+      "cmd_accel_pan_deg_s2": 665.69,
+      "cmd_accel_tilt_deg_s2": 316.54,
+      "asymmetric_braking": true,
+      "in_flight_damping": 0.8942,
+      "lead_time_offset_s": 0.09,
+      "lead_time_min_s": 0.03,
+      "lead_time_max_s": 0.4,
+      "alpha_filter": 0.9751,
+      "ego_tau_s": 0.0726,
+      "ego_delay_frames": 3,
+      "ego_motion_uncertainty_ratio": 0.35,
+      "ego_backlash_uncertainty_ratio": 0.25,
+      "vff_enabled": false,
+      "vff_gain": 0.9841,
+      "vff_deadband_low_deg_s": 2.8176,
+      "vff_deadband_high_deg_s": 4.38,
+      "max_vff_speed_deg_s": 19.6374
+    },
+    "actuator": {
+      "max_step_pan_deg": 1.5,
+      "max_step_tilt_deg": 0.75,
+      "servo_deadband_deg": 0.1,
+      "backlash_deg": 1.61
+    },
+    "kalman": {
+      "r_var": 4.4623,
+      "sigma_a": 587.01,
+      "noise_reference_dt_s": 0.03333333333333333,
+      "innovation_gate_chi2": 13.81551056,
+      "max_prediction_step_s": 0.1,
+      "reacquire_window_s": 0.35,
+      "initial_velocity_var": 90000.0,
+      "velocity_deadband_low_px_s": 28.16,
+      "velocity_deadband_high_px_s": 40.56,
+      "outlier_jump_px": 100.0,
+      "reacquire_frames": 3
+    },
+    "ballistics": {
+      "projectile_speed_mps": 10.0,
+      "gravity_accel": 9.80665,
+      "default_distance_m": 2.0,
+      "drag_enabled": true,
+      "projectile_mass_kg": 0.0012,
+      "projectile_cross_area_m2": 0.0001131,
+      "drag_coefficient": 0.6,
+      "air_density_kg_m3": 1.225,
+      "settle_time_s": 0.15,
+      "firing_pulse_s": 0.08,
+      "recovery_time_s": 0.25,
+      "eval_display_time_s": 1.5,
+      "system_latency_s": 0.09,
+      "camera_to_muzzle_z_m": 0.057,
+      "drag_k": 0.034636875000000004
+    },
+    "rl": {
+      "soft_deadband_enabled": true,
+      "reversal_damping": 0.9455,
+      "reversal_hold_frames": 3,
+      "taper_pan_deg": 0.2686,
+      "taper_tilt_deg": 0.229,
+      "deadband_pan_deg": 0.316,
+      "deadband_tilt_deg": 0.2716,
+      "in_flight_damping": 0.6565,
+      "cmd_accel_pan_deg_s2": 414.84,
+      "cmd_accel_tilt_deg_s2": 187.31,
+      "nominal_dt_s": 0.03333,
+      "d_err_scale": 0.05,
+      "d_err_ema_alpha": 0.7309,
+      "dist_min_m": 0.5,
+      "dist_max_m": 5.0,
+      "yolo_noise_std": 3.5,
+      "yolo_noise_std_min": 2.0,
+      "yolo_noise_std_max": 5.0,
+      "servo_tau_min_s": 0.025,
+      "servo_tau_max_s": 0.035,
+      "episode_steps": 300,
+      "lambda_u": 0.0103,
+      "mu_du": 0.7101,
+      "progress_gain": 2.1711,
+      "error_gain": 0.0199,
+      "bullseye_reward": 0.5,
+      "bullseye_threshold_norm": 0.05
+    },
+    "flywheel": {
+      "target_speed_rad_s": 2460.9,
+      "spinup_time_s": 0.25,
+      "duty_pct": 217
+    },
+    "lidar": {
+      "min_distance_m": 0.2,
+      "max_distance_m": 8.0,
+      "jump_threshold_m": 0.5,
+      "stability_window": 3,
+      "stability_tolerance_m": 0.1,
+      "reacquire_frames": 3,
+      "geometry_tolerance_ratio": 0.35,
+      "camera_to_lidar_z_m": -0.033,
+      "core_ellipse_ratio": 0.6
+    },
+    "mount": {
+      "pan_limit_min": -75.0,
+      "pan_limit_max": 75.0,
+      "tilt_limit_min": -25.0,
+      "tilt_limit_max": 25.0,
+      "pan_invert": true,
+      "tilt_invert": false,
+      "servo_tau": 0.03
+    },
+    "lock": {
+      "lock_threshold_frames": 7,
+      "lock_exit_margin_deg": 0.6,
+      "target_radius_m": 0.15,
+      "sigma_weapon_deg": 1.25,
+      "min_hit_probability_pct": 25.0,
+      "post_fire_grace_duration_frames": 22,
+      "gate_slow_deg": 1.5,
+      "gate_fast_deg": 2.95,
+      "dynamic_gate_margin_deg": 0.4
+    },
+    "patrol": {
+      "wait_delay_sec": 1.5,
+      "scan_pan_amp": 45.0,
+      "scan_tilt_amp": 16.0,
+      "scan_period_sec": 12.0,
+      "return_speed_dps": 20.0,
+      "max_slew_per_frame": 1.5,
+      "min_dispatch_deg": 0.0,
+      "confirm_frames": 3
+    }
+  },
+  "basket": {
+    "cup": {
+      "mouth_diameter_m": 0.09,
+      "inner_mouth_diameter_m": 0.086,
+      "inner_mouth_radius_cm": 4.3,
+      "height_m": 0.14,
+      "target_distance_min_m": 1.0,
+      "target_distance_max_m": 3.0
+    },
+    "ballistics": {
+      "default_speed_mps": 4.4,
+      "min_speed_mps": 3.0,
+      "max_speed_mps": 12.0,
+      "projectile_mass_kg": 0.0012,
+      "drag_coefficient": 0.6,
+      "cross_area_m2": 0.0001131,
+      "air_density": 1.225,
+      "gravity": 9.80665,
+      "camera_to_muzzle_z_m": 0.057,
+      "firing_pulse_s": 0.08,
+      "spinup_time_s": 0.5,
+      "settle_time_s": 0.25,
+      "recovery_time_s": 0.5,
+      "parallax_pitch_margin_deg": 0.0,
+      "drag_k": 0.034636875000000004
+    }
+  },
+  "dart": {
+    "board": {
+      "board_diameter_m": 0.38,
+      "bullseye_radius_m": 0.015,
+      "outer_bull_radius_m": 0.032,
+      "board_radius_m": 0.19,
+      "target_distance_min_m": 1.0,
+      "target_distance_max_m": 3.0
+    },
+    "ballistics": {
+      "default_speed_mps": 8.5,
+      "min_speed_mps": 4.0,
+      "max_speed_mps": 12.0,
+      "projectile_mass_kg": 0.00125,
+      "drag_coefficient": 0.6,
+      "cross_area_m2": 0.0001131,
+      "air_density": 1.225,
+      "gravity": 9.80665,
+      "wind_side_drag_k": 0.53,
+      "camera_to_muzzle_z_m": 0.057,
+      "firing_pulse_s": 0.08,
+      "spinup_time_s": 0.5,
+      "settle_time_s": 0.25,
+      "recovery_time_s": 0.5,
+      "parallax_pitch_margin_deg": 0.0,
+      "drag_k": 0.0332514
+    },
+    "ilc_pan_gain": 0.75
+  },
+  "plant": {
+    "fps": 30.0,
+    "ts_s": 0.03333333333333333,
+    "k_nom": 0.985,
+    "tau_s": 0.03,
+    "delay_frames": 3,
+    "theta_s": 0.09,
+    "max_tilt_vff_speed_deg_s": 18.0,
+    "A_d": [
+      [
+        1.0,
+        0.020124210365762833
+      ],
+      [
+        0.0,
+        0.3291929878079056
+      ]
+    ],
+    "B_d": [
+      [
+        0.3903295836917084
+      ],
+      [
+        19.82234721027639
+      ]
+    ]
+  },
+  "cad_v10": {
+    "gravity": 9.80665,
+    "m_fork_kg": 0.16,
+    "dim_fork_m": [
+      0.171,
+      0.118,
+      0.21
+    ],
+    "com_fork_m": [
+      -0.0188,
+      0.0,
+      0.0954
+    ],
+    "m_head_kg": 0.44,
+    "dim_head_m": [
+      0.118,
+      0.18,
+      0.149
+    ],
+    "com_head_m": [
+      0.0,
+      0.0196,
+      0.004
+    ],
+    "z_pan_m": 0.1152,
+    "z_tilt_m": 0.1879,
+    "mg996r_stall_nm": 1.08,
+    "mg996r_cont_nm": 0.32,
+    "half_backlash_deg": 0.805,
+    "rad_to_deg": 57.29577951308232
+  }
+}

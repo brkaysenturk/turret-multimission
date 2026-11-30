@@ -20,33 +20,10 @@ fprintf('====================================================================\n'
 fprintf('  TURRET FCS // SIMULINK + STATEFLOW MIL VERIFICATION SUITE         \n');
 fprintf('====================================================================\n\n');
 
-script_dir = fileparts(mfilename('fullpath'));
-curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
-    parent = fileparts(curr);
-    if strcmp(parent, curr), break; end
-    curr = parent;
-end
-project_root = curr;
-fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
-if ~exist(fig_dir, 'dir')
-    mkdir(fig_dir);
-end
-
-% Academic theme
-set(groot, 'defaultFigureColor', [1 1 1]);
-set(groot, 'defaultAxesColor', [1 1 1]);
-set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
-set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
-set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
-set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
-set(groot, 'defaultAxesGridAlpha', 0.75);
-set(groot, 'defaultAxesFontName', 'Times New Roman');
-set(groot, 'defaultTextFontName', 'Times New Roman');
-set(groot, 'defaultLegendFontName', 'Times New Roman');
+ssot = load_ssot_params();
+script_dir = ssot.script_dir;
+project_root = ssot.project_root;
+fig_dir = ssot.fig_dir;
 
 model_name = 'turret_mil_stateflow';
 slx_file = fullfile(script_dir, [model_name '.slx']);
@@ -55,7 +32,7 @@ if ~exist(slx_file, 'file')
 end
 load_system(model_name);
 
-Ts = 1.0 / 30.0;
+Ts = ssot.plant.ts_s;
 t_sf = (0:Ts:4.0)';
 N_sf = length(t_sf);
 
@@ -162,8 +139,7 @@ c_purple = [0.424, 0.204, 0.514];
 c_crim   = [0.663, 0.196, 0.149];
 c_amber  = [0.725, 0.467, 0.055];
 
-fig9 = figure('Name', 'Turret FCS - 2-Axis Simulink & Stateflow MIL Verification', ...
-    'Units', 'pixels', 'Position', [70, 70, 1280, 860], 'Color', [1 1 1]);
+fig9 = create_thesis_figure([70, 70, 1280, 860], 'Turret FCS - 2-Axis Simulink & Stateflow MIL Verification');
 
 % Panel 1: 2D Figure-8 Trajectory Tracking (Pan vs Tilt)
 ax1 = subplot(2, 2, 1);
@@ -224,8 +200,7 @@ sgtitle('Turret FCS — 2-Axis Simulink Digital Twin & Stateflow Safety MIL Veri
     'FontSize', 11.8, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig9_path = fullfile(fig_dir, 'matlab_fig6_simulink_mil_stateflow.png');
-exportgraphics(fig9, fig9_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig9);
+save_thesis_figure(fig9, fig9_path);
 fprintf('>>> Saved 300 DPI Simulink + Stateflow MIL Figure: %s\n\n', fig9_path);
 
 % ==============================================================================

@@ -26,33 +26,10 @@ fprintf('====================================================================\n'
 fprintf('  TURRET FCS // MPC vs SMITH vs P vs P+VFF vs 15-D PPO RL BENCHMARK \n');
 fprintf('====================================================================\n\n');
 
-script_dir = fileparts(mfilename('fullpath'));
-curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
-    parent = fileparts(curr);
-    if strcmp(parent, curr), break; end
-    curr = parent;
-end
-project_root = curr;
-fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
-if ~exist(fig_dir, 'dir')
-    mkdir(fig_dir);
-end
-
-% Academic theme
-set(groot, 'defaultFigureColor', [1 1 1]);
-set(groot, 'defaultAxesColor', [1 1 1]);
-set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
-set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
-set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
-set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
-set(groot, 'defaultAxesGridAlpha', 0.75);
-set(groot, 'defaultAxesFontName', 'Times New Roman');
-set(groot, 'defaultTextFontName', 'Times New Roman');
-set(groot, 'defaultLegendFontName', 'Times New Roman');
+ssot = load_ssot_params();
+script_dir = ssot.script_dir;
+project_root = ssot.project_root;
+fig_dir = ssot.fig_dir;
 
 % Load 15-D PPO policy weights
 rl_mat = fullfile(script_dir, 'rl_v2_1_policy.mat');
@@ -62,55 +39,55 @@ end
 policy = load(rl_mat);
 
 % ------------------------------------------------------------------------------
-% 1. SSOT PARAMETERS & MPC TOOLBOX DESIGN
+% 1. SSOT PARAMETERS & MPC TOOLBOX DESIGN (ssot_params.json)
 % ------------------------------------------------------------------------------
-Ts = 1.0 / 30.0;
+Ts = ssot.plant.ts_s;
 cfg = struct();
 cfg.Ts = Ts;
-cfg.K = 0.985;
-cfg.tau = 0.0300;
-cfg.delay_frames = 3;
-cfg.backlash_deg = 1.61;
-cfg.quant_deg = 0.10;
-cfg.fx = 640.0 / tand(48.8 / 2.0);
-cfg.fy = 360.0 / tand(28.6 / 2.0);
-cfg.noise_px = 3.5;
+cfg.K = ssot.plant.k_nom;
+cfg.tau = ssot.plant.tau_s;
+cfg.delay_frames = ssot.plant.delay_frames;
+cfg.backlash_deg = ssot.fcs.actuator.backlash_deg;
+cfg.quant_deg = ssot.fcs.actuator.servo_deadband_deg;
+cfg.fx = ssot.fcs.optics.fx;
+cfg.fy = ssot.fcs.optics.fy;
+cfg.noise_px = ssot.fcs.rl.yolo_noise_std;
 
-% Production P & VFF (v4.2 SSOT)
-cfg.kp_pan = 0.2792;
-cfg.kp_tilt = 0.1707;
-cfg.db_pan = 0.3092;
-cfg.db_tilt = 0.2696;
-cfg.alpha_ema = 0.9751;
-cfg.accel_pan = 665.69;
-cfg.accel_tilt = 316.54;
-cfg.in_flight_damping = 0.8942;
-cfg.max_step_pan = 1.50;
-cfg.max_step_tilt = 0.75;
-cfg.lock_gate = 1.50;
+% Production P & VFF (ssot_params.json <- turret_fcs/config.py)
+cfg.kp_pan = ssot.fcs.control.kp_pan;
+cfg.kp_tilt = ssot.fcs.control.kp_tilt;
+cfg.db_pan = ssot.fcs.control.deadband_pan_deg;
+cfg.db_tilt = ssot.fcs.control.deadband_tilt_deg;
+cfg.alpha_ema = ssot.fcs.control.alpha_filter;
+cfg.accel_pan = ssot.fcs.control.cmd_accel_pan_deg_s2;
+cfg.accel_tilt = ssot.fcs.control.cmd_accel_tilt_deg_s2;
+cfg.in_flight_damping = ssot.fcs.control.in_flight_damping;
+cfg.max_step_pan = ssot.fcs.actuator.max_step_pan_deg;
+cfg.max_step_tilt = ssot.fcs.actuator.max_step_tilt_deg;
+cfg.lock_gate = ssot.fcs.lock.gate_slow_deg;
 
-% VFF (v4.2 Trial #65) & Kalman (v4.2 Trial #58)
-cfg.vff_gain = 0.9841;
-cfg.vff_db_low = 2.8176;
-cfg.vff_db_high = 4.3800;
-cfg.vff_max_pan = 19.6374;
-cfg.vff_max_tilt = 18.0;
-cfg.kalman_r = 4.4623;
-cfg.kalman_sigma_a = 587.01;
-cfg.ego_tau = 0.0726;
+% VFF & Kalman (ssot_params.json)
+cfg.vff_gain = ssot.fcs.control.vff_gain;
+cfg.vff_db_low = ssot.fcs.control.vff_deadband_low_deg_s;
+cfg.vff_db_high = ssot.fcs.control.vff_deadband_high_deg_s;
+cfg.vff_max_pan = ssot.fcs.control.max_vff_speed_deg_s;
+cfg.vff_max_tilt = ssot.plant.max_tilt_vff_speed_deg_s;
+cfg.kalman_r = ssot.fcs.kalman.r_var;
+cfg.kalman_sigma_a = ssot.fcs.kalman.sigma_a;
+cfg.ego_tau = ssot.fcs.control.ego_tau_s;
 
-% RL Wrapper (v4.2 Trial #98)
-cfg.rl_db_pan = 0.3160;
-cfg.rl_db_tilt = 0.2716;
-cfg.rl_taper_pan = 0.2686;
-cfg.rl_taper_tilt = 0.2290;
-cfg.rl_rev_damp = 0.9455;
-cfg.rl_rev_hold = 3;
-cfg.rl_in_flight = 0.6565;
-cfg.rl_accel_pan = 414.84;
-cfg.rl_accel_tilt = 187.31;
-cfg.rl_d_alpha = 0.7309;
-cfg.rl_d_scale = 0.05;
+% RL Wrapper (ssot_params.json)
+cfg.rl_db_pan = ssot.fcs.rl.deadband_pan_deg;
+cfg.rl_db_tilt = ssot.fcs.rl.deadband_tilt_deg;
+cfg.rl_taper_pan = ssot.fcs.rl.taper_pan_deg;
+cfg.rl_taper_tilt = ssot.fcs.rl.taper_tilt_deg;
+cfg.rl_rev_damp = ssot.fcs.rl.reversal_damping;
+cfg.rl_rev_hold = ssot.fcs.rl.reversal_hold_frames;
+cfg.rl_in_flight = ssot.fcs.rl.in_flight_damping;
+cfg.rl_accel_pan = ssot.fcs.rl.cmd_accel_pan_deg_s2;
+cfg.rl_accel_tilt = ssot.fcs.rl.cmd_accel_tilt_deg_s2;
+cfg.rl_d_alpha = ssot.fcs.rl.d_err_ema_alpha;
+cfg.rl_d_scale = ssot.fcs.rl.d_err_scale;
 
 % Build Constrained Linear MPC objects (Pan & Tilt)
 % MV is u_step in deg/frame, so G_step(s) = (K/Ts) / (s*(tau*s + 1))
@@ -202,8 +179,7 @@ c_map = [
     0.424, 0.204, 0.514; % 15-D PPO RL: Purple
 ];
 
-fig10 = figure('Name', 'Turret FCS - MPC & Controller Benchmark', ...
-    'Units', 'pixels', 'Position', [70, 70, 1280, 860], 'Color', [1 1 1]);
+fig10 = create_thesis_figure([70, 70, 1280, 860], 'Turret FCS - MPC & Controller Benchmark');
 
 % Panel 1: P0 Static Lock Backlash Hunting Comparison (t = 1.5..5.0 s zoom)
 ax1 = subplot(2, 2, 1);
@@ -281,8 +257,7 @@ sgtitle('Turret FCS — Constrained Linear MPC & Smith Predictor vs Tip-1 P, P+V
     'FontSize', 11.8, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig10_path = fullfile(fig_dir, 'matlab_fig7_mpc_benchmark.png');
-exportgraphics(fig10, fig10_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig10);
+save_thesis_figure(fig10, fig10_path);
 fprintf('>>> Saved 300 DPI MPC Benchmark Figure: %s\n', fig10_path);
 mpcverbosity('on');
 

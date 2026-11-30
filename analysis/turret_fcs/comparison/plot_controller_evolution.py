@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODUL: KONTROLCU EVRIMI (ONCEKI vs GUNCEL) VE GUNCEL P / P+DOB / RL KARSILASTIRMASI
+MODUL: GUNCEL P / P+VFF / 15-D SIMETRIK RL KARSILASTIRMASI
 ================================================================================
-Iki akademik grafik uretir:
-1) python_fig10_old_vs_new_controllers.png:
-   Onceki (v2.1: eski P, eski 1-kare gecikmesiz DOB gain=1.22, eski 9-D RL)
-   ile Guncel (Tip-1 P, ego-hizali + feedback-ayrik P+Kalman VFF,
-   yeni 15-D Saf Simetrik PPO RL) kontrolculerini birebir ayni gercek donanim
-   plantinda (90 ms gecikme + 30 ms ZOH lag + 1.61 deg merkezlenmis backlash
-   + 0.10 deg quant + 3.5 px YOLO gurultusu) 5 senaryo x 5 tohumda karsilastirir.
-2) python_fig11_current_p_pvff_rl_comparison.png:
+python_fig10_current_p_pvff_rl_comparison.png:
    Guncel P, Guncel P+VFF ve Guncel 15-D Simetrik RL'i hem 5-senaryo donanim
-   plantinda hem de gercek Webots 2.0 m (P2 Sinus, P7 Figure-8, P8 Kose)
+   plantinda hem de gercek Webots 2.0 m (P3 Sinus, P7 Figure-8, P8 Kose)
    olcumlerinde yan yana karsilastirir.
 ================================================================================
 """
@@ -20,9 +13,7 @@ Iki akademik grafik uretir:
 from collections import deque
 import json
 import math
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -59,37 +50,6 @@ SCENARIO_LABELS = ["Near-Lock\nStatic", "Static\nStep", "Slow\nSine", "Fast\nSin
 SEEDS = (11, 23, 42, 77, 99)
 
 
-class _LegacyDOB:
-    """git HEAD'deki eski DOB: 1-kare gecikme uyumsuz, olu bolgesiz, step-jump korumasiz."""
-
-    def __init__(self, gain=1.2233, tau_s=0.1710, max_speed_deg_s=12.0666):
-        self.gain = float(gain)
-        self.tau_s = float(tau_s)
-        self.max_speed_deg_s = float(max_speed_deg_s)
-        self.d_hat_pan = 0.0
-        self.d_hat_tilt = 0.0
-        self.prev_ep = None
-        self.prev_et = None
-        self.prev_up = 0.0
-        self.prev_ut = 0.0
-
-    def update(self, ep, et, up, ut, dt):
-        if self.prev_ep is None:
-            self.prev_ep, self.prev_et = ep, et
-            self.prev_up, self.prev_ut = up, ut
-            return 0.0, 0.0
-        alpha = dt / (self.tau_s + dt)
-        raw_p = (ep - self.prev_ep) / dt + self.prev_up / dt
-        raw_t = (et - self.prev_et) / dt + self.prev_ut / dt
-        self.d_hat_pan = (1.0 - alpha) * self.d_hat_pan + alpha * raw_p
-        self.d_hat_tilt = (1.0 - alpha) * self.d_hat_tilt + alpha * raw_t
-        cp = float(np.clip(self.d_hat_pan * self.gain, -self.max_speed_deg_s, self.max_speed_deg_s)) * dt
-        ct = float(np.clip(self.d_hat_tilt * self.gain, -self.max_speed_deg_s, self.max_speed_deg_s)) * dt
-        self.prev_ep, self.prev_et = ep, et
-        self.prev_up, self.prev_ut = up + cp, ut + ct
-        return cp, ct
-
-
 def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
     """Merkezlenmis tam genislikli (bl) mekanik disli boslugu modeli."""
     if bl <= 0.0:
@@ -103,28 +63,7 @@ def _apply_backlash(cmd_deg: float, prev_out: float, bl: float) -> float:
     return prev_out
 
 
-def _extract_legacy_rl_npz() -> Path:
-    tmp = Path(tempfile.gettempdir()) / "turret_legacy_eval"
-    tmp.mkdir(parents=True, exist_ok=True)
-    out = tmp / "legacy_rl_9d_policy.npz"
-    for ref in (
-        "2fb62c5~1:turret_fcs/rl/models/rl_v2-1_policy.npz",
-        "be834d7:turret_fcs/rl/models/rl_v2-1_policy.npz",
-        "HEAD:turret_fcs/rl/models/rl_v2-1_policy.npz",
-    ):
-        try:
-            raw = subprocess.check_output(["git", "show", ref], cwd=str(PROJECT_ROOT), stderr=subprocess.DEVNULL)
-            out.write_bytes(raw)
-            with np.load(out) as w:
-                shape = tuple(w["w1"].shape)
-            if shape in ((64, 9), (64, 11)):
-                return out
-        except Exception:
-            continue
-    return out
-
-
-def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, steps: int = 240) -> dict:
+def simulate_one(kind: str, scenario: str, seed: int, steps: int = 240) -> dict:
     rng = np.random.default_rng(seed)
     dt = 0.032
     delay_frames = 3
@@ -136,43 +75,15 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
     fx = CONFIG.optics.compute_fx(int(w))
     fy = CONFIG.optics.compute_fy(int(h))
 
-    if kind in ("old_p", "old_pdob"):
-        p_ctrl = PController(
-            kp_pan=0.22,
-            kp_tilt=0.11,
-            alpha=0.85,
-            deadband_pan=0.85,
-            deadband_tilt=0.95,
-            cmd_accel_pan_deg_s2=400.0,
-            cmd_accel_tilt_deg_s2=267.0,
-            in_flight_damping=0.0,
-            asymmetric_braking=False,
-        )
-    else:
-        p_ctrl = PController()
+    p_ctrl = PController()
     vff = None
     tracker = None
     ego_model = None
-    dob = None
     rl_ctrl = None
-    if kind == "old_pdob":
-        dob = _LegacyDOB(gain=1.2233, tau_s=0.1710, max_speed_deg_s=12.0666)
-    elif kind == "new_pdob":
+    if kind == "new_pdob":
         vff = VelocityFeedforward(enabled=True)
         tracker = KalmanFilter()
         ego_model = ServoMotionEstimator(delay_frames=CONFIG.control.ego_delay_frames)
-    elif kind == "old_rl":
-        rl_ctrl = RLController(
-            model_path=legacy_rl_path,
-            auto_load=True,
-            deadband_pan_deg=0.490,
-            deadband_tilt_deg=0.621,
-            taper_pan_deg=0.400,
-            taper_tilt_deg=0.469,
-            reversal_damping=0.6637,
-            in_flight_damping=0.6875,
-            d_err_ema_alpha=0.4675,
-        )
     elif kind == "new_rl":
         rl_ctrl = RLController()
 
@@ -225,14 +136,7 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
         else:
             pan_deg, tilt_deg = p_ctrl.compute_angles(d_px, d_py, cx, cy, fx, fy, dt=dt)
             dp, dt_cmd = p_ctrl.compute_p(pan_deg, tilt_deg, dt=dt, record_history=False)
-            if dob is not None:
-                if hasattr(dob, "estimate"):
-                    dob_p, dob_t = dob.estimate(pan_deg, tilt_deg, dt)
-                else:
-                    dob_p, dob_t = dob.update(pan_deg, tilt_deg, dp, dt_cmd, dt)
-                dp = float(np.clip(dp + dob_p, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
-                dt_cmd = float(np.clip(dt_cmd + dob_t, -CONFIG.control.max_output_deg, CONFIG.control.max_output_deg))
-            elif vff is not None:
+            if vff is not None:
                 if tracker.initialized:
                     point = np.array([tracker.x[0, 0] - cx, tracker.x[1, 0] - cy], dtype=float)
                     step, _, variance = ego_model.advance(dt, fx, fy, tau=CONFIG.control.ego_tau_s)
@@ -249,8 +153,6 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
                 dp = float(np.clip(dp + vp, -CONFIG.actuator.max_step_pan_deg, CONFIG.actuator.max_step_pan_deg))
                 dt_cmd = float(np.clip(dt_cmd + vt, -CONFIG.actuator.max_step_tilt_deg, CONFIG.actuator.max_step_tilt_deg))
             p_ctrl.record_applied(dp, dt_cmd, dt)
-            if dob is not None and hasattr(dob, "record_applied"):
-                dob.record_applied(dp, dt_cmd, dt)
             if ego_model is not None:
                 ego_model.command(dp, dt_cmd)
 
@@ -280,13 +182,12 @@ def simulate_one(kind: str, scenario: str, seed: int, legacy_rl_path: Path, step
 
 
 def collect_benchmarks():
-    legacy_rl_path = _extract_legacy_rl_npz()
-    kinds = ("old_p", "new_p", "old_pdob", "new_pdob", "old_rl", "new_rl")
+    kinds = ("new_p", "new_pdob", "new_rl")
     results = {}
     for kind in kinds:
         results[kind] = {}
         for sc in SCENARIOS:
-            runs = [simulate_one(kind, sc, s, legacy_rl_path) for s in SEEDS]
+            runs = [simulate_one(kind, sc, s) for s in SEEDS]
             results[kind][sc] = {k: float(np.mean([r[k] for r in runs])) for k in runs[0]}
     return results
 
@@ -305,110 +206,6 @@ def load_webots_2m_metrics():
         "vff_best_id": int(vff_res["best_trial"]),
         "rl_best_id": int(rl_res["best_trial"]),
     }
-
-
-def plot_fig18_old_vs_new(res: dict):
-    fig, axes = plt.subplots(2, 2, figsize=(15.5, 10.6), dpi=300)
-    fig.suptitle(
-        "Legacy (v2.1) vs Current (v4.2) Controllers: Static Stability, Chattering Elimination & Feedforward Upgrade\n"
-        "(Hardware-Matched Plant: 96 ms Delay + 30 ms ZOH Lag + 1.61° Backlash + 3.5 px YOLO Noise)",
-        fontsize=12.4,
-        fontweight="bold",
-        y=0.98,
-    )
-
-    c_old = PALETTE["light_gray"]
-    c_new = [PALETTE["navy"], PALETTE["teal"], PALETTE["crimson"]]
-
-    # Panel 1: Static & Near-Lock RMS Error (Stability Gain)
-    ax = axes[0, 0]
-    groups = ["Pure P", "P + VFF (vs DOB)", "RL (PPO)"]
-    old_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("old_p", "old_pdob", "old_rl")]
-    new_st_rms = [0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"]) for k in ("new_p", "new_pdob", "new_rl")]
-    x = np.arange(len(groups))
-    w = 0.34
-    b1 = ax.bar(x - w / 2, old_st_rms, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_st_rms, w, label="Current (v4.2)", color=c_new, edgecolor="#334155")
-    for bars in (b1, b2):
-        for bar in bars:
-            v = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.12, f"{v:.2f}°", ha="center", va="bottom", fontsize=9.2, fontweight="bold")
-    ax.set_xticks(x)
-    ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
-    ax.set_ylabel("Mean Static RMS Error (°)")
-    ax.set_title("Static & Near-Lock Precision")
-    ax.set_ylim(0, max(old_st_rms + new_st_rms) * 1.22)
-    ax.legend(loc="upper right", fontsize=9.2)
-    style_axes(ax, grid_axis="y")
-
-    # Panel 2: Moving Target Lock Rate (%)
-    ax = axes[0, 1]
-    old_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("old_p", "old_pdob", "old_rl")]
-    new_mov_lock = [np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]]) for k in ("new_p", "new_pdob", "new_rl")]
-    b1 = ax.bar(x - w / 2, old_mov_lock, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_mov_lock, w, label="Current (v4.2)", color=c_new, edgecolor="#334155")
-    for bars in (b1, b2):
-        for bar in bars:
-            v = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, v + 1.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=9.2, fontweight="bold")
-    ax.set_xticks(x)
-    ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
-    ax.set_ylabel("Mean Moving Lock Rate (%)")
-    ax.set_title(f"Moving Target Lock Success (≤ {CONFIG.lock.gate_slow_deg:.2f}°)")
-    ax.set_ylim(0, max(old_mov_lock + new_mov_lock) * 1.28 + 5)
-    ax.legend(loc="upper left", fontsize=9.2)
-    style_axes(ax, grid_axis="y")
-
-    # Panel 3: Near-Lock Static Oscillation (Flip %)
-    ax = axes[1, 0]
-    old_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("old_p", "old_pdob", "old_rl")]
-    new_st_flip = [0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"]) for k in ("new_p", "new_pdob", "new_rl")]
-    b1 = ax.bar(x - w / 2, old_st_flip, w, label="Legacy (v2.1)", color=c_old, edgecolor="#334155")
-    b2 = ax.bar(x + w / 2, new_st_flip, w, label="Current (v4.2)", color=c_new, edgecolor="#334155")
-    for bars in (b1, b2):
-        for bar in bars:
-            v = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.35, f"{v:.2f}%", ha="center", va="bottom", fontsize=9.2, fontweight="bold")
-    ax.set_xticks(x)
-    ax.set_xticklabels(groups, fontsize=10.2, fontweight="bold")
-    ax.set_ylabel("Static / Near-Lock Reversal Rate (%)")
-    ax.set_title("Static & Near-Lock Chattering Rate")
-    ax.set_ylim(0, max(old_st_flip + new_st_flip + [5.0]) * 1.25)
-    ax.legend(loc="upper right", fontsize=9.2)
-    style_axes(ax, grid_axis="y")
-
-    # Panel 4: Summary Table
-    ax = axes[1, 1]
-    ax.axis("off")
-    table_data = [
-        ["Controller", "Static RMS", "Mov. Lock", "Static Flip", "Architectural Upgrade"],
-        ["Legacy Pure P", f"{old_st_rms[0]:.2f}°", f"{old_mov_lock[0]:.1f}%", f"{old_st_flip[0]:.2f}%", "Fixed Kp=0.22 (Resonance risk)"],
-        ["Current Pure P (v4.2)", f"{new_st_rms[0]:.2f}°", f"{new_mov_lock[0]:.1f}%", f"{new_st_flip[0]:.2f}%", f"Optuna T#145 (Kp={CONFIG.control.kp_pan:.2f}+Smith)"],
-        ["Legacy P+DOB (g=1.22)", f"{old_st_rms[1]:.2f}°", f"{old_mov_lock[1]:.1f}%", f"{old_st_flip[1]:.2f}%", "1-f delay mismatch (Chatters)"],
-        [f"Current P+VFF (g={CONFIG.control.vff_gain:.2f})", f"{new_st_rms[1]:.2f}°", f"{new_mov_lock[1]:.1f}%", f"{new_st_flip[1]:.2f}%", "Kalman VFF (0% Flip, Optuna T#65)"],
-        ["Legacy RL (9-D)", f"{old_st_rms[2]:.2f}°", f"{old_mov_lock[2]:.1f}%", f"{old_st_flip[2]:.2f}%", "Asymmetric 9-D (Not Webots-safe)"],
-        ["Current RL (15-D Sym)", f"{new_st_rms[2]:.2f}°", f"{new_mov_lock[2]:.1f}%", f"{new_st_flip[2]:.2f}%", "15-D Sym + Optuna T#98 (Webots-safe)"],
-    ]
-    tbl = ax.table(cellText=table_data, loc="center", cellLoc="center", colWidths=[0.26, 0.13, 0.13, 0.13, 0.35])
-    tbl.scale(1.0, 1.85)
-    style_table(tbl, font_size=8.2)
-    for (r, c), cell in tbl.get_celld().items():
-        if r == 0:
-            cell.set_text_props(color="#FFFFFF", fontweight="bold")
-        elif r in (2, 4, 6):
-            cell.set_facecolor("#F0FDF4")
-            if c == 0:
-                cell.set_text_props(fontweight="bold", ha="left")
-        else:
-            cell.set_facecolor("#F8FAFC")
-            if c == 0:
-                cell.set_text_props(ha="left", color=PALETTE["slate"])
-    ax.set_title("Legacy (v2.1) vs Current (v4.2) Upgrade Summary", pad=10)
-
-    fig.tight_layout(rect=[0, 0, 1, 0.94])
-    out = FIG_DIR / "python_fig10_old_vs_new_controllers.png"
-    safe_savefig(fig, out)
-    print(f"[OK] Saved: {out}")
 
 
 def plot_fig19_current_comparison(res: dict, webots_2m: dict):
@@ -519,27 +316,25 @@ def plot_fig19_current_comparison(res: dict, webots_2m: dict):
     ax.set_title("Current Controllers Decision Matrix", pad=10)
 
     fig.tight_layout(rect=[0, 0, 1, 0.94])
-    out = FIG_DIR / "python_fig11_current_p_pvff_rl_comparison.png"
+    out = FIG_DIR / "python_fig10_current_p_pvff_rl_comparison.png"
     safe_savefig(fig, out)
     print(f"[OK] Saved: {out}")
 
 
 def main():
-    print("[1/3] Onceki vs Guncel 5-senaryo donanim planti olcumleri yapiliyor...")
+    print("[1/2] Guncel P / P+VFF / RL 5-senaryo donanim planti olcumleri yapiliyor...")
     res = collect_benchmarks()
     webots_2m = load_webots_2m_metrics()
 
     print("\n=== SAYISAL OZET (5 SENARYO x 5 TOHUM) ===")
-    for k in ("old_p", "new_p", "old_pdob", "new_pdob", "old_rl", "new_rl"):
+    for k in ("new_p", "new_pdob", "new_rl"):
         mov_r = np.mean([res[k][s]["rms_deg"] for s in SCENARIOS[2:]])
         mov_l = np.mean([res[k][s]["lock_pct"] for s in SCENARIOS[2:]])
         st_r = 0.5 * (res[k]["near_lock_static"]["rms_deg"] + res[k]["static_step"]["rms_deg"])
         st_f = 0.5 * (res[k]["near_lock_static"]["flip_pct"] + res[k]["static_step"]["flip_pct"])
         print(f"  {k:9s} | Mov RMS={mov_r:5.2f} deg | Mov Lock=%{mov_l:5.1f} | St RMS={st_r:5.2f} deg | St Flip=%{st_f:5.2f}")
 
-    print("\n[2/3] Grafik 1 (Onceki vs Guncel) ciziliyor...")
-    plot_fig18_old_vs_new(res)
-    print("[3/3] Grafik 2 (Guncel P vs P+VFF vs RL) ciziliyor...")
+    print("\n[2/2] Grafik (Guncel P vs P+VFF vs RL) ciziliyor...")
     plot_fig19_current_comparison(res, webots_2m)
 
 

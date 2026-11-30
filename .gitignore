@@ -63,6 +63,10 @@ webots/worlds/.*.wbproj
 webots/worlds/.*.jpg
 webots/worlds/.*.png
 
+# MATLAB / Simulink Build Caches
+*.slxc
+slprj/
+
 # Logs, Metrics & Telemetry
 logs/
 */logs/
@@ -115,10 +119,3 @@ turret_fcs/rl/models/backup_*/
 
 # Local Reports & Thesis Drafts
 docs/reports/
-
-# Local Calibration Scripts & Bench Tools
-analysis/turret_basket/calibration/
-analysis/turret_fcs/system/python/hardware_optical_calibration.py
-analysis/turret_fcs/system/python/run_hardware_calibration.bat
-tests/platform/test_pwm_calibration.py
-tests/platform/test_hardware_calibration.py

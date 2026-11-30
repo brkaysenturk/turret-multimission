@@ -20,32 +20,10 @@ fprintf('====================================================================\n'
 fprintf('  TURRET FCS // HARDWARE-IN-THE-LOOP (HIL) TEST & VISUALIZER        \n');
 fprintf('====================================================================\n\n');
 
-script_dir = fileparts(mfilename('fullpath'));
-curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
-    parent = fileparts(curr);
-    if strcmp(parent, curr), break; end
-    curr = parent;
-end
-project_root = curr;
-fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
-if ~exist(fig_dir, 'dir')
-    mkdir(fig_dir);
-end
-
-set(groot, 'defaultFigureColor', [1 1 1]);
-set(groot, 'defaultAxesColor', [1 1 1]);
-set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
-set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
-set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
-set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
-set(groot, 'defaultAxesGridAlpha', 0.75);
-set(groot, 'defaultAxesFontName', 'Times New Roman');
-set(groot, 'defaultTextFontName', 'Times New Roman');
-set(groot, 'defaultLegendFontName', 'Times New Roman');
+ssot = load_ssot_params();
+script_dir = ssot.script_dir;
+project_root = ssot.project_root;
+fig_dir = ssot.fig_dir;
 
 if replot_only
     mat_path = fullfile(script_dir, 'hil_test_result.mat');
@@ -54,7 +32,7 @@ if replot_only
     end
     load(mat_path, 'log_t', 'log_ref', 'log_actual', 'log_err', 'log_cmd', 'rmse_hil', 'lock_pct', ...
          'real_rx_count', 'mock_eval_count', 'mode_is_real');
-    deadband_pan = 0.3092;
+    deadband_pan = ssot.fcs.control.deadband_pan_deg;
     duration_sec = max(log_t) + (log_t(2) - log_t(1));
     total_evals = real_rx_count + mock_eval_count;
     if mode_is_real
@@ -63,8 +41,7 @@ if replot_only
         mode_str = sprintf('VIRTUAL HARDWARE (MOCK) — NO REAL TELEMETRY (%d/%d real packets)', real_rx_count, total_evals);
     end
 
-    fig = figure('Name', 'Turret FCS - HIL Tracking Performance', ...
-        'Units', 'pixels', 'Position', [120, 120, 1080, 660], 'Color', [1 1 1]);
+    fig = create_thesis_figure([120, 120, 1080, 660], 'Turret FCS - HIL Tracking Performance');
 
     ax1 = subplot(2, 1, 1);
     set(ax1, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], ...
@@ -99,8 +76,7 @@ if replot_only
         'FontSize', 12, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
     fig_path = fullfile(fig_dir, 'matlab_fig10_hil_test_result.png');
-    exportgraphics(fig, fig_path, 'Resolution', 300, 'BackgroundColor', 'white');
-    close(fig);
+    save_thesis_figure(fig, fig_path);
     fprintf('>>> Replotted 300 DPI HIL Figure from %s: %s\n', mat_path, fig_path);
     return;
 end
@@ -147,20 +123,20 @@ end
 % 2. TEST PROFILI VE PARAMETRE TANIMLARI
 % ------------------------------------------------------------------------------
 duration_sec = 8.0;      % Test suresi (saniye)
-fs_loop = 30.0;          % FCS kontrol dongusu (30 Hz)
+fs_loop = ssot.plant.fps;
 dt = 1.0 / fs_loop;
 total_steps = round(duration_sec * fs_loop);
 
-% FCS Kontrol Parametreleri (turret_fcs/config.py v4.2, Trial #145)
-Kp_pan = 0.2792;         % Uretim Pan taban kazanci (CONFIG.control.kp_pan)
-deadband_pan = 0.3092;   % Yumusak olu bolge (CONFIG.control.deadband_pan_deg)
-lock_gate_deg = 1.50;    % FCS Kilit Kapisi (CONFIG.lock.gate_slow_deg)
-max_step_deg = 1.5;      % Adim siniri (derece/dongu)
+% FCS Kontrol Parametreleri (ssot_params.json <- turret_fcs/config.py)
+Kp_pan = ssot.fcs.control.kp_pan;
+deadband_pan = ssot.fcs.control.deadband_pan_deg;
+lock_gate_deg = ssot.fcs.lock.gate_slow_deg;
+max_step_deg = ssot.fcs.actuator.max_step_pan_deg;
 
 % Sanal Donanim Model Parametreleri (Donanim yokken calisan benzetim)
 sim_pan_angle = 90.0;
 sim_v = 0;
-tau_sim = 0.030;
+tau_sim = ssot.plant.tau_s;
 alpha_sim = exp(-dt / tau_sim);
 sim_backlash_held = 0.0;
 
@@ -360,8 +336,7 @@ fprintf('\n');
 
 % Grafigi kaydet
 fig_path = fullfile(fig_dir, 'matlab_fig10_hil_test_result.png');
-exportgraphics(fig, fig_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig);
+save_thesis_figure(fig, fig_path);
 fprintf('>>> 300 DPI HIL Test Grafigi Kaydedildi: %s\n', fig_path);
 
 % Verileri MAT olarak sakla

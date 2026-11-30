@@ -25,49 +25,26 @@ fprintf('====================================================================\n'
 fprintf('  TURRET FCS // DUAL-AXIS ROBUST & NONLINEAR LIMIT-CYCLE ANALYSIS   \n');
 fprintf('====================================================================\n\n');
 
-script_dir = fileparts(mfilename('fullpath'));
-curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
-    parent = fileparts(curr);
-    if strcmp(parent, curr), break; end
-    curr = parent;
-end
-project_root = curr;
-fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
-if ~exist(fig_dir, 'dir')
-    mkdir(fig_dir);
-end
-
-% Publication-grade academic styling
-set(groot, 'defaultFigureColor', [1 1 1]);
-set(groot, 'defaultAxesColor', [1 1 1]);
-set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
-set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
-set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
-set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
-set(groot, 'defaultAxesGridAlpha', 0.75);
-set(groot, 'defaultAxesFontName', 'Times New Roman');
-set(groot, 'defaultTextFontName', 'Times New Roman');
-set(groot, 'defaultLegendFontName', 'Times New Roman');
+ssot = load_ssot_params();
+script_dir = ssot.script_dir;
+project_root = ssot.project_root;
+fig_dir = ssot.fig_dir;
 
 % ------------------------------------------------------------------------------
-% 1. SSOT PARAMETERS (turret_fcs/config.py)
+% 1. SSOT PARAMETERS (ssot_params.json <- turret_fcs/config.py)
 % ------------------------------------------------------------------------------
-Ts = 1.0 / 30.0;                 % 30 FPS nominal sample period
-K_nom = 0.985;                   % Nominal actuator gain
-tau_nom = 0.0300;                % Nominal servo time constant (s)
-d_nom = 3;                       % 3-frame transport delay (90 ms)
-theta_nom = d_nom * Ts;          % Effective discrete delay (s)
-backlash_deg = 1.61;             % MG996R centered backlash (deg)
-kp_pan = 0.2792;                 % Production Pan Kp (v4.2 Trial #145)
-kp_tilt = 0.1707;                % Production Tilt Kp (v4.2 Trial #145)
-deadband_pan = 0.3092;           % Soft deadband Pan (deg)
-deadband_tilt = 0.2696;          % Soft deadband Tilt (deg)
-alpha_ema = 0.9751;              % Single-stage EMA alpha
-in_flight_damping = 0.8942;      % 3-frame Smith Predictor coefficient
+Ts = ssot.plant.ts_s;
+K_nom = ssot.plant.k_nom;
+tau_nom = ssot.plant.tau_s;
+d_nom = ssot.plant.delay_frames;
+theta_nom = d_nom * Ts;
+backlash_deg = ssot.fcs.actuator.backlash_deg;
+kp_pan = ssot.fcs.control.kp_pan;
+kp_tilt = ssot.fcs.control.kp_tilt;
+deadband_pan = ssot.fcs.control.deadband_pan_deg;
+deadband_tilt = ssot.fcs.control.deadband_tilt_deg;
+alpha_ema = ssot.fcs.control.alpha_filter;
+in_flight_damping = ssot.fcs.control.in_flight_damping;
 
 c_navy   = [0.106, 0.310, 0.447];
 c_crim   = [0.663, 0.196, 0.149];
@@ -249,8 +226,7 @@ fprintf('  * FAZ10 Kp = 0.3000 (+Smith): Nom DGM=%.2f dB, DPM=%.1f° | WC(d=4)=%
 % ------------------------------------------------------------------------------
 % 4. FIGURE 4: Z-DOMAIN SENSITIVITY, ROBUST MARGINS, BODE ENVELOPE & POLES
 % ------------------------------------------------------------------------------
-fig4 = figure('Name', 'Turret FCS - Dual-Axis Robust & Z-Domain Stability Analysis', ...
-    'Units', 'pixels', 'Position', [80, 80, 1280, 860], 'Color', [1 1 1]);
+fig4 = create_thesis_figure([80, 80, 1280, 860], 'Turret FCS - Dual-Axis Robust & Z-Domain Stability Analysis');
 
 % Panel 1: Exact Z-Domain Sensitivity |S(z)| and Bandwidth |T(z)| (Pan + Tilt)
 ax1 = subplot(2, 2, 1);
@@ -351,8 +327,7 @@ sgtitle(sprintf('Turret FCS — Dual-Axis Exact Z-Domain & Robust Control Analys
     'FontSize', 10.8, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig4_path = fullfile(fig_dir, 'matlab_fig4_robust_zdomain_sensitivity.png');
-exportgraphics(fig4, fig4_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig4);
+save_thesis_figure(fig4, fig4_path);
 fprintf('>>> Saved 300 DPI Robust & Z-Domain Figure: %s\n', fig4_path);
 
 % ------------------------------------------------------------------------------
@@ -393,8 +368,7 @@ fprintf('--- 3) DUAL-AXIS DESCRIBING FUNCTION & LIMIT-CYCLE VERIFICATION ---\n')
 fprintf('  * Pan+Smith  (Kp=%.4f, DB=±%.4f°, damp=%.4f): SS RMS = %.3f deg, Flips = %.2f flips/s\n', kp_pan,  deadband_pan,  in_flight_damping, rms_pan_op,  flip_pan_op);
 fprintf('  * Tilt+Smith (Kp=%.4f, DB=±%.4f°, damp=%.4f): SS RMS = %.3f deg, Flips = %.2f flips/s\n\n', kp_tilt, deadband_tilt, in_flight_damping, rms_tilt_op, flip_tilt_op);
 
-fig5 = figure('Name', 'Turret FCS - Dual-Axis Describing Function Limit Cycle Proof', ...
-    'Units', 'pixels', 'Position', [100, 120, 1260, 560], 'Color', [1 1 1]);
+fig5 = create_thesis_figure([100, 120, 1260, 560], 'Turret FCS - Dual-Axis Describing Function Limit Cycle Proof');
 
 ax5_1 = subplot(1, 2, 1);
 plot(real(L_pan_smith_d),  imag(L_pan_smith_d),  'Color', c_navy,   'LineWidth', 2.0, 'DisplayName', sprintf('L_{Pan+Smith}(e^{jω T_s}) Kp=%.4f', kp_pan)); hold on;
@@ -445,8 +419,7 @@ sgtitle(sprintf('Turret FCS — Dual-Axis Describing Function Limit-Cycle Elimin
     deadband_pan, deadband_tilt), 'FontSize', 11.6, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig5_path = fullfile(fig_dir, 'matlab_fig5_describing_function_limit_cycle.png');
-exportgraphics(fig5, fig5_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig5);
+save_thesis_figure(fig5, fig5_path);
 fprintf('>>> Saved 300 DPI Describing Function Figure: %s\n\n', fig5_path);
 
 fprintf('====================================================================\n');

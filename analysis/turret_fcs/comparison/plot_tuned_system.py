@@ -499,7 +499,7 @@ ax_d2.text(
 style_axes(ax_d2)
 
 fig4.tight_layout()
-plt.close(fig4)  # Redundant with MATLAB matlab_fig6_simulink_mil_stateflow.png & python_fig11
+plt.close(fig4)  # Redundant with MATLAB matlab_fig6_simulink_mil_stateflow.png & python_fig10
 
 
 # =========================================================================
@@ -792,7 +792,7 @@ ax_m2.text(
 style_axes(ax_m2)
 
 fig8.tight_layout()
-plt.close(fig8)  # Redundant with MATLAB matlab_fig6_simulink_mil_stateflow.png & python_fig11
+plt.close(fig8)  # Redundant with MATLAB matlab_fig6_simulink_mil_stateflow.png & python_fig10
 
 
 # =========================================================================

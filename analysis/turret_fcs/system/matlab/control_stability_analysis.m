@@ -23,36 +23,10 @@ fprintf('====================================================================\n'
 fprintf('  TURRET FCS // KLASIK KONTROL KARARLILIK VE S-DUZLEMI ANALIZI       \n');
 fprintf('====================================================================\n\n');
 
-script_dir = fileparts(mfilename('fullpath'));
-% Repo kok dizinini bul
-curr = script_dir;
-while ~isempty(curr) && ~exist(fullfile(curr, 'turret_fcs', 'config.py'), 'file')
-    parent = fileparts(curr);
-    if strcmp(parent, curr), break; end
-    curr = parent;
-end
-project_root = curr;
-
-% Hedef cizim dizini (tum grafikler tek bir merkezi yerde: analysis/turret_fcs/figures/matlab)
-fig_dir = fullfile(project_root, 'analysis', 'turret_fcs', 'figures', 'matlab');
-if ~exist(fig_dir, 'dir')
-    mkdir(fig_dir);
-end
-
-% MATLAB R2025b Koyu Tema Uyusmazligini Engelleyen Keskin Beyaz/Siyah Akademik Tema
-set(groot, 'defaultFigureColor', [1 1 1]);
-set(groot, 'defaultAxesColor', [1 1 1]);
-set(groot, 'defaultAxesXColor', [0.15 0.15 0.15]);
-set(groot, 'defaultAxesYColor', [0.15 0.15 0.15]);
-set(groot, 'defaultTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendTextColor', [0.1 0.1 0.1]);
-set(groot, 'defaultLegendColor', [1 1 1]);
-set(groot, 'defaultLegendEdgeColor', [0.75 0.78 0.82]);
-set(groot, 'defaultAxesGridColor', [0.84 0.86 0.90]);
-set(groot, 'defaultAxesGridAlpha', 0.75);
-set(groot, 'defaultAxesFontName', 'Times New Roman');
-set(groot, 'defaultTextFontName', 'Times New Roman');
-set(groot, 'defaultLegendFontName', 'Times New Roman');
+ssot = load_ssot_params();
+script_dir = ssot.script_dir;
+project_root = ssot.project_root;
+fig_dir = ssot.fig_dir;
 
 % Control System Toolbox varsayilan eksen ve etiket rengini koyu antrasit yap
 try
@@ -63,25 +37,24 @@ catch
 end
 
 % ------------------------------------------------------------------------------
-% 1. SISTEM MODELI VE PARAMETRELERININ YUKLENMESI
+% 1. SISTEM MODELI VE PARAMETRELERININ YUKLENMESI (SSOT: ssot_params.json)
 % ------------------------------------------------------------------------------
-% DEGERLER `turret_fcs/config.py` (SSOT v4.2) VE CANLI TELEMETRI SISTEM TANILAMA ILE %100 UYUMLUDUR
-K_plant = 0.985;           % FOPDT kazanci
-tau = 0.0300;              % 30.0 ms servo zaman sabiti (CONFIG.mount.servo_tau)
-theta = 0.0900;            % 90.0 ms tasiyici gecikme (3 tam kare @ 30 FPS)
-backlash_deg = 1.61;       % 1.61 deg mekanik disli boslugu (CONFIG.actuator.backlash_deg)
-cmd_accel_pan = 665.69;    % 665.69 deg/s^2 Pan komut ivme siniri (CONFIG.control.cmd_accel_pan_deg_s2, Trial #145)
-in_flight_damping = 0.8942; % 3-kare Smith Predictor sönümlemesi (CONFIG.control.in_flight_damping, Trial #145)
+K_plant = ssot.plant.k_nom;
+tau = ssot.plant.tau_s;
+theta = ssot.plant.theta_s;
+backlash_deg = ssot.fcs.actuator.backlash_deg;
+cmd_accel_pan = ssot.fcs.control.cmd_accel_pan_deg_s2;
+in_flight_damping = ssot.fcs.control.in_flight_damping;
 
-% Calisma Noktasi Kontrol Parametreleri (turret_fcs/config.py SSOT, Webots Optuna v4.2 Trial #145)
-kp_pan_frame = 0.2792;     % Pan taban kazanci (CONFIG.control.kp_pan)
-kp_tilt_frame = 0.1707;    % Tilt taban kazanci (CONFIG.control.kp_tilt)
-fps_base = 30.0;           % FCS ornekleme frekansi (Hz)
-Kv_pan = kp_pan_frame * fps_base;    % Surekli zaman hiz kazanci: 0.2792 * 30 = 8.376 s^-1
-Kv_tilt = kp_tilt_frame * fps_base;  % 0.1707 * 30 = 5.121 s^-1
-deadband_pan = 0.3092;     % Pan yumusak olu bolgesi (CONFIG.control.deadband_pan_deg)
-deadband_tilt = 0.2696;    % Tilt yumusak olu bolgesi (CONFIG.control.deadband_tilt_deg)
-max_vel = 45.0;            % derece/s = 1.50 derece/kare * 30 FPS (Servo_ApplyCorrection adim tavani)
+% Calisma Noktasi Kontrol Parametreleri (turret_fcs/config.py SSOT)
+kp_pan_frame = ssot.fcs.control.kp_pan;
+kp_tilt_frame = ssot.fcs.control.kp_tilt;
+fps_base = ssot.plant.fps;
+Kv_pan = kp_pan_frame * fps_base;
+Kv_tilt = kp_tilt_frame * fps_base;
+deadband_pan = ssot.fcs.control.deadband_pan_deg;
+deadband_tilt = ssot.fcs.control.deadband_tilt_deg;
+max_vel = ssot.fcs.actuator.max_step_pan_deg * fps_base;
 
 fprintf('>>> Model Parametreleri (Uretim CONFIG.py ve Canli Telemetri ile %100 Uyumlu):\n');
 fprintf('  * Acik Cevrim Kazanc (K):        %.3f\n', K_plant);
@@ -241,8 +214,7 @@ fprintf('  * (Bu deger GM ile tutarli olmali: Kv_crit = Kv * 10^(GM/20) = %.2f s
 % ------------------------------------------------------------------------------
 % 5. FIGURE 1: ROOT LOCUS COMPARISON (P vs PI)
 % ------------------------------------------------------------------------------
-fig1 = figure('Name', 'Turret FCS - Root Locus Analysis', ...
-    'Units', 'pixels', 'Position', [100, 100, 1180, 640], 'Color', [1 1 1]);
+fig1 = create_thesis_figure([100, 100, 1180, 640], 'Turret FCS - Root Locus Analysis');
 
 rl_palette = [
     0.106, 0.310, 0.447; % Navy
@@ -302,15 +274,13 @@ sgtitle(sprintf('Turret FCS — S-Plane Root Locus Comparison\n[Critical Velocit
     'FontSize', 11.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig1_path = fullfile(fig_dir, 'matlab_fig1_stability_root_locus.png');
-exportgraphics(fig1, fig1_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig1);
+save_thesis_figure(fig1, fig1_path);
 fprintf('>>> Saved 300 DPI Root Locus Figure: %s\n', fig1_path);
 
 % ------------------------------------------------------------------------------
 % 6. FIGURE 2: BODE & NYQUIST DIAGRAMS
 % ------------------------------------------------------------------------------
-fig2 = figure('Name', 'Turret FCS - Bode and Nyquist Analysis', ...
-    'Units', 'pixels', 'Position', [150, 150, 1220, 660], 'Color', [1 1 1]);
+fig2 = create_thesis_figure([150, 150, 1220, 660], 'Turret FCS - Bode and Nyquist Analysis');
 
 ax2_1 = subplot('Position', [0.07, 0.56, 0.41, 0.32]);
 hold(ax2_1, 'on'); grid(ax2_1, 'on'); box(ax2_1, 'on');
@@ -408,15 +378,13 @@ for it = 1:length(cst_text)
 end
 
 fig2_path = fullfile(fig_dir, 'matlab_fig2_stability_bode_nyquist.png');
-exportgraphics(fig2, fig2_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig2);
+save_thesis_figure(fig2, fig2_path);
 fprintf('>>> Saved 300 DPI Bode & Nyquist Figure: %s\n', fig2_path);
 
 % ------------------------------------------------------------------------------
 % 7. FIGURE 3: TIME-DOMAIN STEP RESPONSE & SOFT DEADBAND SIMULATION
 % ------------------------------------------------------------------------------
-fig3 = figure('Name', 'Turret FCS - Step Response and Soft Deadband', ...
-    'Units', 'pixels', 'Position', [200, 200, 1180, 640], 'Color', [1 1 1]);
+fig3 = create_thesis_figure([200, 200, 1180, 640], 'Turret FCS - Step Response and Soft Deadband');
 
 dt_step = 0.001;
 t_out = 0:dt_step:3.0;
@@ -528,8 +496,7 @@ sgtitle(sprintf('Turret FCS — Closed-Loop Dynamic Response and Soft Deadband B
     'FontSize', 11.5, 'FontWeight', 'bold', 'Color', [0.05 0.05 0.05]);
 
 fig3_path = fullfile(fig_dir, 'matlab_fig3_stability_step_response.png');
-exportgraphics(fig3, fig3_path, 'Resolution', 300, 'BackgroundColor', 'white');
-close(fig3);
+save_thesis_figure(fig3, fig3_path);
 fprintf('>>> Saved 300 DPI Step Response Figure: %s\n\n', fig3_path);
 
 fprintf('====================================================================\n');

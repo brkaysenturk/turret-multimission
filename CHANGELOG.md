@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2] - 2026-11-30
+
+### Changed
+- **Sequential 4-Study FCS & 8D Dart Webots Optuna Promotions (`turret_fcs/config.py`, `turret_dart/config.py`, `analysis/optuna_registry.py`):**
+  - **FCS Pure P (`fcs_p` Trial #145, `160` trials):** Promoted `kp_pan = 0.2792`, `kp_tilt = 0.1707`, deadband `0.3092 / 0.2696 deg`, `cmd_accel = 665.69 / 316.54 deg/s^2`, `in_flight_damping = 0.8942`, and `alpha = 0.9751` (`cost: -1.959 -> -31.384`).
+  - **FCS 15-D Symmetric PPO RL (`fcs_rl` Trial #98, `120` trials):** Promoted deadband `0.3160 / 0.2716 deg`, taper `0.2686 / 0.2290 deg`, `reversal_damping = 0.9455`, and `in_flight_damping = 0.6565` (`cost: -33.951 -> -47.408`).
+  - **FCS CV Kalman & Ego Observer (`fcs_kalman` Trial #58, `100` trials):** Promoted `sigma_a = 587.01 px/s^2`, `r_var = 4.4623 px^2`, velocity deadband `28.16–40.56 px/s`, and `ego_tau_s = 0.0726 s` (`cost: 5.349 -> 4.137`).
+  - **FCS P + Kalman VFF (`fcs_vff` Trial #65, `80` trials):** Promoted `vff_gain = 0.9841`, speed deadband `2.8176–4.3800 deg/s`, and `max_vff_speed_deg_s = 19.6374 deg/s` (`cost: -50.043 -> -73.579`).
+  - **Dart Bullseye Tracker (`dart_tracker` 8D Trial #142, `160` trials):** Promoted updated 8D tracker parameters (`cost: 4.342 -> 2.891`, `RMS = 0.096 deg`, `100.0%` lock across `6/6` ranges, `0.00%` flip); retained `basket_cup` (`Trial #158`).
+- **MATLAB R2025b `+Smith` Robust Stability & Regenerated Figures (`analysis/turret_fcs/`, `analysis/turret_dart/`, `turret_fcs/weights.py`):** Regenerated `matlab_fig1..9` (including `27/27` stable corners in `robust_nonlinear_stability_analysis.m`, `GM = 8.46 dB`, `PM = 57.04 deg`, DARE velocity lag `70.6 ms`), `python_fig1..11`, Dart and Optuna comparison figures; updated `DEFAULT_RELEASE_TAG = "v4.2"`; verified across `113` passing tests (including tracked hardware/PWM calibration suites).
+
+### Fixed
+- **Scenario & Scoring Alignment (`analysis/turret_fcs/`, `analysis/optuna_registry.py`):** Corrected `1.0 m -> 1.5 m` physical boundary, moved `P0_200cm` static oscillation guard to post-settle `t >= 1.0 s`, resolved `P8` cliff/stale-observation and `P3` agile sine issues, and aligned Kalman `gy = dist_m - 0.440`.
+
 ## [4.1.0] - 2026-11-29
 
 ### Added
