@@ -21,8 +21,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+ANALYSIS_FCS_DIR = ROOT / "analysis" / "turret_fcs"
+if str(ANALYSIS_FCS_DIR) not in sys.path:
+    sys.path.insert(0, str(ANALYSIS_FCS_DIR))
 
-WEBOTS = r"C:\Program Files\Webots\msys64\mingw64\bin\webots.exe"
+from webots_optuna_runtime import WEBOTS_EXE as WEBOTS  # noqa: E402
 WORLD = ROOT / "webots" / "worlds" / "turret_fcs.wbt"
 LOG_DIR = ROOT / "webots" / "logs"
 

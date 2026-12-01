@@ -21,6 +21,7 @@ except ImportError:
     YOLO = None
 
 from turret_basket.config import CONFIG
+from turret_fcs.weights import ensure_weight_file
 
 
 @dataclass
@@ -44,7 +45,8 @@ class CupDetector:
     def __init__(self, model_path: Optional[str] = None):
         path = model_path or CONFIG.cup.yolo_model_path
         if YOLO is not None:
-            self.model = YOLO(path, verbose=False)
+            resolved_path = ensure_weight_file(path, required=False)
+            self.model = YOLO(str(resolved_path), verbose=False)
         else:
             self.model = None
 

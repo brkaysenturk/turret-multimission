@@ -1,93 +1,158 @@
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Tuple
 
-GCC_BIN = Path(r"C:\ST\STM32CubeIDE_2.2.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.14.3.rel1.win32_1.0.100.202602081740\tools\bin")
-CC = str(GCC_BIN / "arm-none-eabi-gcc.exe")
-OBJCOPY = str(GCC_BIN / "arm-none-eabi-objcopy.exe")
-SIZE = str(GCC_BIN / "arm-none-eabi-size.exe")
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-STM_DIR = REPO_ROOT / "stm32"
-BUILD_DIR = STM_DIR / "build"
-BUILD_DIR.mkdir(parents=True, exist_ok=True)
+def find_arm_gcc_toolchain() -> Tuple[str, str, str]:
+    """
+    Tasınabilir ARM GCC toolchain kesfi:
+    1. ARM_GCC_BIN ortam degiskeni (dizin veya dogrudan gcc ikilisi)
+    2. Sistem PATH uzerinde arm-none-eabi-gcc
+    3. Windows'ta C:\\ST\\STM32CubeIDE* altindaki gomulu gnu-tools-for-stm32 dizini
+    """
+    exe_suffix = ".exe" if os.name == "nt" else ""
+    gcc_name = f"arm-none-eabi-gcc{exe_suffix}"
+    objcopy_name = f"arm-none-eabi-objcopy{exe_suffix}"
+    size_name = f"arm-none-eabi-size{exe_suffix}"
 
-INCLUDES = [
-    f"-I{STM_DIR / 'Core' / 'Inc'}",
-    f"-I{STM_DIR / 'Drivers' / 'STM32F4xx_HAL_Driver' / 'Inc'}",
-    f"-I{STM_DIR / 'Drivers' / 'STM32F4xx_HAL_Driver' / 'Inc' / 'Legacy'}",
-    f"-I{STM_DIR / 'Drivers' / 'CMSIS' / 'Device' / 'ST' / 'STM32F4xx' / 'Include'}",
-    f"-I{STM_DIR / 'Drivers' / 'CMSIS' / 'Include'}",
-]
+    def _from_dir(bin_dir: Path) -> Tuple[str, str, str] | None:
+        cc = bin_dir / gcc_name
+        objcopy = bin_dir / objcopy_name
+        size = bin_dir / size_name
+        if cc.is_file() and objcopy.is_file() and size.is_file():
+            return str(cc), str(objcopy), str(size)
+        return None
 
-CFLAGS_BASE = [
-    "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-mthumb",
-    "-DSTM32F401xE", "-DUSE_HAL_DRIVER",
-    "-O2", "-Wall", "-fdata-sections", "-ffunction-sections",
-]
+    env_val = os.environ.get("ARM_GCC_BIN", "").strip()
+    if env_val:
+        env_path = Path(env_val)
+        candidate_dir = env_path.parent if env_path.is_file() else env_path
+        found = _from_dir(candidate_dir)
+        if found:
+            return found
 
-CORE_SOURCES = [
-    STM_DIR / "Core" / "Src" / "main.c",
-    STM_DIR / "Core" / "Src" / "fcs_comm.c",
-    STM_DIR / "Core" / "Src" / "flywheel_solenoid.c",
-    STM_DIR / "Core" / "Src" / "luna_read.c",
-    STM_DIR / "Core" / "Src" / "servo_driver.c",
-    STM_DIR / "Core" / "Src" / "stm32f4xx_it.c",
-    STM_DIR / "Core" / "Src" / "stm32f4xx_hal_msp.c",
-    STM_DIR / "Core" / "Src" / "system_stm32f4xx.c",
-    STM_DIR / "Core" / "Src" / "sysmem.c",
-    STM_DIR / "Core" / "Src" / "syscalls.c",
-    STM_DIR / "Core" / "Startup" / "startup_stm32f401retx.s",
-]
+    which_cc = shutil.which("arm-none-eabi-gcc")
+    if which_cc:
+        found = _from_dir(Path(which_cc).resolve().parent)
+        if found:
+            return found
 
-HAL_SOURCES = list((STM_DIR / "Drivers" / "STM32F4xx_HAL_Driver" / "Src").glob("*.c"))
-SOURCES = CORE_SOURCES + HAL_SOURCES
+    if os.name == "nt":
+        st_root = Path(r"C:\ST")
+        if st_root.is_dir():
+            candidates = sorted(
+                st_root.glob("STM32CubeIDE*/STM32CubeIDE/plugins/*gnu-tools-for-stm32*/tools/bin"),
+                reverse=True,
+            )
+            for cand in candidates:
+                found = _from_dir(cand)
+                if found:
+                    return found
 
-OBJECTS = []
-print(f"Compiling {len(SOURCES)} source files for Unified Turret STM32...")
-for src in SOURCES:
-    obj = BUILD_DIR / (src.stem + ".o")
-    OBJECTS.append(obj)
-    extra = ["-Werror"] if src.parent == (STM_DIR / "Core" / "Src") else []
-    cmd = [CC] + CFLAGS_BASE + extra + INCLUDES + ["-c", str(src), "-o", str(obj)]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    raise FileNotFoundError(
+        "arm-none-eabi-gcc toolchain bulunamadi. "
+        "Lutfen 'gcc-arm-none-eabi' aracini PATH'e ekleyin, STM32CubeIDE kurun "
+        "veya ARM_GCC_BIN ortam degiskenini tools/bin dizinine ayarlayin."
+    )
+
+
+def main() -> int:
+    try:
+        cc, objcopy, size = find_arm_gcc_toolchain()
+    except FileNotFoundError as exc:
+        print(f"[HATA] {exc}", file=sys.stderr)
+        return 1
+
+    repo_root = Path(__file__).resolve().parents[1]
+    stm_dir = repo_root / "stm32"
+    build_dir = stm_dir / "build"
+    build_dir.mkdir(parents=True, exist_ok=True)
+
+    includes = [
+        f"-I{stm_dir / 'Core' / 'Inc'}",
+        f"-I{stm_dir / 'Drivers' / 'STM32F4xx_HAL_Driver' / 'Inc'}",
+        f"-I{stm_dir / 'Drivers' / 'STM32F4xx_HAL_Driver' / 'Inc' / 'Legacy'}",
+        f"-I{stm_dir / 'Drivers' / 'CMSIS' / 'Device' / 'ST' / 'STM32F4xx' / 'Include'}",
+        f"-I{stm_dir / 'Drivers' / 'CMSIS' / 'Include'}",
+    ]
+
+    cflags_base = [
+        "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-mthumb",
+        "-DSTM32F401xE", "-DUSE_HAL_DRIVER",
+        "-O2", "-Wall", "-fdata-sections", "-ffunction-sections",
+    ]
+
+    core_sources = [
+        stm_dir / "Core" / "Src" / "main.c",
+        stm_dir / "Core" / "Src" / "fcs_comm.c",
+        stm_dir / "Core" / "Src" / "flywheel_solenoid.c",
+        stm_dir / "Core" / "Src" / "luna_read.c",
+        stm_dir / "Core" / "Src" / "servo_driver.c",
+        stm_dir / "Core" / "Src" / "stm32f4xx_it.c",
+        stm_dir / "Core" / "Src" / "stm32f4xx_hal_msp.c",
+        stm_dir / "Core" / "Src" / "system_stm32f4xx.c",
+        stm_dir / "Core" / "Src" / "sysmem.c",
+        stm_dir / "Core" / "Src" / "syscalls.c",
+        stm_dir / "Core" / "Startup" / "startup_stm32f401retx.s",
+    ]
+
+    hal_sources = sorted((stm_dir / "Drivers" / "STM32F4xx_HAL_Driver" / "Src").glob("*.c"))
+    sources = core_sources + hal_sources
+
+    objects = []
+    print(f"Using toolchain: {cc}")
+    print(f"Compiling {len(sources)} source files for Unified Turret STM32...")
+    for src in sources:
+        obj = build_dir / (src.stem + ".o")
+        objects.append(obj)
+        extra = ["-Werror"] if src.parent == (stm_dir / "Core" / "Src") else []
+        cmd = [cc] + cflags_base + extra + includes + ["-c", str(src), "-o", str(obj)]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            print(f"Error compiling {src.name}:")
+            print(res.stderr)
+            return 1
+
+    ldscript = str(stm_dir / "STM32F401RETX_FLASH.ld")
+    elf_file = build_dir / "turret_multimission.elf"
+    map_file = build_dir / "turret_multimission.map"
+    bin_file = stm_dir / "turret_multimission.bin"
+    hex_file = stm_dir / "turret_multimission.hex"
+
+    ldflags = [
+        "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-mthumb",
+        f"-T{ldscript}",
+        f"-Wl,-Map={map_file},--cref",
+        "-Wl,--gc-sections",
+        "-static",
+        "--specs=nano.specs",
+        "-lc", "-lm", "-lnosys",
+    ]
+
+    print("Linking ELF...")
+    link_cmd = [cc] + [str(o) for o in objects] + ldflags + ["-o", str(elf_file)]
+    res = subprocess.run(link_cmd, capture_output=True, text=True)
     if res.returncode != 0:
-        print(f"Error compiling {src.name}:")
+        print("Linker error:")
         print(res.stderr)
-        sys.exit(1)
+        return 1
 
-LDSCRIPT = str(STM_DIR / "STM32F401RETX_FLASH.ld")
-ELF_FILE = BUILD_DIR / "turret_multimission.elf"
-MAP_FILE = BUILD_DIR / "turret_multimission.map"
-BIN_FILE = STM_DIR / "turret_multimission.bin"
-HEX_FILE = STM_DIR / "turret_multimission.hex"
+    print("Generating BIN and HEX...")
+    subprocess.run([objcopy, "-O", "binary", str(elf_file), str(bin_file)], check=True)
+    subprocess.run([objcopy, "-O", "ihex", str(elf_file), str(hex_file)], check=True)
 
-LDFLAGS = [
-    "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-mthumb",
-    f"-T{LDSCRIPT}",
-    f"-Wl,-Map={MAP_FILE},--cref",
-    "-Wl,--gc-sections",
-    "-static",
-    "--specs=nano.specs",
-    "-lc", "-lm", "-lnosys"
-]
+    print("\nFirmware Size:")
+    subprocess.run([size, str(elf_file)])
 
-print("Linking ELF...")
-link_cmd = [CC] + [str(o) for o in OBJECTS] + LDFLAGS + ["-o", str(ELF_FILE)]
-res = subprocess.run(link_cmd, capture_output=True, text=True)
-if res.returncode != 0:
-    print("Linker error:")
-    print(res.stderr)
-    sys.exit(1)
+    print("\nSUCCESS! Created:")
+    print(f"  BIN: {bin_file}")
+    print(f"  HEX: {hex_file}")
+    return 0
 
-print("Generating BIN and HEX...")
-subprocess.run([OBJCOPY, "-O", "binary", str(ELF_FILE), str(BIN_FILE)], check=True)
-subprocess.run([OBJCOPY, "-O", "ihex", str(ELF_FILE), str(HEX_FILE)], check=True)
 
-print("\nFirmware Size:")
-subprocess.run([SIZE, str(ELF_FILE)])
-
-print("\nSUCCESS! Created:")
-print(f"  BIN: {BIN_FILE}")
-print(f"  HEX: {HEX_FILE}")
+if __name__ == "__main__":
+    sys.exit(main())
 

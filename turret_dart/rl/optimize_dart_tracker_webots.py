@@ -170,7 +170,8 @@ def run_single_simulation(
         csv_out.unlink()
 
     env = os.environ.copy()
-    env["PATH"] = r"C:\Program Files\Webots\msys64\mingw64\bin;" + env.get("PATH", "")
+    webots_bin = str(Path(WEBOTS_EXE).parent)
+    env["PATH"] = f"{webots_bin}{os.pathsep}{env.get('PATH', '')}"
     env.update(
         {
             "PYTHONUTF8": "1",

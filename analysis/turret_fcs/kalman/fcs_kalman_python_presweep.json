@@ -124,6 +124,6 @@
       "ego_tau_s": 0.06963987780479278,
       "deadband_high": 88.08515634753272
     },
-    "csv_source": "C:\\YTU\\turret-multimission\\logs\\turret_fcs\\2026-10-25\\telemetry_test_20261025_054723.csv"
+    "csv_source": "logs/turret_fcs/2026-10-25/telemetry_test_20261025_054723.csv"
   }
 }

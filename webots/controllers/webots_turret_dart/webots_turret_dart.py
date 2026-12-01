@@ -31,6 +31,7 @@ for p in [str(project_root), str(dart_dir), str(fcs_ctrl_dir)]:
 
 from actuator_plant import WebotsActuatorPlant, compute_quadratic_drag_force
 from turret_fcs.config import CONFIG as FCS_CONFIG
+from turret_fcs.weights import ensure_webots_assets_for_supervisor
 from turret_dart.config import CONFIG
 from turret_dart.dartboard_targets import (
     PRESET_TARGETS,
@@ -69,6 +70,8 @@ def rot_matrix_to_axis_angle(R):
 
 def main():
     robot = Supervisor()
+    if ensure_webots_assets_for_supervisor(robot):
+        return
     basic_step = int(robot.getBasicTimeStep())
     if basic_step > 0:
         steps_32ms = max(1, round(32.0 / basic_step))

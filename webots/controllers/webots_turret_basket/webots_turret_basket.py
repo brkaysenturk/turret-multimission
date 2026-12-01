@@ -32,6 +32,7 @@ for p in [str(project_root), str(basket_dir), str(fcs_ctrl_dir)]:
 
 from actuator_plant import WebotsActuatorPlant, compute_quadratic_drag_force
 from turret_fcs.config import CONFIG as FCS_CONFIG
+from turret_fcs.weights import ensure_webots_assets_for_supervisor
 from turret_basket.config import CONFIG
 from turret_basket.yolo.cup_detector import CupDetector
 from turret_basket.cup_tracker import CupTracker
@@ -71,6 +72,8 @@ def rot_matrix_to_axis_angle(R):
 
 def main():
     robot = Supervisor()
+    if ensure_webots_assets_for_supervisor(robot):
+        return
     # 30 FPS kamera dongusu ile uyumlu 32 ms timestep (8 x 4 ms basicTimeStep)
     basic_step = int(robot.getBasicTimeStep())
     if basic_step > 0:

@@ -76,8 +76,8 @@ rem    PyTorch CPU wheel'i ayri indeksten kurulur; boylece 2.5 GB'lik CUDA
 rem    indirmesi yapilmaz.
 rem ------------------------------------------------------------------
 echo.
-echo [3/3] Bagimliliklar ve paket kuruluyor (pyproject.toml, gelistirme modu)...
-"%VENV_PY%" -B -m pip install -e ".[test]" --extra-index-url https://download.pytorch.org/whl/cpu
+echo [3/3] Bagimliliklar ve paket kuruluyor (pyproject.toml, tam gelistirme modu)...
+"%VENV_PY%" -B -m pip install -e ".[all]" --extra-index-url https://download.pytorch.org/whl/cpu
 if errorlevel 1 goto :deps_failed
 
 echo.
@@ -105,6 +105,29 @@ for %%C in (balloon_mover webots_turret_basket webots_turret_dart webots_turret_
     )
 )
 echo [OK] Webots runtime.ini dosyalari hazirlandi (!VENV_ABS_PY!).
+
+rem ------------------------------------------------------------------
+rem 6) Istege bagli: Model agirliklari ve Webots 3B varliklarini indir
+rem ------------------------------------------------------------------
+if not defined CI (
+    echo.
+    set "DL_CHOICE=E"
+    set "DO_DL="
+    set /p "DL_CHOICE=Model agirliklari (best.pt, yolov8n.pt) ve Webots 3B varliklari simdi indirilsin mi? [E/H]: "
+    if /i "!DL_CHOICE!"=="E" set "DO_DL=1"
+    if /i "!DL_CHOICE!"=="Y" set "DO_DL=1"
+    if defined DO_DL (
+        echo [Indirme] Agirliklar ve Webots 3B varliklari kontrol ediliyor...
+        "%VENV_PY%" -B -m turret_fcs.weights --with-webots
+        if errorlevel 1 (
+            echo [UYARI] Bazi varliklar indirilemedi. Daha sonra su komutla tekrar deneyebilirsiniz:
+            echo         venv\Scripts\python.exe -m turret_fcs.weights --with-webots
+        )
+    ) else (
+        echo [INFO] Indirme atlandi. Daha sonra su komutla indirebilirsiniz:
+        echo        venv\Scripts\python.exe -m turret_fcs.weights --with-webots
+    )
+)
 
 echo.
 echo ==============================================================

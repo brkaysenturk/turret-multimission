@@ -723,7 +723,7 @@ cd turret-multimission
 setup_env.bat
 ```
 
-`setup_env.bat` sırasıyla uygun Python'u seçer, gerekirse `venv` ortamını yeniden kurar, bağımlılıkları CPU-only PyTorch indeksiyle yükler, paketi `pip install --no-deps -e .` ile bağlar ve temel importları doğrular.
+`setup_env.bat` sırasıyla uygun Python'u seçer, gerekirse `venv` ortamını yeniden kurar, bağımlılıkları CPU-only PyTorch indeksiyle `pip install -e ".[all]"` (yalnızca çalışma zamanı için `pip install -e .`, eğitim/analiz/test için `.[train]`, `.[analysis]`, `.[test]`) şeklinde yükler, temel importları doğrular ve Webots kontrolcüleri için yerel `runtime.ini` dosyalarını oluşturur.
 
 ### 10.3 Testler
 
@@ -775,7 +775,11 @@ venv\Scripts\python.exe -m turret_dart.main
 
 ### 10.5 Webots dijital ikizi
 
-1. GitHub Releases sayfasından `webots_assets.zip` dosyasını indirin ve `webots/worlds/` klasörü altına çıkartın (3B taret, bardak, kamera ve lidar modelleri).
+1. Webots 3B taret, bardak, kamera ve LiDAR varlıklarını tek komutla indirip `webots/worlds/` altına açın (veya GitHub Releases sayfasından `webots_assets.zip` dosyasını elle indirin):
+
+   ```bash
+   venv\Scripts\python.exe -m turret_fcs.weights --webots-only
+   ```
 2. Webots R2025a ile `webots/worlds/turret_fcs.wbt` (Hava Savunma), `webots/worlds/turret_basket.wbt` (Bardak Basketi) veya `webots/worlds/turret_dart.wbt` (Dart Tahtası) dosyasını açın.
 3. Başlangıç modunu seçin:
 

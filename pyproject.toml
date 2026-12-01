@@ -26,22 +26,36 @@ dependencies = [
     "numpy==1.26.4",
     "opencv-python==4.10.0.84",
     "scipy==1.14.1",
-    "matplotlib==3.9.2",
     "torch==2.5.1",
     "ultralytics==8.3.40",
     "lapx==0.5.12; sys_platform == 'win32'",
     "lap==0.5.13; sys_platform != 'win32'",
-    "stable-baselines3==2.4.1",
     "gymnasium==1.0.0",
-    "tensorboard==2.18.0",
     "pyserial==3.5",
     "pygrabber==0.2; sys_platform == 'win32'",
     "pyyaml==6.0.2",
-    "optuna==4.1.0",
 ]
 
 [project.optional-dependencies]
+train = [
+    "stable-baselines3==2.4.1",
+    "tensorboard==2.18.0",
+    "optuna==4.1.0",
+]
+analysis = [
+    "matplotlib==3.9.2",
+    "optuna==4.1.0",
+]
 test = [
+    "pytest==8.3.4",
+    "ruff==0.8.4",
+    "optuna==4.1.0",
+]
+all = [
+    "stable-baselines3==2.4.1",
+    "tensorboard==2.18.0",
+    "matplotlib==3.9.2",
+    "optuna==4.1.0",
     "pytest==8.3.4",
     "ruff==0.8.4",
 ]
@@ -51,6 +65,9 @@ turret-multimission = "mission_launcher:main"
 turret-fcs = "turret_fcs.main:main"
 turret-basket = "turret_basket.main:main"
 turret-dart = "turret_dart.main:main"
+
+[tool.setuptools]
+py-modules = ["mission_launcher"]
 
 [tool.setuptools.packages.find]
 where = ["."]

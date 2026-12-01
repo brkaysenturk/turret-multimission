@@ -23,6 +23,7 @@ except ImportError:
     YOLO = None
 
 from turret_dart.config import CONFIG
+from turret_fcs.weights import ensure_weight_file
 
 
 def compute_dartboard_score(radial_err_m: float) -> Tuple[int, str]:
@@ -81,7 +82,8 @@ class DartDetector:
 
         if path is not None and YOLO is not None:
             try:
-                self.model = YOLO(path, verbose=False)
+                resolved_path = ensure_weight_file(path, required=False)
+                self.model = YOLO(str(resolved_path), verbose=False)
             except Exception:
                 self.model = None
         else:

@@ -5,7 +5,7 @@
     "timesteps_per_trial": 180000,
     "best_trial_number": 14,
     "best_score": 2656.183266798128,
-    "best_model_path": "C:\\YTU\\turret-multimission\\turret_fcs\\rl\\models\\trials_v3_3\\trial_014.zip",
+    "best_model_path": "turret_fcs/rl/models/trials_v3_3/trial_014.zip",
     "params": {
         "lambda_u": 0.010323314294189912,
         "mu_du": 0.7101379738919185,

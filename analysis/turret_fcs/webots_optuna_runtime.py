@@ -6,6 +6,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -16,8 +17,55 @@ from typing import Any, Callable
 
 import optuna
 
-WEBOTS_ROOT = Path(r"C:\Program Files\Webots")
-WEBOTS_EXE = str(WEBOTS_ROOT / "msys64" / "mingw64" / "bin" / "webots.exe")
+
+def find_webots_root() -> Path:
+    """WEBOTS_HOME, PATH veya isletim sistemi varsayilanlarindan Webots kok dizinini bulur."""
+    env_home = os.environ.get("WEBOTS_HOME", "").strip()
+    if env_home:
+        candidate = Path(env_home)
+        if candidate.exists():
+            return candidate
+
+    which_exe = shutil.which("webots") or shutil.which("webots.exe")
+    if which_exe:
+        exe_path = Path(which_exe).resolve()
+        for parent in exe_path.parents:
+            if (parent / "lib" / "controller").is_dir():
+                return parent
+
+    if sys.platform == "win32":
+        return Path(r"C:\Program Files\Webots")
+    if sys.platform == "darwin":
+        return Path("/Applications/Webots.app/Contents")
+    return Path("/usr/local/webots")
+
+
+def find_webots_exe(webots_root: Path | None = None) -> str:
+    """Webots calistirilabilir dosya yolunu dinamik olarak dondurur."""
+    root = webots_root or find_webots_root()
+    if sys.platform == "win32":
+        candidates = [
+            root / "msys64" / "mingw64" / "bin" / "webots.exe",
+            root / "webots.exe",
+        ]
+    elif sys.platform == "darwin":
+        candidates = [root / "MacOS" / "webots"]
+    else:
+        candidates = [root / "webots"]
+
+    for cand in candidates:
+        if cand.is_file():
+            return str(cand)
+
+    which_exe = shutil.which("webots") or shutil.which("webots.exe")
+    if which_exe:
+        return which_exe
+    return str(candidates[0])
+
+
+WEBOTS_ROOT = find_webots_root()
+WEBOTS_EXE = find_webots_exe(WEBOTS_ROOT)
+WEBOTS_BIN_DIR = str(Path(WEBOTS_EXE).parent)
 
 
 def setup_webots_python_env(project_root: Path) -> None:

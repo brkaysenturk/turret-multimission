@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
 
-# Proje Koku: C:\YTU\turret-fcs\turret_fcs
+# Proje Koku: turret_basket (dinamik Path ile cozulur)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 

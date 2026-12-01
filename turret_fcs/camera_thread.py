@@ -17,6 +17,7 @@ KRITIK GOREVLER VE COZULEN PROBLEMLER:
 ================================================================================
 """
 
+import sys
 import threading
 import time
 import cv2
@@ -164,41 +165,50 @@ class CameraThread:
         height=CONFIG.optics.default_height,
         fps=CONFIG.optics.default_fps,
     ):
-        if src is None:
-            msmf_src, msmf_name = self.detect_camera(backend="msmf")
-            dshow_src, dshow_name = self.detect_camera(backend="dshow")
-            self.src, self.cam_name = msmf_src, msmf_name
-        else:
-            msmf_src = dshow_src = src
-            self.src = src
-            self.cam_name = f"Index {src}"
-
-        # Windows'ta MSMF ve DSHOW farkli aygit indeks siralamasi kullanir.
-        # MSMF kendi indeksini (msmf_src), DSHOW fallback ise kendi indeksini (dshow_src) kullanir.
         fourcc_mjpg = cv2.VideoWriter.fourcc(*"MJPG")
-        self.cap = cv2.VideoCapture(msmf_src, cv2.CAP_MSMF)
-        if self.cap.isOpened():
-            self.cap.set(cv2.CAP_PROP_FOURCC, fourcc_mjpg)
-            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-            self.cap.set(cv2.CAP_PROP_FPS, fps)
-            self.cap.set(cv2.CAP_PROP_FOURCC, fourcc_mjpg)
-            self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
-        if not self.cap.isOpened():
-            try:
-                self.cap.release()
-            except Exception:
-                pass
+        def _configure_capture(cap):
+            cap.set(cv2.CAP_PROP_FOURCC, fourcc_mjpg)
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+            cap.set(cv2.CAP_PROP_FPS, fps)
+            cap.set(cv2.CAP_PROP_FOURCC, fourcc_mjpg)
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+        if sys.platform == "win32":
             if src is None:
-                self.src, self.cam_name = dshow_src, dshow_name
-            self.cap = cv2.VideoCapture(self.src, cv2.CAP_DSHOW)
-            self.cap.set(cv2.CAP_PROP_FOURCC, fourcc_mjpg)
-            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-            self.cap.set(cv2.CAP_PROP_FPS, fps)
-            self.cap.set(cv2.CAP_PROP_FOURCC, fourcc_mjpg)
-            self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                msmf_src, msmf_name = self.detect_camera(backend="msmf")
+                dshow_src, dshow_name = self.detect_camera(backend="dshow")
+                self.src, self.cam_name = msmf_src, msmf_name
+            else:
+                msmf_src = dshow_src = src
+                self.src = src
+                self.cam_name = f"Index {src}"
+
+            # Windows'ta MSMF ve DSHOW farkli aygit indeks siralamasi kullanir.
+            # MSMF kendi indeksini (msmf_src), DSHOW fallback ise kendi indeksini (dshow_src) kullanir.
+            self.cap = cv2.VideoCapture(msmf_src, cv2.CAP_MSMF)
+            if self.cap.isOpened():
+                _configure_capture(self.cap)
+
+            if not self.cap.isOpened():
+                try:
+                    self.cap.release()
+                except Exception:
+                    pass
+                if src is None:
+                    self.src, self.cam_name = dshow_src, dshow_name
+                self.cap = cv2.VideoCapture(self.src, cv2.CAP_DSHOW)
+                _configure_capture(self.cap)
+        else:
+            if src is None:
+                self.src, self.cam_name = self.detect_camera()
+            else:
+                self.src = src
+                self.cam_name = f"Index {src}"
+            self.cap = cv2.VideoCapture(self.src)
+            if self.cap.isOpened():
+                _configure_capture(self.cap)
 
         self.grabbed, self.frame = self.cap.read()
         for _ in range(2):

@@ -9,9 +9,11 @@ bulunmadiginda, GitHub Releases varliklarindan (Release Assets) guvenli, zaman a
 ================================================================================
 """
 
+import argparse
 import hashlib
 import sys
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Optional
 
@@ -20,6 +22,14 @@ REPO_NAME = "turret-multimission"
 DEFAULT_RELEASE_TAG = "v4.2"
 RELEASE_URL_TEMPLATE = "https://github.com/{owner}/{repo}/releases/download/{tag}/{filename}"
 DEFAULT_TIMEOUT_SEC = 30.0
+WEBOTS_ASSETS_ARCHIVE = "webots_assets.zip"
+WEBOTS_REQUIRED_ASSET_DIRS = (
+    "turret_cad_v10",
+    "cup_mug",
+    "logitech_c270",
+    "red_ballonn",
+    "tf_luna",
+)
 
 KNOWN_WEIGHTS = {
     "best.pt": {
@@ -168,6 +178,122 @@ def ensure_all_weights(
     return all_ok
 
 
+def _safe_extract_zip(zip_path: Path, dest_dir: Path) -> None:
+    """Zip arsivini path-traversal (zip slip) kontrolu ile hedef dizine cikarir."""
+    dest_resolved = dest_dir.resolve()
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for member in zf.infolist():
+            target = (dest_resolved / member.filename).resolve()
+            if target != dest_resolved and dest_resolved not in target.parents:
+                raise ValueError(f"[ASSETS HATA] Guvensiz arsiv yolu tespit edildi: {member.filename}")
+        zf.extractall(dest_resolved)
+
+
+def ensure_webots_assets(
+    worlds_dir: Optional[Path] = None,
+    tag: str = DEFAULT_RELEASE_TAG,
+    timeout: float = 60.0,
+    force: bool = False,
+) -> bool:
+    """
+    Webots 3B dunya varliklarinin (webots_assets.zip) webots/worlds/ altinda
+    hazir olmasini saglar. Eksikse GitHub Releases'tan indirip guvenle cikarir.
+    """
+    if worlds_dir is None:
+        worlds_dir = Path(__file__).resolve().parents[1] / "webots" / "worlds"
+    worlds_dir.mkdir(parents=True, exist_ok=True)
+
+    missing_dirs = [d for d in WEBOTS_REQUIRED_ASSET_DIRS if not (worlds_dir / d).is_dir()]
+    if not missing_dirs and not force:
+        print(f"[ASSETS] Tum Webots 3B varliklari mevcut: {worlds_dir}")
+        return True
+
+    archive_path = worlds_dir / WEBOTS_ASSETS_ARCHIVE
+    ok = download_weight_file(
+        WEBOTS_ASSETS_ARCHIVE,
+        archive_path,
+        tag=tag,
+        timeout=timeout,
+        verify_checksum=False,
+    )
+    if not ok or not archive_path.exists():
+        return False
+
+    try:
+        print(f"[ASSETS] Arsiv cikariliyor: {worlds_dir}")
+        _safe_extract_zip(archive_path, worlds_dir)
+    except Exception as exc:
+        print(f"[ASSETS HATA] Arsiv cikarma basarisiz: {exc}")
+        return False
+    finally:
+        if archive_path.exists():
+            archive_path.unlink()
+
+    still_missing = [d for d in WEBOTS_REQUIRED_ASSET_DIRS if not (worlds_dir / d).is_dir()]
+    if still_missing:
+        print(f"[ASSETS UYARI] Cikarim sonrasi eksik dizinler: {', '.join(still_missing)}")
+        return False
+
+    print(f"[ASSETS] Webots 3B varliklari hazir: {worlds_dir}")
+    return True
+
+
+def ensure_webots_assets_for_supervisor(
+    supervisor,
+    worlds_dir: Optional[Path] = None,
+    tag: str = DEFAULT_RELEASE_TAG,
+    timeout: float = 60.0,
+) -> bool:
+    """
+    Webots kontrolcusu acilirken 3B varliklar eksikse otomatik indirir ve
+    Supervisor.worldReload() ile sahneyi tek seferlik yeniden yukler.
+
+    Donus:
+        True  -> Varliklar yeni indirildi ve worldReload() tetiklendi (cagiran main() cikmali).
+        False -> Varliklar zaten mevcut veya indirme basarisiz (normal akisa devam edilir).
+    """
+    target_dir = worlds_dir or (Path(__file__).resolve().parents[1] / "webots" / "worlds")
+    missing_dirs = [d for d in WEBOTS_REQUIRED_ASSET_DIRS if not (target_dir / d).is_dir()]
+    if not missing_dirs:
+        return False
+
+    print(f"[ASSETS] Eksik Webots 3B varliklari tespit edildi: {', '.join(missing_dirs)}")
+    ok = ensure_webots_assets(worlds_dir=target_dir, tag=tag, timeout=timeout)
+    if ok and supervisor is not None and hasattr(supervisor, "worldReload"):
+        print("[ASSETS] Webots 3B varliklari indirildi; sahne yeniden yukleniyor (worldReload)...")
+        supervisor.worldReload()
+        return True
+    return False
+
+
+def _main_cli(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Turret Multi-Mission model agirliklari ve Webots 3B varlik yöneticisi."
+    )
+    parser.add_argument(
+        "--tag",
+        default=DEFAULT_RELEASE_TAG,
+        help=f"GitHub Release etiketi (varsayilan: {DEFAULT_RELEASE_TAG})",
+    )
+    parser.add_argument(
+        "--with-webots",
+        action="store_true",
+        help="Model agirliklariyla birlikte Webots 3B varliklarini (webots_assets.zip) da indirir.",
+    )
+    parser.add_argument(
+        "--webots-only",
+        action="store_true",
+        help="Yalnizca Webots 3B varliklarini (webots_assets.zip) indirip cikarir.",
+    )
+    args = parser.parse_args(argv)
+
+    ok = True
+    if not args.webots_only:
+        ok = ensure_all_weights(tag=args.tag) and ok
+    if args.with_webots or args.webots_only:
+        ok = ensure_webots_assets(tag=args.tag) and ok
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
-    success = ensure_all_weights()
-    sys.exit(0 if success else 1)
+    sys.exit(_main_cli())

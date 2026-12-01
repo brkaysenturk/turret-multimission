@@ -34,9 +34,12 @@ if hasattr(sys.stderr, "reconfigure"):
 project_root = Path(__file__).resolve().parents[3]
 turret_fcs_dir = project_root / "turret_fcs"
 controller_dir = Path(__file__).resolve().parent
-venv_site = project_root / "venv" / "Lib" / "site-packages"
+venv_sites = [project_root / "venv" / "Lib" / "site-packages"]
+venv_lib = project_root / "venv" / "lib"
+if venv_lib.is_dir():
+    venv_sites.extend(sorted(venv_lib.glob("python*/site-packages")))
 
-for p in [str(project_root), str(turret_fcs_dir), str(controller_dir), str(venv_site)]:
+for p in [str(project_root), str(turret_fcs_dir), str(controller_dir), *(str(s) for s in venv_sites)]:
     if p not in sys.path and Path(p).exists():
         sys.path.insert(0, p)
 
@@ -49,6 +52,7 @@ from turret_fcs.engagement import EngagementManager
 from turret_fcs.presenter import HUDPresenter
 from turret_fcs.keymap import process_key_event
 from turret_fcs.target_selector import resolve_target_classes
+from turret_fcs.weights import ensure_webots_assets_for_supervisor, ensure_weight_file
 
 from webots_hardware_interface import WebotsHardwareInterface
 from webots_flywheel_launcher import WebotsFlywheelLauncher
@@ -61,6 +65,8 @@ def main():
 
     # 1. Webots Donanim ve Atis Firlaticisini Baslat
     hw = WebotsHardwareInterface()
+    if ensure_webots_assets_for_supervisor(hw.robot):
+        return
     launcher = WebotsFlywheelLauncher(hw.robot)
     hud = TurretHUD()
     presenter = HUDPresenter(hud)
@@ -79,11 +85,14 @@ def main():
 
     # 2. YOLO Hedef Tespit Modelini Yukle (Yalnizca ozel best.pt; genel COCO fallback kapali)
     model_path = project_root / CONFIG.paths.yolo_model
-    if not model_path.exists():
+    try:
+        model_path = ensure_weight_file(model_path, required=True)
+    except FileNotFoundError as exc:
         raise FileNotFoundError(
-            f"[WEBOTS FCS HATA] Ozel hedef modeli bulunamadi: {model_path}. "
-            "Guvenlik geregi genel COCO alternatifi devre disidir; lutfen weights/best.pt ekleyin."
-        )
+            f"[WEBOTS FCS HATA] Ozel hedef modeli bulunamadi ve indirilemedi: {model_path}. "
+            "Guvenlik geregi genel COCO alternatifi devre disidir; lutfen weights/best.pt ekleyin "
+            "veya 'python -m turret_fcs.weights' calistirin."
+        ) from exc
     engine_path = model_path.with_suffix(".engine")
     if engine_path.exists() and engine_path.stat().st_size > 1000:
         model_path = engine_path

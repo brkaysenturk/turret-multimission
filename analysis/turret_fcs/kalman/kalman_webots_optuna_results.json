@@ -12326,7 +12326,7 @@
     }
   ],
   "presweep_meta": {
-    "presweep_source": "C:\\YTU\\turret-multimission\\analysis\\turret_fcs\\kalman\\fcs_kalman_python_presweep.json",
+    "presweep_source": "analysis/turret_fcs/kalman/fcs_kalman_python_presweep.json",
     "n_presweep_candidates": 6,
     "n_presweep_enqueued": 6,
     "total_enqueued": 7

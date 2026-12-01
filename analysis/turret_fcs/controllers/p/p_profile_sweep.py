@@ -19,9 +19,12 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-from turret_fcs.config import CONFIG
+ANALYSIS_FCS_DIR = ROOT / "analysis" / "turret_fcs"
+if str(ANALYSIS_FCS_DIR) not in sys.path:
+    sys.path.insert(0, str(ANALYSIS_FCS_DIR))
+from turret_fcs.config import CONFIG  # noqa: E402
+from webots_optuna_runtime import WEBOTS_EXE as WEBOTS  # noqa: E402
 
-WEBOTS = r"C:\Program Files\Webots\msys64\mingw64\bin\webots.exe"
 WORLD = ROOT / "webots" / "worlds" / "turret_fcs.wbt"
 LOG_DIR = ROOT / "webots" / "logs"
 RESULTS = ROOT / "webots" / "logs" / "p_sweep_results.csv"
