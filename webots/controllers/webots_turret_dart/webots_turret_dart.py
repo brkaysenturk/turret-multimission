@@ -546,7 +546,7 @@ def main():
                         board_pos,
                         board_rot=board_rot,
                         board_face_local_y=board_face_local_y,
-                        capture_margin_m=0.068,
+                        dart_half_length_m=0.036,
                         board_radius_m=CONFIG.board.board_radius_m,
                         velocity_world=vel,
                         substeps=20,
@@ -556,6 +556,10 @@ def main():
 
                     if hit_board:
                         score, ring_name = score_board_impact_2d(impact_lx, impact_lz)
+                        is_target_hit = (ring_name == target_spec.label) or (
+                            target_spec.label == "BULL" and ring_name == "BULLSEYE"
+                        )
+                        match_tag = "TARGET HIT" if is_target_hit else "OFF-TARGET"
                         err_x_m = impact_lx - target_spec.dx_m
                         err_z_m = impact_lz - target_spec.dz_m
                         tgt_err_m = math.hypot(err_x_m, err_z_m)
@@ -568,14 +572,14 @@ def main():
                         )
                         hud.record_shot(score, ring_name)
                         hud.log_event(
-                            f"[SCORE] {ring_name} (+{score}) | tgt {target_spec.label} (err {tgt_err_m*100:.1f} cm)",
-                            (0, 255, 128) if score >= 25 else (255, 215, 0),
+                            f"[SCORE] {ring_name} (+{score}) [{match_tag}] | tgt {target_spec.label} (err {tgt_err_m*100:.1f} cm)",
+                            (0, 255, 128) if is_target_hit else (255, 215, 0),
                         )
                         pan_trim_disp = ballistics.compute_pan_trim_deg(
                             dist_m, active_fire_speed, external_wind_mps=wind_mps
                         )
                         print(
-                            f"[IMPACT] {ring_name} (+{score} pts) | Target: {target_spec.label} | "
+                            f"[IMPACT] {ring_name} (+{score} pts) [{match_tag}] | Target: {target_spec.label} | "
                             f"dX: {err_x_m*100:+.2f} cm | dZ: {err_z_m*100:+.2f} cm | "
                             f"2D Trim: pan={pan_trim_disp:+.2f} tilt={ballistics.feedback_tilt_trim_deg:+.2f} deg | "
                             f"Total: {hud.total_score}"

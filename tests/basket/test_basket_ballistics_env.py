@@ -13,7 +13,12 @@ import math
 import numpy as np
 
 from turret_basket.config import CONFIG
-from turret_basket.rl_ballistics import LaunchParameters, RLBallistics, check_cup_ccd_3d
+from turret_basket.rl_ballistics import (
+    LaunchParameters,
+    RLBallistics,
+    check_cup_ccd_3d,
+    is_dart_settled_in_cup,
+)
 from turret_basket.rl.cup_env import (
     BallisticBasketEnv,
     simulate_cup_shot,
@@ -160,4 +165,47 @@ def test_webots_3d_muzzle_ballistics_and_ccd():
         cup_inner_r_m=cup_inner_r,
     )
     assert missed is False
+
+    # 3. Yanlis pozitif engelleri: agzin 5mm ustunden gecis, yukari tirmanis, kenar siyirma ve devrik kupa
+    skim_above, _ = check_cup_ccd_3d(
+        prev_pos=[0.0, 1.90, 0.71 + 0.111],
+        curr_pos=[0.0, 2.10, 0.71 + 0.111],
+        cup_pos=cup_pos,
+        cup_inner_r_m=cup_inner_r,
+    )
+    assert skim_above is False
+
+    ascending_pass, _ = check_cup_ccd_3d(
+        prev_pos=[0.0, 1.96, 0.71 + 0.100],
+        curr_pos=[0.0, 2.04, 0.71 + 0.125],
+        cup_pos=cup_pos,
+        cup_inner_r_m=cup_inner_r,
+    )
+    assert ascending_pass is False
+
+    rim_graze, _ = check_cup_ccd_3d(
+        prev_pos=[0.0, 1.98, 0.71 + 0.130],
+        curr_pos=[0.0, 2.042, 0.71 + 0.105],
+        cup_pos=cup_pos,
+        cup_inner_r_m=cup_inner_r,
+    )
+    assert rim_graze is False
+
+    tilt_45 = [1, 0, 0, 0, math.cos(math.pi / 4), -math.sin(math.pi / 4), 0, math.sin(math.pi / 4), math.cos(math.pi / 4)]
+    tipped_entry, _ = check_cup_ccd_3d(
+        prev_pos=[0.0, 1.96, 0.85],
+        curr_pos=[0.0, 2.05, 0.70],
+        cup_pos=cup_pos,
+        cup_inner_r_m=cup_inner_r,
+        cup_rot=tilt_45,
+    )
+    assert tipped_entry is False
+
+    # 4. Kupa ici yerlesme teyidi (rim-out vs settled)
+    settled_ok, _, _ = is_dart_settled_in_cup([0.0, 2.005, 0.71 + 0.04], cup_pos, cup_inner_r)
+    assert settled_ok is True
+    rim_out, _, _ = is_dart_settled_in_cup([0.0, 2.08, 0.71 + 0.04], cup_pos, cup_inner_r)
+    assert rim_out is False
+    tipped_settle, _, _ = is_dart_settled_in_cup([0.0, 2.005, 0.71 + 0.04], cup_pos, cup_inner_r, cup_rot=tilt_45)
+    assert tipped_settle is False
 

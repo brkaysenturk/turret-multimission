@@ -12,6 +12,11 @@ import math
 
 from turret_fcs.config import CONFIG
 
+try:
+    from .actuator_plant import compute_quadratic_drag_force
+except ImportError:
+    from actuator_plant import compute_quadratic_drag_force
+
 
 def rot_matrix_to_axis_angle(R):
     """3x3 donus matrisini Webots eksen-aci [x, y, z, angle] formatina cevirir."""
@@ -51,7 +56,14 @@ class WebotsFlywheelLauncher:
         # Solenoid itici ve konum sensoru
         self.solenoid = robot.getDevice('solenoid')
         self.solenoid_sensor = robot.getDevice('solenoid_sensor')
-        timestep = int(robot.getBasicTimeStep())
+        basic_step = int(robot.getBasicTimeStep())
+        if basic_step > 0:
+            steps_32ms = max(1, round(32.0 / basic_step))
+            timestep = steps_32ms * basic_step
+            self.physics_substeps = steps_32ms
+        else:
+            timestep = 32
+            self.physics_substeps = 1
         if self.solenoid_sensor:
             self.solenoid_sensor.enable(timestep)
         if self.solenoid:
@@ -62,11 +74,18 @@ class WebotsFlywheelLauncher:
 
         self.total_darts_fired = 0
         self.active_dart_nodes = []
+        self._spawned_events = []
         self.solenoid_state = "idle"
         self.solenoid_hold_start = 0.0
         self.solenoid_trigger_time = 0.0
         self.pending_dart_spawn = False
         self.is_spinning = False
+
+    def pop_spawned_events(self):
+        """Son adimda namludan fiziksel olarak cikan dart olaylarini dondurur ve temizler."""
+        events = list(self._spawned_events)
+        self._spawned_events.clear()
+        return events
 
     def start_spinup(self):
         """Volan motorlarini nominal atis devrine (23.500 RPM) cikarir."""
@@ -86,6 +105,7 @@ class WebotsFlywheelLauncher:
         """E-Stop: volanlari keser, bekleyen dart uretimini iptal eder ve solenoidi geri ceker."""
         self.stop_flywheels()
         self.pending_dart_spawn = False
+        self._spawned_events.clear()
         self.solenoid_state = "idle"
         if self.solenoid:
             self.solenoid.setPosition(0.0)
@@ -125,6 +145,21 @@ class WebotsFlywheelLauncher:
             elif self.solenoid_state == "retracting":
                 if self.solenoid_sensor.getValue() <= 0.005:
                     self.solenoid_state = "idle"
+
+        # Aktif fiziksel dartlara karesel aerodinamik surukleme kuvveti uygula
+        for dart_node, _ in list(self.active_dart_nodes):
+            try:
+                vel_w = dart_node.getVelocity()
+                if vel_w and len(vel_w) >= 3:
+                    f_drag = compute_quadratic_drag_force(
+                        vel_w[:3],
+                        CONFIG.ballistics.projectile_mass_kg,
+                        CONFIG.ballistics.drag_k,
+                        substeps=self.physics_substeps,
+                    )
+                    dart_node.addForce(f_drag, False)
+            except Exception:
+                pass
 
         # 2.5 saniyeden eski dartlari sahneden kaldir
         while self.active_dart_nodes and (sim_time - self.active_dart_nodes[0][1]) > 2.5:
@@ -196,7 +231,7 @@ class WebotsFlywheelLauncher:
               0 0 0
             ]
             damping Damping {{
-              linear 0.05
+              linear 0.0
               angular 0.1
             }}
           }}
@@ -214,3 +249,9 @@ class WebotsFlywheelLauncher:
                 dart_node.setVelocity([vx, vy, vz, 0.0, 0.0, 0.0])
                 current_time = self.robot.getTime()
                 self.active_dart_nodes.append((dart_node, current_time))
+                self._spawned_events.append({
+                    "sim_time": float(current_time),
+                    "muzzle_pos": (float(spawn_x), float(spawn_y), float(spawn_z)),
+                    "dir": (float(fx_dir), float(fy_dir), float(fz_dir)),
+                    "speed_mps": float(self.MUZZLE_VELOCITY),
+                })

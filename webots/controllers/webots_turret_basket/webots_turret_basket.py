@@ -35,7 +35,12 @@ from turret_fcs.config import CONFIG as FCS_CONFIG
 from turret_basket.config import CONFIG
 from turret_basket.yolo.cup_detector import CupDetector
 from turret_basket.cup_tracker import CupTracker
-from turret_basket.rl_ballistics import RLBallistics, check_cup_ccd_3d, compute_basket_3d_geometry
+from turret_basket.rl_ballistics import (
+    RLBallistics,
+    check_cup_ccd_3d,
+    compute_basket_3d_geometry,
+    is_dart_settled_in_cup,
+)
 from turret_basket.basket_hud import BasketHUD
 
 BARREL_WORLD_Z_M = 1.0387
@@ -315,7 +320,7 @@ def main():
 
             if new_dart:
                 new_dart.setVelocity([vx, vy, vz, wx, wy, wz])
-                active_darts.append([new_dart, robot.getTime(), [sx, sy, sz]])
+                active_darts.append([new_dart, robot.getTime(), [sx, sy, sz], None, None])
                 print(f"[FIRE] Dart #{total_darts} released! Launch Velocity: {v0_mps:.1f} m/s")
             else:
                 print(f"[ERROR] Could not reference imported dart node #{total_darts}!")
@@ -502,12 +507,13 @@ def main():
                     is_spinning = False
                 drive_motors(pan_cmd_deg, tilt_cmd_deg)
 
-        # Basket Kontrolu: Karesel aerodinamik surukleme + 3B CCD (erken break yok)
+        # Basket Kontrolu: Karesel aerodinamik surukleme + 3B CCD + kupa ici yerlesme teyidi
         if active_darts:
             cup_pos = cup_node.getPosition() if cup_node else None
+            cup_rot = cup_node.getOrientation() if cup_node else None
 
             for entry in list(active_darts):
-                dart_node, spawn_t, prev_pos = entry
+                dart_node, spawn_t, prev_pos, entered_t, entry_radial = entry
                 try:
                     vel_d = dart_node.getVelocity()
                     if vel_d and len(vel_d) >= 3:
@@ -533,17 +539,53 @@ def main():
                             cup_inner_r_m=CUP_INNER_R_M,
                             cup_height_m=CUP_HEIGHT_M,
                             substeps=20,
+                            cup_rot=cup_rot,
                         )
 
                         entry[2] = [dart_pos[0], dart_pos[1], dart_pos[2]]
 
                         if is_inside_cup:
-                            hud.record_shot(is_basket=True)
-                            hud.log_event("[SCORE] BASKET SCORED! (+100 PTS)", (0, 255, 128))
-                            print(f"[GOAL!] BASKET SCORED! Dart inside cup opening (radial off: {best_radial_off*100:.1f} cm)")
-                            active_darts.remove(entry)
-                            cleanup_darts.append((dart_node, sim_t))
-                        elif (sim_t - spawn_t) > 2.0:
+                            if entry[3] is None:
+                                entry[3] = sim_t
+                                entry[4] = best_radial_off
+                            elif entry[4] is None or best_radial_off < entry[4]:
+                                entry[4] = best_radial_off
+
+                        scored_now = False
+                        if entry[3] is not None:
+                            settled_ok, _, dz_now = is_dart_settled_in_cup(
+                                dart_pos,
+                                cup_pos,
+                                cup_inner_r_m=CUP_INNER_R_M,
+                                cup_height_m=CUP_HEIGHT_M,
+                                cup_rot=cup_rot,
+                            )
+                            speed_now = (
+                                math.hypot(vel_d[0], math.hypot(vel_d[1], vel_d[2]))
+                                if vel_d and len(vel_d) >= 3
+                                else 0.0
+                            )
+                            since_entry = sim_t - float(entry[3])
+                            settle_ready = (since_entry >= 0.30) or (
+                                since_entry >= 0.18
+                                and settled_ok
+                                and speed_now < 0.25
+                                and dz_now < (CUP_HEIGHT_M - 0.025)
+                            )
+                            if settle_ready:
+                                if settled_ok:
+                                    scored_now = True
+                                    rep_r = float(entry[4]) if entry[4] is not None else float(best_radial_off)
+                                    hud.record_shot(is_basket=True)
+                                    hud.log_event("[SCORE] BASKET SCORED! (+100 PTS)", (0, 255, 128))
+                                    print(f"[GOAL!] BASKET SCORED! Dart settled inside cup (radial off: {rep_r*100:.1f} cm)")
+                                    active_darts.remove(entry)
+                                    cleanup_darts.append((dart_node, sim_t))
+                                else:
+                                    # Kenardan disari sekti (rim-out) veya kupa devrildi
+                                    entry[3] = None
+
+                        if (not scored_now) and ((sim_t - spawn_t) > 2.2):
                             hud.record_shot(is_basket=False)
                             hud.log_event("[RESULT] SHOT MISSED CUP", (0, 60, 255))
                             if dist_to_cup < 0.060 and dz < 0.125:

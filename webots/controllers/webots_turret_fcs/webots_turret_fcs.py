@@ -105,6 +105,7 @@ def main():
     is_estop = False
     prev_phase = None
     frame_id = 0
+    pending_shot_dist_m = None
 
     hud.log_event("[SYS] WEBOTS TURRET FCS DIGITAL TWIN ONLINE", color=(0, 255, 128))
     hud.log_event("[CAM] C270 VIRTUAL OPTICS (1280x720, FOV: 48.8 deg)", color=(0, 255, 128))
@@ -206,6 +207,7 @@ def main():
                     if abort_msg is not None:
                         engagement.abort()
                         launcher.stop_flywheels()
+                        pending_shot_dist_m = None
                         hud.log_event(abort_msg, color=(0, 0, 255))
                         eng_state = engagement.update(
                             sim_t,
@@ -214,7 +216,7 @@ def main():
                         )
                     else:
                         launcher.trigger()
-                        ballistics.fire_shot(dist_m=fcs.last_valid_target_dist_m, sim_time=sim_t)
+                        pending_shot_dist_m = fcs.last_valid_target_dist_m
                 elif eng_state.phase in ("EVAL", None):
                     launcher.stop_flywheels()
                 prev_phase = eng_state.phase
@@ -222,6 +224,17 @@ def main():
             # Hakem ve Firlatici Simulasyon Guncellemeleri (E-Stop'ta yeni dart spawn edilemez)
             if not is_estop:
                 launcher.update(sim_time=sim_t)
+                for ev in launcher.pop_spawned_events():
+                    shot_dist_m = pending_shot_dist_m if pending_shot_dist_m is not None else fcs.last_valid_target_dist_m
+                    ballistics.fire_shot(
+                        dist_m=shot_dist_m,
+                        sim_time=ev["sim_time"],
+                        muzzle_pos=ev["muzzle_pos"],
+                        dir_vec=ev["dir"],
+                    )
+                    pending_shot_dist_m = None
+            else:
+                pending_shot_dist_m = None
             ballistics.update(sim_time=sim_t)
 
             # FCS Karar ve Kontrol Dongusu (EVAL 1.5s boyunca LockManager/LiDAR dondurulmaz)

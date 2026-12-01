@@ -334,7 +334,8 @@ DEF BALLOON Robot {
   rotation 1 0 0 1.5714
   children [
     Transform {
-      scale 1.5 1.5 1.5
+      translation 0.0062 -0.0510 -0.0768
+      scale 1.8 1.8 1.8
       children [
         Shape {
           appearance PBRAppearance {

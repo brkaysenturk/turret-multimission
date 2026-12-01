@@ -229,3 +229,102 @@ def test_webots_telemetry_opt_in_and_date_folder():
 
     default_dir = WebotsTelemetryLogger.default_log_dir("2026-11-28")
     assert default_dir.parts[-3:] == ("webots", "logs", "2026-11-28")
+
+
+def test_virtual_ballistics_3d_sphere_interpolation_and_mesh_scale():
+    """VirtualBallisticsEvaluator: 3B kure + hareket enterpolasyonu + 1.8x mesh olcegi."""
+    class _StubNode:
+        def __init__(self, pos, rot=None):
+            self._pos = list(pos)
+            self._rot = list(rot or [1, 0, 0, 0, 1, 0, 0, 0, 1])
+            self.custom_data = ""
+
+        def getPosition(self):
+            return list(self._pos)
+
+        def getOrientation(self):
+            return list(self._rot)
+
+        def setCustomData(self, val):
+            self.custom_data = val
+
+    class _StubSup:
+        def __init__(self, balloon_pos, head_pos, head_rot):
+            self.balloon = _StubNode(balloon_pos)
+            self.head = _StubNode(head_pos, head_rot)
+
+        def getFromDef(self, name):
+            if name == "BALLOON":
+                return self.balloon
+            if name == "KAFA_BLOGU":
+                return self.head
+            return None
+
+    # 1. 25 deg pan acisinda gercek 3B kure kenari (0.145m < 0.15m) isabet almali (cos(25) daraltmasi olmamali)
+    pan_rad = math.radians(25.0)
+    fx, fy, fz = math.sin(pan_rad), math.cos(pan_rad), 0.0
+    head_rot = [math.cos(pan_rad), fx, 0.0, -math.sin(pan_rad), fy, 0.0, 0.0, 0.0, 1.0]
+    dist_c = 1.80
+    drop_m, t_fl = compute_rk4_drop(
+        dist_c, v0=CONFIG.ballistics.projectile_speed_mps, g=CONFIG.ballistics.gravity_accel, k=CONFIG.ballistics.drag_k
+    )
+    muzzle = (0.0 + fx * 0.075, 0.0 + fy * 0.075, 1.0131 + 0.0256)
+    imp_x = muzzle[0] + fx * dist_c
+    imp_y = muzzle[1] + fy * dist_c
+    imp_z = muzzle[2] + fz * dist_c - drop_m
+    # Merkeze dik (yanal) 0.142 m kayma -> gercek 3B mesafe 0.142 m <= 0.15 m
+    # Dunya merkezinin balloon_node pozisyonuna ters donusumu: [+0.033, +0.385, -0.255]
+    sup = _StubSup(
+        balloon_pos=[imp_x + 0.142 * math.cos(pan_rad) + 0.033, imp_y - 0.142 * math.sin(pan_rad) + 0.385, imp_z - 0.255],
+        head_pos=[0.0, 0.0, 1.0131],
+        head_rot=head_rot,
+    )
+    ev = VirtualBallisticsEvaluator(bullet_speed=CONFIG.ballistics.projectile_speed_mps, supervisor=sup)
+    ev.fire_shot(dist_m=dist_c - 0.15, sim_time=1.0, muzzle_pos=muzzle, dir_vec=(fx, fy, fz))
+    sim_t = 1.0
+    while sim_t < 1.0 + t_fl + 0.10:
+        sim_t += 0.032
+        ev.update(sim_t)
+        if ev.last_hit is not None:
+            break
+    assert ev.last_hit is True
+    assert ev.last_miss_cm <= 14.6
+    assert sup.balloon.custom_data == "POP"
+
+    # 2. Hizli hareket eden balon iki 32 ms kare arasindan gecerken enterpolasyonla yakalanmali
+    sup2 = _StubSup([0.033, 2.0 + 0.385, 1.0387 - drop_m - 0.255], [0.0, 0.0, 1.0131], [1, 0, 0, 0, 1, 0, 0, 0, 1])
+    ev2 = VirtualBallisticsEvaluator(bullet_speed=CONFIG.ballistics.projectile_speed_mps, supervisor=sup2)
+    muzzle2 = (0.0, 0.075, 1.0387)
+    d2 = 2.0 - 0.075
+    drop2, t_fl2 = compute_rk4_drop(d2, v0=10.0, g=CONFIG.ballistics.gravity_accel, k=CONFIG.ballistics.drag_k)
+    sup2.balloon._pos[2] = (1.0387 - drop2) - 0.255
+    # Balon carpisma aninda tam x=0'dan gecsin: t=t_fl2 aninda x=0, hiz=0.45 m/s
+    sup2.balloon._pos[0] = -0.45 * t_fl2 + 0.033
+    ev2.fire_shot(dist_m=d2 - 0.15, sim_time=0.0, muzzle_pos=muzzle2, dir_vec=(0.0, 1.0, 0.0))
+    t_now = 0.0
+    for _ in range(12):
+        t_now += 0.032
+        sup2.balloon._pos[0] = 0.45 * (t_now - t_fl2) + 0.033
+        ev2.update(t_now)
+        if ev2.last_hit is not None:
+            break
+    assert ev2.last_hit is True
+    assert ev2.last_miss_cm < 2.0
+
+    # 3. z=-20 gizleme/teleport sahte isabet uretmemeli
+    sup3 = _StubSup([0.033, 2.0 + 0.385, -20.0], [0.0, 0.0, 1.0131], [1, 0, 0, 0, 1, 0, 0, 0, 1])
+    ev3 = VirtualBallisticsEvaluator(bullet_speed=10.0, supervisor=sup3)
+    ev3.update(0.032)
+    sup3.balloon._pos[2] = 0.80  # z=-20'den yukari teleport
+    ev3.fire_shot(dist_m=1.80, sim_time=0.032, muzzle_pos=(0.0, 0.075, 1.0387), dir_vec=(0.0, 1.0, 0.0))
+    ev3.update(0.064)
+    assert ev3.last_hit is None
+
+    # 4. turret_fcs.wbt balon gorsel olcegi (1.8x) ve flywheel launcher drag sozlesmesi
+    fcs_wbt = (REPO_ROOT / "webots" / "worlds" / "turret_fcs.wbt").read_text(encoding="utf-8")
+    launcher_src = (
+        REPO_ROOT / "webots" / "controllers" / "webots_turret_fcs" / "webots_flywheel_launcher.py"
+    ).read_text(encoding="utf-8")
+    assert "scale 1.8 1.8 1.8" in fcs_wbt
+    assert "linear 0.0" in launcher_src
+    assert "def pop_spawned_events" in launcher_src

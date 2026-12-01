@@ -282,6 +282,25 @@ def test_webots_dart_3d_muzzle_ballistics_and_ccd():
     score, ring = score_board_impact_2d(lx, lz)
     assert score == 50 and ring == "BULLSEYE"
 
+    # Egik yaklasmada dart ucunun y=-0.048 temas duzlemini kestigi noktaya tam enterpolasyon yapilmali
+    hit_interp, lx_i, lz_i = check_dartboard_ccd_3d(
+        prev_pos=[-0.02, 1.65 - 0.25, 1.05 + 0.03],
+        curr_pos=[0.005, 1.65 - 0.048 + 0.05, 1.05 - 0.0075],
+        board_pos=board_pos,
+        board_face_local_y=-0.012,
+        dart_half_length_m=0.036,
+    )
+    assert hit_interp is True
+    assert abs(lx_i) < 0.001 and abs(lz_i) < 0.001
+
+    # Tahta yaricapi disi (19.6 cm > 19.0 cm) havaya saplanmamali
+    hit_outside, _, _ = check_dartboard_ccd_3d(
+        prev_pos=[0.196, 1.45, 1.05],
+        curr_pos=[0.196, 1.72, 1.05],
+        board_pos=board_pos,
+    )
+    assert hit_outside is False
+
     hit_miss, _, _ = check_dartboard_ccd_3d(
         prev_pos=[0.35, 1.45, 1.05],
         curr_pos=[0.35, 1.72, 1.05],
@@ -289,13 +308,22 @@ def test_webots_dart_3d_muzzle_ballistics_and_ccd():
     )
     assert hit_miss is False
 
+    # Gercek temas bolgesinde sekme sigortasi calismali, ama 12 cm ondeki sekme reddedilmeli
     hit_bounce, _, _ = check_dartboard_ccd_3d(
         prev_pos=[0.0, 1.45, 1.05],
-        curr_pos=[0.0, 1.54, 1.05],
+        curr_pos=[0.0, 1.65 - 0.055, 1.05],
         board_pos=board_pos,
         velocity_world=[0.0, 0.2, 0.0],
     )
     assert hit_bounce is True
+
+    hit_far_front, _, _ = check_dartboard_ccd_3d(
+        prev_pos=[0.05, 1.50, 0.95],
+        curr_pos=[0.05, 1.53, 0.93],
+        board_pos=board_pos,
+        velocity_world=[0.0, 0.5, -1.0],
+    )
+    assert hit_far_front is False
 
 
 # -----------------------------------------------------------------------------

@@ -120,33 +120,42 @@ def check_dartboard_ccd_3d(
     curr_pos,
     board_pos,
     board_rot=None,
-    board_face_local_y: float = -0.016,
-    capture_margin_m: float = 0.068,
+    board_face_local_y: float = -0.012,
+    dart_half_length_m: float = 0.036,
+    capture_margin_m: Optional[float] = None,
     board_radius_m: float = CONFIG.board.board_radius_m,
     velocity_world=None,
     substeps: int = 20,
 ) -> Tuple[bool, float, float]:
-    """20 alt adimli yerel tahta ekseni 3B CCD + ODE sekme sigortasi."""
+    """
+    Tahta yerel ekseninde dart ucunun on yuzeye (board_face_local_y - dart_half_length_m)
+    temas duzlemini analitik lineer enterpolasyonla kesen 3B CCD + dar ODE sekme sigortasi.
+    """
+    _ = (capture_margin_m, substeps)  # Geriye donuk imza uyumlulugu
     board_vec = np.asarray(board_pos, dtype=np.float64)
     rot = np.eye(3, dtype=np.float64) if board_rot is None else np.asarray(board_rot, dtype=np.float64).reshape(3, 3)
     prev_local = rot.T @ (np.asarray(prev_pos, dtype=np.float64) - board_vec)
     curr_local = rot.T @ (np.asarray(curr_pos, dtype=np.float64) - board_vec)
-    capture_local_y = float(board_face_local_y) - float(capture_margin_m)
+    impact_center_y = float(board_face_local_y) - float(dart_half_length_m)
 
-    for step_i in range(1, max(1, int(substeps)) + 1):
-        alpha_s = step_i / float(substeps)
-        loc_i = prev_local + alpha_s * (curr_local - prev_local)
-        if capture_local_y <= float(loc_i[1]) <= 0.08:
-            r_i = math.hypot(float(loc_i[0]), float(loc_i[2]))
-            if r_i <= float(board_radius_m) + 0.012:
-                return True, float(loc_i[0]), float(loc_i[2])
+    # 1. Analitik temas duzlemi gecisi: dart merkezi tam temas noktasini one dogru gectiyse
+    if float(prev_local[1]) < impact_center_y <= float(curr_local[1]):
+        denom = float(curr_local[1] - prev_local[1])
+        alpha = (impact_center_y - float(prev_local[1])) / denom if abs(denom) > 1e-9 else 1.0
+        alpha = max(0.0, min(1.0, alpha))
+        hit_loc = prev_local + alpha * (curr_local - prev_local)
+        r_hit = math.hypot(float(hit_loc[0]), float(hit_loc[2]))
+        if r_hit <= float(board_radius_m):
+            return True, float(hit_loc[0]), float(hit_loc[2])
 
+    # 2. Dar ODE sekme/durma sigortasi: dart gercek temas bolgesinde durduysa veya sektiyse
     if velocity_world is not None and len(velocity_world) >= 3:
         vel_local = rot.T @ np.asarray(velocity_world[:3], dtype=np.float64)
         r_curr = math.hypot(float(curr_local[0]), float(curr_local[2]))
         if (
-            -0.14 <= float(curr_local[1]) <= 0.06
-            and r_curr <= float(board_radius_m) + 0.015
+            (impact_center_y - 0.018) <= float(curr_local[1]) <= 0.020
+            and float(prev_local[1]) <= float(curr_local[1]) + 0.03
+            and r_curr <= float(board_radius_m)
             and float(vel_local[1]) <= 0.8
         ):
             return True, float(curr_local[0]), float(curr_local[2])

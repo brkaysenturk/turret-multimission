@@ -57,23 +57,80 @@ def check_cup_ccd_3d(
     cup_inner_r_m: float,
     cup_height_m: float = 0.1065,
     substeps: int = 20,
+    cup_rot=None,
+    dart_radius_m: float = 0.006,
+    require_descending: bool = True,
 ) -> Tuple[bool, float]:
-    """20 alt adimli 3B surekli carpisma tespiti (CCD) ile dartin kupa agzindan girisini denetler."""
-    dist_to_cup = math.hypot(float(curr_pos[0]) - float(cup_pos[0]), float(curr_pos[1]) - float(cup_pos[1]))
+    """
+    Kupa yerel ekseninde 3B surekli carpisma tespiti (CCD):
+    1. Kupa devrilmisse (rot[2,2] < 0.85) giris gecersizdir.
+    2. Agiz duzlemi (z = cup_height_m) yalnizca yukaridan asagiya geciste ve
+       dart yaricapi dusulmus efektif yaricap (cup_inner_r_m - dart_radius_m) icinde kabul edilir.
+    3. Kupa ic hacminde (0.012 <= dz <= cup_height_m - 0.015) tirmanmayan hareketler yakalanir.
+    """
+    cup_vec = np.asarray(cup_pos, dtype=np.float64)
+    prev_vec = np.asarray(prev_pos, dtype=np.float64)
+    curr_vec = np.asarray(curr_pos, dtype=np.float64)
+    rot = np.eye(3, dtype=np.float64) if cup_rot is None else np.asarray(cup_rot, dtype=np.float64).reshape(3, 3)
+
+    dist_to_cup = math.hypot(float(curr_vec[0] - cup_vec[0]), float(curr_vec[1] - cup_vec[1]))
+    if float(rot[2, 2]) < 0.85:
+        return False, float(dist_to_cup)
+
+    prev_loc = rot.T @ (prev_vec - cup_vec)
+    curr_loc = rot.T @ (curr_vec - cup_vec)
+
     is_inside_cup = False
-    best_radial_off = dist_to_cup
-    for step_i in range(1, max(1, int(substeps)) + 1):
-        alpha_s = step_i / float(substeps)
-        sx_i = float(prev_pos[0]) + alpha_s * (float(curr_pos[0]) - float(prev_pos[0]))
-        sy_i = float(prev_pos[1]) + alpha_s * (float(curr_pos[1]) - float(prev_pos[1]))
-        sz_i = float(prev_pos[2]) + alpha_s * (float(curr_pos[2]) - float(prev_pos[2]))
-        r_i = math.hypot(sx_i - float(cup_pos[0]), sy_i - float(cup_pos[1]))
-        dz_i = sz_i - float(cup_pos[2])
-        if (r_i <= float(cup_inner_r_m)) and (0.015 <= dz_i <= float(cup_height_m) + 0.0085):
+    best_radial_off = float(dist_to_cup)
+    eff_mouth_r = max(0.010, float(cup_inner_r_m) - float(dart_radius_m))
+
+    # Yol A: Kupa agiz duzleminden (z = cup_height_m) yukaridan asagiya (inis halinde) gecis
+    if float(prev_loc[2]) > float(cup_height_m) >= float(curr_loc[2]):
+        denom = float(curr_loc[2] - prev_loc[2])
+        alpha = (float(cup_height_m) - float(prev_loc[2])) / denom if abs(denom) > 1e-9 else 1.0
+        alpha = max(0.0, min(1.0, alpha))
+        cross = prev_loc + alpha * (curr_loc - prev_loc)
+        r_cross = math.hypot(float(cross[0]), float(cross[1]))
+        if r_cross <= eff_mouth_r:
             is_inside_cup = True
-            if r_i < best_radial_off:
-                best_radial_off = r_i
+            if r_cross < best_radial_off:
+                best_radial_off = r_cross
+
+    # Yol B: Kupa agiz kenarinin belirgin bicimde altindaki ic hacimden gecis (yukari cikis reddedilir)
+    not_ascending = (not require_descending) or (float(curr_loc[2]) <= float(prev_loc[2]) + 0.005)
+    if not_ascending:
+        z_top_cavity = float(cup_height_m) - 0.015
+        for step_i in range(1, max(1, int(substeps)) + 1):
+            alpha_s = step_i / float(substeps)
+            loc_i = prev_loc + alpha_s * (curr_loc - prev_loc)
+            r_i = math.hypot(float(loc_i[0]), float(loc_i[1]))
+            dz_i = float(loc_i[2])
+            if (r_i <= float(cup_inner_r_m)) and (0.012 <= dz_i <= z_top_cavity):
+                is_inside_cup = True
+                if r_i < best_radial_off:
+                    best_radial_off = r_i
+
     return is_inside_cup, float(best_radial_off)
+
+
+def is_dart_settled_in_cup(
+    dart_pos,
+    cup_pos,
+    cup_inner_r_m: float,
+    cup_height_m: float = 0.1065,
+    cup_rot=None,
+) -> Tuple[bool, float, float]:
+    """Dartin yerlesme penceresi sonunda dik kupa icinde kaldigini dogrular."""
+    cup_vec = np.asarray(cup_pos, dtype=np.float64)
+    dart_vec = np.asarray(dart_pos, dtype=np.float64)
+    rot = np.eye(3, dtype=np.float64) if cup_rot is None else np.asarray(cup_rot, dtype=np.float64).reshape(3, 3)
+    loc = rot.T @ (dart_vec - cup_vec)
+    r_loc = math.hypot(float(loc[0]), float(loc[1]))
+    dz_loc = float(loc[2])
+    if float(rot[2, 2]) < 0.85:
+        return False, float(r_loc), float(dz_loc)
+    settled = (r_loc <= float(cup_inner_r_m)) and (0.008 <= dz_loc <= float(cup_height_m))
+    return bool(settled), float(r_loc), float(dz_loc)
 
 
 class LaunchParameters(NamedTuple):
