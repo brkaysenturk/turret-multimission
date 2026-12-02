@@ -264,11 +264,17 @@ for i = 1:6
 end
 
 % Continuous 2-Axis Plant (SSOT parameters from ssot_params.json)
+add_block('simulink/Logic and Bit Operations/Compare To Constant', [model_name '/Safety_Enable_Gate'], ...
+    'Position', [480, 380, 540, 410], 'relop', '<', 'const', '2.5');
+add_line(model_name, 'Engagement_Safety_FSM/2', 'Safety_Enable_Gate/1');
+
 axes_lbl = {'Pan', 'Tilt'};
 y_offsets = [460, 620];
 for ax_i = 1:2
     lbl = axes_lbl{ax_i};
     yb = y_offsets(ax_i);
+    add_block('simulink/Math Operations/Product', [model_name '/Gate_' lbl], ...
+        'Position', [485, yb, 510, yb + 30], 'Inputs', '**');
     add_block('simulink/Math Operations/Gain', [model_name '/Step2Rate_' lbl], ...
         'Position', [520, yb, 560, yb + 30], 'Gain', sprintf('%.6f', ssot.plant.fps));
     add_block('simulink/Continuous/Transport Delay', [model_name '/Delay_' lbl], ...
@@ -280,7 +286,9 @@ for ax_i = 1:2
     add_block('simulink/Discontinuities/Backlash', [model_name '/Backlash_' lbl], ...
         'Position', [830, yb, 875, yb + 30], 'BacklashWidth', sprintf('%.6f', ssot.fcs.actuator.backlash_deg), 'InitialOutput', '0.0');
 
-    add_line(model_name, ['Controller_2Axis_3Mode/' num2str(ax_i)], ['Step2Rate_' lbl '/1']);
+    add_line(model_name, ['Controller_2Axis_3Mode/' num2str(ax_i)], ['Gate_' lbl '/1']);
+    add_line(model_name, 'Safety_Enable_Gate/1', ['Gate_' lbl '/2']);
+    add_line(model_name, ['Gate_' lbl '/1'], ['Step2Rate_' lbl '/1']);
     add_line(model_name, ['Step2Rate_' lbl '/1'], ['Delay_' lbl '/1']);
     add_line(model_name, ['Delay_' lbl '/1'], ['Servo_' lbl '/1']);
     add_line(model_name, ['Servo_' lbl '/1'], ['Int_' lbl '/1']);
@@ -296,7 +304,7 @@ for ax_i = 1:2
 
     add_line(model_name, ['Ref_' lbl '/1'], ['Out_Ref_' lbl '/1']);
     add_line(model_name, ['Backlash_' lbl '/1'], ['Out_Act_' lbl '/1']);
-    add_line(model_name, ['Controller_2Axis_3Mode/' num2str(ax_i)], ['Out_Cmd_' lbl '/1']);
+    add_line(model_name, ['Gate_' lbl '/1'], ['Out_Cmd_' lbl '/1']);
 end
 
 save_system(model_name, slx_path);

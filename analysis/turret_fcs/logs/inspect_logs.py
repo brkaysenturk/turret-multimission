@@ -63,9 +63,13 @@ def find_latest_log():
             f for f in glob.glob(p, recursive=True)
             if not f.endswith("_events.csv") and "consolidated_runs_summary" not in f
         )
-    if not all_files:
+    valid_files = [
+        f for f in all_files
+        if sum(1 for _ in open(f, "r", encoding="utf-8", errors="ignore")) >= 3
+    ]
+    if not valid_files:
         return None
-    return max(all_files, key=os.path.getctime)
+    return max(valid_files, key=os.path.getctime)
 
 
 def load_telemetry(filepath):

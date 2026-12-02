@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: BASELINE VS OPTUNA PER-RANGE BENCHMARK DASHBOARD (TURRET BASKET)
+MODUL: TABAN vs. OPTUNA MESAFE BAZLI KIYAS PANOSU (TURRET BASKET)
 ================================================================================
-Generates the 2x2 per-range comparison dashboard comparing Baseline (Trial 0) vs
-Optimal Trial parameters from `webots_cup_tracker_trials.json`.
+`webots_cup_tracker_trials.json` dosyasindan Taban (Trial 0) ve En Iyi Deneme
+parametrelerini okuyarak 2x2 mesafe bazli karsilastirma panosunu uretir.
 ================================================================================
 """
 
@@ -76,7 +76,9 @@ def main():
     ax1.set_xticklabels(range_labels, fontweight="bold")
     ax1.set_ylim(70, 108)
     ax1.set_ylabel("Lock Retention Rate (%)")
-    ax1.set_title("1. Per-Range Lock Rate (1.0 m Bottleneck: 81.2% → 96.9%)")
+    ax1.set_title(
+        f"1. Per-Range Lock Rate (1.0 m: {lock0[0]:.1f}% -> {lockb[0]:.1f}% | Min Best: {min(lockb):.1f}%)"
+    )
     ax1.legend(loc="lower right", fontsize=8.5)
     style_axes(ax1, grid_axis="y")
 
@@ -109,7 +111,9 @@ def main():
     ax3.set_xticklabels(range_labels, fontweight="bold")
     ax3.set_ylim(0, max(max(set0), max(setb)) * 1.22)
     ax3.set_ylabel("Settling Time (s)")
-    ax3.set_title("3. Per-Range Settling Time (Mean: 1.563 s → 1.445 s)")
+    s0 = float(np.mean(set0))
+    sb = float(np.mean(setb))
+    ax3.set_title(f"3. Per-Range Settling Time (Mean: {s0:.3f} s -> {sb:.3f} s)")
     ax3.legend(loc="lower right", fontsize=8.5)
     style_axes(ax3, grid_axis="y")
 
@@ -118,8 +122,6 @@ def main():
     ax4.axis("off")
     ax4.set_title("4. Baseline vs Optimal Trade-off & Improvement Summary", pad=10)
 
-    s0 = float(np.mean(set0))
-    sb = float(np.mean(setb))
     rows_meta = [
         ("Robust Cost", f"{t0['cost']:.3f}", f"{tb['cost']:.3f}", f"{((tb['cost']-t0['cost'])/t0['cost'])*100:+.1f}%", True),
         ("Overall Lock Rate", f"{t0['avg_lock']:.1f}%", f"{tb['avg_lock']:.1f}%", f"{tb['avg_lock']-t0['avg_lock']:+.1f} pp", True),

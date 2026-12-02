@@ -71,12 +71,14 @@ function identified_model = system_id_turret(csv_file)
 
         if ismember('servo_pan_fb', var_names) && any(tlm_table.servo_pan_fb ~= 0)
             servo_pan_raw = tlm_table.servo_pan_fb;
-            has_servo_fb = true;
-            fprintf('>>> Donanimsal Servo Potansiyometre Geri Bildirimi: MEVCUT\n');
+            has_servo_fb = false;
+            fprintf(['>>> UYARI: servo_pan_fb STM32 yazilimsal komut entegratorudur ' ...
+                     '(Servo_GetPan -> current_pan); fiziksel potansiyometre/optik yer gercegi DEGILDIR.\n' ...
+                     '>>> Mekanik servo tau/theta tanilamasi icin hw_calib_*.csv kullanin!\n']);
         else
             servo_pan_raw = cumsum(cmd_pan_raw);
             has_servo_fb = false;
-            fprintf('>>> Donanimsal Potansiyometre bulunamadi, entegre komut referans aliniyor.\n');
+            fprintf('>>> Optik yer gercegi bulunamadi, entegre komut referans aliniyor.\n');
         end
 
         if ismember('target_detected', var_names)

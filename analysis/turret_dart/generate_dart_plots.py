@@ -1,11 +1,11 @@
 """
 ================================================================================
-TURRET DART: THESIS ANALYSIS AND PLOT GENERATOR (3 FIGURES)
+MODUL: TURRET DART TEZ ANALIZI VE GRAFIK URETECİ (4 SEKIL)
 ================================================================================
-Generates 300 DPI thesis-grade figures for Mission 3 (Turret Dart):
-- Fig 1: 20-Sector Dartboard 2D Windage Compensation (ILC) Convergence
-- Fig 2: Direct Quadratic RK4 Ballistic Surface & Physical Basis for ~10 m/s Speed
-- Fig 3: Sub-Pixel FFT-Aligned post_frame Impact Detection Under MG996R Backlash
+3. Gorev (Turret Dart) icin 300 DPI tez kalitesinde figurler uretir:
+- Sekil 1: 20-Dilimli Dart Tahtasi 2B Ruzgar Telafisi (ILC) Yakinsamasi
+- Sekil 2: Direkt Karesel RK4 Balistik Yuzey ve ~10 m/s Hizin Fiziksel Temeli
+- Sekil 3: MG996R Disli Boslugu Altinda Alt-Piksel FFT Hizali Vurus Tespiti
 ================================================================================
 """
 

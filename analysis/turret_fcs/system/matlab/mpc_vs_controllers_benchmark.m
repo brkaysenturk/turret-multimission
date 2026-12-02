@@ -74,6 +74,8 @@ cfg.vff_max_pan = ssot.fcs.control.max_vff_speed_deg_s;
 cfg.vff_max_tilt = ssot.plant.max_tilt_vff_speed_deg_s;
 cfg.kalman_r = ssot.fcs.kalman.r_var;
 cfg.kalman_sigma_a = ssot.fcs.kalman.sigma_a;
+cfg.kalman_db_low = ssot.fcs.kalman.velocity_deadband_low_px_s;
+cfg.kalman_db_high = ssot.fcs.kalman.velocity_deadband_high_px_s;
 cfg.ego_tau = ssot.fcs.control.ego_tau_s;
 
 % RL Wrapper (ssot_params.json)
@@ -390,7 +392,7 @@ function out = run_scenario(scen_id, ctrl_id, cfg, policy, mpc_pan, mpc_tilt, G_
                 ego_dy =  cfg.fy * tand(ego_step(2));
                 mx = cfg.fx * tand(meas_err_pan);
                 my = -cfg.fy * tand(meas_err_tilt);
-                [x_kf, P_kf, kf_init, vx_s, vy_s] = kf_step(x_kf, P_kf, kf_init, mx, my, ego_dx, ego_dy, Ts, cfg.kalman_r, cfg.kalman_sigma_a);
+                [x_kf, P_kf, kf_init, vx_s, vy_s] = kf_step(x_kf, P_kf, kf_init, mx, my, ego_dx, ego_dy, Ts, cfg.kalman_r, cfg.kalman_sigma_a, cfg.kalman_db_low, cfg.kalman_db_high);
                 vp = rad2deg(vx_s / cfg.fx);
                 vt = rad2deg(-vy_s / cfg.fy);
                 vff_p = max(-cfg.vff_max_pan,  min(cfg.vff_max_pan,  vff_db(vp, cfg.vff_db_low, cfg.vff_db_high) * cfg.vff_gain)) * Ts;
@@ -615,7 +617,7 @@ function out = vff_db(spd, low, high)
     out = spd * (m - low) / (high - low);
 end
 
-function [x, P, init_flag, svx, svy] = kf_step(x, P, init_flag, mx, my, ego_dx, ego_dy, dt, r_var, sigma_a)
+function [x, P, init_flag, svx, svy] = kf_step(x, P, init_flag, mx, my, ego_dx, ego_dy, dt, r_var, sigma_a, db_lo, db_hi)
     if ~init_flag
         x = [mx; my; 0; 0];
         P = diag([r_var, r_var, 90000, 90000]);
@@ -638,7 +640,7 @@ function [x, P, init_flag, svx, svy] = kf_step(x, P, init_flag, mx, my, ego_dx, 
     I_KH = eye(4) - K * H;
     P = 0.5 * (I_KH * Pp * I_KH' + K * R * K') + 0.5 * (I_KH * Pp * I_KH' + K * R * K')';
     spd = hypot(x(3), x(4));
-    sc = max(0.0, min(1.0, (spd - 28.16) / (40.56 - 28.16)));
+    sc = max(0.0, min(1.0, (spd - db_lo) / max(1e-6, db_hi - db_lo)));
     svx = x(3) * sc; svy = x(4) * sc;
 end
 

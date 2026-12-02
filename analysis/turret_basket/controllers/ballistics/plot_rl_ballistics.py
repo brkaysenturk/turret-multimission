@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: TURRET BASKET STAGE-2 RL BALLISTICS POLICY DECISION ENGINE ANALYSIS
+MODUL: TURRET BASKET 2. ASAMA RL BALISTIK POLITIKASI KARAR MOTORU ANALIZI
 ================================================================================
-Evaluates `cup_ballistic_policy.npz` across ToF LiDAR ranges (0.8-3.2 m) and
-vertical elevation offsets (delta_z) to plot:
-  - Superelevation Launch Angle vs Range
-  - Flywheel Launch Speed (m/s) vs Range
-  - STM32 TB6612FNG PWM Duty Map (80-255) vs Range
-  - Trajectory Apex Height (cm) via RK4 Quadratic Drag
+`cup_ballistic_policy.npz` politikasini ToF LiDAR menzillerinde (0.8-3.2 m) ve
+dusey yukseklik farklarinda (delta_z) degerlendirerek asagidaki grafikleri cizer:
+  - Menzile Gore Ust Yukselis Atis Acisi (Superelevation)
+  - Menzile Gore Volan Firlatma Hizi (m/s)
+  - Menzile Gore STM32 TB6612FNG PWM Doluluk Haritasi (80-255)
+  - Karesel Suruklemeli RK4 Yoringe Tepe Yuksekligi (cm)
 ================================================================================
 """
 
@@ -25,7 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from turret_basket.basket_manager import BasketManager  # noqa: E402
 from turret_basket.config import CONFIG  # noqa: E402
-from turret_basket.rl_ballistics import RLBallistics  # noqa: E402
+from turret_basket.rl_ballistics import RLBallistics, compute_basket_3d_geometry  # noqa: E402
 from analysis.thesis_style import (  # noqa: E402
     PALETTE,
     apply_thesis_style,
@@ -77,17 +77,26 @@ def plot_fig2_ballistics_policy():
     distances = np.linspace(0.8, 3.2, 80)
     delta_z_nominal = -0.2222
 
+    def _solve_lp(sc_dict, d_m):
+        if sc_dict.get("use_3d", False):
+            d_fl, dz_3d = compute_basket_3d_geometry(float(d_m), cam_tilt_deg=-5.0, err_tilt_deg=0.0, target_tilt_hint_deg=23.5)
+            lp0 = sc_dict["ai"].compute_launch_parameters(d_fl, dz_3d)
+            d_fl, dz_3d = compute_basket_3d_geometry(float(d_m), cam_tilt_deg=-5.0, err_tilt_deg=0.0, target_tilt_hint_deg=lp0.tilt_offset_deg)
+            return sc_dict["ai"].compute_launch_parameters(d_fl, dz_3d)
+        return sc_dict["ai"].compute_launch_parameters(float(d_m), sc_dict["dz"])
+
     scenarios = [
-        {"ai": ballistics_ai, "dz": delta_z_nominal + 0.10, "label": "High Cup (Δz = -0.12 m)", "col": PALETTE["navy"], "ls": "--"},
-        {"ai": ballistics_ai, "dz": delta_z_nominal, "label": "Hardware Quadratic RK4 + Residual PPO (Δz = -0.22 m)", "col": PALETTE["teal"], "ls": "-"},
-        {"ai": webots_ai, "dz": delta_z_nominal, "label": "Webots 3D Muzzle-Tip Model (Δz = -0.22 m)", "col": PALETTE["purple"], "ls": ":"},
-        {"ai": ballistics_ai, "dz": delta_z_nominal - 0.10, "label": "Low Cup (Δz = -0.32 m)", "col": PALETTE["amber"], "ls": "-."},
+        {"ai": ballistics_ai, "dz": delta_z_nominal + 0.10, "use_3d": False, "label": "High Cup (Flat Δz = -0.12 m)", "col": PALETTE["navy"], "ls": "--"},
+        {"ai": ballistics_ai, "dz": delta_z_nominal, "use_3d": True, "label": "Hardware 3D CAD + Residual PPO (LiDAR-Muzzle Offset)", "col": PALETTE["teal"], "ls": "-"},
+        {"ai": ballistics_ai, "dz": delta_z_nominal, "use_3d": False, "label": "Flat Reference (Δz = -0.22 m, No 3D Offset)", "col": PALETTE["slate"], "ls": ":"},
+        {"ai": webots_ai, "dz": delta_z_nominal, "use_3d": False, "label": "Webots 3D Muzzle-Tip Model (Δz = -0.22 m)", "col": PALETTE["purple"], "ls": ":"},
+        {"ai": ballistics_ai, "dz": delta_z_nominal - 0.10, "use_3d": False, "label": "Low Cup (Flat Δz = -0.32 m)", "col": PALETTE["amber"], "ls": "-."},
     ]
 
     fig, axes = plt.subplots(2, 2, figsize=(14.0, 10.0), dpi=300)
     fig.suptitle(
         "Turret Basket: Stage-2 Quadratic RK4 + Residual PPO Ballistic Decision Engine\n"
-        "Superelevation Angle & Flywheel Speed Optimization Across ToF LiDAR Range and Height Offset",
+        "Superelevation Angle & Flywheel Speed Optimization Across ToF LiDAR Range and 3D CAD Geometry",
         fontsize=12.8,
         fontweight="bold",
         y=0.98,
@@ -98,7 +107,7 @@ def plot_fig2_ballistics_policy():
     ax1.axvspan(0.8, 1.0, color="#E2E8F0", alpha=0.65, label="Out-of-Envelope (<1.0 m, v_min=3.0 m/s)")
     ax1.axvline(1.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2)
     for sc in scenarios:
-        angles = [sc["ai"].compute_launch_parameters(d, sc["dz"]).tilt_offset_deg for d in distances]
+        angles = [_solve_lp(sc, d).tilt_offset_deg for d in distances]
         ax1.plot(distances, angles, color=sc["col"], linestyle=sc["ls"], linewidth=2.1, label=sc["label"])
 
     ax1.set_title("Superelevation Launch Tilt Angle vs Range (Valid ≥ 1.0 m)")
@@ -113,23 +122,25 @@ def plot_fig2_ballistics_policy():
     ax2.axvspan(0.8, 1.0, color="#E2E8F0", alpha=0.65)
     ax2.axvline(1.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2)
     for sc in scenarios:
-        speeds = [sc["ai"].compute_launch_parameters(d, sc["dz"]).speed_mps for d in distances]
+        speeds = [_solve_lp(sc, d).speed_mps for d in distances]
         ax2.plot(distances, speeds, color=sc["col"], linestyle=sc["ls"], linewidth=2.1, label=sc["label"])
 
     ax2.set_title("Flywheel Muzzle Velocity vs Range")
     ax2.set_xlabel("LiDAR Target Range (m)")
     ax2.set_ylabel("Dart Launch Speed (m/s)")
     ax2.set_ylim(2.5, 9.5)
-    ax2.legend(loc="upper left", fontsize=8.0)
+    ax2.legend(loc="upper left", fontsize=7.6)
     style_axes(ax2)
 
     # 3. STM32 TB6612FNG PWM Map
     ax3 = axes[1, 0]
     ax3.axvspan(0.8, 1.0, color="#E2E8F0", alpha=0.65)
     ax3.axvline(1.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2)
-    nominal_speeds = [ballistics_ai.compute_launch_parameters(d, delta_z_nominal).speed_mps for d in distances]
+    hw_sc = scenarios[1]
+    nominal_lps = [_solve_lp(hw_sc, d) for d in distances]
+    nominal_speeds = [lp.speed_mps for lp in nominal_lps]
     pwms = [mgr.compute_flywheel_pwm(s) for s in nominal_speeds]
-    pwm_180 = mgr.compute_flywheel_pwm(ballistics_ai.compute_launch_parameters(1.8, delta_z_nominal).speed_mps)
+    pwm_180 = mgr.compute_flywheel_pwm(_solve_lp(hw_sc, 1.8).speed_mps)
 
     ax3.plot(distances, pwms, color=PALETTE["purple"], linewidth=2.2, label="STM32 Motor PWM Command (80–255 Duty)")
     ax3.axhline(pwm_180, color=PALETTE["slate"], linestyle=":", lw=1.6, label=f"1.8 m Nominal PWM ({pwm_180:.0f} Duty)")
@@ -147,8 +158,8 @@ def plot_fig2_ballistics_policy():
     k_drag = float(CONFIG.ballistics.drag_k)
     g_val = float(CONFIG.ballistics.gravity)
     apexes = [
-        _rk4_apex_cm(s, ballistics_ai.compute_launch_parameters(d, delta_z_nominal).tilt_offset_deg, k_drag, g_val)
-        for d, s in zip(distances, nominal_speeds, strict=False)
+        _rk4_apex_cm(s, lp.tilt_offset_deg, k_drag, g_val)
+        for s, lp in zip(nominal_speeds, nominal_lps, strict=False)
     ]
 
     ax4.plot(distances, apexes, color=PALETTE["sky"], linewidth=2.2, label=f"RK4 Trajectory Apex (k={k_drag:.4f} 1/m)")

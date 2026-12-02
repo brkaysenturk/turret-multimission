@@ -33,6 +33,7 @@ if replot_only
     load(mat_path, 'log_t', 'log_ref', 'log_actual', 'log_err', 'log_cmd', 'rmse_hil', 'lock_pct', ...
          'real_rx_count', 'mock_eval_count', 'mode_is_real');
     deadband_pan = ssot.fcs.control.deadband_pan_deg;
+    lock_gate_deg = ssot.fcs.lock.gate_slow_deg;
     duration_sec = max(log_t) + (log_t(2) - log_t(1));
     total_evals = real_rx_count + mock_eval_count;
     if mode_is_real
@@ -60,8 +61,10 @@ if replot_only
     set(ax2, 'Color', [1 1 1], 'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], ...
         'GridColor', [0.84 0.86 0.90], 'GridAlpha', 0.75);
     plot(log_t, log_err, 'Color', [0.663 0.196 0.149], 'LineWidth', 1.7, 'DisplayName', 'Tracking Error'); hold on;
-    yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.5, 'DisplayName', sprintf('Lock Band (±%.2f°)', deadband_pan));
-    yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.5, 'HandleVisibility', 'off');
+    yline(lock_gate_deg, 'Color', [0.067 0.580 0.420], 'LineStyle', '--', 'LineWidth', 1.4, 'DisplayName', sprintf('Lock Gate (±%.2f°)', lock_gate_deg));
+    yline(-lock_gate_deg, 'Color', [0.067 0.580 0.420], 'LineStyle', '--', 'LineWidth', 1.4, 'HandleVisibility', 'off');
+    yline(deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.3, 'DisplayName', sprintf('Deadband (±%.2f°)', deadband_pan));
+    yline(-deadband_pan, 'Color', [0.067 0.478 0.396], 'LineStyle', ':', 'LineWidth', 1.3, 'HandleVisibility', 'off');
     yline(0, 'Color', [0.3 0.3 0.3], 'LineStyle', '--', 'LineWidth', 0.9, 'HandleVisibility', 'off');
     grid on; box on;
     xlabel('Time (s)', 'FontSize', 10.5, 'FontWeight', 'bold', 'Color', [0.1 0.1 0.1]);
@@ -264,7 +267,7 @@ for k = 1:total_steps
             mock_eval_count = mock_eval_count + 1;
         end
     else
-        % Sanal Donanim Yaniti (Lag + Backlash + Entegrasyon)
+        % Sanal Donanim Yaniti (1. Derece Servo Lag + Komut Entegrasyonu + Olcum Gurultusu)
         sim_v = alpha_sim * sim_v + (1 - alpha_sim) * cmd_step;
         sim_pan_angle = sim_pan_angle + sim_v;
         % Kucuk olcum gurultusu ekle (0.04 deg)

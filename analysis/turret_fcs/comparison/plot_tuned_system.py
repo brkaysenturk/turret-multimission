@@ -1,18 +1,15 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: SYSTEM DYNAMICS AND CONTROLLER SIMULATION PLOTTER (PLOT TUNED SYSTEM)
+MODUL: SISTEM DINAMIGI VE KONTROLCU BENZETIM GRAFIK URETECİ (PLOT TUNED SYSTEM)
 ================================================================================
-Generates analytical and closed-loop simulation figures directly from the
-single-source-of-truth parameters in `turret_fcs.config.CONFIG`:
-- Fig 1: 20 deg Step Response and Motor Control Effort (Pan & Tilt)
-- Fig 2: Phase Plane Portrait (Asymptotic Convergence & Soft Deadband)
-- Fig 3: Open-Loop Frequency Response and Stability Margins (Bode)
-- Fig 4: Dynamic Multi-Axis Target Tracking (Pan & Tilt)
-- Fig 5: Lissajous Figure-8 Airspace Patrol Coverage (2D & 3D)
-- Fig 6: Ballistic Gravity Drop & Aerodynamic Drag Characteristics (RK4)
-- Fig 7: Closed-Loop Stationary Target Lock Stability & Noise Rejection
-- Fig 8: Maneuvering Target Tracking & CV Kalman Velocity Estimation
+Dogrudan `turret_fcs.config.CONFIG` tek dogruluk kaynagi (SSOT) parametrelerinden
+analitik ve kapali cevrim benzetim sekilleri uretir:
+- Sekil 1: 20 deg Basamak Yaniti ve Motor Kontrol Eforu (Pan ve Tilt)
+- Sekil 2: Faz Duzlemi Portresi (Asimptotik Yakinsama ve Yumusak Olu Bolge)
+- Sekil 3: Lissajous Sekiz Hava Sahasi Devriye Kapsamasi (2D ve 3D)
+- Sekil 4: Balistik Yercekimi Dususu, Aerodinamik Surukleme ve Paralaks Telafisi (RK4)
+- Sekil 5: Kapali Cevrim Sabit Hedef Kilit Kararliligi ve Gurultu Reddi
 ================================================================================
 """
 
@@ -38,7 +35,6 @@ from analysis.thesis_style import (  # noqa: E402
 )
 from turret_fcs.ballistics import compute_drag_constant, compute_rk4_super_elevation  # noqa: E402
 from turret_fcs.config import CONFIG  # noqa: E402
-from turret_fcs.kalman_filter import KalmanFilter  # noqa: E402
 from turret_fcs.p_controller import PController  # noqa: E402
 
 FIG_DIR = PROJECT_ROOT / "analysis" / "turret_fcs" / "figures" / "python"
@@ -338,174 +334,9 @@ safe_savefig(fig2, FIG_DIR / "python_fig2_tuned_phase_plane_portrait.png")
 
 
 # =========================================================================
-# FIGURE 3: OPEN-LOOP FREQUENCY RESPONSE (BODE STABILITY ANALYSIS)
+# FIGURE 3: LISSAJOUS FIGURE-8 AIRSPACE PATROL COVERAGE MODEL
 # =========================================================================
-print("[*] Figure 3: Open-Loop Frequency Response and Stability Margins (Bode)...")
-
-fig3, (ax_bode_m, ax_bode_p) = plt.subplots(2, 1, figsize=(9.8, 7.4), sharex=True)
-
-ax_bode_m.semilogx(w_bode, mag_db, color=COLOR_PRIMARY, linewidth=2.2, label=f"Pan |L(jω)| (Kp={KP_PAN_FRAME:.4f}, GM={gm_val:.1f} dB)")
-ax_bode_m.semilogx(w_bode, mag_db_tilt, color=COLOR_TILT, linestyle="-.", linewidth=2.0, label=f"Tilt |L(jω)| (Kp={KP_TILT_FRAME:.4f}, GM={gm_val_tilt:.1f} dB)")
-ax_bode_m.axhline(0, color="#334155", linestyle="-", linewidth=0.9, alpha=0.6)
-ax_bode_m.axvline(w_gc, color=COLOR_TRACK, linestyle="--", linewidth=1.4, label=f"Pan ω_gc = {w_gc:.2f} rad/s | Tilt ω_gc = {w_gc_tilt:.2f} rad/s")
-ax_bode_m.plot(w_gc, 0.0, "o", color=COLOR_TRACK, markersize=6)
-ax_bode_m.plot(w_gc_tilt, 0.0, "s", color=COLOR_TILT, markersize=5.5)
-
-ax_bode_m.axvline(w_pc, color=COLOR_ACCENT, linestyle=":", linewidth=1.5, label=f"Phase Crossover ω_pc = {w_pc:.2f} rad/s")
-ax_bode_m.plot(w_pc, -gm_val, "o", color=COLOR_ACCENT, markersize=6)
-ax_bode_m.plot(w_pc_tilt, -gm_val_tilt, "s", color=COLOR_TILT, markersize=5.5)
-
-ax_bode_m.annotate(
-    f"Pan GM: {gm_val:.1f} dB | Tilt GM: {gm_val_tilt:.1f} dB\n(ω_pc = {w_pc:.2f} rad/s)",
-    xy=(w_pc, -gm_val),
-    xytext=(w_pc * 0.14, -gm_val - 17),
-    arrowprops=dict(arrowstyle="->", color=COLOR_ACCENT, lw=1.3, shrinkA=2, shrinkB=4),
-    bbox=dict(boxstyle="round,pad=0.4", facecolor="#FEF2F2", edgecolor=COLOR_ACCENT, lw=1.0),
-    fontsize=8.6,
-)
-
-ax_bode_m.set_ylabel("Magnitude (dB)")
-ax_bode_m.set_title("Open-Loop Frequency Response (Bode Stability Analysis | Pan & Tilt + ZOH)", pad=10)
-ax_bode_m.legend(loc="upper right", fontsize=8.4)
-ax_bode_m.set_ylim(-45, 35)
-style_axes(ax_bode_m)
-ax_bode_m.grid(True, which="both", color="#D8DEE9", linestyle="--", linewidth=0.6, alpha=0.75)
-
-ax_bode_p.semilogx(w_bode, phase_deg, color=COLOR_PRIMARY, linewidth=2.1, label=f"Pan Phase (PM = {pm_val:.1f}°)")
-ax_bode_p.semilogx(w_bode, phase_deg_tilt, color=COLOR_TILT, linestyle=":", linewidth=2.0, label=f"Tilt Phase (PM = {pm_val_tilt:.1f}°, shared phase)")
-ax_bode_p.axhline(-180, color=COLOR_ACCENT, linestyle="--", linewidth=1.3, label="Critical Stability Limit (-180°)")
-ax_bode_p.axvline(w_gc, color=COLOR_TRACK, linestyle="--", linewidth=1.4)
-ax_bode_p.axvline(w_gc_tilt, color=COLOR_TILT, linestyle=":", linewidth=1.3)
-ax_bode_p.plot(w_gc, phase_at_gc, "o", color=COLOR_TRACK, markersize=6)
-ax_bode_p.plot(w_gc_tilt, phase_at_gc_tilt, "s", color=COLOR_TILT, markersize=5.5)
-
-ax_bode_p.annotate(
-    f"Pan PM: {pm_val:.1f}° (ω_gc = {w_gc:.2f} rad/s)\nTilt PM: {pm_val_tilt:.1f}° (ω_gc = {w_gc_tilt:.2f} rad/s)",
-    xy=(w_gc, phase_at_gc),
-    xytext=(w_gc * 0.08, phase_at_gc + 32),
-    arrowprops=dict(arrowstyle="->", color=COLOR_TRACK, lw=1.3, shrinkA=2, shrinkB=4),
-    bbox=dict(boxstyle="round,pad=0.4", facecolor="#F0FDFA", edgecolor=COLOR_TRACK, lw=1.0),
-    fontsize=8.6,
-)
-
-ax_bode_p.text(
-    0.025,
-    0.29,
-    f"Analytical Delay Model (Pan Kv = {KV_PAN_CONTINUOUS:.2f} 1/s, Tilt Kv = {KV_TILT_CONTINUOUS:.2f} 1/s)\n"
-    f"• Transport Delay: {LATENCY_SYSTEM*1000:.0f} ms + ZOH (16.7 ms) | Servo Lag: {TAU_SERVO*1000:.0f} ms\n"
-    f"• Pan: PM = {pm_val:.1f}°, GM = {gm_val:.1f} dB | Tilt: PM = {pm_val_tilt:.1f}°, GM = {gm_val_tilt:.1f} dB",
-    transform=ax_bode_p.transAxes,
-    fontsize=8.4,
-    bbox=dict(boxstyle="round,pad=0.45", facecolor="#FFFBEB", edgecolor=COLOR_ACTUATOR, alpha=0.96, lw=1.0),
-)
-
-ax_bode_p.set_xlabel("Frequency ω (rad/s)")
-ax_bode_p.set_ylabel("Phase (°)")
-ax_bode_p.legend(loc="lower left", fontsize=8.8)
-ax_bode_p.set_ylim(-260, -30)
-style_axes(ax_bode_p)
-ax_bode_p.grid(True, which="both", color="#D8DEE9", linestyle="--", linewidth=0.6, alpha=0.75)
-
-fig3.tight_layout()
-plt.close(fig3)  # Redundant with MATLAB matlab_fig2_stability_bode_nyquist.png & matlab_fig4
-
-
-# =========================================================================
-# FIGURE 4: DYNAMIC TARGET TRACKING (MULTI-AXIS PAN & TILT RESPONSE)
-# =========================================================================
-print("[*] Figure 4: Dynamic Target Tracking (Multi-Axis P Controller)...")
-
-t_dyn = np.arange(0, 6.0, dt_sim)
-N_dyn = len(t_dyn)
-
-target_pan_dyn = 12.0 * np.sin(2.0 * np.pi * 0.25 * t_dyn)
-target_tilt_dyn = 5.0 * np.sin(2.0 * np.pi * 0.35 * t_dyn)
-
-
-def sim_p_multiaxis_tracking():
-    ctrl = PController()
-    pos_p = np.zeros(N_dyn)
-    pos_t = np.zeros(N_dyn)
-    cmd_p = lag_p = 0.0
-    cmd_t = lag_t = 0.0
-
-    for k in range(1, N_dyn):
-        if k % frame_steps == 0:
-            idx_m = max(0, k - delay_steps)
-            e_p = target_pan_dyn[idx_m] - pos_p[idx_m]
-            e_t = target_tilt_dyn[idx_m] - pos_t[idx_m]
-            dp, dt_c = ctrl.compute_p(e_p, e_t, dt=DT_FRAME)
-            cmd_p += np.clip(dp, -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)
-            cmd_t += np.clip(dt_c, -MAX_STEP_TILT_FRAME, MAX_STEP_TILT_FRAME)
-
-        a_zoh = 1.0 - math.exp(-dt_sim / max(1e-4, TAU_SERVO))
-        lag_p += a_zoh * (cmd_p - lag_p)
-        lag_t += a_zoh * (cmd_t - lag_t)
-        pos_p[k] = _apply_centered_backlash(lag_p, pos_p[k - 1], BACKLASH_DEG)
-        pos_t[k] = _apply_centered_backlash(lag_t, pos_t[k - 1], BACKLASH_DEG)
-
-    err_p = target_pan_dyn - pos_p
-    err_t = target_tilt_dyn - pos_t
-    return pos_p, pos_t, err_p, err_t
-
-
-pos_p_dyn, pos_t_dyn, err_p_dyn, err_t_dyn = sim_p_multiaxis_tracking()
-
-rms_p = np.sqrt(np.mean(err_p_dyn[int(1.0 / dt_sim):] ** 2))
-rms_t = np.sqrt(np.mean(err_t_dyn[int(1.0 / dt_sim):] ** 2))
-
-fig4, (ax_d1, ax_d2) = plt.subplots(
-    2, 1, figsize=(10.0, 7.2), sharex=True, gridspec_kw={"height_ratios": [1.5, 1.3]}
-)
-
-ax_d1.plot(t_dyn, target_pan_dyn, "--", color=COLOR_PRIMARY, linewidth=1.6, alpha=0.8, label="Pan Target Trajectory (±12.0°, 0.25 Hz)")
-ax_d1.plot(t_dyn, pos_p_dyn, color=COLOR_PRIMARY, linewidth=2.2, label="Pan Turret Angle")
-ax_d1.plot(t_dyn, target_tilt_dyn, "--", color=COLOR_TILT, linewidth=1.6, alpha=0.8, label="Tilt Target Trajectory (±5.0°, 0.35 Hz)")
-ax_d1.plot(t_dyn, pos_t_dyn, color=COLOR_TILT, linewidth=2.0, label="Tilt Turret Angle")
-ax_d1.set_ylabel("Angle (°)")
-ax_d1.set_title("Dynamic Target Tracking: Multi-Axis P Controller Response", pad=10)
-ax_d1.legend(loc="upper center", ncol=2, fontsize=8.4)
-ax_d1.set_ylim(-15.5, 20.5)
-style_axes(ax_d1)
-
-ax_d2.plot(t_dyn, err_p_dyn, color=COLOR_PRIMARY, linewidth=1.9, label=f"Pan Tracking Error e_pan(t) [RMS = {rms_p:.2f}°]")
-ax_d2.plot(t_dyn, err_t_dyn, color=COLOR_TILT, linewidth=1.9, label=f"Tilt Tracking Error e_tilt(t) [RMS = {rms_t:.2f}°]")
-ax_d2.fill_between(
-    t_dyn,
-    -DEADBAND_TILT,
-    DEADBAND_TILT,
-    color="#D1FAE5",
-    alpha=0.55,
-    label=f"Motor Deadband (±{DEADBAND_PAN:.3f}° Pan / ±{DEADBAND_TILT:.3f}° Tilt)",
-)
-ax_d2.axhline(DEADBAND_PAN, color=COLOR_TRACK, linestyle=":", linewidth=1.2, label=f"Pan Soft Deadband (±{DEADBAND_PAN:.3f}°)")
-ax_d2.axhline(-DEADBAND_PAN, color=COLOR_TRACK, linestyle=":", linewidth=1.2)
-ax_d2.axhline(0, color="#334155", linestyle="-", linewidth=0.8, alpha=0.5)
-
-ax_d2.set_xlabel("Time (s)")
-ax_d2.set_ylabel("Tracking Error (°)")
-ax_d2.set_title("Axis Angular Tracking Errors and Deadband Envelope", fontsize=10.8)
-ax_d2.legend(loc="upper right", fontsize=8.8)
-_err_peak = float(max(np.max(np.abs(err_p_dyn)), np.max(np.abs(err_t_dyn))))
-ax_d2.set_ylim(-1.25 * _err_peak, 1.25 * _err_peak)
-ax_d2.text(
-    0.015,
-    0.03,
-    f"Peak |error| = {_err_peak:.2f}° (auto-scaled to data)",
-    transform=ax_d2.transAxes,
-    fontsize=8.0,
-    color=PALETTE["slate"],
-)
-style_axes(ax_d2)
-
-fig4.tight_layout()
-plt.close(fig4)  # Redundant with MATLAB matlab_fig6_simulink_mil_stateflow.png & python_fig10
-
-
-# =========================================================================
-# FIGURE 5: LISSAJOUS FIGURE-8 AIRSPACE PATROL COVERAGE MODEL
-# =========================================================================
-print("[*] Figure 5: Lissajous Figure-8 Airspace Patrol Model...")
+print("[*] Figure 3: Lissajous Figure-8 Airspace Patrol Model...")
 
 T_pat = float(CONFIG.patrol.scan_period_sec)
 t_pat = np.linspace(0, T_pat, 1000)
@@ -557,21 +388,28 @@ safe_savefig(fig5, FIG_DIR / "python_fig3_tuned_lissajous_coverage.png")
 # =========================================================================
 print("[*] Figure 6: Ballistic Gravity Drop Compensation (RK4 Drag, v0 = 10.0 m/s)...")
 
+CAM_TO_MUZZLE_Z = float(CONFIG.ballistics.camera_to_muzzle_z_m)
 d_rng = np.linspace(0.5, 5.0, 120)
 rk4_pairs = [compute_rk4_super_elevation(float(d), v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K) for d in d_rng]
 theta_rk4 = np.array([p[0] for p in rk4_pairs])
 t_rk4_ms = np.array([p[1] * 1000.0 for p in rk4_pairs])
+rk4_par_pairs = [
+    compute_rk4_super_elevation(float(d), v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K, target_y=-CAM_TO_MUZZLE_Z)
+    for d in d_rng
+]
+theta_rk4_par = np.array([p[0] for p in rk4_par_pairs])
 theta_vac = np.degrees(0.5 * np.arcsin(np.clip((GRAVITY * d_rng) / (V0_PROJECTILE ** 2), 0.0, 0.999)))
 
-theta_2m, t_2m_s = compute_rk4_super_elevation(2.0, v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K)
-theta_5m, t_5m_s = compute_rk4_super_elevation(5.0, v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K)
+theta_2m, t_2m_s = compute_rk4_super_elevation(2.0, v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K, target_y=-CAM_TO_MUZZLE_Z)
+theta_5m, t_5m_s = compute_rk4_super_elevation(5.0, v0=V0_PROJECTILE, g=GRAVITY, k=DRAG_K, target_y=-CAM_TO_MUZZLE_Z)
 t_2m_ms = t_2m_s * 1000.0
 t_5m_ms = t_5m_s * 1000.0
 
 fig6, ax_b1 = plt.subplots(figsize=(9.2, 5.3))
 ax_b2 = ax_b1.twinx()
 
-l1 = ax_b1.plot(d_rng, theta_rk4, color=COLOR_ACTUATOR, linewidth=2.3, label=f"RK4 Superelevation (k={DRAG_K:.4f} 1/m)")
+l1 = ax_b1.plot(d_rng, theta_rk4, color=COLOR_ACTUATOR, linewidth=2.3, label=f"RK4 Superelevation (y=0, k={DRAG_K:.4f} 1/m)")
+l1p = ax_b1.plot(d_rng, theta_rk4_par, color=COLOR_TRACK, linewidth=2.0, linestyle="-.", label=f"RK4 + Muzzle Parallax (z=-{CAM_TO_MUZZLE_Z*100:.1f} cm)")
 l1v = ax_b1.plot(d_rng, theta_vac, ":", color=COLOR_ACTUATOR, alpha=0.75, linewidth=1.8, label="Vacuum Parabolic Reference (k=0)")
 l2 = ax_b2.plot(d_rng, t_rk4_ms, "--", color=COLOR_PRIMARY, linewidth=2.0, label="RK4 Flight Time t_flight (ms)")
 
@@ -579,7 +417,7 @@ ax_b1.plot(2.0, theta_2m, "o", color=COLOR_ACCENT, markersize=6)
 ax_b1.plot(5.0, theta_5m, "o", color=COLOR_ACCENT, markersize=6)
 
 ax_b1.annotate(
-    f"2.0 m (RK4): θ = {theta_2m:.2f}°\nt_flight = {t_2m_ms:.1f} ms",
+    f"2.0 m (+Parallax): θ = {theta_2m:.2f}°\nt_flight = {t_2m_ms:.1f} ms",
     xy=(2.0, theta_2m),
     xytext=(0.85, 8.8),
     arrowprops=dict(arrowstyle="->", color=COLOR_ACTUATOR, lw=1.3, shrinkA=2, shrinkB=4),
@@ -588,7 +426,7 @@ ax_b1.annotate(
 )
 
 ax_b1.annotate(
-    f"5.0 m (RK4): θ = {theta_5m:.2f}°\nt_flight = {t_5m_ms:.1f} ms",
+    f"5.0 m (+Parallax): θ = {theta_5m:.2f}°\nt_flight = {t_5m_ms:.1f} ms",
     xy=(5.0, theta_5m),
     xytext=(3.15, 14.3),
     arrowprops=dict(arrowstyle="->", color=COLOR_ACTUATOR, lw=1.3, shrinkA=2, shrinkB=4),
@@ -599,7 +437,7 @@ ax_b1.annotate(
 ax_b1.set_xlabel("Target Range (m)")
 ax_b1.set_ylabel("Superelevation Angle (°)", color=COLOR_ACTUATOR)
 ax_b2.set_ylabel("Time of Flight (ms)", color=COLOR_PRIMARY)
-lines_b = l1 + l1v + l2
+lines_b = l1 + l1p + l1v + l2
 labels_b = [ln.get_label() for ln in lines_b]
 ax_b1.legend(lines_b, labels_b, loc="upper left", fontsize=8.8)
 ax_b1.set_title("Ballistic Gravity Drop and Aerodynamic Drag Compensation (RK4, v₀ = 10.0 m/s)", pad=10)
@@ -657,7 +495,7 @@ for i in range(N_still):
     else:
         lock_counter = max(0, lock_counter - 2)
 
-    is_locked = 1 if lock_counter >= 5 else 0
+    is_locked = 1 if lock_counter >= int(CONFIG.lock.lock_threshold_frames) else 0
 
     pan_err_sim[i] = meas_pan_err
     tilt_err_sim[i] = meas_tilt_err
@@ -697,102 +535,6 @@ style_axes(ax_s2)
 
 fig7.tight_layout()
 safe_savefig(fig7, FIG_DIR / "python_fig5_sim_still_lock.png")
-
-
-# =========================================================================
-# FIGURE 8: MANEUVERING TARGET TRACKING & KALMAN VELOCITY ESTIMATION
-# =========================================================================
-print("[*] Figure 8: Maneuvering Target Tracking and Kalman Estimation Simulation...")
-
-np.random.seed(202)
-t_dyn_sim = np.arange(0, 30.0, DT_FRAME)
-N_dyn = len(t_dyn_sim)
-
-true_vx = 320.0 * np.sin(2.0 * np.pi * 0.12 * t_dyn_sim) + 80.0 * np.sin(2.0 * np.pi * 0.35 * t_dyn_sim)
-kalman_vx = np.zeros(N_dyn)
-pan_err_dyn = np.zeros(N_dyn)
-is_locked_dyn = np.zeros(N_dyn)
-
-_kf = KalmanFilter(dt=DT_FRAME)
-_dyn_ctrl = PController()
-cur_target_x = 0.0
-cur_turret_pan_deg = 0.0
-cmd_dyn_acc = lag_dyn_acc = 0.0
-cur_turret_pan_px = 0.0
-ego_step_px = 0.0
-lock_cnt_dyn = 0
-alpha_zoh_dyn = 1.0 - math.exp(-DT_FRAME / max(1e-4, TAU_SERVO))
-cx_opt = float(CONFIG.optics.default_width) / 2.0
-
-for i in range(N_dyn):
-    dt = DT_FRAME
-    cur_target_x += true_vx[i] * dt
-    prev_turret_px = cur_turret_pan_px
-    rel_px = cur_target_x - cur_turret_pan_px
-    meas_px_screen = cx_opt + rel_px + np.random.normal(0, 6.0)
-
-    err_deg = math.degrees(math.atan2(meas_px_screen - cx_opt, FX_OPTICS))
-    cmd_p, _ = _dyn_ctrl.compute_p(err_deg, 0.0, dt=dt)
-
-    _kf_px, _kf_py, kf_vx, _kf_vy = _kf.update((meas_px_screen, 360.0), dt=dt, ego_dx=-ego_step_px)
-    kalman_vx[i] = kf_vx
-
-    cmd_dyn_acc += np.clip(cmd_p, -MAX_OUTPUT_FRAME, MAX_OUTPUT_FRAME)
-    lag_dyn_acc += alpha_zoh_dyn * (cmd_dyn_acc - lag_dyn_acc)
-    cur_turret_pan_deg = _apply_centered_backlash(lag_dyn_acc, cur_turret_pan_deg, BACKLASH_DEG)
-    cur_turret_pan_px = math.tan(math.radians(cur_turret_pan_deg)) * FX_OPTICS
-    ego_step_px = cur_turret_pan_px - prev_turret_px
-    pan_err_dyn[i] = math.degrees(math.atan2(cur_target_x - cur_turret_pan_px, FX_OPTICS))
-
-    if abs(pan_err_dyn[i]) <= CONFIG.lock.gate_slow_deg:
-        lock_cnt_dyn += 1
-    else:
-        lock_cnt_dyn = max(0, lock_cnt_dyn - 1)
-
-    is_locked_dyn[i] = 1 if lock_cnt_dyn >= 4 else 0
-
-fig8, (ax_m1, ax_m2) = plt.subplots(
-    2, 1, figsize=(10.0, 6.8), sharex=True, gridspec_kw={"height_ratios": [1.3, 1.4]}
-)
-
-ax_m1.plot(t_dyn_sim, true_vx, color=COLOR_REF, linewidth=1.5, linestyle="--", label="True Target Velocity (Image Plane, px/s)")
-ax_m1.plot(t_dyn_sim, kalman_vx, color=COLOR_ACCENT, linewidth=2.0, label="CV Kalman Estimated Velocity (vx)")
-ax_m1.axhline(0, color="#64748B", linestyle=":", linewidth=0.8)
-ax_m1.set_ylabel("Target Velocity (px/s)")
-ax_m1.set_title("Maneuvering Target Tracking and CV Kalman Velocity Estimation", pad=10)
-ax_m1.legend(loc="upper right", fontsize=8.8)
-ax_m1.set_ylim(-480, 480)
-style_axes(ax_m1)
-
-ax_m2.plot(t_dyn_sim, pan_err_dyn, color=COLOR_PRIMARY, linewidth=1.8, label="Pan Angular Tracking Error (°)")
-ax_m2.fill_between(
-    t_dyn_sim,
-    -CONFIG.lock.gate_slow_deg,
-    CONFIG.lock.gate_slow_deg,
-    color="#D1FAE5",
-    alpha=0.55,
-    label=f"Lock Gate (±{CONFIG.lock.gate_slow_deg:.2f}°)",
-)
-ax_m2.fill_between(t_dyn_sim, 0, is_locked_dyn * 2.0, color="#10B981", alpha=0.25, label="Continuous Lock Intervals")
-ax_m2.axhline(0, color="#64748B", linestyle=":", linewidth=0.8)
-ax_m2.set_xlabel("Time (s)")
-ax_m2.set_ylabel("Pan Error (°)")
-ax_m2.set_title("Tracking Accuracy and Lock Stability Under Dynamic Maneuvers", fontsize=10.8)
-ax_m2.legend(loc="upper right", fontsize=8.8)
-_peak8 = float(np.max(np.abs(pan_err_dyn)))
-ax_m2.set_ylim(-1.15 * _peak8, 1.15 * _peak8)
-ax_m2.text(
-    0.015,
-    0.03,
-    f"Peak |pan error| = {_peak8:.1f}° (auto-scaled); RMS = {np.sqrt(np.mean(pan_err_dyn ** 2)):.1f}°",
-    transform=ax_m2.transAxes,
-    fontsize=8.0,
-    color=PALETTE["slate"],
-)
-style_axes(ax_m2)
-
-fig8.tight_layout()
-plt.close(fig8)  # Redundant with MATLAB matlab_fig6_simulink_mil_stateflow.png & python_fig10
 
 
 # =========================================================================

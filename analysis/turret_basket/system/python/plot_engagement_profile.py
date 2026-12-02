@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: TURRET BASKET 4-STAGE ENGAGEMENT FSM TIMELINE ANALYSIS
+MODUL: TURRET BASKET 4-ASAMALI ANGAJMAN FSM ZAMAN CIZELGESI ANALIZI
 ================================================================================
-Models the time-domain actuator profile (Tilt servo, TB6612FNG dual FF-180
-flywheels, 12 V solenoid pulse) across the BasketEngagement state machine:
-  - Phase 1: SPINUP_ELEVATE (spinup_time_s)
-  - Phase 2: SETTLE (settle_time_s)
-  - Phase 3: FIRING (firing_pulse_s = 80 ms)
-  - Phase 4: RECOVER (recovery_time_s)
+BasketEngagement durum makinesi boyunca zaman uzayi eyleyici profilini (Tilt
+servosu, TB6612FNG cift FF-180 volan, 12 V solenoid darbesi) modeller:
+  - Faz 1: SPINUP_ELEVATE (spinup_time_s)
+  - Faz 2: SETTLE (settle_time_s)
+  - Faz 3: FIRING (firing_pulse_s = 80 ms)
+  - Faz 4: RECOVER (recovery_time_s)
 ================================================================================
 """
 

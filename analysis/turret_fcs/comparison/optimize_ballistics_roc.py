@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: MONTE CARLO BALLISTIC LOCK-GATE & ENGAGEMENT OPTIMIZATION
+MODUL: MONTE CARLO BALISTIK KILIT KAPISI VE ANGAJMAN OPTIMIZASYONU
 ================================================================================
-Generates the Precision vs Capture Pareto / ROC curve across realistic target
-ranges (0.8-4.5 m), target speeds, and dart dispersion (sigma_weapon = 1.25 deg)
-to validate speed-scheduled lock gates (slow, medium, fast).
+Gercekci hedef menzilleri (0.8-4.5 m), hedef hizlari ve dart dagilimi
+(sigma_weapon = 1.25 deg) boyunca Kesinlik vs. Yakalama Pareto / ROC egrisini
+ureterek hiz-cizelgeli kilit kapilarini (yavas, orta, hizli) dogrular.
 ================================================================================
 """
 

@@ -1,1 +1,1 @@
-# Webots main controller package
+"""Webots ana taret kontrolcu adaptoru paketi."""

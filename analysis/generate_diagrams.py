@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """
-Automatically regenerates all SVG architecture, flowchart, and hardware diagrams
-for the three mission packages (`turret_fcs`, `turret_basket`, `turret_dart`)
-from live `CONFIG` and Optuna JSON parameters in thesis-grade English vector style.
-
-Outputs:
-  docs/turret_fcs/assets/turret_fcs_architecture.svg
-  docs/turret_fcs/assets/turret_fcs_flowchart.svg
-  docs/turret_fcs/assets/turret_fcs_hardware.svg
-  docs/turret_basket/assets/turret_basket_architecture.svg
-  docs/turret_basket/assets/turret_basket_flowchart.svg
-  docs/turret_dart/assets/turret_dart_architecture.svg
-  docs/turret_dart/assets/turret_dart_flowchart.svg
+================================================================================
+MODUL: TEZ TIPI VEKTOREL SVG MIMARI, AKIS VE DONANIM DIYAGRAMI URETECİ
+================================================================================
+Uc gorev paketi (`turret_fcs`, `turret_basket`, `turret_dart`) icin canli
+`CONFIG` ve Optuna JSON parametrelerinden tez kalitesinde Ingilizce vektorel
+SVG diyagramlarini otomatik olarak yeniden uretir:
+- docs/turret_fcs/assets/turret_fcs_architecture.svg
+- docs/turret_fcs/assets/turret_fcs_flowchart.svg
+- docs/turret_fcs/assets/turret_fcs_hardware.svg
+- docs/turret_basket/assets/turret_basket_architecture.svg
+- docs/turret_basket/assets/turret_basket_flowchart.svg
+- docs/turret_dart/assets/turret_dart_architecture.svg
+- docs/turret_dart/assets/turret_dart_flowchart.svg
+================================================================================
 """
 
 from __future__ import annotations

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import select
 import sys
 import threading
 import time
@@ -32,6 +33,50 @@ try:
     import msvcrt
 except ImportError:  # pragma: no cover - non-Windows fallback
     msvcrt = None
+
+try:
+    import termios
+    import tty
+except ImportError:  # pragma: no cover - Windows fallback
+    termios = None
+    tty = None
+
+
+class _NonBlockingKeyReader:
+    """Windows (`msvcrt`) ve POSIX (`termios`+`select`) icin bloklamayan tek-tus okuyucusu."""
+
+    def __init__(self) -> None:
+        self._fd: Optional[int] = None
+        self._old_attrs = None
+
+    def __enter__(self) -> "_NonBlockingKeyReader":
+        if msvcrt is None and termios is not None and tty is not None and sys.stdin.isatty():
+            self._fd = sys.stdin.fileno()
+            self._old_attrs = termios.tcgetattr(self._fd)
+            tty.setcbreak(self._fd)
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        if self._fd is not None and self._old_attrs is not None and termios is not None:
+            termios.tcsetattr(self._fd, termios.TCSADRAIN, self._old_attrs)
+            self._fd = None
+            self._old_attrs = None
+
+    def poll_key(self) -> Optional[str]:
+        if msvcrt is not None:
+            if not msvcrt.kbhit():
+                return None
+            ch = msvcrt.getwch()
+            if ch in ("\x00", "\xe0"):
+                if msvcrt.kbhit():
+                    _ = msvcrt.getwch()
+                return None
+            return ch
+        if self._fd is not None:
+            ready, _, _ = select.select([sys.stdin], [], [], 0.0)
+            if ready:
+                return sys.stdin.read(1)
+        return None
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
@@ -270,8 +315,9 @@ def _print_banner(bench: PWMFireBench, port_label: str, voltage_v: Optional[floa
 
 
 def run_cli(args: argparse.Namespace) -> int:
-    if msvcrt is None and not args.dry_run:
-        print("[HATA] Etkilesimli klavye okuma su an Windows (msvcrt) gerektirir.")
+    has_posix_tty = termios is not None and tty is not None and sys.stdin.isatty()
+    if msvcrt is None and not has_posix_tty and not args.dry_run:
+        print("[HATA] Etkilesimli klavye okuma icin TTY gereklidir.")
         return 1
 
     bench = PWMFireBench(
@@ -323,103 +369,99 @@ def run_cli(args: argparse.Namespace) -> int:
     last_status_t = 0.0
 
     try:
-        while not stop_event.is_set():
-            now = time.monotonic()
-            if now - last_status_t >= 0.25:
-                last_status_t = now
-                if comm is None:
-                    conn_txt = "DRY"
-                    ang_txt = "Pan=+0.0° Tilt=+0.0°"
-                else:
-                    conn_txt = f"OK({comm.port})" if comm.is_connected else "BAGLANTI YOK"
-                    p_deg, t_deg = comm.get_servo_angles()
-                    ang_txt = (
-                        "Telemetri bekleniyor"
-                        if p_deg is None or t_deg is None
-                        else f"Pan={p_deg:+.1f}° Tilt={t_deg:+.1f}°"
-                    )
-                with lock:
-                    line = (
-                        f"\r[{conn_txt}] {ang_txt} | Faz={bench.phase:<8} | "
-                        f"PWM={bench.target_pwm:>3}/255 | Atis={bench.shot_count:<2} | "
-                        f"Giris: {pwm_buffer:<4}"
-                    )
-                print(line, end="", flush=True)
-
-            if msvcrt is not None and msvcrt.kbhit():
-                ch = msvcrt.getwch()
-                if ch in ("\x00", "\xe0"):
-                    if msvcrt.kbhit():
-                        _ = msvcrt.getwch()
-                    continue
-
-                if ch in ("q", "Q", "\x1b"):
-                    print("\n[CIKIS] Volanlar kapatiliyor...")
-                    break
-
-                if ch == " ":
-                    with lock:
-                        estop = bench.toggle_estop()
-                    state_txt = "AKTIF (KILITLI)" if estop else "DEVRE DISI"
-                    print(f"\n[E-STOP] {state_txt}")
-                    continue
-
-                if ch in ("y", "Y"):
-                    with lock:
-                        ok, msg = bench.trigger_fire(time.monotonic())
-                    print(f"\n[{'Y' if ok else 'RED'}] {msg}")
-                    continue
-
-                if ch in ("n", "N"):
-                    with lock:
-                        cancelled = bench.abort()
-                    if cancelled:
-                        print("\n[IPTAL] Atis / spin-up iptal edildi, volan durduruldu.")
+        with _NonBlockingKeyReader() as key_reader:
+            while not stop_event.is_set():
+                now = time.monotonic()
+                if now - last_status_t >= 0.25:
+                    last_status_t = now
+                    if comm is None:
+                        conn_txt = "DRY"
+                        ang_txt = "Pan=+0.0° Tilt=+0.0°"
                     else:
-                        print("\n[BILGI] Aktif atis yok (volanlar zaten kapali).")
-                    continue
-
-                if ch in ("+", "="):
+                        conn_txt = f"OK({comm.port})" if comm.is_connected else "BAGLANTI YOK"
+                        p_deg, t_deg = comm.get_servo_angles()
+                        ang_txt = (
+                            "Telemetri bekleniyor"
+                            if p_deg is None or t_deg is None
+                            else f"Pan={p_deg:+.1f}° Tilt={t_deg:+.1f}°"
+                        )
                     with lock:
-                        _, msg = bench.adjust_pwm(+10)
-                    print(f"\n[PWM] {msg}")
-                    continue
+                        line = (
+                            f"\r[{conn_txt}] {ang_txt} | Faz={bench.phase:<8} | "
+                            f"PWM={bench.target_pwm:>3}/255 | Atis={bench.shot_count:<2} | "
+                            f"Giris: {pwm_buffer:<4}"
+                        )
+                    print(line, end="", flush=True)
 
-                if ch == "-":
-                    with lock:
-                        _, msg = bench.adjust_pwm(-10)
-                    print(f"\n[PWM] {msg}")
-                    continue
+                ch = key_reader.poll_key()
+                if ch is not None:
+                    if ch in ("q", "Q", "\x1b"):
+                        print("\n[CIKIS] Volanlar kapatiliyor...")
+                        break
 
-                if ch == "]":
-                    with lock:
-                        _, msg = bench.adjust_pwm(+5)
-                    print(f"\n[PWM] {msg}")
-                    continue
+                    if ch == " ":
+                        with lock:
+                            estop = bench.toggle_estop()
+                        state_txt = "AKTIF (KILITLI)" if estop else "DEVRE DISI"
+                        print(f"\n[E-STOP] {state_txt}")
+                        continue
 
-                if ch == "[":
-                    with lock:
-                        _, msg = bench.adjust_pwm(-5)
-                    print(f"\n[PWM] {msg}")
-                    continue
+                    if ch in ("y", "Y"):
+                        with lock:
+                            ok, msg = bench.trigger_fire(time.monotonic())
+                        print(f"\n[{'Y' if ok else 'RED'}] {msg}")
+                        continue
 
-                if ch.isdigit() and len(pwm_buffer) < 3:
-                    pwm_buffer += ch
-                    continue
+                    if ch in ("n", "N"):
+                        with lock:
+                            cancelled = bench.abort()
+                        if cancelled:
+                            print("\n[IPTAL] Atis / spin-up iptal edildi, volan durduruldu.")
+                        else:
+                            print("\n[BILGI] Aktif atis yok (volanlar zaten kapali).")
+                        continue
 
-                if ch in ("\x08", "\x7f"):
-                    pwm_buffer = pwm_buffer[:-1]
-                    continue
+                    if ch in ("+", "="):
+                        with lock:
+                            _, msg = bench.adjust_pwm(+10)
+                        print(f"\n[PWM] {msg}")
+                        continue
 
-                if ch in ("\r", "\n") and pwm_buffer:
-                    entered = int(pwm_buffer)
-                    pwm_buffer = ""
-                    with lock:
-                        _, msg = bench.set_pwm(entered)
-                    print(f"\n[PWM] {msg}")
-                    continue
+                    if ch == "-":
+                        with lock:
+                            _, msg = bench.adjust_pwm(-10)
+                        print(f"\n[PWM] {msg}")
+                        continue
 
-            time.sleep(0.02)
+                    if ch == "]":
+                        with lock:
+                            _, msg = bench.adjust_pwm(+5)
+                        print(f"\n[PWM] {msg}")
+                        continue
+
+                    if ch == "[":
+                        with lock:
+                            _, msg = bench.adjust_pwm(-5)
+                        print(f"\n[PWM] {msg}")
+                        continue
+
+                    if ch.isdigit() and len(pwm_buffer) < 3:
+                        pwm_buffer += ch
+                        continue
+
+                    if ch in ("\x08", "\x7f"):
+                        pwm_buffer = pwm_buffer[:-1]
+                        continue
+
+                    if ch in ("\r", "\n") and pwm_buffer:
+                        entered = int(pwm_buffer)
+                        pwm_buffer = ""
+                        with lock:
+                            _, msg = bench.set_pwm(entered)
+                        print(f"\n[PWM] {msg}")
+                        continue
+
+                time.sleep(0.02)
     except KeyboardInterrupt:
         print("\n[CIKIS] Ctrl+C algilandi.")
     finally:

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: TURRET FCS AUTONOMOUS PATROL LOG & KINEMATIC ANALYZER
+MODUL: TURRET FCS OTONOM DEVRIYE KAYIT VE KINEMATIK ANALIZ ARACI
 ================================================================================
-Analyzes and plots recorded patrol telemetry logs (`logs/telemetry_test_*.csv`):
-1. 2D Airspace Coverage Pattern (Pan vs Tilt)
-2. Angular Orientation Time Series (Hold -> Return-to-Center -> Figure-8 Scan)
-3. Angular Velocity Profiles (Smoothness and Slew Limit Check)
-4. Angular Acceleration & Jerk Analysis (300 g Barrel Inertia)
+Kaydedilmis devriye telemetri gunluklerini (`logs/telemetry_test_*.csv`) analiz
+ederek asagidaki grafikleri cizer:
+1. 2B Hava Sahasi Tarama Deseni (Pan vs Tilt)
+2. Acisal Konum Zaman Serisi (Bekleme -> Merkeze Donus -> Sekiz Tarama)
+3. Acisal Hiz Profilleri (Puruzsuzluk ve Hiz Limiti Kontrolu)
+4. Acisal Ivme ve Sarsim (Jerk) Analizi (300 g Namlu Ataleti)
 ================================================================================
 """
 

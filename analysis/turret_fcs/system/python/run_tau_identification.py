@@ -23,6 +23,7 @@ sabitini (tau) iki ayri bilimsel yontemle olcer ve karsilastirir:
 ================================================================================
 """
 
+import argparse
 import sys
 import time
 import json
@@ -614,13 +615,14 @@ def plot_comparison_results(step_res, bode_res, out_png: Path):
     zeta_b = bode_res.get("zeta_bode", 0.45)
     tau_ssot_ms = CONFIG.mount.servo_tau * 1000.0
     fc_ssot = 1000.0 / (2.0 * np.pi * max(1.0, tau_ssot_ms))
+    tau_exp_ms = step_res.get("tau_exp_ms", step_res["tau_63_ms"])
+    mp_est = 1.0 + np.exp(-np.pi * zeta_b / np.sqrt(max(1e-6, 1.0 - zeta_b**2))) if zeta_b < 1.0 else 1.0
     table_data = [
-        ["Identification Method", "Estimated Param", "Equiv. f_c / ω_n", "Domain / Caveat"],
-        ["Method 1: Pure Step (63.2%)", f"τ = {step_res['tau_63_ms']:.1f} ms", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_63_ms'])):.2f} Hz", "Delay=81.5 ms; small-step rebound"],
-        ["Method 1: 2nd-Order SOPDT", f"ζ = {step_res['sopdt_zeta']:.2f}", f"ω_n = {step_res['sopdt_wn']:.1f} rad/s", "Captures +2.98° overshoot"],
-        ["Method 2: 2nd-Order Bode", f"ζ = {zeta_b:.2f} (M_p=1.30)", f"f_n={fn_b:.2f} Hz, f_c={bode_res['f_c']:.2f} Hz", "0.6–1.0 Hz resonance peak"],
-        ["Reference: CONFIG.servo_tau", f"τ = {tau_ssot_ms:.1f} ms", f"f_c = {fc_ssot:.2f} Hz", "1st-Order SSOT (Repo + Webots)"],
-        ["Field 10 s Telemetry (Fig 13)", "τ = 27.0 ms", "f_c = 5.89 Hz", "STM32 pot. feedback fit"],
+        ["Identification Method", "Estimated Param", "Equiv. f_c / omega_n", "Domain / Caveat"],
+        ["Method 1: Pure Step (63.2%)", f"tau = {step_res['tau_63_ms']:.1f} ms (exp={tau_exp_ms:.1f})", f"{1000.0/(2*np.pi*max(1.0, step_res['tau_63_ms'])):.2f} Hz", f"Delay={step_res['dead_time_ms']:.1f} ms (optical step)"],
+        ["Method 1: 2nd-Order SOPDT", f"zeta = {step_res['sopdt_zeta']:.2f}", f"omega_n = {step_res['sopdt_wn']:.1f} rad/s", "Optical step overshoot fit"],
+        ["Method 2: 2nd-Order Bode", f"zeta = {zeta_b:.2f} (M_p={mp_est:.2f})", f"f_n={fn_b:.2f} Hz, f_c={bode_res['f_c']:.2f} Hz", f"Sweep peak (tau={bode_res.get('tau_bode_ms', 0.0):.1f} ms)"],
+        ["Reference: CONFIG.servo_tau", f"tau = {tau_ssot_ms:.1f} ms", f"f_c = {fc_ssot:.2f} Hz", "1st-Order SSOT (Repo + Webots)"],
     ]
 
     col_widths = [0.32, 0.22, 0.21, 0.25]
@@ -644,14 +646,13 @@ def plot_comparison_results(step_res, bode_res, out_png: Path):
     print(f"[OK] Saved comparison figure: {out_png}")
 
 
-def main():
-    port = "COM3"
+def main(port: str | None = None):
     print("=" * 76)
     print(" TURRET FCS // GERCEK DONANIM SERVO ZAMAN SABITI (TAU) KARSILASTIRMA ")
     print("=" * 76)
 
     # 1. Seri Baglanti
-    print(f"[*] STM32 ({port}) baglantisi kuruluyor...")
+    print(f"[*] STM32 ({port or 'OTOMATIK'}) baglantisi kuruluyor...")
     comm = FCSCommunicator(port=port)
     time.sleep(1.5)
     if not comm.is_connected:
@@ -776,7 +777,11 @@ def replot_from_latest_logs():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] in ("--replot", "--offline"):
+    parser = argparse.ArgumentParser(description="Gercek Donanim Servo Zaman Sabiti (tau) Tanilama")
+    parser.add_argument("--port", type=str, default=None, help="STM32 seri port (bos ise otomatik algilanir)")
+    parser.add_argument("--replot", "--offline", action="store_true", help="Mevcut loglardan yeniden grafik uret")
+    args = parser.parse_args()
+    if args.replot:
         replot_from_latest_logs()
     else:
-        main()
+        main(port=args.port)

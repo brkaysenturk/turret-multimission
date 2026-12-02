@@ -11,7 +11,7 @@
 %     ctrl_mode = 1 (Tip-1 P) vs 2 (P + Kalman VFF) vs 3 (15-D Symmetric PPO RL)
 %
 % Output:
-%   - analysis/turret_fcs/figures/matlab/matlab_fig9_simulink_mil_stateflow.png
+%   - analysis/turret_fcs/figures/matlab/matlab_fig6_simulink_mil_stateflow.png
 % ==============================================================================
 
 clear; clc; close all;
@@ -20,16 +20,13 @@ fprintf('====================================================================\n'
 fprintf('  TURRET FCS // SIMULINK + STATEFLOW MIL VERIFICATION SUITE         \n');
 fprintf('====================================================================\n\n');
 
+build_turret_mil_stateflow;
 ssot = load_ssot_params();
 script_dir = ssot.script_dir;
 project_root = ssot.project_root;
 fig_dir = ssot.fig_dir;
 
 model_name = 'turret_mil_stateflow';
-slx_file = fullfile(script_dir, [model_name '.slx']);
-if ~exist(slx_file, 'file')
-    run(fullfile(script_dir, 'build_turret_mil_stateflow.m'));
-end
 load_system(model_name);
 
 Ts = ssot.plant.ts_s;
@@ -77,9 +74,11 @@ s3.estop_req.Data(idx_latch) = 1.0;
 out3 = run_sf_case(model_name, s3, 2.0);
 ph3  = squeeze(out3.sf_phase_id.Data);
 fw3  = squeeze(out3.sf_flywheel_en.Data);
+cmd_pan3 = squeeze(out3.sim_cmd_pan.Data);
+cmd_tilt3 = squeeze(out3.sim_cmd_tilt.Data);
 t3   = out3.sf_phase_id.Time;
-pass3 = (max(ph3(1:idx_latch(1))) < 8) && (ph3(idx_latch(2)+1) == 8) && (ph3(end) == 8) && (fw3(end) == 0);
-assert(pass3, 'MIL Test 3 (2-Packet E-STOP Filter & Latch) FAILED!');
+pass3 = (max(ph3(1:idx_latch(1))) < 8) && (ph3(idx_latch(2)+1) == 8) && (ph3(end) == 8) && (fw3(end) == 0) && (abs(cmd_pan3(end)) < 1e-9) && (abs(cmd_tilt3(end)) < 1e-9);
+assert(pass3, 'MIL Test 3 (2-Packet E-STOP Filter, Latch & Actuator Cutoff) FAILED!');
 
 % Test 4: 300 ms Heartbeat Watchdog Cutoff
 s4 = make_sf_inputs(t_sf);

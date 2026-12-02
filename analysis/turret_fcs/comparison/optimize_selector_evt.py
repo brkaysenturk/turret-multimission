@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: EMPIRICAL PERCENTILE TARGET SELECTOR & SPATIAL GATE OPTIMIZATION
+MODUL: DENEYSEL YUZDELIK HEDEF SECICI VE UZAMSAL KAPI OPTIMIZASYONU
 ================================================================================
-Analyzes YOLOv8 confidence score (target_conf) distribution and consecutive-frame
-pixel jumps (99.5th empirical percentile) on real field telemetry:
-- min_conf (search mode detection threshold)
-- track_min_conf (tracking hysteresis lower threshold)
-- spatial_gate_px (maximum frame-to-frame jump radius to prevent ID hopping)
+Gercek saha telemetrisi uzerinde YOLOv8 guven skoru (target_conf) dagilimini ve
+ardisik kare piksel sicramalarini (%99.5 deneysel yuzdelik) analiz eder:
+- min_conf (arama modu tespit esigi)
+- track_min_conf (takip histerezisi alt esigi)
+- spatial_gate_px (kimlik atlamasini onleyen azami kareler arasi sicrama yaricapi)
 ================================================================================
 """
 

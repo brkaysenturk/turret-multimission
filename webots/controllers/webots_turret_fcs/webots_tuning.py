@@ -1,5 +1,5 @@
 """
-Webots-only tuning parametreleri.
+Yalnizca Webots dijital ikizi icin gecici ayar (tuning) parametreleri.
 
 Bu modul uretim config'ini degistirmez; sadece Webots controller'inda
 P ve RL kazanclarini / sarmalayici parametrelerini gecici olarak uygular.

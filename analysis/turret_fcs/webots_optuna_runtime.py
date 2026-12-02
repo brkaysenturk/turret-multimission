@@ -1,4 +1,4 @@
-"""Shared persistent Webots <extern> runtime, parallel worker pool, and WAL checkpoint utilities."""
+"""Paylasilan kalici Webots `<extern>` calisma zamani, paralel isci havuzu ve WAL ara kayit araclari."""
 
 from __future__ import annotations
 

@@ -67,6 +67,7 @@ from analysis.turret_fcs.webots_optuna_runtime import (  # noqa: E402
     cleanup_webots,
     create_extern_world,
     init_wal_study,
+    kill_process_tree,
     launch_webots_extern,
     make_rdb_storage,
     setup_webots_python_env,
@@ -1067,7 +1068,7 @@ def _launch_parallel_workers(worker_role: str, worker_args_list: list[list[str]]
     finally:
         for _, p in procs:
             if p.poll() is None:
-                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+                kill_process_tree(p)
 
 
 def run_coordinator(args: argparse.Namespace) -> None:

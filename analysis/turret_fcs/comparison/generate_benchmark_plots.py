@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: P CONTROLLER VS P+VFF VS PPO RL BENCHMARK PLOTTER
+MODUL: P KONTROLCU vs. P+VFF vs. PPO RL KIYAS GRAFIK URETECİ
 ================================================================================
-Compares Type-1 P, Type-1 P+VFF, and pure 15-D PPO RL controllers in the same
-closed-loop TurretEnv simulation (90 ms transport delay, 30 ms actuator lag,
-1.61 deg backlash) across identical maneuvering target seeds.
+Tip-1 P, Tip-1 P+VFF ve saf 15-D PPO RL kontrolculerini ayni kapali cevrim
+TurretEnv benzetiminde (90 ms tasima gecikmesi, 30 ms eyleyici gecikmesi,
+1.61 deg disli boslugu) ozdes manevra yapan hedef tohumlariyla karsilastirir.
 ================================================================================
 """
 
@@ -43,8 +43,10 @@ FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 def simulate_controllers():
     """Run Type-1 P, P+VFF, and PPO RL across identical TurretEnv target seeds."""
+    from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
+
     models_dir = PROJECT_ROOT / "turret_fcs" / "rl" / "models"
-    has_model = (models_dir / "rl_v2-1_policy.npz").exists() or (models_dir / "rl_v2-1.zip").exists()
+    has_model = DEFAULT_TRACKER_POLICY_PATH.exists() or (models_dir / "rl_v2-1.zip").exists()
     rl_out = RLController() if has_model else None
 
     def run_path(seed, which):

@@ -13,11 +13,19 @@ import glob
 import math
 import os
 from pathlib import Path
+import sys
 import matplotlib.pyplot as plt
 import numpy as np
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from analysis.thesis_style import apply_thesis_style, safe_savefig, style_axes  # noqa: E402
+from turret_fcs.config import CONFIG  # noqa: E402
+
+apply_thesis_style()
 LOGS_DIR = PROJECT_ROOT / "logs" / "turret_fcs"
 if not LOGS_DIR.exists():
     LOGS_DIR = PROJECT_ROOT / "turret_fcs" / "logs"
@@ -58,8 +66,10 @@ def analyze_single_log(filepath):
     cmd_pans = [abs(float(r["cmd_pan"])) for r in det_rows] if det_count else []
     cmd_tilts = [abs(float(r["cmd_tilt"])) for r in det_rows] if det_count else []
 
-    sat_pan_count = sum(1 for c in cmd_pans if c >= 1.45)
-    sat_tilt_count = sum(1 for c in cmd_tilts if c >= 1.45)
+    pan_lim = max(0.1, float(CONFIG.actuator.max_step_pan_deg) - 0.05)
+    tilt_lim = max(0.1, float(CONFIG.actuator.max_step_tilt_deg) - 0.05)
+    sat_pan_count = sum(1 for c in cmd_pans if c >= pan_lim)
+    sat_tilt_count = sum(1 for c in cmd_tilts if c >= tilt_lim)
     sat_pct = ((sat_pan_count + sat_tilt_count) / (2 * det_count) * 100.0) if det_count else 0.0
 
     # Kilit kesintisizlik serileri (Lock streak)
@@ -142,8 +152,7 @@ def main():
         print(f"[OK] Birlestirilmis telemetri ozeti kaydedildi: {summary_csv_path}")
 
     # 2. Saha Testleri Karsilastirma Grafigi Uret (En guncel test serisi)
-    today_runs = [r for r in summary_list if "20261024" in r["filename"]]
-    runs_to_plot = today_runs if today_runs else summary_list
+    runs_to_plot = [r for r in summary_list if r["samples"] >= 10]
     if runs_to_plot:
         plot_field_tests_comparison(runs_to_plot)
 
@@ -220,11 +229,7 @@ def plot_field_tests_comparison(runs):
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     for i, bar in enumerate(bars):
         h = bar.get_height()
-        if "Nihai" in labels[i]:
-            ax.text(bar.get_x() + bar.get_width() / 2.0, h + 1.2, f"%{h:.1f}\n(RL %65.5 | P %61.0)",
-                    ha="center", va="bottom", fontsize=8.2, fontweight="bold", color="#1B5E20")
-        else:
-            ax.text(bar.get_x() + bar.get_width() / 2.0, h + 1.0, f"%{h:.1f}", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
+        ax.text(bar.get_x() + bar.get_width() / 2.0, h + 1.0, f"%{h:.1f}", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
 
     # 2. Medyan ve Ortalama Aci Hatasi (derece)
     ax = axes[0, 1]
@@ -251,7 +256,10 @@ def plot_field_tests_comparison(runs):
     ax.set_facecolor("#FFFFFF")
     colors_sat = ["#388E3C" if v <= 5.0 else ("#F57C00" if v <= 10.0 else "#D32F2F") for v in sat_rates]
     bars = ax.bar(x, sat_rates, width, color=colors_sat, edgecolor="#333", alpha=0.88)
-    ax.set_title("Eyleyici Doyum Orani (|Komut| >= 1.45° / 45°/s)", fontsize=12, fontweight="bold", pad=10)
+    ax.set_title(
+        f"Asimetrik Eyleyici Doyumu (Pan>={CONFIG.actuator.max_step_pan_deg-0.05:.2f}° | Tilt>={CONFIG.actuator.max_step_tilt_deg-0.05:.2f}°)",
+        fontsize=12, fontweight="bold", pad=10,
+    )
     ax.set_ylabel("Doyum Orani (%)", fontsize=10)
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=8.5)
@@ -278,13 +286,9 @@ def plot_field_tests_comparison(runs):
     plt.suptitle("TURRET FCS // SAHA TESTLERI KARSILASTIRMALI ANALIZ RAPORU (v2.0 Uretim Dogrulamasi)", fontsize=13.5, fontweight="bold", y=0.98)
     plt.tight_layout(rect=[0, 0.03, 1, 0.95])
 
-    # Hem kullanıcının istediği 'oct12_field_tests_analysis.png' hem de 'field_tests_analysis.png' olarak kaydet
-    out_fig1 = FIG_DIR / "oct12_field_tests_analysis.png"
-    out_fig2 = FIG_DIR / "field_tests_analysis.png"
-    plt.savefig(out_fig1, dpi=300)
-    plt.savefig(out_fig2, dpi=300)
-    plt.close()
-    print(f"[OK] Karsilastirmali analiz grafigi olusturuldu:\n   --> {out_fig1}\n   --> {out_fig2}")
+    out_fig = FIG_DIR / "python_fig16_field_tests_analysis.png"
+    safe_savefig(fig, out_fig, dpi=300)
+    print(f"[OK] Karsilastirmali analiz grafigi olusturuldu: {out_fig}")
 
 
 if __name__ == "__main__":

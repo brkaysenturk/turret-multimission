@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """
-Master 2-Stage Optuna Pipeline Orchestrator (Python Presweep -> Webots Optuna).
+================================================================================
+MODUL: ANA 2-ASAMALI OPTUNA BORU HATTI ORKESTRATORU (PYTHON PRESWEEP -> WEBOTS)
+================================================================================
+6 calismanin tamami `analysis/optuna_registry.py` icindeki 2-asamali akisi izler:
+  1. Asama 1 (`presweep`): Hizli Python Optuna TPE kanonik arama uzayini tarar
+     ve uretim yapilandirmalarina veya takipci JSON'larina dokunmadan izole
+     `*_python_presweep.json` ciktisi yazar.
+  2. Asama 2 (`webots`): Kalici paralel Webots Optuna TPE aktif tabani (Trial #0)
+     ve Asama 1 on taramasinin en iyi adaylarini (Trial #1..K) sicak baslangic
+     olarak yukler; tam fiziksel arama uzayini korur.
 
-All 6 studies follow the same systematic 2-stage flow defined in `analysis/optuna_registry.py`:
-  1. Stage 1 (`presweep`): Fast Python Optuna TPE explores the canonical search space
-     and writes an isolated `*_python_presweep.json` artifact (without touching
-     production configs or tracker JSONs).
-  2. Stage 2 (`webots`): Persistent parallel Webots Optuna TPE loads the active
-     baseline (Trial #0) plus top distinct candidates from Stage 1's presweep JSON
-     (Trial #1..K) as warm-start trials while keeping the full physical search space.
-
-Usage:
+Kullanim:
   python -B analysis/run_optuna_pipeline.py --dry-run
   python -B analysis/run_optuna_pipeline.py --stage all --study fcs_p,fcs_vff --workers 3
   python -B analysis/run_optuna_pipeline.py --stage presweep --study all
   python -B analysis/run_optuna_pipeline.py --stage webots --study all --workers 3
+================================================================================
 """
 
 from __future__ import annotations

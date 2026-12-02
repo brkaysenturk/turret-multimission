@@ -30,6 +30,7 @@ for p in [str(project_root), str(dart_dir), str(fcs_ctrl_dir)]:
         sys.path.insert(0, p)
 
 from actuator_plant import WebotsActuatorPlant, compute_quadratic_drag_force
+from turret_core.geometry import rot_matrix_to_axis_angle
 from turret_fcs.config import CONFIG as FCS_CONFIG
 from turret_fcs.weights import ensure_webots_assets_for_supervisor
 from turret_dart.config import CONFIG
@@ -40,7 +41,7 @@ from turret_dart.dartboard_targets import (
     target_offset_to_pixel,
 )
 from turret_dart.yolo.dart_detector import DartDetector
-from turret_dart.dart_tracker import DartTracker
+from turret_dart.rl_tracker import RLTracker as DartTracker
 from turret_dart.rl_ballistics import RLBallistics, check_dartboard_ccd_3d, compute_dart_3d_geometry
 from turret_dart.dart_hud import DartHUD
 
@@ -49,23 +50,6 @@ PAN_MIN_DEG = CONFIG.hardware.pan_min_deg - CONFIG.hardware.pan_center_deg
 PAN_MAX_DEG = CONFIG.hardware.pan_max_deg - CONFIG.hardware.pan_center_deg
 TILT_MIN_DEG = CONFIG.hardware.tilt_min_deg - CONFIG.hardware.tilt_center_deg
 TILT_MAX_DEG = CONFIG.hardware.tilt_max_deg - CONFIG.hardware.tilt_center_deg
-
-
-def rot_matrix_to_axis_angle(R):
-    """3x3 donus matrisini Webots eksen-aci [x, y, z, angle] formatina cevirir."""
-    trace = R[0][0] + R[1][1] + R[2][2]
-    cos_theta = max(-1.0, min(1.0, (trace - 1.0) / 2.0))
-    theta = math.acos(cos_theta)
-    if abs(theta) < 1e-4:
-        return "0 0 1 0"
-    sin_theta = math.sin(theta)
-    x = (R[2][1] - R[1][2]) / (2.0 * sin_theta)
-    y = (R[0][2] - R[2][0]) / (2.0 * sin_theta)
-    z = (R[1][0] - R[0][1]) / (2.0 * sin_theta)
-    norm = math.sqrt(x * x + y * y + z * z)
-    if norm < 1e-6:
-        return "0 0 1 0"
-    return f"{x/norm:.4f} {y/norm:.4f} {z/norm:.4f} {theta:.4f}"
 
 
 def main():

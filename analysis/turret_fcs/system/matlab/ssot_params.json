@@ -173,6 +173,13 @@
       "recovery_time_s": 0.5,
       "parallax_pitch_margin_deg": 0.0,
       "drag_k": 0.034636875000000004
+    },
+    "cad_offsets": {
+      "cam_forward_m": 0.055,
+      "cam_down_m": 0.0314,
+      "mouth_rim_offset_m": 0.011,
+      "muzzle_arm_m": 0.075,
+      "muzzle_up_m": 0.0256
     }
   },
   "dart": {
@@ -182,7 +189,8 @@
       "outer_bull_radius_m": 0.032,
       "board_radius_m": 0.19,
       "target_distance_min_m": 1.0,
-      "target_distance_max_m": 3.0
+      "target_distance_max_m": 3.0,
+      "nominal_distance_m": 1.65
     },
     "ballistics": {
       "default_speed_mps": 8.5,

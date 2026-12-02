@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: TURRET BASKET STAGE-1 VISUAL CUP TRACKER STEP RESPONSE ANALYSIS
+MODUL: TURRET BASKET 1. ASAMA GORSEL KUPA TAKIPCI BASAMAK YANITI ANALIZI
 ================================================================================
-Models the closed-loop lock-on dynamics of Stage-1 CupTracker PPO under
-3-frame transport delay, ZOH servo lag, and centered mechanical backlash:
-  - Panel 1: Pan & Tilt Angular Error Convergence (Time Domain)
-  - Panel 2: Servo Command Increments & Chattering Suppression (deg/frame)
-  - Panel 3: 1280x720 Camera Image Plane & Reticle Lock-On Trajectory
-  - Panel 4: Pan Phase Portrait (Error vs dE/dt — Asymptotic Stability)
+1. Asama CupTracker PPO kontrolcusunun 3-kare tasima gecikmesi, ZOH servo
+gecikmesi ve merkezlenmis mekanik bosluk altindaki kapali cevrim kilitlenme
+dinamigini modeller:
+  - Panel 1: Pan ve Tilt Aci Hatasi Yakinsamasi (Zaman Uzayi)
+  - Panel 2: Servo Komut Artislari ve Titresim Bastirma (deg/kare)
+  - Panel 3: 1280x720 Kamera Goruntu Duzlemi ve Nisan Kilitlenme Yoringesi
+  - Panel 4: Pan Faz Portresi (Hata vs dE/dt — Asimptotik Kararlilik)
 ================================================================================
 """
 
@@ -74,16 +75,18 @@ def simulate_tracker_step(
     steps: int = 75,
 ):
     """Simulate closed-loop step under 3-frame delay, ZOH lag, and centered backlash."""
-    dt = 0.032
+    dt = 1.0 / float(CONFIG.camera.fps)
     delay_frames = 3
     bl = float(FCS_CONFIG.actuator.backlash_deg)
     q = float(FCS_CONFIG.actuator.servo_deadband_deg)
     alpha_zoh = 1.0 - math.exp(-dt / max(1e-4, float(FCS_CONFIG.mount.servo_tau)))
 
-    screen_w, screen_h = 640.0, 480.0
-    center_x, center_y = 320.0, 240.0
-    fx_640 = CONFIG.camera.fx * (640.0 / float(CONFIG.camera.width))
-    fy_640 = CONFIG.camera.fy * (480.0 / float(CONFIG.camera.height))
+    screen_w = float(CONFIG.camera.width)
+    screen_h = float(CONFIG.camera.height)
+    center_x = screen_w * 0.5
+    center_y = screen_h * 0.5
+    fx_sim = float(CONFIG.camera.fx)
+    fy_sim = float(CONFIG.camera.fy)
 
     tracker.reset()
     cmd_p = lag_p = out_p = 0.0
@@ -97,8 +100,8 @@ def simulate_tracker_step(
 
     for _ in range(steps):
         d_pan_err, d_tilt_err = obs_q[0]
-        cx = center_x + fx_640 * np.tan(np.radians(d_pan_err))
-        cy = center_y - fy_640 * np.tan(np.radians(d_tilt_err))
+        cx = center_x + fx_sim * np.tan(np.radians(d_pan_err))
+        cy = center_y - fy_sim * np.tan(np.radians(d_tilt_err))
 
         cmd_pan, cmd_tilt, _ = tracker.compute(
             cx=cx,

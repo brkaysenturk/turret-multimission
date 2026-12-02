@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: TURRET BASKET WEBOTS CAD OPTUNA TRIALS CONVERGENCE & PERFORMANCE ANALYSIS
+MODUL: TURRET BASKET WEBOTS CAD OPTUNA YAKINSAMA VE BASARIM ANALIZI
 ================================================================================
-Reads `webots_cup_tracker_trials.json` and generates
-`python_fig6_optuna_24trials_convergence.png`:
-  - Minimax Robust Cost Curve (Trial 0 -> best_trial)
-  - Steady-State RMS Lock-On Error (deg)
-  - Overall and Challenging 2.6 m Lock-On Ratios (%)
-  - Actuator Sign-Flip / Chattering Rate (%)
+`webots_cup_tracker_trials.json` dosyasini okur ve
+`python_fig6_optuna_24trials_convergence.png` grafigini uretir:
+  - Minimax Gurbuz Maliyet Egrisi (Trial 0 -> best_trial)
+  - Kararli Durum RMS Kilitlenme Hatasi (deg)
+  - Genel ve Zorlu 2.6 m Kilitlenme Oranlari (%)
+  - Eyleyici Isaret Degisimi / Titresim (Chattering) Orani (%)
 ================================================================================
 """
 
@@ -86,14 +86,17 @@ def plot_fig6_optuna_convergence():
     ax1.scatter([0], [costs[0]], color=PALETTE["crimson"], s=105, zorder=5, label=f"Trial 0 (Baseline: {costs[0]:.2f})")
     ax1.scatter([best_idx], [costs[best_idx]], color=PALETTE["teal"], s=130, zorder=6, label=f"Trial {best_idx} (Optimal: {costs[best_idx]:.2f}, {cost_pct_diff:+.1f}%)")
     ax1.set_yscale("log")
-    ax1.set_ylim(1.3, max(95.0, max(costs) * 1.25))
-    ax1.set_yticks([1.5, 2, 5, 10, 20, 50, 100])
+    y_lo = max(0.5, min(costs) * 0.85)
+    y_hi = max(95.0, max(costs) * 1.25)
+    ax1.set_ylim(y_lo, y_hi)
+    ticks = [t for t in [1.0, 1.5, 2, 5, 10, 20, 50, 100] if y_lo <= t <= y_hi]
+    ax1.set_yticks(ticks)
     ax1.get_yaxis().set_major_formatter(plt.ScalarFormatter())
 
     ax1.annotate(
         f"Optimal Point: Trial {best_idx}\nCost = {costs[best_idx]:.3f}",
         xy=(best_idx, costs[best_idx]),
-        xytext=(max(10, best_idx - 52), 4.8),
+        xytext=(min(n_trials * 0.45, max(12, best_idx + 22)), max(y_lo * 2.5, costs[best_idx] * 2.8)),
         arrowprops=dict(arrowstyle="->", color=PALETTE["teal"], lw=1.4, shrinkA=2, shrinkB=4),
         fontsize=8.5,
         fontweight="bold",

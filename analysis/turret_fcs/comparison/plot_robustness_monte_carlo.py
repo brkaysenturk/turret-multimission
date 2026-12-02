@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: P CONTROLLER VS PPO RL MONTE-CARLO ROBUSTNESS PLOTTER
+MODUL: P KONTROLCU vs. PPO RL MONTE-CARLO GURBUZLUK GRAFIK URETECİ
 ================================================================================
-Compares Type-1 P and 15-D PPO RL across 50 deterministic seeds and across
-varying transport latency (33 ms to 133 ms @ 30 FPS) in TurretEnv.
+Tip-1 P ve 15-D PPO RL kontrolculerini TurretEnv icerisinde 50 deterministik
+tohum boyunca ve degisken tasima gecikmeleri altinda (33 ms - 133 ms @ 30 FPS)
+karsilastirir.
 
-Output:
-  analysis/turret_fcs/figures/python/python_fig16_robustness_monte_carlo.png
+Cikti:
+  analysis/turret_fcs/figures/python/python_fig9_robustness_monte_carlo.png
 ================================================================================
 """
 

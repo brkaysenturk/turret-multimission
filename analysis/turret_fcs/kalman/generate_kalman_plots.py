@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: CV KALMAN FILTER TRACKING & VELOCITY ESTIMATION PERFORMANCE PLOTTER
+MODUL: CV KALMAN FILTRESI TAKIP VE HIZ KESTIRIMI BASARIM GRAFIK URETECİ
 ================================================================================
-Evaluates the Constant-Velocity (CV), ego-motion-compensated Kalman filter under
-synthetic ground-truth maneuvers and YOLOv8 optical jitter, producing a 4-panel
-300 DPI thesis figure:
-1) Ground Truth vs Noisy YOLO Measurement vs CV Kalman Position Estimate (cx)
-2) True Target Velocity vs Kalman Estimated Velocity (vx, px/s)
-3) Post-Update Residual Distribution and Gaussian Fit
-4) Kalman Filter Performance Parameters and Validation Summary Table
+Sabit hizli (CV), ego-hareket telafili Kalman filtresini sentetik yer-gercegi
+manevralari ve YOLOv8 optik titresimi altinda degerlendirerek 4 panelli 300 DPI
+tez grafigi uretir:
+1) Yer Gercegi vs Gurultulu YOLO Olcumu vs CV Kalman Konum Kestirimi (cx)
+2) Gercek Hedef Hizi vs Kalman Kestirilen Hiz (vx, px/s)
+3) Guncelleme Sonrasi Kalinti (Residual) Dagilimi ve Gauss Uyumu
+4) Kalman Filtresi Basarim Parametreleri ve Dogrulama Ozet Tablosu
 ================================================================================
 """
 

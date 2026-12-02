@@ -80,28 +80,34 @@ false_alarms = 0;
 chi2_gate = ssot.fcs.kalman.innovation_gate_chi2;
 outlier_px = ssot.fcs.kalman.outlier_jump_px;
 
-for k = 2:N_sim
-    xp = F * x_k;
-    Pp = F * P_k * F' + Q_opt;
-    nu = meas(k) - H * xp;
-    S = H * Pp * H' + R_var;
-    nis_1d = (nu^2) / S;
-    % 2D isotropic proxy: sample orthogonal axis noise too so chi2(2) matches 2D filter
-    nu_y = sqrt(R_var) * randn();
-    nis_2d = nis_1d + (nu_y^2) / (S);
+% 2D constant-velocity Kalman filter for authentic 2-DOF NIS chi2(2)
+F2 = [1 0 Ts 0; 0 1 0 Ts; 0 0 1 0; 0 0 0 1];
+H2 = [1 0 0 0; 0 1 0 0];
+Q2 = q_opt * [Ts^3/3 0 Ts^2/2 0; 0 Ts^3/3 0 Ts^2/2; Ts^2/2 0 Ts 0; 0 Ts^2/2 0 Ts];
+R2 = eye(2) * R_var;
+x_k2 = [meas(1); 0; 0; 0];
+P_k2 = diag([R_var, R_var, ssot.fcs.kalman.initial_velocity_var, ssot.fcs.kalman.initial_velocity_var]);
+meas_y = sqrt(R_var) * randn(N_sim, 1);
 
-    if abs(nu) > outlier_px && nis_2d > chi2_gate
+for k = 2:N_sim
+    xp = F2 * x_k2;
+    Pp = F2 * P_k2 * F2' + Q2;
+    nu2 = [meas(k); meas_y(k)] - H2 * xp;
+    S2 = H2 * Pp * H2' + R2;
+    nis_2d = nu2' * (S2 \ nu2);
+
+    if norm(nu2) > outlier_px && nis_2d > chi2_gate
         if is_glitch(k)
             glitch_caught = glitch_caught + 1;
         else
             false_alarms = false_alarms + 1;
         end
-        x_k = xp; P_k = Pp;
+        x_k2 = xp; P_k2 = Pp;
     else
-        K_k = (Pp * H') / S;
-        x_k = xp + K_k * nu;
-        I_KH = eye(2) - K_k * H;
-        P_k = I_KH * Pp * I_KH' + K_k * R_var * K_k';
+        K_k = (Pp * H2') / S2;
+        x_k2 = xp + K_k * nu2;
+        I_KH = eye(4) - K_k * H2;
+        P_k2 = 0.5 * ((I_KH * Pp * I_KH' + K_k * R2 * K_k') + (I_KH * Pp * I_KH' + K_k * R2 * K_k')');
         if ~is_glitch(k) && k > 20
             nis_nom(end+1) = nis_2d; %#ok<AGROW>
         end
@@ -120,8 +126,8 @@ fprintf('  * Glitch Rejection Rate: %.1f%% (%d/%d), False-Alarm Rate: %.2f%%\n\n
 % ------------------------------------------------------------------------------
 k_drag_dart = ssot.dart.ballistics.drag_k;
 k_side_dart = ssot.dart.ballistics.wind_side_drag_k;
-v0_dart = ssot.fcs.ballistics.projectile_speed_mps;
-d_dart = ssot.fcs.ballistics.default_distance_m;
+v0_dart = ssot.dart.ballistics.default_speed_mps;
+d_dart = ssot.dart.board.nominal_distance_m;
 
 gamma_grid = linspace(0.10, 1.50, 141);
 mismatch_vals = [0.65, 1.00, 1.35]; % +/- 35% aerodynamic mismatch
@@ -176,9 +182,15 @@ sens_vel_cm_mps   = zeros(size(dist_vec));
 allow_dtheta_deg  = zeros(size(dist_vec));
 allow_dv_mps      = zeros(size(dist_vec));
 
+if isfield(ssot, 'basket') && isfield(ssot.basket, 'cad_offsets')
+    cad_o = ssot.basket.cad_offsets;
+else
+    cad_o = struct('cam_forward_m', 0.055, 'cam_down_m', 0.0314, ...
+        'mouth_rim_offset_m', 0.011, 'muzzle_arm_m', 0.075, 'muzzle_up_m', 0.0256);
+end
 for id = 1:length(dist_vec)
     dm = dist_vec(id);
-    [d_fl, dz] = basket_3d_geom(dm, -5.0);
+    [d_fl, dz] = basket_3d_geom(dm, -5.0, cad_o);
     [th0, v0] = solve_basket_base(d_fl, dz, k_drag_bask, g_acc);
     [x0, ~] = basket_x_rim(d_fl, v0, deg2rad(th0), dz, k_drag_bask, g_acc);
     [xp, ~] = basket_x_rim(d_fl, v0, deg2rad(th0 + 0.10), dz, k_drag_bask, g_acc);
@@ -320,16 +332,16 @@ function dx = crosswind_drift(wind_mps, dist_m, v0, k_drag, k_side)
     dx = sign(wind_mps) * d_mag;
 end
 
-function [d_fl, dz] = basket_3d_geom(dist_m, cam_tilt_deg)
+function [d_fl, dz] = basket_3d_geom(dist_m, cam_tilt_deg, cad_o)
     ct = deg2rad(cam_tilt_deg);
-    y_cam = 0.055 * cos(ct) + 0.0314 * sin(ct);
-    z_cam = 0.055 * sin(ct) - 0.0314 * cos(ct);
-    r_cam = max(0.30, dist_m - 0.055);
+    y_cam = cad_o.cam_forward_m * cos(ct) + cad_o.cam_down_m * sin(ct);
+    z_cam = cad_o.cam_forward_m * sin(ct) - cad_o.cam_down_m * cos(ct);
+    r_cam = max(0.30, dist_m - cad_o.cam_forward_m);
     y_cup = y_cam + r_cam * cos(ct);
-    z_rim = z_cam + r_cam * sin(ct) + 0.011;
+    z_rim = z_cam + r_cam * sin(ct) + cad_o.mouth_rim_offset_m;
     th_est = deg2rad(23.5);
-    r_muz = 0.075 * cos(th_est) - 0.0256 * sin(th_est);
-    z_muz = 0.075 * sin(th_est) + 0.0256 * cos(th_est);
+    r_muz = cad_o.muzzle_arm_m * cos(th_est) - cad_o.muzzle_up_m * sin(th_est);
+    z_muz = cad_o.muzzle_arm_m * sin(th_est) + cad_o.muzzle_up_m * cos(th_est);
     d_fl = max(0.50, y_cup - r_muz);
     dz = z_rim - z_muz;
 end

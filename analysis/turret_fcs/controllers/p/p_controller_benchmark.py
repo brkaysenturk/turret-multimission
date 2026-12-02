@@ -1,7 +1,7 @@
-"""Closed-loop P controller benchmark on the fast TurretEnv plant.
+"""Hizli TurretEnv ortaminda kapali cevrim P kontrolcu kiyaslama araci.
 
-Runs the production P controller (optionally with overridden gains) under
-identical seeds, targets, latency, servo lag, quantization, and YOLO noise.
+Uretim P kontrolcusunu (istege bagli kazanc degisimiyle) ozdes tohumlar,
+hedefler, gecikme, servo lag, kuantalama ve YOLO gurultusu altinda calistirir.
 """
 
 from __future__ import annotations

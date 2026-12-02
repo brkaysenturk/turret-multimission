@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODULE: TURRET BASKET AERODYNAMIC RK4 BALLISTIC TRAJECTORY & TOLERANCE ANALYSIS
+MODUL: TURRET BASKET AERODINAMIK RK4 BALISTIK YORINGE VE TOLERANS ANALIZI
 ================================================================================
-Generates 300 DPI thesis figures for Stage 2 Basket Ballistics:
+2. Asama Basket Balistigi icin 300 DPI tez figurleri uretir:
   1. python_fig1_ballistic_trajectories_rk4.png:
-     - 4th-order Runge-Kutta (RK4) trajectories with quadratic air drag
-     - Cup cross-section geometry & rim entry dynamics at 1.2m, 1.8m, 2.4m, 3.0m
-     - Entry angle & time-of-flight curves vs cup range
+     - Karesel hava direncli 4. derece Runge-Kutta (RK4) yoringeleri
+     - 1.2m, 1.8m, 2.4m, 3.0m mesafelerde kupa kesit geometrisi ve agiz girisi
+     - Kupa mesafesine gore giris acisi ve ucus suresi egrileri
   2. python_fig3_basket_tolerance_heatmap.png:
-     - Landing deviation contour map & cup tolerance envelope at 2.0 m nominal
+     - 2.0 m nominal mesafede dusus sapma kontur haritasi ve tolerans zarfi
 ================================================================================
 """
 
@@ -49,7 +49,13 @@ K_DRAG = CONFIG.ballistics.drag_k
 GRAVITY = CONFIG.ballistics.gravity
 
 
-def simulate_full_trajectory(dist_m: float, v0: float, theta_launch_deg: float, dt: float = 0.0005):
+def simulate_full_trajectory(
+    dist_m: float,
+    v0: float,
+    theta_launch_deg: float,
+    dt: float = 0.0005,
+    rim_y: float = RIM_REL_Y,
+):
     """Simulate full RK4 trajectory of 1.2 g foam dart under quadratic air drag."""
     theta_rad = math.radians(theta_launch_deg)
     vx = v0 * math.cos(theta_rad)
@@ -83,7 +89,7 @@ def simulate_full_trajectory(dist_m: float, v0: float, theta_launch_deg: float, 
         ys.append(y)
         times.append(t)
 
-        if vy < 0.0 and y <= (RIM_REL_Y - 0.005):
+        if vy < 0.0 and y <= (rim_y - 0.005):
             if (dist_m - CUP_INNER_R) <= x <= (dist_m + CUP_INNER_R):
                 hit_event = "BASKET"
                 break
@@ -92,11 +98,11 @@ def simulate_full_trajectory(dist_m: float, v0: float, theta_launch_deg: float, 
                 break
 
         if (dist_m - CUP_OUTER_R) <= x < (dist_m - CUP_INNER_R):
-            if y < RIM_REL_Y:
+            if y < rim_y:
                 hit_event = "FRONT_WALL"
                 break
 
-        if vy < 0.0 and y <= (RIM_REL_Y - 0.005):
+        if vy < 0.0 and y <= (rim_y - 0.005):
             if x < (dist_m - CUP_OUTER_R):
                 hit_event = "TABLE_SHORT"
             else:
@@ -106,6 +112,25 @@ def simulate_full_trajectory(dist_m: float, v0: float, theta_launch_deg: float, 
     entry_angle_deg = math.degrees(math.atan2(vy, vx))
     speed_end = math.hypot(vx, vy)
     return np.array(xs), np.array(ys), np.array(times), hit_event, entry_angle_deg, speed_end
+
+
+def solve_table_cup_3d(ai: RLBallistics, cup_x_m: float, rim_y_world: float = RIM_REL_Y):
+    """Solve 3D CAD muzzle-tip launch parameters for a cup sitting on the horizontal table."""
+    th_deg = 23.5
+    for _ in range(3):
+        th_rad = math.radians(th_deg)
+        r_muz = 0.075 * math.cos(th_rad) - 0.0256 * math.sin(th_rad)
+        z_muz = 0.075 * math.sin(th_rad) + 0.0256 * math.cos(th_rad)
+        d_fl = max(0.50, cup_x_m - r_muz)
+        dz_3d = rim_y_world - z_muz
+        lp = ai.compute_launch_parameters(d_fl, dz_3d)
+        th_deg = lp.tilt_offset_deg
+    th_rad = math.radians(lp.tilt_offset_deg)
+    r_muz = 0.075 * math.cos(th_rad) - 0.0256 * math.sin(th_rad)
+    z_muz = 0.075 * math.sin(th_rad) + 0.0256 * math.cos(th_rad)
+    d_fl = max(0.50, cup_x_m - r_muz)
+    dz_3d = rim_y_world - z_muz
+    return lp, d_fl, dz_3d, r_muz, z_muz
 
 
 def draw_cup(ax, cup_x: float, scale_note: bool = False):
@@ -181,22 +206,27 @@ def plot_fig1_trajectories():
     test_cases = []
     for rc in raw_cases:
         d_val = rc["dist"]
-        lp_val = ai.compute_launch_parameters(d_val, RIM_REL_Y)
-        _, _, ts_val, _, _, _ = simulate_full_trajectory(d_val, lp_val.speed_mps, lp_val.tilt_offset_deg)
+        lp_val, d_fl, dz_3d, r_muz, z_muz = solve_table_cup_3d(ai, d_val, RIM_REL_Y)
+        _, _, ts_val, ev_val, _, _ = simulate_full_trajectory(d_fl, lp_val.speed_mps, lp_val.tilt_offset_deg, rim_y=dz_3d)
         tof_ms = int(round(ts_val[-1] * 1000.0))
         test_cases.append(
             {
-                "dist": d_val,
+                "dist": d_fl,
+                "raw_dist": d_val,
+                "dz_3d": dz_3d,
+                "r_muz": r_muz,
+                "z_muz": z_muz,
+                "event": ev_val,
                 "v0": lp_val.speed_mps,
                 "theta": lp_val.tilt_offset_deg,
                 "col": rc["col"],
-                "label": f"Target {d_val:.1f} m (v₀={lp_val.speed_mps:.2f} m/s, pitch={lp_val.tilt_offset_deg:.1f}°, ToF={tof_ms} ms)",
+                "label": f"Target {d_val:.1f} m (3D d_fl={d_fl:.2f} m, v0={lp_val.speed_mps:.2f} m/s, pitch={lp_val.tilt_offset_deg:.1f}°, ToF={tof_ms} ms)",
             }
         )
 
     # Panel 1 (Top wide): Trajectories
     ax_main = fig.add_subplot(gs[0, :])
-    ax_main.axhline(0.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2, label="Muzzle Reference Elevation (y = 0.0 m)")
+    ax_main.axhline(0.0, color=PALETTE["slate"], linestyle=":", linewidth=1.2, label="Turret Pivot Reference Elevation (y = 0.0 m)")
     ax_main.axhline(TABLE_REL_Y, color="#78350F", linestyle="-", linewidth=2.8, alpha=0.85, label="Table Surface (y = -0.329 m)")
 
     turret_box = patches.Rectangle(
@@ -207,16 +237,19 @@ def plot_fig1_trajectories():
     ax_main.text(-0.065, TABLE_REL_Y + 0.05, "Pan-Tilt\nTurret", ha="center", fontsize=7.8, fontweight="bold", color="white")
 
     for tc in test_cases:
-        d, v0, theta, col, lbl = tc["dist"], tc["v0"], tc["theta"], tc["col"], tc["label"]
-        xs, ys, ts, _, _, _ = simulate_full_trajectory(d, v0, theta)
+        d, d_raw, dz_3d, r_muz, z_muz = tc["dist"], tc["raw_dist"], tc["dz_3d"], tc["r_muz"], tc["z_muz"]
+        v0, theta, col, lbl = tc["v0"], tc["theta"], tc["col"], tc["label"]
+        xs, ys, ts, _, _, _ = simulate_full_trajectory(d, v0, theta, rim_y=dz_3d)
+        xs_w = xs + r_muz
+        ys_w = ys + z_muz
 
-        ax_main.plot(xs, ys, color=col, linewidth=2.2, label=lbl, zorder=5)
-        apex_idx = int(np.argmax(ys))
-        ax_main.plot(xs[apex_idx], ys[apex_idx], marker="^", color=col, markersize=7.5, zorder=6)
+        ax_main.plot(xs_w, ys_w, color=col, linewidth=2.2, label=lbl, zorder=5)
+        apex_idx = int(np.argmax(ys_w))
+        ax_main.plot(xs_w[apex_idx], ys_w[apex_idx], marker="^", color=col, markersize=7.5, zorder=6)
         ax_main.text(
-            xs[apex_idx] - (0.04 if d <= 1.3 else 0.0),
-            ys[apex_idx] + 0.022,
-            f"+{ys[apex_idx]:.2f} m",
+            xs_w[apex_idx] - (0.04 if d_raw <= 1.3 else 0.0),
+            ys_w[apex_idx] + 0.022,
+            f"+{ys_w[apex_idx]:.2f} m",
             ha="center",
             fontsize=8.2,
             color=col,
@@ -225,8 +258,8 @@ def plot_fig1_trajectories():
             zorder=7,
         )
 
-        draw_cup(ax_main, d, scale_note=True)
-        ax_main.plot(xs[-1], ys[-1], marker="*", color="#FACC15", markersize=13, markeredgecolor="#854D0E", markeredgewidth=1.1, zorder=8)
+        draw_cup(ax_main, d_raw, scale_note=True)
+        ax_main.plot(xs_w[-1], ys_w[-1], marker="*", color="#FACC15", markersize=13, markeredgecolor="#854D0E", markeredgewidth=1.1, zorder=8)
 
     ax_main.set_title(
         f"Turret Basket: Aerodynamic RK4 Ballistic Trajectories and Cup-Rim Entry Dynamics\n"
@@ -245,8 +278,8 @@ def plot_fig1_trajectories():
     fine_dists = np.linspace(1.0, 3.1, 30)
     fine_angles, fine_times, fine_speeds = [], [], []
     for fd in fine_dists:
-        lp_f = ai.compute_launch_parameters(fd, RIM_REL_Y)
-        _, _, ts_c, _, ang_c, v_c = simulate_full_trajectory(fd, lp_f.speed_mps, lp_f.tilt_offset_deg)
+        lp_f, d_fl, dz_3d, _, _ = solve_table_cup_3d(ai, float(fd), RIM_REL_Y)
+        _, _, ts_c, _, ang_c, v_c = simulate_full_trajectory(d_fl, lp_f.speed_mps, lp_f.tilt_offset_deg, rim_y=dz_3d)
         fine_angles.append(abs(ang_c))
         fine_times.append(ts_c[-1] * 1000.0)
         fine_speeds.append(v_c)

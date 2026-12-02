@@ -115,6 +115,13 @@ def export_ssot_params(output_path: Path | None = None, use_sysid_plant: bool = 
                 "target_distance_max_m": BASKET_CONFIG.cup.target_distance_max_m,
             },
             "ballistics": basket_ballistics,
+            "cad_offsets": {
+                "cam_forward_m": 0.055,
+                "cam_down_m": 0.0314,
+                "mouth_rim_offset_m": 0.011,
+                "muzzle_arm_m": 0.075,
+                "muzzle_up_m": 0.0256,
+            },
         },
         "dart": {
             "board": {
@@ -124,6 +131,7 @@ def export_ssot_params(output_path: Path | None = None, use_sysid_plant: bool = 
                 "board_radius_m": DART_CONFIG.board.board_radius_m,
                 "target_distance_min_m": DART_CONFIG.board.target_distance_min_m,
                 "target_distance_max_m": DART_CONFIG.board.target_distance_max_m,
+                "nominal_distance_m": DART_CONFIG.board.nominal_distance_m,
             },
             "ballistics": dart_ballistics,
             "ilc_pan_gain": 0.75,

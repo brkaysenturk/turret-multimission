@@ -1,6 +1,6 @@
 {
   "system": "Turret FCS",
-  "timestamp": "2026-11-30",
+  "timestamp": "2026-12-02",
   "control": {
     "kp_pan_frame": 0.2792,
     "kp_tilt_frame": 0.1707,
@@ -8,8 +8,8 @@
     "kv_tilt_continuous_1_s": 5.121512151215121,
     "deadband_pan_deg": 0.3092,
     "deadband_tilt_deg": 0.2696,
-    "taper_pan_deg": 0.2686,
-    "taper_tilt_deg": 0.229,
+    "taper_pan_deg": 0.0,
+    "taper_tilt_deg": 0.0,
     "max_output_frame_deg": 1.5,
     "max_slew_velocity_deg_s": 45.00450045004501,
     "max_step_tilt_deg": 0.75,
@@ -40,10 +40,10 @@
     "projectile_speed_v0_mps": 10.0,
     "gravity_mps2": 9.80665,
     "drag_constant_k": 0.034637,
-    "superelevation_2m_deg": 5.928,
-    "flight_time_2m_ms": 208.23,
-    "superelevation_5m_deg": 16.801,
-    "flight_time_5m_ms": 571.07
+    "superelevation_2m_deg": 4.295,
+    "flight_time_2m_ms": 207.69,
+    "superelevation_5m_deg": 16.068,
+    "flight_time_5m_ms": 568.85
   },
   "hardware_dynamics": {
     "servo_tau_s": 0.03,

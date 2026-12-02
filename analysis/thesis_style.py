@@ -1,4 +1,4 @@
-"""Unified IEEE / Bachelor's Thesis Matplotlib styling for Turret Multi-Mission."""
+"""Turret Multi-Mission platformu icin birlesik IEEE / Lisans Tezi Matplotlib stili."""
 
 from __future__ import annotations
 

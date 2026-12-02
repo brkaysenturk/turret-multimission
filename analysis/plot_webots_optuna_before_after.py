@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-WEBOTS OPTUNA TPE BEFORE vs AFTER COMPARISON & 6-STUDY CONVERGENCE FIGURES
+MODUL: WEBOTS OPTUNA TPE ONCESI / SONRASI VE 6-CALISMA YAKINSAMA GRAFIKLERI
 ================================================================================
-Reads all 6 Webots Optuna study JSONs:
-  1. FCS P Controller    (8D, N=160, startup=48)
-  2. FCS RL Wrapper      (6D, N=120, startup=36)
+6 Webots Optuna calisma JSON dosyasini okur:
+  1. FCS P Kontrolcu     (8D, N=160, startup=48)
+  2. FCS RL Sarmalayici  (6D, N=120, startup=36)
   3. FCS CV Kalman       (5D, N=100, startup=30)
   4. FCS Kalman VFF      (4D, N=80,  startup=24)
   5. Basket Cup Tracker  (8D, N=160, startup=48)
   6. Dart Tracker        (6D, N=120, startup=36)
 
-Generates two 300 DPI thesis-grade figures in `analysis/`:
+`analysis/` altinda 300 DPI tez kalitesinde iki figur uretir:
   - webots_optuna_before_after_comparison.png
   - webots_optuna_convergence_all6.png
 ================================================================================
