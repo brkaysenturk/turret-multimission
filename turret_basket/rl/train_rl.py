@@ -20,10 +20,6 @@ import torch
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv
 
-project_root = Path(__file__).resolve().parents[2]
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
 from turret_basket.rl.cup_env import (
     BallisticBasketEnv,
     RESIDUAL_SPEED_SPAN_MPS,

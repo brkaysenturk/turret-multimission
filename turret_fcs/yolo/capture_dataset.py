@@ -11,12 +11,13 @@ Kullanim:
 """
 
 import time
-from pathlib import Path
 import cv2
+
+from turret_core.paths import resolve_runtime_root
 
 
 def main():
-    base_dir = Path(__file__).resolve().parents[2]
+    base_dir = resolve_runtime_root()
     save_dir = base_dir / "datasets" / "custom_raw"
     balloon_dir = save_dir / "balloon"
     bg_dir = save_dir / "background"
@@ -27,10 +28,11 @@ def main():
     from turret_fcs.camera_thread import CameraThread
     from turret_fcs.config import CONFIG
 
-    cam_idx, cam_api = CameraThread.detect_camera()
-    cap = cv2.VideoCapture(cam_idx, cam_api)
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, CONFIG.optics.default_width)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CONFIG.optics.default_height)
+    cap, _cam_idx, _cam_name = CameraThread.open_capture_device(
+        width=CONFIG.optics.default_width,
+        height=CONFIG.optics.default_height,
+        fps=CONFIG.optics.default_fps,
+    )
 
     if not cap.isOpened():
         print("[HATA] C270 kamerasi acilamadi! Baska bir program tarafindan kullaniliyor olabilir.")

@@ -30,41 +30,37 @@ from pathlib import Path
 import numpy as np
 import optuna
 
-optuna.logging.set_verbosity(optuna.logging.WARNING)
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-if str(PROJECT_ROOT / "analysis" / "turret_fcs") not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT / "analysis" / "turret_fcs"))
-
-from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
-from analysis.static_tracker_scoring import (  # noqa: E402
+try:
+    from turret_core.optuna_utils import recommended_startup_trials
+except ModuleNotFoundError:
+    if str(PROJECT_ROOT) not in sys.path:
+        sys.path.insert(0, str(PROJECT_ROOT))
+    from turret_core.optuna_utils import recommended_startup_trials
+from turret_core.static_tracker_scoring import (
     STATIC_TRACKER_SCENARIO_DURATION_S,
     score_static_tracker_arrays,
 )
-from optuna_utils import recommended_startup_trials  # noqa: E402
-from webots_optuna_runtime import (  # noqa: E402
-    WEBOTS_EXE,
-    atomic_write_json,
-    cleanup_webots,
-    create_extern_world,
-    init_wal_study,
-    kill_process_tree,
-    launch_webots_extern,
-    make_rdb_storage,
-    run_locked_ask_tell_optimize,
-    run_parallel_worker_pool,
-    setup_webots_python_env,
-    snap_motors_to_zero,
-)
 
-SPEC = get_study_spec("basket_cup")
+optuna.logging.set_verbosity(optuna.logging.WARNING)
 WORLD_PATH = PROJECT_ROOT / "webots" / "worlds" / "turret_basket.wbt"
 ANALYSIS_DIR = PROJECT_ROOT / "analysis" / "turret_basket"
-DB_PATH = SPEC.webots_db
-RES_FILE = SPEC.webots_json
 STUDY_NAME = "basket_cup_tracker"
+
+
+def _load_study_spec():
+    from analysis.optuna_registry import get_study_spec
+
+    return get_study_spec("basket_cup")
+
+
+def _load_webots_runtime():
+    analysis_fcs = str(PROJECT_ROOT / "analysis" / "turret_fcs")
+    if analysis_fcs not in sys.path:
+        sys.path.insert(0, analysis_fcs)
+    import webots_optuna_runtime as rt
+
+    return rt
 
 # 6 mesafe x ofset senaryosu: (Mesafe Y metre, Ofset X metre, Sure saniye, Agirlik)
 SCENARIOS = [
@@ -87,8 +83,6 @@ BASELINE_PARAMS = {
     "cmd_accel_pan_deg_s2": 196.88,
     "cmd_accel_tilt_deg_s2": 121.88,
 }
-
-SEARCH_SPACE = SPEC.search_space
 
 
 def _score_det_arrays(
@@ -154,8 +148,9 @@ def run_single_simulation(
     if csv_out.exists():
         csv_out.unlink()
 
+    rt = _load_webots_runtime()
     env = os.environ.copy()
-    webots_bin = str(Path(WEBOTS_EXE).parent)
+    webots_bin = str(Path(rt.WEBOTS_EXE).parent)
     env["PATH"] = f"{webots_bin}{os.pathsep}{env.get('PATH', '')}"
     env.update(
         {
@@ -171,7 +166,7 @@ def run_single_simulation(
 
     proc = subprocess.Popen(
         [
-            WEBOTS_EXE,
+            rt.WEBOTS_EXE,
             f"--port={port}",
             "--batch",
             "--minimize",
@@ -189,13 +184,14 @@ def run_single_simulation(
     try:
         proc.wait(timeout=max(30.0, sim_time * 5.0))
     except subprocess.TimeoutExpired:
-        kill_process_tree(proc)
+        rt.kill_process_tree(proc)
         time.sleep(0.5)
 
     return score_scenario_csv(csv_out)
 
 
 def _load_active_baseline() -> tuple[dict[str, float], dict]:
+    spec = _load_study_spec()
     active_file = PROJECT_ROOT / "turret_basket" / "rl" / "models" / "cup_tracker_params.json"
     raw = {}
     if active_file.exists():
@@ -204,7 +200,7 @@ def _load_active_baseline() -> tuple[dict[str, float], dict]:
         except Exception:
             raw = {}
     base = {}
-    for k, (lo, hi) in SEARCH_SPACE.items():
+    for k, (lo, hi) in spec.search_space.items():
         val = float(raw.get(k, BASELINE_PARAMS[k]))
         base[k] = float(np.clip(val, lo, hi))
     return base, raw
@@ -242,13 +238,15 @@ def _write_checkpoint_from_study(
         )
     history.sort(key=lambda r: r["trial"])
 
+    spec = _load_study_spec()
+    rt = _load_webots_runtime()
     if history:
         base_rec = next((r for r in history if r["trial"] == 0), history[0])
         best_rec = min(history, key=lambda r: r["cost"])
         baseline_val = float(base_rec["cost"])
         best_val = float(best_rec["cost"])
         best_trial = int(best_rec["trial"])
-        best_params = {k: float(best_rec["params"][k]) for k in SEARCH_SPACE}
+        best_params = {k: float(best_rec["params"][k]) for k in spec.search_space}
     else:
         baseline_val = None
         best_val = None
@@ -266,12 +264,16 @@ def _write_checkpoint_from_study(
         "best_params": best_params,
         "trials": history,
     }
-    atomic_write_json(RES_FILE, payload)
+    rt.atomic_write_json(spec.webots_json, payload)
     return payload
 
 
 def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> None:
-    setup_webots_python_env(PROJECT_ROOT)
+    spec = _load_study_spec()
+    rt = _load_webots_runtime()
+    search_space = spec.search_space
+    db_path = spec.webots_db
+    rt.setup_webots_python_env(PROJECT_ROOT)
     for extra in (str(PROJECT_ROOT / "turret_basket"),):
         if extra not in sys.path:
             sys.path.insert(0, extra)
@@ -281,15 +283,15 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
     from turret_fcs.config import CONFIG as FCS_CONFIG  # noqa: E402
     from turret_basket.config import CONFIG  # noqa: E402
     from turret_basket.yolo.cup_detector import CupDetector  # noqa: E402
-    from turret_basket.cup_tracker import CupTracker  # noqa: E402
+    from turret_basket.rl_tracker import RLTracker as CupTracker  # noqa: E402
 
     _, raw_active = _load_active_baseline()
     fixed_d_err_alpha = float(raw_active.get("d_err_ema_alpha", 0.7309))
     baseline_params, _ = _load_active_baseline()
-    n_startup = recommended_startup_trials(len(SEARCH_SPACE), total_trials)
+    n_startup = recommended_startup_trials(len(search_space), total_trials)
 
     tmp_world_dir = Path(tempfile.gettempdir()) / "turret_webots_extern_worlds"
-    world_copy = create_extern_world(
+    world_copy = rt.create_extern_world(
         orig_world=WORLD_PATH,
         worlds_dir=PROJECT_ROOT / "webots" / "worlds",
         out_path=tmp_world_dir / f"turret_basket_{port}.wbt",
@@ -301,7 +303,7 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
     proc = None
     robot = None
     try:
-        proc, extern_url = launch_webots_extern(world_copy, port=port, robot_name="turret_fcs")
+        proc, extern_url = rt.launch_webots_extern(world_copy, port=port, robot_name="turret_fcs")
         os.environ["WEBOTS_CONTROLLER_URL"] = extern_url
         robot = Supervisor()
 
@@ -362,7 +364,7 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
                 if cup_node:
                     cup_node.resetPhysics()
 
-            snap_motors_to_zero(
+            rt.snap_motors_to_zero(
                 robot=robot,
                 step_fn=lambda: robot.step(timestep),
                 pan_motor=pan_motor,
@@ -490,7 +492,7 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
                 weight=1.0,
             )
 
-        storage = make_rdb_storage(DB_PATH)
+        storage = rt.make_rdb_storage(db_path)
         sampler = optuna.samplers.TPESampler(
             seed=42 + port,
             n_startup_trials=n_startup,
@@ -499,7 +501,7 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
         study = optuna.load_study(study_name=STUDY_NAME, storage=storage, sampler=sampler)
 
         def _suggest(trial: optuna.Trial) -> dict[str, float]:
-            params = {k: trial.suggest_float(k, *SEARCH_SPACE[k]) for k in SEARCH_SPACE}
+            params = {k: trial.suggest_float(k, *search_space[k]) for k in search_space}
             params["aim_mouth_ratio"] = 0.10
             params["d_err_ema_alpha"] = fixed_d_err_alpha
             return params
@@ -537,9 +539,9 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
         def _after_tell(st: optuna.Study) -> None:
             _write_checkpoint_from_study(st, total_trials, n_startup, baseline_params)
 
-        run_locked_ask_tell_optimize(
+        rt.run_locked_ask_tell_optimize(
             study=study,
-            lock_path=DB_PATH.with_suffix(".lock"),
+            lock_path=db_path.with_suffix(".lock"),
             n_trials=worker_trials,
             suggest_fn=_suggest,
             eval_fn=_evaluate,
@@ -547,12 +549,14 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
         )
         print(f"[Worker {port}] Finished {worker_trials} trials.", flush=True)
     finally:
-        cleanup_webots(robot, proc)
+        rt.cleanup_webots(robot, proc)
         if tmp_params_file.exists():
             tmp_params_file.unlink(missing_ok=True)
 
 
 def main():
+    from analysis.optuna_registry import build_webots_enqueued_trials
+
     parser = argparse.ArgumentParser(description="Webots Cup Tracker Optuna Optimization")
     parser.add_argument("--trials", type=int, default=160, help="Number of Optuna trials (default: 160)")
     parser.add_argument("--workers", type=int, default=3, help="Number of parallel Webots workers")
@@ -570,9 +574,14 @@ def main():
         sys.stderr.flush()
         os._exit(0)
 
+    spec = _load_study_spec()
+    rt = _load_webots_runtime()
+    db_path = spec.webots_db
+    res_file = spec.webots_json
+
     baseline_params, raw_active = _load_active_baseline()
     fixed_d_err_alpha = float(raw_active.get("d_err_ema_alpha", 0.7309))
-    n_startup = recommended_startup_trials(len(SEARCH_SPACE), args.trials)
+    n_startup = recommended_startup_trials(len(spec.search_space), args.trials)
 
     enqueued, presweep_meta = build_webots_enqueued_trials(
         "basket_cup",
@@ -602,30 +611,30 @@ def main():
     print(f"  Senaryolar: {[f'{int(s[0]*100)}cm' for s in SCENARIOS]}")
     print("=" * 78, flush=True)
 
-    init_wal_study(
-        db_path=DB_PATH,
+    rt.init_wal_study(
+        db_path=db_path,
         study_name=STUDY_NAME,
         enqueued_trials=enqueued,
         fresh=args.fresh,
-        ckpt_path=RES_FILE,
+        ckpt_path=res_file,
     )
     ports = [args.port + i for i in range(args.workers)]
-    run_parallel_worker_pool(
+    rt.run_parallel_worker_pool(
         python_exe=sys.executable,
         worker_script=Path(__file__).resolve(),
         common_args=["--trials", str(args.trials)],
         ports=ports,
         total_trials=args.trials,
-        db_path=DB_PATH,
+        db_path=db_path,
         study_name=STUDY_NAME,
-        ckpt_path=RES_FILE,
+        ckpt_path=res_file,
         progress_label="Basket-Cup",
     )
 
-    study = optuna.load_study(study_name=STUDY_NAME, storage=make_rdb_storage(DB_PATH))
+    study = optuna.load_study(study_name=STUDY_NAME, storage=rt.make_rdb_storage(db_path))
     payload = _write_checkpoint_from_study(study, args.trials, n_startup, baseline_params)
     payload["presweep_meta"] = presweep_meta
-    atomic_write_json(RES_FILE, payload)
+    rt.atomic_write_json(res_file, payload)
 
     print("\n" + "=" * 78)
     print(f"  BASKET OPTIMIZASYONU TAMAMLANDI! En Iyi: Trial #{payload['best_trial']}")
@@ -637,22 +646,22 @@ def main():
     best_params_out = dict(payload["best_params"])
     best_params_out["d_err_ema_alpha"] = fixed_d_err_alpha
     best_params_out["aim_mouth_ratio"] = 0.10
-    atomic_write_json(out_dir / "cup_tracker_params_webots.json", best_params_out)
+    rt.atomic_write_json(out_dir / "cup_tracker_params_webots.json", best_params_out)
     accepted = (
         payload["best_value"] is not None
         and payload["baseline_value"] is not None
         and float(payload["best_value"]) < float(payload["baseline_value"])
     )
     if accepted:
-        atomic_write_json(out_dir / "cup_tracker_params.json", best_params_out)
+        rt.atomic_write_json(out_dir / "cup_tracker_params.json", best_params_out)
         if args.sync_dart:
             dart_params = dict(best_params_out)
             dart_params.pop("aim_mouth_ratio", None)
             dart_params["aim_center_ratio"] = 0.5
             dart_dir = PROJECT_ROOT / "turret_dart" / "rl" / "models"
             if dart_dir.exists():
-                atomic_write_json(dart_dir / "dart_tracker_params.json", dart_params)
-                atomic_write_json(dart_dir / "dart_tracker_params_webots.json", dart_params)
+                rt.atomic_write_json(dart_dir / "dart_tracker_params.json", dart_params)
+                rt.atomic_write_json(dart_dir / "dart_tracker_params_webots.json", dart_params)
 
 
 if __name__ == "__main__":

@@ -14,27 +14,22 @@ sonunda rl_v2-1.zip + symmetric=True isaretli rl_v2-1_policy.npz uretir.
 import argparse
 from datetime import datetime
 import json
-import sys
 import time
 from pathlib import Path
-
-current_dir = Path(__file__).resolve().parent
-project_root = current_dir.parents[1]
-for p in (str(current_dir), str(project_root)):
-    if p not in sys.path:
-        sys.path.insert(0, p)
 
 import torch
 from stable_baselines3 import PPO
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv
 
-from turret_env import TurretEnv
-from sysid_profile import default_sysid_profile, load_sysid_profile
-from optimize_rl import evaluate_agent
-from analysis.turret_fcs.controllers.rl.export_rl_policy import export
 from turret_fcs.config import CONFIG
+from turret_fcs.rl.export_policy import export
+from turret_fcs.rl.optimize_rl import evaluate_agent
 from turret_fcs.rl.symmetric_policy import CAPSPPO, SymmetricTurretPolicy
+from turret_fcs.rl.sysid_profile import default_sysid_profile, load_sysid_profile
+from turret_fcs.rl.turret_env import TurretEnv
+
+current_dir = Path(__file__).resolve().parent
 
 N_ENVS = 4
 

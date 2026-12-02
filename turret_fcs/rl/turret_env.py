@@ -18,36 +18,18 @@ birebir iceren ve Bryson Kurali ile normalize edilmis 11 boyutlu Gymnasium ortam
 
 from collections import deque
 import math
+from pathlib import Path
 import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
 
-import sys
-from pathlib import Path
-
-_current_dir = Path(__file__).resolve().parent
-_turret_fcs_dir = _current_dir.parent
-_project_root = _turret_fcs_dir.parent
-for _p in [str(_turret_fcs_dir), str(_project_root)]:
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
-try:
-    from turret_fcs.config import CONFIG
-    from turret_fcs.rl.sysid_profile import (
-        SysIDProfile,
-        apply_centered_backlash,
-        default_sysid_profile,
-        load_sysid_profile,
-    )
-except (ImportError, ValueError):
-    from config import CONFIG
-    from sysid_profile import (
-        SysIDProfile,
-        apply_centered_backlash,
-        default_sysid_profile,
-        load_sysid_profile,
-    )
+from turret_fcs.config import CONFIG
+from turret_fcs.rl.sysid_profile import (
+    SysIDProfile,
+    apply_centered_backlash,
+    default_sysid_profile,
+    load_sysid_profile,
+)
 
 
 class TurretEnv(gym.Env):

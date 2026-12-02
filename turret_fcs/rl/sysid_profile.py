@@ -18,22 +18,11 @@ from dataclasses import asdict, dataclass, field
 import json
 import math
 from pathlib import Path
-import sys
 from typing import Any, Sequence
 
 import numpy as np
 
-_current_dir = Path(__file__).resolve().parent
-_turret_fcs_dir = _current_dir.parent
-_project_root = _turret_fcs_dir.parent
-for _p in (str(_turret_fcs_dir), str(_project_root)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
-try:
-    from turret_fcs.config import CONFIG
-except (ImportError, ValueError):
-    from config import CONFIG
+from turret_fcs.config import CONFIG
 
 
 DEFAULT_SYSID_PROFILE_PATH = Path(__file__).resolve().parent / "sysid_profile.json"

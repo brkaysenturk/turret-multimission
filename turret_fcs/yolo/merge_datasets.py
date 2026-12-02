@@ -1,9 +1,19 @@
+"""
+================================================================================
+MODUL: YOLOV8 BALON VERI SETLERI BIRLESTIRME ARACI (MERGE DATASETS)
+================================================================================
+Gercek kamera ve Roboflow balon veri setlerini tek bir birlesik egitim
+klasorunde (`datasets/balloon/`) sinif indekslerini hizalayarak birlestirir.
+================================================================================
+"""
+
 import shutil
-from pathlib import Path
+
+from turret_core.paths import resolve_runtime_root
 
 
 def merge_datasets():
-    base_dir = Path(__file__).resolve().parents[2]
+    base_dir = resolve_runtime_root()
     old_dir = base_dir / "datasets" / "baloon_old"
     new_dir = base_dir / "datasets" / "baloon"
     out_dir = base_dir / "datasets" / "balloon"

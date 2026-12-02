@@ -17,27 +17,29 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import sys
 from pathlib import Path
+import sys
 
 import numpy as np
 import optuna
 
-optuna.logging.set_verbosity(optuna.logging.WARNING)
-
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result
-from analysis.static_tracker_scoring import (
+try:
+    from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
+except ModuleNotFoundError:
+    _repo_root = str(Path(__file__).resolve().parents[2])
+    if _repo_root not in sys.path:
+        sys.path.insert(0, _repo_root)
+    from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
+from turret_core.optuna_utils import recommended_startup_trials
+from turret_core.static_tracker_scoring import (
     STATIC_TRACKER_SCENARIO_DURATION_S,
     score_static_tracker_arrays,
 )
-from analysis.turret_fcs.optuna_utils import recommended_startup_trials
 from turret_basket.config import CONFIG as BASKET_CONFIG
 from turret_basket.rl_tracker import RLTracker
 from turret_fcs.config import CONFIG
+
+optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 
 class StaticCupSimulator:
@@ -212,7 +214,7 @@ def _evaluate_params(
     policy_path: Path | None = None,
 ) -> float:
     if policy_path is None:
-        policy_path = Path(__file__).resolve().parent / "models" / "cup_tracker_policy.npz"
+        policy_path = DEFAULT_TRACKER_POLICY_PATH
     params_full = dict(params)
     params_full["d_err_ema_alpha"] = float(d_err_alpha)
     tracker = RLTracker(model_path=str(policy_path), params=params_full)
@@ -235,6 +237,8 @@ def run_optimization(
     out_path: Path | None = None,
     apply_prod: bool = False,
 ) -> dict:
+    from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result
+
     spec = get_study_spec("basket_cup")
     space = spec.search_space
     if n_trials is None:
@@ -295,6 +299,8 @@ def run_optimization(
 
 
 def main() -> None:
+    from analysis.optuna_registry import get_study_spec
+
     spec = get_study_spec("basket_cup")
     parser = argparse.ArgumentParser(description="Basket Cup Tracker Optuna TPE On Tarama")
     parser.add_argument("trials_pos", nargs="?", type=int, default=None, help="Deneme sayisi (konumsal)")

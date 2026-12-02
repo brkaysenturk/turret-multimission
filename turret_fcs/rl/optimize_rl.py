@@ -19,21 +19,17 @@ import sys
 import time
 from pathlib import Path
 
-current_dir = Path(__file__).resolve().parent
-project_root = current_dir.parents[1]
-for p in (str(current_dir), str(project_root)):
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
 import numpy as np
 import optuna
 import torch
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv
 
-from turret_env import TurretEnv
 from turret_fcs.config import CONFIG
+from turret_fcs.rl.turret_env import TurretEnv
 from turret_fcs.rl_controller import make_symmetry_sign_mask
+
+current_dir = Path(__file__).resolve().parent
 
 torch.set_num_threads(4)
 

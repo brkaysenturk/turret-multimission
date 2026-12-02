@@ -1,3 +1,3 @@
 """
-Turret FCS - Reinforcement Learning Simulation Environment & Training
+Turret FCS - Pekiştirmeli Ogrenme (RL) Benzetim Ortami ve Egitim Alt Paketi
 """
