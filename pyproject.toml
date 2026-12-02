@@ -27,6 +27,7 @@ dependencies = [
     "opencv-python==4.10.0.84",
     "scipy==1.14.1",
     "torch==2.5.1",
+    "torchvision==0.20.1",
     "ultralytics==8.3.40",
     "lapx==0.5.12; sys_platform == 'win32'",
     "lap==0.5.13; sys_platform != 'win32'",
@@ -71,9 +72,12 @@ py-modules = ["mission_launcher"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["turret_fcs*", "turret_basket*", "turret_dart*"]
+include = ["turret_core*", "turret_fcs*", "turret_basket*", "turret_dart*"]
 
 [tool.setuptools.package-data]
+turret_core = [
+    "models/*.npz",
+]
 turret_fcs = [
     "rl/models/*.npz",
     "rl/models/*.zip",
@@ -90,6 +94,12 @@ turret_dart = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = [".", "webots/controllers/webots_turret_fcs"]
+pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
+markers = [
+    "unit: Hizli izole birim testleri",
+    "integration: Coklu modul, CLI veya dosya G/C entegrasyon testleri",
+    "slow: Uzun suren SB3 egitimi, Optuna alt sureci veya SysID testleri",
+    "simulation: Webots fiziksel dijital ikiz entegrasyon testleri",
+]

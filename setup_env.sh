@@ -52,7 +52,13 @@ echo "[3/3] Bagimliliklar ve paket kuruluyor (pyproject.toml, .[all])..."
 
 echo
 echo "[Dogrulama] Temel importlar kontrol ediliyor..."
-"$VENV_PY" -B -c "import numpy, cv2, torch, ultralytics, serial, turret_fcs, turret_basket, turret_dart; print('[OK] numpy', numpy.__version__, '| opencv', cv2.__version__, '| torch', torch.__version__)"
+if ! "$VENV_PY" -B -c "import numpy, cv2, torch, ultralytics, serial, turret_core, turret_fcs, turret_basket, turret_dart; print('[OK] numpy', numpy.__version__, '| opencv', cv2.__version__, '| torch', torch.__version__)"; then
+    if [ "$(uname -s)" = "Linux" ]; then
+        echo "[UYARI] OpenCV/sistem kutuphanesi yuklenemedi (orn. libGL.so.1 eksik olabilir)." >&2
+        echo "        Ubuntu/Debian: sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0" >&2
+    fi
+    exit 1
+fi
 
 echo
 echo "[Webots] Webots kontrolculeri icin runtime.ini yapilandiriliyor..."
@@ -81,5 +87,5 @@ echo "=============================================================="
 echo " [TAMAMLANDI] Tum kutuphaneler basariyla kuruldu!"
 echo " Baslatma: venv/bin/python -B -m turret_fcs.main"
 echo " Testler:  venv/bin/python -B -m pytest tests/ -q"
-echo " Lint:     venv/bin/python -B -m ruff check mission_launcher.py turret_fcs turret_basket turret_dart analysis tests webots"
+echo " Lint:     venv/bin/python -B -m ruff check mission_launcher.py turret_core turret_fcs turret_basket turret_dart analysis tests webots"
 echo "=============================================================="

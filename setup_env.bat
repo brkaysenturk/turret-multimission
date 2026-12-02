@@ -82,7 +82,7 @@ if errorlevel 1 goto :deps_failed
 
 echo.
 echo [Dogrulama] Temel importlar kontrol ediliyor...
-"%VENV_PY%" -B -c "import numpy, cv2, torch, ultralytics, serial, turret_fcs, turret_basket, turret_dart; print('[OK] numpy', numpy.__version__, '| opencv', cv2.__version__, '| torch', torch.__version__)"
+"%VENV_PY%" -B -c "import numpy, cv2, torch, ultralytics, serial, turret_core, turret_fcs, turret_basket, turret_dart; print('[OK] numpy', numpy.__version__, '| opencv', cv2.__version__, '| torch', torch.__version__)"
 if errorlevel 1 goto :verify_failed
 
 rem ------------------------------------------------------------------
@@ -121,7 +121,7 @@ echo ==============================================================
 echo  [TAMAMLANDI] Tum kutuphaneler basariyla kuruldu!
 echo  Baslatma: main.bat (F1:FCS, F2:BASKET, F3:DART)
 echo  Testler:  venv\Scripts\python.exe -B -m pytest tests\ -q
-echo  Lint:     venv\Scripts\python.exe -B -m ruff check mission_launcher.py turret_fcs turret_basket turret_dart analysis tests webots
+echo  Lint:     venv\Scripts\python.exe -B -m ruff check mission_launcher.py turret_core turret_fcs turret_basket turret_dart analysis tests webots
 echo ==============================================================
 goto :done
 

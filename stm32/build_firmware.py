@@ -1,9 +1,20 @@
+"""
+================================================================================
+MODUL: CAPRAZ PLATFORM STM32F401RE ARM GCC DERLEME YARDIMCISI (BUILD FIRMWARE)
+================================================================================
+ARM GCC arac zincirini otomatik kesfederek birlesik STM32F401RE gomulu
+yazilimini (.elf, .bin, .hex) derler ve baglar.
+================================================================================
+"""
+
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Tuple
+
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 
 
 def find_arm_gcc_toolchain() -> Tuple[str, str, str]:
