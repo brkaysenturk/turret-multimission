@@ -26,6 +26,8 @@ os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
 import cv2
 import numpy as np
 
+from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
+from turret_core.paths import resolve_runtime_root
 from turret_fcs.camera_thread import CameraThread
 from turret_fcs.config import CONFIG as FCS_CONFIG, FCSState
 from turret_fcs.engagement import EngagementManager
@@ -258,11 +260,11 @@ class UnifiedMissionLauncher:
     ):
         mission_up = initial_mission.strip().upper()
         self.active_mission = mission_up if mission_up in MISSION_ORDER else "FCS"
-        self.project_root = Path(__file__).resolve().parent
+        self.project_root = resolve_runtime_root(Path(__file__).resolve())
         self.enable_telemetry = bool(enable_telemetry) and FCS_CONFIG.telemetry_enabled
 
         self.stm = FCSCommunicator(port=port)
-        self.comm_adapter = SharedCommAdapter(self.stm)
+        self.comm_adapter = self.stm.non_closing_view()
         self.cap = CameraThread()
         self.bundles: Dict[str, Any] = {}
 
@@ -304,10 +306,10 @@ class UnifiedMissionLauncher:
         from turret_basket.telemetry import BasketTelemetryLogger
         from turret_basket.yolo.cup_detector import CupDetector
 
-        models_dir = self.project_root / "turret_basket" / "rl" / "models"
+        models_dir = Path(__file__).resolve().parent / "turret_basket" / "rl" / "models"
         detector = CupDetector()
         tracker = RLTracker(
-            model_path=str(models_dir / "cup_tracker_policy.npz"),
+            model_path=str(DEFAULT_TRACKER_POLICY_PATH),
             params_path=str(models_dir / "cup_tracker_params.json"),
         )
         ballistics = RLBallistics(models_dir)
@@ -344,10 +346,10 @@ class UnifiedMissionLauncher:
         from turret_dart.telemetry import DartTelemetryLogger
         from turret_dart.yolo.dart_detector import DartDetector
 
-        models_dir = self.project_root / "turret_dart" / "rl" / "models"
+        models_dir = Path(__file__).resolve().parent / "turret_dart" / "rl" / "models"
         detector = DartDetector()
         tracker = RLTracker(
-            model_path=str(models_dir / "dart_tracker_policy.npz"),
+            model_path=str(DEFAULT_TRACKER_POLICY_PATH),
             params_path=str(models_dir / "dart_tracker_params.json"),
         )
         ballistics = RLBallistics()

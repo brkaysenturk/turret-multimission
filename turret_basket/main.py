@@ -12,15 +12,9 @@ atan ana uretim betigi:
 ================================================================================
 """
 
-import sys
 import time
 from pathlib import Path
 import cv2
-
-# Proje kokunu sys.path'e ekle
-project_root = Path(__file__).resolve().parent.parent
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
 
 from turret_basket.config import CONFIG
 from turret_basket.protocol import STATE_ESTOP, STATE_TRACKING
@@ -35,6 +29,7 @@ from turret_basket.basket_hud import BasketHUD
 from turret_basket.presenter import BasketPresenter
 from turret_basket.keymap import process_key_event
 from turret_basket.telemetry import BasketTelemetryLogger
+from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
 
 
 def main():
@@ -45,7 +40,7 @@ def main():
     cam = CameraThread(src=CONFIG.camera.device_id, width=CONFIG.camera.width, height=CONFIG.camera.height)
     detector = CupDetector()
     tracker = RLTracker(
-        model_path=str(models_dir / "cup_tracker_policy.npz"),
+        model_path=str(DEFAULT_TRACKER_POLICY_PATH),
         params_path=str(models_dir / "cup_tracker_params.json")
     )
     ballistics = RLBallistics(models_dir)

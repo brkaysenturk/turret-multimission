@@ -38,16 +38,34 @@ class FCSManager:
     atesleme koordinasyonunu yoneten ust seviye yonetici sinifi.
     """
 
-    def __init__(self, control_mode="P", max_lost_frames=CONFIG.selector.max_lost_frames, patrol_enabled=False):
-        self.selector = TargetSelector()
-        self.tracker = KalmanFilter()
-        self.ego_model = ServoMotionEstimator(delay_frames=CONFIG.control.ego_delay_frames)
-        self.lock_mgr = LockManager()
-        self.p_controller = PController()
-        self.patrol = PatrolGenerator()
+    def __init__(
+        self,
+        control_mode="P",
+        max_lost_frames=CONFIG.selector.max_lost_frames,
+        patrol_enabled=False,
+        *,
+        selector=None,
+        tracker=None,
+        ego_model=None,
+        lock_mgr=None,
+        p_controller=None,
+        patrol=None,
+        rl_controller=None,
+        vff=None,
+    ):
+        self.selector = TargetSelector() if selector is None else selector
+        self.tracker = KalmanFilter() if tracker is None else tracker
+        self.ego_model = (
+            ServoMotionEstimator(delay_frames=CONFIG.control.ego_delay_frames)
+            if ego_model is None
+            else ego_model
+        )
+        self.lock_mgr = LockManager() if lock_mgr is None else lock_mgr
+        self.p_controller = PController() if p_controller is None else p_controller
+        self.patrol = PatrolGenerator() if patrol is None else patrol
         self.control_mode = "RL" if control_mode == "RL" else "P"  # "P" (Precision) veya "RL" (Agile)
-        self.rl_controller = None
-        if self.control_mode == "RL":
+        self.rl_controller = rl_controller
+        if self.control_mode == "RL" and self.rl_controller is None:
             self._init_rl()
 
         self.patrol_enabled = bool(patrol_enabled)
@@ -115,12 +133,16 @@ class FCSManager:
         self.prev_applied_lead_pan = 0.0
         self.prev_applied_lead_tilt = 0.0
         self.lead_time = 0.0
-        self.vff = VelocityFeedforward(
-            enabled=CONFIG.control.vff_enabled,
-            gain=CONFIG.control.vff_gain,
-            deadband_low_deg_s=CONFIG.control.vff_deadband_low_deg_s,
-            deadband_high_deg_s=CONFIG.control.vff_deadband_high_deg_s,
-            max_speed_deg_s=CONFIG.control.max_vff_speed_deg_s,
+        self.vff = (
+            VelocityFeedforward(
+                enabled=CONFIG.control.vff_enabled,
+                gain=CONFIG.control.vff_gain,
+                deadband_low_deg_s=CONFIG.control.vff_deadband_low_deg_s,
+                deadband_high_deg_s=CONFIG.control.vff_deadband_high_deg_s,
+                max_speed_deg_s=CONFIG.control.max_vff_speed_deg_s,
+            )
+            if vff is None
+            else vff
         )
 
     def _integrate_command(self, u_pan, u_tilt):

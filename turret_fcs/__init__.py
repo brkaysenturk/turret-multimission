@@ -1,11 +1,15 @@
 """
-Turret FCS - Autonomous Air Defense Fire Control System Package
-YTU Senior Design Capstone Project
+================================================================================
+MODUL: TURRET FCS - OTONOM HAVA SAVUNMA ATIS KONTROL SISTEMI PAKETI
+================================================================================
+YTU Bitirme / Tasarim Projesi kapsaminda hedef tespiti, Kalman durum kestirimi,
+P/RL kontrol, balistik cozum ve STM32 haberlesme alt sistemlerini disari aktarir.
+================================================================================
 """
 
 from .config import CONFIG, FCSState
 
-__version__ = "4.1.0"
+__version__ = "4.3"
 
 _LAZY_IMPORTS = {
     "FCSManager": ".fcs_manager",
@@ -26,6 +30,7 @@ _LAZY_IMPORTS = {
 }
 
 __all__ = [
+    "__version__",
     "CONFIG",
     "FCSState",
     *_LAZY_IMPORTS.keys(),

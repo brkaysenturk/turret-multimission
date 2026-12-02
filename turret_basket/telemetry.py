@@ -2,17 +2,14 @@
 ================================================================================
 MODUL: TURRET BASKET TELEMETRI KAYIT MOTORU (BASKET TELEMETRY)
 ================================================================================
-Gercek donanim calismasi sirasinda kupa takip durumu, menzil, kilit ve balistik
-atis parametrelerini tamponlu CSV ve olay gunlugu olarak <repo_root>/logs/turret_basket/YYYY-MM-DD/
-dizinine kaydeder.
+`turret_core.telemetry.BufferedTelemetryBase` tabanini `BasketTelemetryRow`
+semasina ve `logs/turret_basket/YYYY-MM-DD/` dizin kuralina baglar.
 ================================================================================
 """
 
 from dataclasses import dataclass, fields
-import csv
-from datetime import datetime
-from pathlib import Path
-import time
+
+from turret_core.telemetry import BufferedTelemetryBase
 
 
 @dataclass
@@ -41,58 +38,17 @@ class BasketTelemetryRow:
         return [getattr(self, f.name) for f in fields(self)]
 
 
-class BasketTelemetryLogger:
+class BasketTelemetryLogger(BufferedTelemetryBase):
     """Tamponlu CSV + olay gunlugu kaydedici (logs/turret_basket/YYYY-MM-DD/)."""
 
-    @staticmethod
-    def default_log_dir(date_str=None) -> Path:
-        base_dir = Path(__file__).resolve().parents[1]
-        folder = date_str or datetime.now().strftime("%Y-%m-%d")
-        return base_dir / "logs" / "turret_basket" / folder
+    _MISSION_SUBDIR = "turret_basket"
+    _ROW_CLASS = BasketTelemetryRow
+    _DEFAULT_PREFIX = "basket_telemetry"
 
-    def __init__(self, output_dir=None, filename_prefix="basket_telemetry"):
-        if output_dir is None:
-            output_dir = self.default_log_dir()
-
-        self.output_dir = Path(output_dir)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-
-        self.session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
-        self.csv_path = self.output_dir / f"{filename_prefix}_{self.session_id}.csv"
-        self.events_path = self.output_dir / f"{filename_prefix}_{self.session_id}_events.csv"
-
-        self.start_time = None
-        self.buffer = []
-        self.buffer_flush_size = 30
-        self.total_records = 0
-        self.frame_id_counter = 0
-        self.last_frame_id = 0
-        self.is_active = True
-
-        self.headers = [f.name for f in fields(BasketTelemetryRow)]
-        self.csv_file = open(self.csv_path, mode="w", newline="", encoding="utf-8")
-        self.csv_writer = csv.writer(self.csv_file)
-        self.csv_writer.writerow(self.headers)
-        self.csv_file.flush()
-
-        self.events_file = open(self.events_path, mode="w", newline="", encoding="utf-8")
-        self.events_writer = csv.writer(self.events_file)
-        self.events_writer.writerow(["time_sec", "frame_id", "category", "message"])
-        self.events_file.flush()
-
-    def log_frame(self, status, dt: float, fps: float, frame_id=None) -> None:
-        if not self.is_active:
-            return
-        now = time.monotonic()
-        if self.start_time is None:
-            self.start_time = now
-        self.frame_id_counter += 1
-        fid = int(frame_id) if frame_id is not None else self.frame_id_counter
-        self.last_frame_id = fid
-
-        row = BasketTelemetryRow(
+    def _build_row(self, fid: int, time_sec: float, status, dt: float, fps: float) -> BasketTelemetryRow:
+        return BasketTelemetryRow(
             frame_id=fid,
-            time_sec=round(now - self.start_time, 4),
+            time_sec=time_sec,
             dt=round(float(dt), 4),
             fps=round(float(fps), 2),
             cup_detected=1 if status.cup_detected else 0,
@@ -109,33 +65,3 @@ class BasketTelemetryLogger:
             lidar_valid=1 if status.lidar_valid else 0,
             lidar_strength=int(status.lidar_strength),
         )
-        self.buffer.append(row.to_list())
-        self.total_records += 1
-        if len(self.buffer) >= self.buffer_flush_size:
-            self._flush()
-
-    def log_event(self, category: str, message: str) -> None:
-        if not self.is_active:
-            return
-        now = time.monotonic()
-        t_sec = round(now - self.start_time, 4) if self.start_time is not None else 0.0
-        self.events_writer.writerow([t_sec, self.last_frame_id, category, message])
-        self.events_file.flush()
-
-    def _flush(self) -> None:
-        if self.buffer and self.csv_file and not self.csv_file.closed:
-            self.csv_writer.writerows(self.buffer)
-            self.csv_file.flush()
-            self.buffer.clear()
-
-    def close(self) -> None:
-        if not self.is_active:
-            return
-        self.is_active = False
-        try:
-            self._flush()
-        finally:
-            if self.csv_file and not self.csv_file.closed:
-                self.csv_file.close()
-            if self.events_file and not self.events_file.closed:
-                self.events_file.close()

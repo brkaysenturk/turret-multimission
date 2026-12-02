@@ -9,11 +9,12 @@ parametrelerini icerir.
 """
 
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import List, Optional
 
-# Proje Koku: turret_dart (dinamik Path ile cozulur)
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+from turret_core.paths import resolve_runtime_root
+
+# Proje / calisma zamani koku
+PROJECT_ROOT = resolve_runtime_root()
 
 
 @dataclass(frozen=True)

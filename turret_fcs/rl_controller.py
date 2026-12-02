@@ -28,6 +28,7 @@ import math
 from pathlib import Path
 import numpy as np
 
+from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
 from .config import CONFIG
 from .p_controller import PController
 
@@ -281,7 +282,7 @@ class RLController:
         dist_min_m = R.dist_min_m if dist_min_m is None else dist_min_m
         dist_max_m = R.dist_max_m if dist_max_m is None else dist_max_m
         if model_path is None:
-            model_path = Path(__file__).resolve().parent / "rl" / "models" / "rl_v2-1.zip"
+            model_path = DEFAULT_TRACKER_POLICY_PATH
         self.model_path = Path(model_path)
         self.model = None
         self.is_loaded = False
@@ -363,6 +364,8 @@ class RLController:
             self.model_path if self.model_path.suffix == ".npz" else self.model_path.with_name(self.model_path.stem + "_policy.npz"),
             self.model_path.with_suffix(".npz"),
         ]
+        if self.model_path.stem == "rl_v2-1" and DEFAULT_TRACKER_POLICY_PATH not in npz_candidates:
+            npz_candidates.append(DEFAULT_TRACKER_POLICY_PATH)
         for npz_path in npz_candidates:
             if npz_path.exists():
                 try:

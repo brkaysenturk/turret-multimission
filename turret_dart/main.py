@@ -9,15 +9,11 @@ ana uretim betigi.
 ================================================================================
 """
 
-import sys
 import time
 from pathlib import Path
 import cv2
 
-project_root = Path(__file__).resolve().parent.parent
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
+from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
 from turret_dart.config import CONFIG
 from turret_dart.protocol import STATE_ESTOP, STATE_TRACKING
 from turret_dart.dart_comm import FCSCommunicator
@@ -40,7 +36,7 @@ def main():
     cam = CameraThread(src=CONFIG.camera.device_id, width=CONFIG.camera.width, height=CONFIG.camera.height)
     detector = DartDetector()
     tracker = RLTracker(
-        model_path=str(models_dir / "dart_tracker_policy.npz"),
+        model_path=str(DEFAULT_TRACKER_POLICY_PATH),
         params_path=str(models_dir / "dart_tracker_params.json"),
     )
     ballistics = RLBallistics()

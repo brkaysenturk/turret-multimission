@@ -8,7 +8,7 @@ cift-backend C270 algilama ve monotonic zaman damgasi saglar.
 ================================================================================
 """
 
-from turret_fcs.camera_thread import CameraThread as _BaseCameraThread
+from turret_core.camera_thread import CameraThread as _BaseCameraThread
 
 from .config import CONFIG
 

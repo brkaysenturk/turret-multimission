@@ -28,6 +28,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from turret_core.paths import resolve_runtime_root
+from turret_core.telemetry import resolve_log_root
 from .config import CONFIG
 
 
@@ -86,10 +88,8 @@ class TelemetryLogger:
 
     @staticmethod
     def default_log_dir(date_str=None) -> Path:
-        """Varsayilan log dizinini dondurur: <repo_root>/logs/turret_fcs/YYYY-MM-DD."""
-        base_dir = Path(__file__).resolve().parents[1]
-        folder = date_str or datetime.now().strftime("%Y-%m-%d")
-        return base_dir / "logs" / "turret_fcs" / folder
+        """Varsayilan log dizinini dondurur: <runtime_root>/logs/turret_fcs/YYYY-MM-DD."""
+        return resolve_log_root("turret_fcs", date_str=date_str)
 
     def __init__(self, output_dir=None, filename_prefix="telemetry_test"):
         if output_dir is None:
@@ -133,7 +133,7 @@ class TelemetryLogger:
         try:
             res = subprocess.run(
                 ["git", "rev-parse", "--short", "HEAD"],
-                cwd=str(Path(__file__).resolve().parents[1]),
+                cwd=str(resolve_runtime_root(Path(__file__).resolve())),
                 capture_output=True,
                 text=True,
                 timeout=2,

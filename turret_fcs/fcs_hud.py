@@ -22,6 +22,16 @@ GOSTERGE VE TELEMETRI BILESENLERI:
 import cv2
 import numpy as np
 
+from turret_core.hud import (
+    BaseHUD,
+    draw_centered_footer,
+    draw_corner_box as _core_draw_corner_box,
+    draw_event_log_panel,
+    draw_lock_bar as _core_draw_lock_bar,
+    draw_mode_banner_box,
+    format_lidar_signal,
+)
+
 from .config import CONFIG
 
 # Isabet olasiligi renk esikleri (yuzde) ve LiDAR sinyal gucu etiket esikleri (SSOT: CONFIG.hud)
@@ -47,22 +57,18 @@ _COMBAT_STAGE_SPEC = {
 }
 
 
-class TurretHUD:
+class TurretHUD(BaseHUD):
     """
     Hedef kutusu etiketi, merkez nisangah, kilit dolum cizgisi,
     iyonlama (lead) oku, isabet olasiligi, merkez atis paneli ve atis sonrasi
     geri bildirim metinlerini cizer.
     """
     def __init__(self):
-        self.font = cv2.FONT_HERSHEY_SIMPLEX
-        self.event_logs = []
+        super().__init__(max_logs=CONFIG.hud.max_event_logs)
 
     def log_event(self, msg, color=(200, 210, 220)):
         """Taktiksel HUD olay gunlugune yeni bir olay ekler (saat damgasi olmadan)."""
-        clean_msg = msg.strip().replace("\n", " ")
-        self.event_logs.append((clean_msg, color))
-        if len(self.event_logs) > CONFIG.hud.max_event_logs:
-            self.event_logs.pop(0)
+        super().log_event(msg, color=color, max_logs=CONFIG.hud.max_event_logs)
 
     @staticmethod
     def is_target_centered(center_x, center_y, x1, y1, x2, y2):
@@ -76,18 +82,20 @@ class TurretHUD:
 
     def draw_corner_box(self, img, x1, y1, x2, y2, color, length=18, thickness=2, label=None):
         """Hedef cercevesi."""
-        x1, y1, x2, y2 = int(round(x1)), int(round(y1)), int(round(x2)), int(round(y2))
-        cv2.line(img, (x1, y1), (x1 + length, y1), color, thickness)
-        cv2.line(img, (x1, y1), (x1, y1 + length), color, thickness)
-        cv2.line(img, (x2, y1), (x2 - length, y1), color, thickness)
-        cv2.line(img, (x2, y1), (x2, y1 + length), color, thickness)
-        cv2.line(img, (x1, y2), (x1 + length, y2), color, thickness)
-        cv2.line(img, (x1, y2), (x1, y2 - length), color, thickness)
-        cv2.line(img, (x2, y2), (x2 - length, y2), color, thickness)
-        cv2.line(img, (x2, y2), (x2, y2 - length), color, thickness)
-
-        if label:
-            cv2.putText(img, label, (x1, y1 - 10), self.font, 0.55, color, 2, cv2.LINE_AA)
+        _core_draw_corner_box(
+            img,
+            x1,
+            y1,
+            x2,
+            y2,
+            color,
+            length=length,
+            thickness=thickness,
+            label=label,
+            font=self.font,
+            label_scale=0.55,
+            label_thickness=2,
+        )
 
     def draw_grid_and_reticle(self, frame, center_x, center_y, reticle_color=(0, 255, 0)):
         """Merkez nisangah (kompakt taktik vizor)."""
@@ -105,27 +113,21 @@ class TurretHUD:
 
     def draw_lock_bar(self, frame, center_x, center_y, lock_counter, max_frames, is_locked):
         """Kilitlenme dolum bari."""
-        bar_w, bar_h = 110, 10
-        bar_x = center_x - (bar_w // 2)
-        bar_y = center_y + 38
-
-        # Dis Cerceve
-        cv2.rectangle(frame, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (180, 180, 180), 2)
-
-        # Doluluk orani hesabi (ekrandan tasmasini onlemek icin 0.0 - 1.0 arasina sinirla)
         fill_ratio = min(1.0, max(0.0, lock_counter / float(max(1, max_frames))))
-        current_fill_w = int((bar_w - 4) * fill_ratio)
-
-        # Dolum ilerleme cubugu
-        if current_fill_w > 0:
-            bar_fill_color = (0, 0, 255) if is_locked else (0, 191, 255)
-            cv2.rectangle(
-                frame,
-                (bar_x + 2, bar_y + 2),
-                (bar_x + 2 + current_fill_w, bar_y + bar_h - 2),
-                bar_fill_color,
-                -1
-            )
+        bar_fill_color = (0, 0, 255) if is_locked else (0, 191, 255)
+        _core_draw_lock_bar(
+            frame,
+            center_x,
+            center_y,
+            fill_ratio,
+            bar_fill_color,
+            bar_w=110,
+            bar_h=10,
+            y_offset=38,
+            border_color=(180, 180, 180),
+            border_thickness=2,
+            pad=2,
+        )
 
     def draw_tracking_line(self, frame, center_x, center_y, bx, by, color):
         """Merkez nisangah ile hedef merkezi arasindaki yon cizgisi."""
@@ -283,14 +285,12 @@ class TurretHUD:
                     dist_str = "RANGE: ERROR"
 
             # Sinyal yazisi
-            if strength > SIGNAL_STRONG:
-                sig_str = "SIGNAL: STRONG"
-            elif strength > SIGNAL_MODERATE:
-                sig_str = "SIGNAL: MODERATE"
-            elif dist_cm > 0 or strength > 0:
-                sig_str = "SIGNAL: WEAK"
-            else:
-                sig_str = "SIGNAL: --"
+            sig_str = format_lidar_signal(
+                strength,
+                dist_cm > 0,
+                strong_thresh=SIGNAL_STRONG,
+                mod_thresh=SIGNAL_MODERATE,
+            )
 
             status_line = status_text
             telemetry_line = f"{dist_str}   |   {sig_str}"
@@ -360,9 +360,6 @@ class TurretHUD:
         if is_locked or firing:
             return
 
-        h, w, _ = frame.shape
-        center_x = w // 2
-
         if control_mode == "RL":
             mode_label = "RL CONTROLLER"
             mode_color = (0, 255, 128)
@@ -379,20 +376,7 @@ class TurretHUD:
             banner_color = mode_color
             banner_border = (90, 100, 110)
 
-        (b_w, _), _ = cv2.getTextSize(banner_text, self.font, 0.56, 2)
-        banner_x = max(10, center_x - (b_w // 2))
-
-        # Yari saydam ust baslik paneli
-        pad_x, pad_y = 12, 5
-        bx1, by1 = max(0, banner_x - pad_x), max(0, 26 - 16 - pad_y)
-        bx2, by2 = min(w, banner_x + b_w + pad_x), min(h, 26 + pad_y)
-        roi_b = frame[by1:by2, bx1:bx2]
-        if roi_b.size > 0:
-            black_b = np.zeros_like(roi_b)
-            frame[by1:by2, bx1:bx2] = cv2.addWeighted(roi_b, 0.30, black_b, 0.70, 0)
-        cv2.rectangle(frame, (bx1, by1), (bx2, by2), banner_border, 1)
-
-        cv2.putText(frame, banner_text, (banner_x, 26), self.font, 0.56, banner_color, 2, cv2.LINE_AA)
+        draw_mode_banner_box(frame, banner_text, banner_color, banner_border, font=self.font)
 
     def draw_footer(self, frame, is_locked=False, firing=False, show_vff_toggle=False):
         """
@@ -402,9 +386,6 @@ class TurretHUD:
         if firing:
             return
 
-        h, w, _ = frame.shape
-        center_x = w // 2
-
         if is_locked:
             footer_text = "[Y] Authorize Fire  |  [N] Abort Lock  |  [SPACE] E-Stop"
         elif show_vff_toggle:
@@ -412,17 +393,7 @@ class TurretHUD:
         else:
             footer_text = "[M] Mode (P/RL)  |  [P] Patrol  |  [SPACE] E-Stop  |  [Y] Fire  |  [Q] Quit"
 
-        (f_w, _), _ = cv2.getTextSize(footer_text, self.font, 0.42, 1)
-        cv2.putText(
-            frame,
-            footer_text,
-            (center_x - f_w // 2, h - 14),
-            self.font,
-            0.42,
-            (160, 170, 180),
-            1,
-            cv2.LINE_AA,
-        )
+        draw_centered_footer(frame, footer_text, (160, 170, 180), scale=0.42, font=self.font)
 
     def draw_event_log(self, frame, event_logs=None, max_lines=CONFIG.hud.default_event_lines, is_locked=False, firing=False):
         """
@@ -434,54 +405,4 @@ class TurretHUD:
             return
 
         logs_to_draw = event_logs if event_logs is not None else self.event_logs
-        if not logs_to_draw:
-            return
-
-        display_logs = logs_to_draw[-max_lines:]
-        h, w, _ = frame.shape
-        line_height = 18
-        header_height = 20
-        box_h = header_height + (len(display_logs) * line_height) + 8
-
-        px1 = 15
-        py2 = h - 30
-        py1 = py2 - box_h
-
-        # Genislik hesabi
-        max_txt_w = 220
-        for item in display_logs:
-            txt = str(item[0]) if isinstance(item, (list, tuple)) else str(item)
-            (tw, _), _ = cv2.getTextSize(txt, self.font, 0.38, 1)
-            if tw > max_txt_w:
-                max_txt_w = tw
-
-        px2 = min(w - 20, px1 + max_txt_w + 24)
-
-        # Yari saydam arka plan
-        px1, py1 = max(0, px1), max(0, py1)
-        px2, py2 = min(w, px2), min(h, py2)
-        roi = frame[py1:py2, px1:px2]
-        if roi.size > 0:
-            black_layer = np.zeros_like(roi)
-            frame[py1:py2, px1:px2] = cv2.addWeighted(roi, 0.25, black_layer, 0.75, 0)
-
-        # Askeri cerceve
-        cv2.rectangle(frame, (px1, py1), (px2, py2), (75, 85, 95), 1)
-
-        # Baslik
-        header_text = "EVENT LOG"
-        cv2.putText(frame, header_text, (px1 + 10, py1 + 14), self.font, 0.36, (0, 200, 255), 1, cv2.LINE_AA)
-        cv2.line(frame, (px1 + 8, py1 + 18), (px2 - 8, py1 + 18), (55, 65, 75), 1)
-
-        # Log satirlari
-        curr_y = py1 + 18 + line_height
-        for item in display_logs:
-            if isinstance(item, (list, tuple)):
-                full_text = str(item[0])
-                color = item[1] if len(item) > 1 else (200, 210, 220)
-            else:
-                color = (200, 210, 220)
-                full_text = str(item)
-
-            cv2.putText(frame, full_text, (px1 + 10, curr_y - 3), self.font, 0.38, color, 1, cv2.LINE_AA)
-            curr_y += line_height
+        draw_event_log_panel(frame, logs_to_draw, max_lines=max_lines, font=self.font)

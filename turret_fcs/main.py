@@ -20,10 +20,11 @@ TEMEL GOREVLER VE AKIS:
 
 import os
 import time
-from pathlib import Path
 import cv2
 import numpy as np
 from ultralytics import YOLO
+
+from turret_core.paths import resolve_runtime_root
 
 from .camera_thread import CameraThread
 from .fcs_comm import FCSCommunicator
@@ -40,7 +41,7 @@ from .target_selector import resolve_target_classes
 
 
 def main():
-    project_root = Path(__file__).resolve().parents[1]
+    project_root = resolve_runtime_root()
     model_path = project_root / CONFIG.paths.yolo_model
     if not model_path.exists():
         try:

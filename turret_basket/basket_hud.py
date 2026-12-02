@@ -19,37 +19,27 @@ from typing import Optional, Tuple
 import cv2
 import numpy as np
 
+from turret_core.hud import (
+    BaseHUD,
+    draw_centered_footer,
+    draw_corner_box as _core_draw_corner_box,
+    draw_event_log_panel,
+    draw_lock_bar as _core_draw_lock_bar,
+    draw_mode_banner_box,
+)
 
-class BasketHUD:
+
+class BasketHUD(BaseHUD):
     """turret_fcs ile tam dengeli, kompakt sivil robotik tasarim dilinde Basket HUD motoru."""
 
     def __init__(self):
-        self.font = cv2.FONT_HERSHEY_SIMPLEX
-
-        # Renk Sabitleri (BGR)
-        self.C_WHITE = (255, 255, 255)
-        self.C_GRAY = (170, 175, 180)
-        self.C_DARK_BORDER = (70, 80, 90)
-        self.C_AMBER = (0, 191, 255)       # Aligning / Active / Amber
-        self.C_GREEN = (0, 255, 128)       # Target Aligned / Success / Emerald Green
-        self.C_CYAN = (255, 215, 0)        # Telemetry / Cyan
-        self.C_RED = (0, 60, 255)          # Emergency / Safety / Red
+        super().__init__(max_logs=8)
 
         # Basket Istatistikleri
         self.total_shots = 0
         self.total_baskets = 0
         self.last_shot_result = "STANDBY"
         self.last_shot_color = self.C_GRAY
-
-        # Olay Gunlugu
-        self.event_logs = []
-
-    def log_event(self, msg: str, color: Tuple[int, int, int] = (200, 210, 220)):
-        """HUD olay gunlugune yeni bir sivil robotik olay ekler."""
-        clean_msg = msg.strip().replace("\n", " ")
-        self.event_logs.append((clean_msg, color))
-        if len(self.event_logs) > 8:
-            self.event_logs.pop(0)
 
     def record_shot(self, is_basket: bool):
         """Atis sonucunu istatistige kaydeder."""
@@ -75,18 +65,21 @@ class BasketHUD:
         label: Optional[str] = None,
     ):
         """Hedef cercevesi (kompakt ve ince kose cizgileri)."""
-        x1, y1, x2, y2 = int(round(x1)), int(round(y1)), int(round(x2)), int(round(y2))
-        cv2.line(img, (x1, y1), (x1 + length, y1), color, thickness)
-        cv2.line(img, (x1, y1), (x1, y1 + length), color, thickness)
-        cv2.line(img, (x2, y1), (x2 - length, y1), color, thickness)
-        cv2.line(img, (x2, y1), (x2, y1 + length), color, thickness)
-        cv2.line(img, (x1, y2), (x1 + length, y2), color, thickness)
-        cv2.line(img, (x1, y2), (x1, y2 - length), color, thickness)
-        cv2.line(img, (x2, y2), (x2 - length, y2), color, thickness)
-        cv2.line(img, (x2, y2), (x2, y2 - length), color, thickness)
-
-        if label:
-            cv2.putText(img, label, (x1, max(16, y1 - 6)), self.font, 0.40, color, 1, cv2.LINE_AA)
+        _core_draw_corner_box(
+            img,
+            x1,
+            y1,
+            x2,
+            y2,
+            color,
+            length=length,
+            thickness=thickness,
+            label=label,
+            font=self.font,
+            label_scale=0.40,
+            label_thickness=1,
+            label_y=max(16, int(round(y1)) - 6),
+        )
 
     def draw_reticle(self, frame: np.ndarray, cx: int, cy: int, color: Tuple[int, int, int]):
         """Merkez nisangah vizoru - Zarif, minimalist kucuk halka ve merkez nokta."""
@@ -95,40 +88,26 @@ class BasketHUD:
 
     def draw_lock_bar(self, frame: np.ndarray, cx: int, cy: int, lock_ratio: float, is_locked: bool):
         """Hizalanma dolum bari (zarif, ince ve kompakt)."""
-        bar_w, bar_h = 70, 5
-        bar_x = cx - (bar_w // 2)
-        bar_y = cy + 18
-
-        cv2.rectangle(frame, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (90, 100, 110), 1)
-        fill_w = int((bar_w - 2) * np.clip(lock_ratio, 0.0, 1.0))
-        if fill_w > 0:
-            fill_color = self.C_GREEN if is_locked else self.C_AMBER
-            cv2.rectangle(frame, (bar_x + 1, bar_y + 1), (bar_x + 1 + fill_w, bar_y + bar_h - 1), fill_color, -1)
+        fill_color = self.C_GREEN if is_locked else self.C_AMBER
+        _core_draw_lock_bar(
+            frame,
+            cx,
+            cy,
+            float(np.clip(lock_ratio, 0.0, 1.0)),
+            fill_color,
+            bar_w=70,
+            bar_h=5,
+            y_offset=18,
+            border_color=(90, 100, 110),
+            border_thickness=1,
+            pad=1,
+        )
 
     def draw_mode_banner(self, frame: np.ndarray, is_locked: bool = False, firing: bool = False):
         """Ust orta kontrol modu baslik banneri: [RL CONTROLLER]."""
         if is_locked or firing:
             return
-
-        h, w, _ = frame.shape
-        cx = w // 2
-        banner_text = "[RL CONTROLLER]"
-        banner_color = self.C_GREEN
-        banner_border = (70, 80, 90)
-
-        (b_w, _), _ = cv2.getTextSize(banner_text, self.font, 0.56, 2)
-        banner_x = max(10, cx - (b_w // 2))
-
-        pad_x, pad_y = 12, 5
-        bx1, by1 = max(0, banner_x - pad_x), max(0, 26 - 16 - pad_y)
-        bx2, by2 = min(w, banner_x + b_w + pad_x), min(h, 26 + pad_y)
-        roi_b = frame[by1:by2, bx1:bx2]
-        if roi_b.size > 0:
-            black_b = np.zeros_like(roi_b)
-            frame[by1:by2, bx1:bx2] = cv2.addWeighted(roi_b, 0.30, black_b, 0.70, 0)
-        cv2.rectangle(frame, (bx1, by1), (bx2, by2), banner_border, 1)
-
-        cv2.putText(frame, banner_text, (banner_x, 26), self.font, 0.56, banner_color, 2, cv2.LINE_AA)
+        draw_mode_banner_box(frame, "[RL CONTROLLER]", self.C_GREEN, (70, 80, 90), font=self.font)
 
     def draw_combat_panel(
         self,
@@ -275,58 +254,12 @@ class BasketHUD:
         """Sol alt kosede terminaldeki sistem ve operator mesajlarini gosteren EVENT LOG kutusu."""
         if is_locked or firing or not self.event_logs:
             return
-
-        display_logs = self.event_logs[-max_lines:]
-        h, w, _ = frame.shape
-        line_height = 18
-        header_height = 20
-        box_h = header_height + (len(display_logs) * line_height) + 8
-
-        px1 = 15
-        py2 = h - 30
-        py1 = py2 - box_h
-
-        max_txt_w = 220
-        for item in display_logs:
-            txt = str(item[0]) if isinstance(item, (list, tuple)) else str(item)
-            (tw, _), _ = cv2.getTextSize(txt, self.font, 0.38, 1)
-            if tw > max_txt_w:
-                max_txt_w = tw
-
-        px2 = min(w - 20, px1 + max_txt_w + 24)
-        px1, py1 = max(0, px1), max(0, py1)
-        px2, py2 = min(w, px2), min(h, py2)
-
-        roi = frame[py1:py2, px1:px2]
-        if roi.size > 0:
-            black_layer = np.zeros_like(roi)
-            frame[py1:py2, px1:px2] = cv2.addWeighted(roi, 0.25, black_layer, 0.75, 0)
-
-        cv2.rectangle(frame, (px1, py1), (px2, py2), (75, 85, 95), 1)
-
-        header_text = "EVENT LOG"
-        cv2.putText(frame, header_text, (px1 + 10, py1 + 14), self.font, 0.36, (0, 200, 255), 1, cv2.LINE_AA)
-        cv2.line(frame, (px1 + 8, py1 + 18), (px2 - 8, py1 + 18), (55, 65, 75), 1)
-
-        curr_y = py1 + 18 + line_height
-        for item in display_logs:
-            if isinstance(item, (list, tuple)):
-                full_text = str(item[0])
-                color = item[1] if len(item) > 1 else (200, 210, 220)
-            else:
-                color = (200, 210, 220)
-                full_text = str(item)
-
-            cv2.putText(frame, full_text, (px1 + 10, curr_y - 3), self.font, 0.38, color, 1, cv2.LINE_AA)
-            curr_y += line_height
+        draw_event_log_panel(frame, self.event_logs, max_lines=max_lines, font=self.font)
 
     def draw_footer(self, frame: np.ndarray, is_locked: bool = False, firing: bool = False, is_estop: bool = False):
         """Alt operator kontrol lejandi (Kompakt ve silik)."""
         if firing:
             return
-
-        h, w, _ = frame.shape
-        cx = w // 2
 
         if is_estop:
             footer_text = "[SPACE] RESUME SYSTEM  |  [Q / ESC] QUIT"
@@ -338,17 +271,7 @@ class BasketHUD:
             footer_text = "[Y] Throw Dart  |  [SPACE] Safety Stop  |  [Q / ESC] Quit"
             footer_color = (160, 170, 180)
 
-        (f_w, _), _ = cv2.getTextSize(footer_text, self.font, 0.42, 1)
-        cv2.putText(
-            frame,
-            footer_text,
-            (cx - f_w // 2, h - 14),
-            self.font,
-            0.42,
-            footer_color,
-            1,
-            cv2.LINE_AA,
-        )
+        draw_centered_footer(frame, footer_text, footer_color, scale=0.42, font=self.font)
 
     def render(
         self,
