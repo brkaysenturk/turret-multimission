@@ -67,7 +67,7 @@ Eğitim parametreleri:
 - **Clip Range:** 0.2
 - **Adım Sayısı:** 400.000 adım
 
-Eğitim tamamlandığında üretilen model `turret_fcs/rl/models/rl_v2-1.zip` olarak kaydedilir. Bu modeli saf NumPy MLP (`.npz`) olarak dışa aktarmak için:
+Eğitim tamamlandığında üretilen model `turret_fcs/rl/models/rl_v2-1.zip` olarak kaydedilir; üretimdeki varsayılan çıkarım politikası `turret_core/models/tracker_policy_v2-1.npz` dosyasıdır. Bu modeli saf NumPy MLP (`.npz`) olarak dışa aktarmak için:
 
 ```bash
 python analysis/turret_fcs/controllers/rl/export_rl_policy.py

@@ -64,8 +64,10 @@ Turret FCS, Basket Challenge ve Dart Challenge'ın tüm 95 testini koşturarak s
 Basket Challenge görevi iki aşamalı hiyerarşik model mimarisi kullanır:
 
 ```
+turret_core/models/
+└── tracker_policy_v2-1.npz          # 1. Model: Ortak 15-64-64-2 saf NumPy MLP ağırlıkları (SHA256: a3f60415...)
+
 turret_basket/rl/models/
-├── cup_tracker_policy.npz         # 1. Model: Dışa aktarılmış 15-64-64-2 saf NumPy MLP ağırlıkları
 ├── cup_tracker_params.json        # 1. Model: Optuna TPE ile optimize edilmiş takip parametreleri
 ├── cup_tracker_params_webots.json # 1. Model: Webots dijital ikizinde optimize edilmiş parametreler (Trial #158)
 ├── cup_ballistic_policy.npz       # 2. Model: Dışa aktarılmış saf NumPy MLP rezidüel balistik karar ağırlıkları

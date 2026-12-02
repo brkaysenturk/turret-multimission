@@ -9,7 +9,7 @@ Bu doküman; 38.0 cm standart BDO/WDF dart tahtası üzerinde **Bullseye (50 pua
 ![Turret Dart Sistem Mimarisi](assets/turret_dart_architecture.svg)
 
 1. **1. Model (Görsel Kilitlenme ve 20-Dilim Nişan - DartTracker):**
-   * Dosyalar: [rl_tracker.py](file:///c:/YTU/turret-multimission/turret_dart/rl_tracker.py), [dartboard_targets.py](file:///c:/YTU/turret-multimission/turret_dart/dartboard_targets.py) ve [dart_tracker_policy.npz](file:///c:/YTU/turret-multimission/turret_dart/rl/models/dart_tracker_policy.npz)
+   * Dosyalar: [rl_tracker.py](file:///c:/YTU/turret-multimission/turret_dart/rl_tracker.py), [dartboard_targets.py](file:///c:/YTU/turret-multimission/turret_dart/dartboard_targets.py) ve [tracker_policy_v2-1.npz](file:///c:/YTU/turret-multimission/turret_core/models/tracker_policy_v2-1.npz)
    * 15-64-64-2 Simetrik NumPy PPO mimarisini kullanır.
    * Seçilen hedef diliminin (`BULL`, `OBULL`, `T20`, `T19`, `D20`, `D16` veya özel dilim) kutupsal ofsetini (`r_norm`, `theta_rad`) piksel uzayına dönüştürerek kamerayı doğrudan o dilimin merkezine kilitler (`err_x -> 0`, `err_y -> 0`).
 

@@ -8,7 +8,7 @@ Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10-3.12](https://img.shields.io/badge/Python-3.10--3.12-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml/badge.svg)](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-129%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-148%20passed-brightgreen.svg)](tests/)
 [![Hardware](https://img.shields.io/badge/Hardware-STM32F401RE-002B49.svg)](https://www.st.com/)
 [![Simulation](https://img.shields.io/badge/Simulation-Webots%20R2025a-red.svg)](https://cyberbotics.com/)
 [![MATLAB](https://img.shields.io/badge/MATLAB%20%26%20Simulink-R2025b-0076A8.svg)](analysis/turret_fcs/system/matlab/)
@@ -340,7 +340,7 @@ Ego-kompanzasyonlu CV Kalman filtresinden gelen hedef hızını (`target_velocit
 
 #### `rl_controller.py` — Çevik takip kontrolcüsü
 
-`450k` `cand1_t0_seed42` 15-D Simetrik PPO politikasını (çalışma zamanı 4-kadran Klein simetri projeksiyonu `Z_2 x Z_2`) Stable-Baselines3 veya PyTorch gerektirmeyen NumPy MLP ile çalıştırır (`rl_v2-1_policy.npz`; `equivariant_film_v1` ve `9/15/21-D` gözlem mimarilerini de destekler). 15-D gözlem vektörü şunlardan oluşur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)` (`d_err_ema_alpha = 0.7309`), normalize mesafe, son 4 adımın normalize eylem geçmişi ve dişli yönü (`gear_dir`).
+`450k` `cand1_t0_seed42` 15-D Simetrik PPO politikasını (çalışma zamanı 4-kadran Klein simetri projeksiyonu `Z_2 x Z_2`) Stable-Baselines3 veya PyTorch gerektirmeyen NumPy MLP ile çalıştırır (`turret_core/models/tracker_policy_v2-1.npz`; `equivariant_film_v1` ve `9/15/21-D` gözlem mimarilerini de destekler). 15-D gözlem vektörü şunlardan oluşur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)` (`d_err_ema_alpha = 0.7309`), normalize mesafe, son 4 adımın normalize eylem geçmişi ve dişli yönü (`gear_dir`).
 
 Üretimde sıfır sarmalayıcı lehine `deadband_only` düzeni aktiftir: ince servo ölü bölgesi (`pan 0.3160°`, `tilt 0.2716°`) korunurken Hermite taper (`0.0° / 0.0°`), yoldaki komut sönümü (`in_flight_damping = 0.0`) ve yön değiştirme sönümü (`reversal_damping = 1.0`) kapalıdır (tam sarmalayıcı `Trial #129` arşivde tutulur). Yaklaşma bölgesinde pasif 0.0 durdurma, tilt ekseninde `0.75°` donanımsal tavan, sıfır geçişli ters yön frenlemeli `asymmetric_braking` ve ayrıştırılmış RL ivme sınırları (`RLConfig.cmd_accel_pan/tilt = 414.84 / 187.31 deg/s^2`) uygulanır; P harmanı yoktur. (Aynı `450k` `cand1_t0_seed42` politikası `SHA256 = A3F60415...` ile `turret_basket` ve `turret_dart` 1. aşama takipçilerinde de byte-özdeş olarak kullanılır; `static_tracker_scoring.py` üzerinde Basket `Trial #4` ve Dart `Trial #208` (`240`'ar Webots denemesi) ile doğrulanmıştır.)
 
@@ -740,7 +740,7 @@ chmod +x setup_env.sh && ./setup_env.sh
 venv\Scripts\python.exe -B -m pytest -q
 ```
 
-129 otomatik test (`tests/platform/test_portability.py` ve donanım kalibrasyon testleri dahil); P kontrolcü, Kalman aday geri oynatma, Kalman Velocity Feedforward (`VelocityFeedforward`), kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, `F` tuşu Kalman VFF geçişi, Webots tuning, 2 aşamalı Optuna kayıt defteri sözleşmesi, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, 3B kupa CCD, BasketManager eğik menzil trigonometrisi, telemetri, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, 3B tahta CCD, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, telemetri, UART, HUD) sözleşmelerini donanım olmadan doğrular.
+148 otomatik test (`tests/platform/test_portability.py`, `tests/platform/test_stm32_c_firmware.py` host C firmware derleme/birim doğrulaması ve donanım kalibrasyon testleri dahil); P kontrolcü, Kalman aday geri oynatma, Kalman Velocity Feedforward (`VelocityFeedforward`), kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, `F` tuşu Kalman VFF geçişi, Webots tuning, 2 aşamalı Optuna kayıt defteri sözleşmesi, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, 3B kupa CCD, BasketManager eğik menzil trigonometrisi, telemetri, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, 3B tahta CCD, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, telemetri, UART, HUD) sözleşmelerini donanım olmadan doğrular.
 
 ### 10.4 Sistemi başlatma
 
@@ -962,14 +962,27 @@ turret-multimission/
 │   ├── webots_env.py                 # Çapraz platform Webots/venv/`runtime.ini` çözümleyicisi
 │   ├── rl/                           # Gymnasium ortamı, `symmetric_policy.py`, `sysid_profile.py`, eğitim ve modeller
 │   └── yolo/                         # Veri toplama ve etiketleme araçları
+├── turret_core/                      # Üç görev arasında paylaşılan çekirdek altyapı
+│   ├── paths.py                      # Proje/çalışma zamanı kök dizini çözümleyicisi
+│   ├── webots_env.py                 # Çapraz platform Webots/venv/`runtime.ini` çözümleyicisi
+│   ├── protocol.py                   # PC-STM32 ortak ikili protokol sabitleri
+│   ├── protocols.py                  # Kamera, dedektör, takipçi ve haberleşme arayüzleri
+│   ├── camera_thread.py              # Sıfır gecikmeli çoklu-platform kamera iş parçacığı
+│   ├── comm.py                       # STM32 seri haberleşme tabanı ve ortak tutamaç
+│   ├── rl_tracker.py                 # 15-D Simetrik PPO takipçi tabanı
+│   ├── engagement.py                 # Ortak 4 aşamalı atış FSM tabanı
+│   ├── hud.py                        # Ortak HUD çizim ilkelleri ve taban sınıfı
+│   ├── telemetry.py                  # Tamponlu CSV telemetri taban sınıfı
+│   ├── weights.py                    # YOLO ağırlık ve Webots varlık indirici
+│   ├── models.py                     # Kanonik RL politika yolu çözücü (`tracker_policy_v2-1.npz`)
+│   └── models/                       # Paylaşılan görsel kilit politikası (`tracker_policy_v2-1.npz`)
 ├── turret_basket/                    # Görev 2: Bardak İçi Dart Basket Görevi (Cup Basket Challenge)
 │   ├── main.bat                      # Basket görevi başlatıcı
 │   ├── config.py                     # Basket SSOT konfigürasyonu (1.2 g dart, 0.0570 m paralaks)
 │   ├── main.py                       # Basket ana döngüsü
 │   ├── basket_manager.py             # Basket karar çekirdeği (eğik menzil sin/cos)
-│   ├── rl_tracker.py                 # Cup Mouth Tracker (1. aşama PPO)
+│   ├── rl_tracker.py                 # Cup Mouth Tracker (1. aşama PPO, `turret_core.rl_tracker`)
 │   ├── rl_ballistics.py              # Karesel RK4 + Gerçek Rezidüel PPO (2. aşama)
-│   ├── cup_tracker.py                # Bardak takip arayüzü
 │   ├── engagement.py                 # Basket atış FSM
 │   ├── basket_comm.py                # Basket STM32 UART iletişimi
 │   ├── protocol.py                   # Basket PC-STM32 ortak protokol sözleşmesi
