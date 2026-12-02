@@ -10,6 +10,7 @@ olarak analysis/turret_fcs/system/matlab/ssot_params.json dosyasina aktarir.
 ================================================================================
 """
 
+import argparse
 from dataclasses import asdict
 import json
 import math
@@ -26,6 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from turret_basket.config import CONFIG as BASKET_CONFIG  # noqa: E402
 from turret_dart.config import CONFIG as DART_CONFIG  # noqa: E402
 from turret_fcs.config import CONFIG as FCS_CONFIG  # noqa: E402
+from turret_fcs.rl.sysid_profile import load_sysid_profile  # noqa: E402
 
 
 def _compute_discrete_actuator_zoh(
@@ -48,16 +50,25 @@ def _compute_discrete_actuator_zoh(
     return a_d.tolist(), b_d.tolist()
 
 
-def export_ssot_params(output_path: Path | None = None) -> Path:
+def export_ssot_params(output_path: Path | None = None, use_sysid_plant: bool = False) -> Path:
     """Tum gorev CONFIG agaclarini ve ayrik eyleyici referans matrislerini JSON aktarir."""
     if output_path is None:
         output_path = Path(__file__).resolve().parent / "ssot_params.json"
 
+    sysid_profile, sysid_loaded = load_sysid_profile()
+
     fps = float(FCS_CONFIG.optics.default_fps)
     ts_s = 1.0 / fps
-    k_nom = 0.985
-    tau_s = float(FCS_CONFIG.mount.servo_tau)
-    delay_frames = int(FCS_CONFIG.control.ego_delay_frames)
+    if use_sysid_plant and sysid_loaded:
+        k_nom = float(sysid_profile.gain_pan)
+        tau_s = float(sysid_profile.tau_pan_s)
+        theta_s = float(sysid_profile.delay_mean_s)
+        delay_frames = max(1, int(round(theta_s * fps)))
+    else:
+        k_nom = 0.985
+        tau_s = float(FCS_CONFIG.mount.servo_tau)
+        theta_s = float(FCS_CONFIG.ballistics.system_latency_s)
+        delay_frames = int(FCS_CONFIG.control.ego_delay_frames)
     a_d, b_d = _compute_discrete_actuator_zoh(k_nom, tau_s, ts_s)
 
     fcs_optics = {
@@ -123,10 +134,14 @@ def export_ssot_params(output_path: Path | None = None) -> Path:
             "k_nom": k_nom,
             "tau_s": tau_s,
             "delay_frames": delay_frames,
-            "theta_s": float(FCS_CONFIG.ballistics.system_latency_s),
+            "theta_s": theta_s,
             "max_tilt_vff_speed_deg_s": 18.0,
             "A_d": a_d,
             "B_d": b_d,
+        },
+        "sysid": {
+            "loaded": bool(sysid_loaded),
+            **asdict(sysid_profile),
         },
         "cad_v10": {
             "gravity": float(FCS_CONFIG.ballistics.gravity_accel),
@@ -150,8 +165,19 @@ def export_ssot_params(output_path: Path | None = None) -> Path:
     return output_path
 
 
-def main() -> None:
-    out_path = export_ssot_params()
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Export SSOT parameters to MATLAB JSON.")
+    parser.add_argument("--output", type=str, default=None, help="Optional output JSON path.")
+    parser.add_argument(
+        "--use-sysid-plant",
+        action="store_true",
+        help="Use loaded sysid_profile.json values for nominal plant ZOH matrices.",
+    )
+    args = parser.parse_args(argv)
+    out_path = export_ssot_params(
+        output_path=Path(args.output) if args.output else None,
+        use_sysid_plant=bool(args.use_sysid_plant),
+    )
     print(f"Turret SSOT parameters exported to: {out_path}")
 
 

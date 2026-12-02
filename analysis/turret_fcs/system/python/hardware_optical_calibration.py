@@ -46,8 +46,9 @@ from turret_fcs.camera_thread import CameraThread
 from turret_fcs.config import CONFIG
 from turret_fcs.fcs_comm import FCSCommunicator
 from turret_fcs.protocol import STATE_ESTOP, STATE_TRACKING
+from turret_fcs.rl.sysid_profile import DEFAULT_SYSID_PROFILE_PATH, save_sysid_profile
 
-DEFAULT_LOG_DIR = PROJECT_ROOT / "turret_fcs" / "logs" / "calibration"
+DEFAULT_LOG_DIR = PROJECT_ROOT / "logs" / "turret_fcs" / "calibration"
 
 CSV_COLUMNS = [
     "t_mono_s",
@@ -247,6 +248,108 @@ def compute_safe_approach_amplitudes(
     return round(safe_pan, 2), round(safe_tilt, 2)
 
 
+def generate_sysid_excitation_deltas(
+    amp_deg: float,
+    fps: float = 30.0,
+    duration_s: float = 14.0,
+    max_step_deg: float = 1.35,
+    seed: int = 2026,
+) -> list[float]:
+    """
+    Sistem tanilama (SYSID_EXCITE) icin belirlenimci (deterministic) coklu uyartim
+    delta dizisi uretir:
+      1. Coklu sinus (multi-sine / Schroeder fazi)
+      2. Coklu genlik basamaklari ve yon degistirmeler
+      3. PRBS mikro-terslemeler ve 0.0 dereceye yumusak donus
+    Her adim [-max_step_deg, +max_step_deg] icinde ve toplam aci [-0.85*amp_deg, +0.85*amp_deg]
+    icinde tutulur.
+    """
+    rate_hz = max(5.0, float(fps))
+    dt = 1.0 / rate_hz
+    total_steps = max(30, int(round(max(2.0, float(duration_s)) * rate_hz)))
+    safe_lim = max(0.4, 0.85 * abs(float(amp_deg)))
+    step_cap = max(0.10, float(max_step_deg))
+
+    n_sine = max(10, int(round(total_steps * (5.5 / 14.0))))
+    n_steps = max(10, int(round(total_steps * (5.0 / 14.0))))
+    n_ramp = max(6, int(round(total_steps * (1.0 / 14.0))))
+    n_prbs = max(6, total_steps - n_sine - n_steps - n_ramp)
+
+    targets: list[float] = []
+
+    # Segment 1: Schroeder-benzeri coklu sinus (0.25, 0.65, 1.35, 2.40 Hz)
+    freqs = (0.25, 0.65, 1.35, 2.40)
+    phases = (0.0, 0.85, 2.10, 3.65)
+    weights = (0.42, 0.28, 0.18, 0.12)
+    sine_amp = 0.70 * safe_lim
+    for k in range(n_sine):
+        t_k = k * dt
+        val = sum(w * math.sin(2.0 * math.pi * f * t_k + ph) for f, ph, w in zip(freqs, phases, weights, strict=True))
+        # Baslangic ve bitisi yumusat
+        env = min(1.0, (k + 1) / max(4.0, 0.25 * rate_hz), (n_sine - k) / max(4.0, 0.25 * rate_hz))
+        targets.append(float(max(-safe_lim, min(safe_lim, sine_amp * env * val))))
+
+    # Segment 2: Coklu genlik basamaklari ve yon degistirmeler
+    raw_levels = (0.5, -1.0, 2.0, -2.5, 1.2, -2.2, 3.0, -3.0, 1.5, -1.5, 0.8, -0.8, 0.0)
+    lvl_scale = min(1.0, safe_lim / 3.0)
+    hold_frames = max(3, int(round(0.35 * rate_hz)))
+    seg2_vals: list[float] = []
+    for lvl in raw_levels:
+        clipped_lvl = float(max(-safe_lim, min(safe_lim, lvl * lvl_scale)))
+        seg2_vals.extend([clipped_lvl] * hold_frames)
+    if len(seg2_vals) >= n_steps:
+        targets.extend(seg2_vals[:n_steps])
+    else:
+        targets.extend(seg2_vals)
+        targets.extend([0.0] * (n_steps - len(seg2_vals)))
+
+    # Segment 3: Band-sinirli PRBS / mikro-terslemeler
+    rng = np.random.default_rng(int(seed))
+    prbs_hold = max(2, int(round(0.14 * rate_hz)))
+    prbs_amp = min(0.65 * safe_lim, 1.8)
+    curr_prbs = 0.0
+    for k in range(n_prbs):
+        if k % prbs_hold == 0:
+            curr_prbs = float(rng.choice([-1.0, -0.45, 0.45, 1.0]) * prbs_amp)
+        targets.append(float(max(-safe_lim, min(safe_lim, curr_prbs))))
+
+    # Delta uretimi ve gercek birikimli aciyi takip ederek 0.0 dereceye temiz donus
+    deltas: list[float] = []
+    pos_curr = 0.0
+    for tgt in targets:
+        raw_d = float(tgt) - pos_curr
+        d = max(-step_cap, min(step_cap, raw_d))
+        # Toplam aciyi her zaman [-safe_lim, +safe_lim] icinde tut
+        if pos_curr + d > safe_lim:
+            d = max(-step_cap, safe_lim - pos_curr)
+        elif pos_curr + d < -safe_lim:
+            d = min(step_cap, -safe_lim - pos_curr)
+        d_q = round(d, 4)
+        pos_curr += d_q
+        deltas.append(d_q)
+
+    # Son rampada kalan artigi tam 0.0'a indir
+    for idx in range(n_ramp):
+        rem_steps = n_ramp - idx
+        if rem_steps == 1:
+            d = max(-step_cap, min(step_cap, -pos_curr))
+        else:
+            d = max(-step_cap, min(step_cap, -pos_curr / rem_steps))
+        d_q = round(d, 4)
+        pos_curr += d_q
+        deltas.append(d_q)
+
+    while abs(pos_curr) > 1e-4:
+        d = max(-step_cap, min(step_cap, -pos_curr))
+        d_q = round(d, 4)
+        if abs(d_q) < 1e-4:
+            break
+        pos_curr += d_q
+        deltas.append(d_q)
+
+    return deltas
+
+
 class CalibrationRunner:
     """Canli donanim uzerinde 7 fazli kalibrasyon dizisini kosar ve CSV yazar."""
 
@@ -259,6 +362,7 @@ class CalibrationRunner:
         tilt_amp_deg: float,
         csv_path: Path,
         headless: bool = False,
+        run_excitation: bool = True,
     ) -> None:
         self.cam = cam
         self.comm = comm
@@ -267,6 +371,7 @@ class CalibrationRunner:
         self.req_tilt_amp = float(tilt_amp_deg)
         self.csv_path = Path(csv_path)
         self.headless = bool(headless)
+        self.run_excitation = bool(run_excitation)
 
         self.tracker = TemplateMarkTracker()
         self.aborted = False
@@ -740,6 +845,39 @@ class CalibrationRunner:
 
         self._move_to_angle_monotonic(writer, "SLEW_RETURN_HOME", axis, axis, 0.0, 0.0, max_step_deg=0.60)
 
+    def _run_sysid_excitation(
+        self,
+        writer: Any,
+        axis: str,
+        amp_deg: float,
+        duration_s: float = 14.0,
+    ) -> None:
+        sub_id = f"{axis}_excite"
+        self._move_to_angle_monotonic(writer, "SYSID_CENTER_HOME", sub_id, axis, 0.0, 0.0, max_step_deg=0.60)
+        self.target_pan_deg = 0.0
+        self.target_tilt_deg = 0.0
+        self._hold(writer, 0.50, "SYSID_PRE_HOLD", sub_id, axis, 0)
+
+        deltas = generate_sysid_excitation_deltas(
+            amp_deg=amp_deg,
+            fps=float(CONFIG.optics.default_fps),
+            duration_s=duration_s,
+            max_step_deg=min(1.35, float(CONFIG.control.max_output_deg)),
+            seed=2026 if axis == "pan" else 2027,
+        )
+        for d_val in deltas:
+            if self.aborted:
+                return
+            dp = float(d_val) if axis == "pan" else 0.0
+            dt = float(d_val) if axis == "tilt" else 0.0
+            self.target_pan_deg += dp
+            self.target_tilt_deg += dt
+            dir_val = 1 if d_val > 0.0 else (-1 if d_val < 0.0 else 0)
+            self._step_and_log(writer, "SYSID_EXCITE", sub_id, axis, dir_val, dp, dt)
+
+        self._hold(writer, 0.50, "SYSID_POST_HOLD", sub_id, axis, 0)
+        self._move_to_angle_monotonic(writer, "SYSID_RETURN_HOME", sub_id, axis, 0.0, 0.0, max_step_deg=0.60)
+
     def run(self) -> Path:
         """Hazirlik UI'ini acar, onaydan sonra tum kalibrasyon fazlarini kaydeder."""
         safe_pan_amp, safe_tilt_amp = self.run_alignment_ui()
@@ -770,6 +908,11 @@ class CalibrationRunner:
                 self._run_slew_speed(writer, "pan", safe_pan_amp, repeats=2)
             if not self.aborted:
                 self._run_slew_speed(writer, "tilt", safe_tilt_amp, repeats=2)
+            # 8. Dinamik cok-adimli SysID uyartim fazlari (Pan + Tilt)
+            if not self.aborted and self.run_excitation:
+                self._run_sysid_excitation(writer, "pan", safe_pan_amp, duration_s=14.0)
+            if not self.aborted and self.run_excitation:
+                self._run_sysid_excitation(writer, "tilt", safe_tilt_amp, duration_s=14.0)
 
             if not self.aborted:
                 self._move_to_angle_monotonic(writer, "RETURN_HOME", "final", "both", 0.0, 0.0, max_step_deg=0.60)
@@ -1188,6 +1331,42 @@ def format_report_text(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _run_post_calibration_sysid(
+    csv_path: Path,
+    report: dict[str, Any],
+    *,
+    is_live_run: bool,
+    promote_flag: bool,
+    no_promote_flag: bool,
+    sysid_out: str | None,
+) -> None:
+    """Kalibrasyon CSV'sinden otomatik Real SysID profili ve dogrulama grafigi uretir."""
+    from analysis.turret_fcs.system.python.fit_turret_env_sysid import (
+        fit_sysid_from_calibration_csv,
+        format_sysid_summary,
+        plot_sysid_validation,
+    )
+
+    profile, fit_details = fit_sysid_from_calibration_csv(csv_path, report=report)
+    local_profile_path = csv_path.with_name(f"{csv_path.stem}_sysid_profile.json")
+    save_sysid_profile(profile, local_profile_path)
+
+    plot_path = csv_path.with_name(f"{csv_path.stem}_sysid_validation.png")
+    saved_plot = plot_sysid_validation(profile, fit_details, plot_path)
+
+    print(format_sysid_summary(profile))
+    print(f"[OK] SysID Profili  : {local_profile_path}")
+    if saved_plot is not None:
+        print(f"[OK] SysID Grafigi  : {saved_plot}")
+
+    if sysid_out:
+        explicit_path = save_sysid_profile(profile, Path(sysid_out))
+        print(f"[OK] Ozel SysID Ciktisi: {explicit_path}")
+    elif (is_live_run and not no_promote_flag) or (not is_live_run and promote_flag):
+        promoted = save_sysid_profile(profile, DEFAULT_SYSID_PROFILE_PATH)
+        print(f"[OK] TurretEnv Aktif SysID Profili Guncellendi: {promoted}")
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Tek seferlik donanim optik kalibrasyon ve analiz araci.")
     parser.add_argument("--analyze", type=str, default=None, help="Var olan kalibrasyon CSV dosyasini analiz et.")
@@ -1201,6 +1380,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tilt-amp", type=float, default=10.0, help="Tilt backlash yaklasim genligi (derece).")
     parser.add_argument("--output-csv", type=str, default=None, help="Ozel CSV cikti yolu.")
     parser.add_argument("--headless", action="store_true", help="OpenCV penceresi acmadan kos (otomatik/test amacli).")
+    parser.add_argument("--no-excite", action="store_true", help="Faz 8 (SYSID_EXCITE) dinamik uyartimini atla.")
+    parser.add_argument("--no-sysid-fit", action="store_true", help="Otomatik cok-adimli SysID fit ve grafik uretimini atla.")
+    parser.add_argument(
+        "--promote-profile",
+        action="store_true",
+        help="--analyze modunda elde edilen profili turret_fcs/rl/sysid_profile.json olarak kaydet.",
+    )
+    parser.add_argument(
+        "--no-promote-profile",
+        action="store_true",
+        help="Canli kosum sonunda turret_fcs/rl/sysid_profile.json dosyasini guncelleme.",
+    )
+    parser.add_argument("--sysid-out", type=str, default=None, help="SysID profili icin ozel JSON cikti yolu.")
     return parser
 
 
@@ -1215,6 +1407,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         print(format_report_text(report))
         print(f"\n[OK] JSON rapor kaydedildi: {report_path}")
+        if not args.no_sysid_fit:
+            _run_post_calibration_sysid(
+                csv_path,
+                report,
+                is_live_run=False,
+                promote_flag=bool(args.promote_profile),
+                no_promote_flag=bool(args.no_promote_profile),
+                sysid_out=args.sysid_out,
+            )
         return 0
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -1238,6 +1439,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             tilt_amp_deg=args.tilt_amp,
             csv_path=csv_path,
             headless=args.headless,
+            run_excitation=not bool(args.no_excite),
         )
         out_csv = runner.run()
     finally:
@@ -1250,6 +1452,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         print(format_report_text(report))
         print(f"\n[OK] CSV: {out_csv}\n[OK] JSON: {report_path}")
+        if not args.no_sysid_fit:
+            _run_post_calibration_sysid(
+                out_csv,
+                report,
+                is_live_run=True,
+                promote_flag=bool(args.promote_profile),
+                no_promote_flag=bool(args.no_promote_profile),
+                sysid_out=args.sysid_out,
+            )
         return 0
 
     print("[BILGI] Kalibrasyon baslatilmadan cikildi; CSV olusturulmadi.")

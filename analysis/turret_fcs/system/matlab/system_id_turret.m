@@ -41,37 +41,63 @@ function identified_model = system_id_turret(csv_file)
     opts.VariableNamingRule = 'preserve';
     tlm_table = readtable(csv_file, opts);
 
-    t_raw = tlm_table.time_sec;
-    cmd_pan_raw = tlm_table.cmd_pan;
+    var_names = tlm_table.Properties.VariableNames;
+    is_optical_calib = all(ismember( ...
+        {'t_mono_s', 'phase', 'axis', 'cmd_d_pan_deg', 'cmd_d_tilt_deg', 'cx_px', 'cy_px'}, ...
+        var_names));
 
-    if ismember('servo_pan_fb', tlm_table.Properties.VariableNames) && any(tlm_table.servo_pan_fb ~= 0)
-        servo_pan_raw = tlm_table.servo_pan_fb;
+    tilt_model = struct('available', false);
+    if is_optical_calib
+        fprintf('>>> Format: Optik Kalibrasyon CSV (Alt-piksel C270 Kamera Yer Gercegi)\n');
+        frame_w = double(ssot.fcs.optics.default_width);
+        frame_h = double(ssot.fcs.optics.default_height);
+        if ismember('frame_w', var_names) && ~isempty(tlm_table.frame_w)
+            frame_w = double(tlm_table.frame_w(1));
+        end
+        if ismember('frame_h', var_names) && ~isempty(tlm_table.frame_h)
+            frame_h = double(tlm_table.frame_h(1));
+        end
+        fx_px = (frame_w / 2.0) / tand(double(ssot.fcs.optics.h_fov_deg) / 2.0);
+        fy_px = (frame_h / 2.0) / tand(double(ssot.fcs.optics.v_fov_deg) / 2.0);
+
+        [t, cmd, servo] = extract_optical_axis(tlm_table, "pan", fx_px);
+        [t_tilt, cmd_tilt, servo_tilt] = extract_optical_axis(tlm_table, "tilt", fy_px);
         has_servo_fb = true;
-        fprintf('>>> Donanimsal Servo Potansiyometre Geri Bildirimi: MEVCUT\n');
+        dt_mean = median(diff(t));
+        fs = 1.0 / dt_mean;
     else
-        servo_pan_raw = cumsum(cmd_pan_raw);
-        has_servo_fb = false;
-        fprintf('>>> Donanimsal Potansiyometre bulunamadi, entegre komut referans aliniyor.\n');
-    end
+        t_raw = tlm_table.time_sec;
+        cmd_pan_raw = tlm_table.cmd_pan;
 
-    if ismember('target_detected', tlm_table.Properties.VariableNames)
-        valid_mask = (tlm_table.target_detected == 1) & (abs(cmd_pan_raw) > 0.01);
-    else
-        valid_mask = abs(cmd_pan_raw) > 0.01;
-    end
-    if sum(valid_mask) < 100
-        valid_mask = true(size(t_raw));
-    end
+        if ismember('servo_pan_fb', var_names) && any(tlm_table.servo_pan_fb ~= 0)
+            servo_pan_raw = tlm_table.servo_pan_fb;
+            has_servo_fb = true;
+            fprintf('>>> Donanimsal Servo Potansiyometre Geri Bildirimi: MEVCUT\n');
+        else
+            servo_pan_raw = cumsum(cmd_pan_raw);
+            has_servo_fb = false;
+            fprintf('>>> Donanimsal Potansiyometre bulunamadi, entegre komut referans aliniyor.\n');
+        end
 
-    idx_start = find(valid_mask, 1, 'first');
-    idx_end = min(idx_start + 1200, length(t_raw));
-    eval_idx = idx_start:idx_end;
+        if ismember('target_detected', var_names)
+            valid_mask = (tlm_table.target_detected == 1) & (abs(cmd_pan_raw) > 0.01);
+        else
+            valid_mask = abs(cmd_pan_raw) > 0.01;
+        end
+        if sum(valid_mask) < 100
+            valid_mask = true(size(t_raw));
+        end
 
-    t = t_raw(eval_idx) - t_raw(eval_idx(1));
-    cmd = cmd_pan_raw(eval_idx);
-    servo = servo_pan_raw(eval_idx) - servo_pan_raw(eval_idx(1));
-    dt_mean = median(diff(t));
-    fs = 1.0 / dt_mean;
+        idx_start = find(valid_mask, 1, 'first');
+        idx_end = min(idx_start + 1200, length(t_raw));
+        eval_idx = idx_start:idx_end;
+
+        t = t_raw(eval_idx) - t_raw(eval_idx(1));
+        cmd = cmd_pan_raw(eval_idx);
+        servo = servo_pan_raw(eval_idx) - servo_pan_raw(eval_idx(1));
+        dt_mean = median(diff(t));
+        fs = 1.0 / dt_mean;
+    end
 
     fprintf('>>> Analiz Penceresi: %.2f saniye (%d ornek, Ortalama Ornekleme: %.1f Hz)\n\n', ...
         t(end), length(t), fs);
@@ -146,6 +172,37 @@ function identified_model = system_id_turret(csv_file)
         theta_fopdt, theta_fopdt * 1000, ssot.plant.theta_s * 1000);
     fprintf('  * Model RMSE:                     %.4f derece\n', rmse_deg);
     fprintf('  * R-Kare (R^2):                   %.4f (%% %.2f Fit)\n\n', r_squared, fit_percent);
+
+    if is_optical_calib && length(t_tilt) >= 40
+        dt_tilt = median(diff(t_tilt));
+        p_tilt = fminsearch(@(p) compute_fopdt_cost(p, t_tilt, cmd_tilt, servo_tilt, dt_tilt), p0, options);
+        p_tilt = max(lb, min(ub, p_tilt));
+        servo_tilt_model = simulate_tip1_servo(p_tilt, t_tilt, cmd_tilt, dt_tilt);
+        err_tilt = servo_tilt - servo_tilt_model;
+        rmse_tilt = sqrt(mean(err_tilt.^2));
+        ss_tot_t = sum((servo_tilt - mean(servo_tilt)).^2);
+        r2_tilt = 1 - (sum(err_tilt.^2) / max(ss_tot_t, 1e-6));
+        fit_pct_tilt = (1 - norm(err_tilt) / max(norm(servo_tilt - mean(servo_tilt)), 1e-6)) * 100;
+
+        tilt_model.available = true;
+        tilt_model.K = p_tilt(1);
+        tilt_model.tau = p_tilt(2);
+        tilt_model.theta = p_tilt(3);
+        tilt_model.rmse_deg = rmse_tilt;
+        tilt_model.r_squared = r2_tilt;
+        tilt_model.fit_percent = fit_pct_tilt;
+        fprintf('--- 2B) TILT EKSENI FOPDT OPTIK FIT ---\n');
+        fprintf('  * K=%.4f | tau=%.1f ms | theta=%.1f ms | RMSE=%.4f deg | Fit=%.2f%%\n\n', ...
+            tilt_model.K, tilt_model.tau * 1000, tilt_model.theta * 1000, rmse_tilt, fit_pct_tilt);
+    end
+
+    if isfield(ssot, 'sysid') && isfield(ssot.sysid, 'loaded') && ssot.sysid.loaded
+        fprintf('--- PYTHON SYSID CAPRAZ DOGRULAMA ---\n');
+        fprintf('  * Python SysID Pan : tau=%.1f ms, theta=%.1f ms, backlash=%.2f deg\n', ...
+            ssot.sysid.tau_pan_s * 1000, ssot.sysid.delay_mean_s * 1000, ssot.sysid.backlash_pan_deg);
+        fprintf('  * MATLAB FOPDT Pan : tau=%.1f ms, theta=%.1f ms, backlash=%.2f deg\n\n', ...
+            tau_fopdt * 1000, theta_fopdt * 1000, backlash_deg);
+    end
 
     % --------------------------------------------------------------------------
     % 4. SYSTEM IDENTIFICATION TOOLBOX CROSS-CHECK (tfest, compare, resid)
@@ -323,6 +380,7 @@ function identified_model = system_id_turret(csv_file)
     % --------------------------------------------------------------------------
     identified_model = struct();
     identified_model.csv_file = csv_file;
+    identified_model.is_optical_calib = is_optical_calib;
     identified_model.has_servo_fb = has_servo_fb;
     identified_model.K = K_fopdt;
     identified_model.tau = tau_fopdt;
@@ -332,6 +390,7 @@ function identified_model = system_id_turret(csv_file)
     identified_model.rmse_deg = rmse_deg;
     identified_model.r_squared = r_squared;
     identified_model.fit_percent = fit_percent;
+    identified_model.tilt = tilt_model;
     identified_model.G_vel = G_vel;
     identified_model.G_pos = G_pos;
     identified_model.G_sopdt = G_sopdt;
@@ -350,6 +409,16 @@ end
 % YARDIMCI FONKSIYONLAR
 % ==============================================================================
 function csv_file = discover_latest_telemetry(logs_dir)
+    calib_files = dir(fullfile(logs_dir, 'calibration', 'hw_calib_*.csv'));
+    if ~isempty(calib_files)
+        calib_files = calib_files([calib_files.bytes] > 1024);
+        if ~isempty(calib_files)
+            [~, newest_c] = max([calib_files.datenum]);
+            csv_file = fullfile(calib_files(newest_c).folder, calib_files(newest_c).name);
+            return;
+        end
+    end
+
     csv_files = dir(fullfile(logs_dir, '**', 'telemetry_test_*.csv'));
     if isempty(csv_files)
         csv_files = dir(fullfile(logs_dir, '**', '*.csv'));
@@ -363,6 +432,56 @@ function csv_file = discover_latest_telemetry(logs_dir)
     end
     [~, newest_idx] = max([csv_files.datenum]);
     csv_file = fullfile(csv_files(newest_idx).folder, csv_files(newest_idx).name);
+end
+
+function [t_ax, cmd_ax, servo_ax] = extract_optical_axis(tlm_table, axis_name, focal_px)
+    phase_str = string(tlm_table.phase);
+    axis_str = string(tlm_table.axis);
+    if strcmpi(axis_name, 'pan')
+        px_all = double(tlm_table.cx_px);
+        cmd_all = double(tlm_table.cmd_d_pan_deg);
+    else
+        px_all = double(tlm_table.cy_px);
+        cmd_all = double(tlm_table.cmd_d_tilt_deg);
+    end
+    t_all = double(tlm_table.t_mono_s);
+
+    excite_mask = (phase_str == "SYSID_EXCITE") & (axis_str == axis_name);
+    if sum(excite_mask) < 40
+        excite_mask = startsWith(phase_str, "STEP_") & (axis_str == axis_name);
+    end
+    if sum(excite_mask) < 40
+        excite_mask = (axis_str == axis_name);
+    end
+
+    pre_mask = (phase_str == "SYSID_PRE_HOLD") & (axis_str == axis_name);
+    if any(pre_mask)
+        px0 = median(px_all(pre_mask));
+    else
+        static_mask = (phase_str == "STATIC_BASELINE");
+        if any(static_mask)
+            px0 = median(px_all(static_mask));
+        else
+            idx_first = find(excite_mask, 1, 'first');
+            px0 = px_all(idx_first);
+        end
+    end
+
+    t_sub = t_all(excite_mask);
+    [t_sub, order] = sort(t_sub);
+    cmd_sub = cmd_all(excite_mask);
+    cmd_sub = cmd_sub(order);
+    px_sub = px_all(excite_mask);
+    px_sub = px_sub(order);
+
+    t_ax = t_sub - t_sub(1);
+    cmd_ax = cmd_sub;
+    opt_ang = atan((px_sub - px0) / max(1.0, focal_px)) * (180.0 / pi);
+    cum_cmd = cumsum(cmd_ax);
+    if dot(cum_cmd - mean(cum_cmd), opt_ang - mean(opt_ang)) < 0
+        opt_ang = -opt_ang;
+    end
+    servo_ax = opt_ang - opt_ang(1);
 end
 
 function [whiteness_pct, xcorr_pct] = compute_residual_stats(e_vec, u_vec, max_lag)
