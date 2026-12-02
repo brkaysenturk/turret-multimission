@@ -90,21 +90,8 @@ rem 5) Webots runtime.ini dosyalarini yerel mutlak yola gore yapilandir
 rem ------------------------------------------------------------------
 echo.
 echo [Webots] Webots kontrolculeri icin runtime.ini yapilandiriliyor...
-set "VENV_ABS_PY=%~dp0venv\Scripts\python.exe"
-set "VENV_ABS_PY=!VENV_ABS_PY:\=/!"
-for %%C in (balloon_mover webots_turret_basket webots_turret_dart webots_turret_fcs) do (
-    if exist "webots\controllers\%%C" (
-        (
-            echo [python]
-            echo COMMAND = !VENV_ABS_PY!
-            echo.
-            echo [environment variables]
-            echo PYTHONUNBUFFERED = 1
-            echo PYTHONDONTWRITEBYTECODE = 1
-        ) > "webots\controllers\%%C\runtime.ini"
-    )
-)
-echo [OK] Webots runtime.ini dosyalari hazirlandi (!VENV_ABS_PY!).
+"%VENV_PY%" -B -m turret_fcs.webots_env
+if errorlevel 1 goto :verify_failed
 
 rem ------------------------------------------------------------------
 rem 6) Istege bagli: Model agirliklari ve Webots 3B varliklarini indir

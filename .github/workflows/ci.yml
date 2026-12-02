@@ -34,9 +34,17 @@ jobs:
         python -m pip install --upgrade pip
         pip install -e ".[test]" --extra-index-url https://download.pytorch.org/whl/cpu
 
+    - name: Verify Webots runtime.ini generation
+      run: |
+        python -B -m turret_fcs.webots_env
+        test -f webots/controllers/balloon_mover/runtime.ini
+        test -f webots/controllers/webots_turret_basket/runtime.ini
+        test -f webots/controllers/webots_turret_dart/runtime.ini
+        test -f webots/controllers/webots_turret_fcs/runtime.ini
+
     - name: Lint (ruff)
       run: |
-        python -m ruff check mission_launcher.py turret_fcs turret_basket turret_dart analysis tests webots
+        python -B -m ruff check mission_launcher.py turret_fcs turret_basket turret_dart analysis tests webots
 
     - name: Run Test Suite
       env:
@@ -44,7 +52,7 @@ jobs:
         CUDA_VISIBLE_DEVICES: ""
         MPLBACKEND: Agg
       run: |
-        python -m pytest tests/ -v
+        python -B -m pytest tests/ -v
 
   windows-setup:
     runs-on: windows-latest
@@ -59,23 +67,29 @@ jobs:
         cache: pip
         cache-dependency-path: pyproject.toml
 
-    - name: Install dependencies
+    - name: Run setup_env.bat
       shell: cmd
       env:
         CI: "true"
         MPLBACKEND: Agg
+      run: call setup_env.bat
+
+    - name: Verify generated local config files
+      shell: cmd
       run: |
-        python -m venv venv
-        venv\Scripts\python.exe -m pip install --upgrade pip
-        venv\Scripts\python.exe -m pip install -e ".[test]" --extra-index-url https://download.pytorch.org/whl/cpu
+        if not exist ".env" exit /b 1
+        if not exist "webots\controllers\balloon_mover\runtime.ini" exit /b 1
+        if not exist "webots\controllers\webots_turret_basket\runtime.ini" exit /b 1
+        if not exist "webots\controllers\webots_turret_dart\runtime.ini" exit /b 1
+        if not exist "webots\controllers\webots_turret_fcs\runtime.ini" exit /b 1
 
     - name: Lint (ruff)
       shell: cmd
-      run: venv\Scripts\python.exe -m ruff check mission_launcher.py turret_fcs turret_basket turret_dart analysis tests webots
+      run: venv\Scripts\python.exe -B -m ruff check mission_launcher.py turret_fcs turret_basket turret_dart analysis tests webots
 
     - name: Verify package imports
       shell: cmd
-      run: venv\Scripts\python.exe -c "import mission_launcher, turret_fcs, turret_basket, turret_dart; from turret_fcs.main import main; print('package imports OK')"
+      run: venv\Scripts\python.exe -B -c "import mission_launcher, turret_fcs, turret_basket, turret_dart; from turret_fcs.main import main; print('package imports OK')"
 
     - name: Run Test Suite
       shell: cmd
@@ -83,7 +97,7 @@ jobs:
         PYTHONPATH: .
         CUDA_VISIBLE_DEVICES: ""
         MPLBACKEND: Agg
-      run: venv\Scripts\python.exe -m pytest tests/ -q
+      run: venv\Scripts\python.exe -B -m pytest tests/ -q
 
   firmware:
     runs-on: ubuntu-latest
