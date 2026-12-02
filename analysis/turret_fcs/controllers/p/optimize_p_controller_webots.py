@@ -49,6 +49,7 @@ from webots_optuna_runtime import (  # noqa: E402
     cleanup_webots,
     create_extern_world,
     init_wal_study,
+    kill_process_tree,
     launch_webots_extern,
     make_rdb_storage,
     run_locked_ask_tell_optimize,
@@ -438,7 +439,7 @@ def run_single_sim(
     try:
         proc.wait(timeout=max(50.0, sim_time_sec * 6.0))
     except subprocess.TimeoutExpired:
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+        kill_process_tree(proc)
         time.sleep(1.0)
 
     return score_profile_trace(csv_out, profile=profile, distance_m=distance_m)

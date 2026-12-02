@@ -1,12 +1,12 @@
 {
   "d_err_ema_alpha": 0.7309,
   "aim_center_ratio": 0.5,
-  "deadband_pan_deg": 0.04451908128546564,
-  "deadband_tilt_deg": 0.05636476973314812,
-  "taper_pan_deg": 1.4627914726331728,
-  "taper_tilt_deg": 2.527320492600458,
-  "in_flight_damping": 1.588029435828346,
-  "reversal_damping": 0.9481357390932069,
-  "cmd_accel_pan_deg_s2": 198.25896976543228,
-  "cmd_accel_tilt_deg_s2": 106.28572691078358
+  "deadband_pan_deg": 0.04659988838694723,
+  "deadband_tilt_deg": 0.0590777626865414,
+  "taper_pan_deg": 3.488918305805554,
+  "taper_tilt_deg": 2.7987875851688764,
+  "in_flight_damping": 1.3740104236970625,
+  "reversal_damping": 0.5570530620819816,
+  "cmd_accel_pan_deg_s2": 163.1785131610701,
+  "cmd_accel_tilt_deg_s2": 81.45339396855827
 }

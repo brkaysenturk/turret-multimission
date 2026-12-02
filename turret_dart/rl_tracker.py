@@ -19,22 +19,32 @@ from turret_fcs.rl_controller import RLController
 class RLTracker:
     """1. Model: Dart tahtasi merkezine gorsel servo ile kilitlenen RL takip kontrolcusu."""
 
-    def __init__(self, model_path: Optional[str] = None, params_path: Optional[str] = None):
+    def __init__(
+        self,
+        model_path: Optional[str] = None,
+        params_path: Optional[str] = None,
+        params: Optional[dict] = None,
+    ):
         if model_path is None:
             model_path = str(Path(__file__).resolve().parent / "rl" / "models" / "dart_tracker_policy.npz")
 
-        if params_path is None:
-            params_file = Path(__file__).resolve().parent / "rl" / "models" / "dart_tracker_params.json"
+        loaded_params = {}
+        if params is not None:
+            loaded_params = dict(params)
         else:
-            params_file = Path(params_path)
+            if params_path is None:
+                params_file = Path(__file__).resolve().parent / "rl" / "models" / "dart_tracker_params.json"
+            else:
+                params_file = Path(params_path)
 
-        params = {}
-        if params_file.exists():
-            try:
-                with open(params_file, "r", encoding="utf-8") as f:
-                    params = json.load(f)
-            except Exception:
-                pass
+            if params_file.exists():
+                try:
+                    with open(params_file, "r", encoding="utf-8") as f:
+                        loaded_params = json.load(f)
+                except Exception:
+                    pass
+
+        params = loaded_params
 
         # Fallback varsayilanlari: Webots Dart Tracker 8D Optuna TPE Trial #142
         self.deadband_pan_deg = float(params.get("deadband_pan_deg", 0.0445))

@@ -3,45 +3,45 @@
   "stage": "python_presweep",
   "study_key": "basket_cup",
   "label": "Basket Cup Tracker (8D)",
-  "timestamp": "2026-11-29 00:55:45",
+  "timestamp": "2026-12-02 13:40:53",
   "search_space": {
     "deadband_pan_deg": [
       0.04,
-      0.25
+      0.35
     ],
     "deadband_tilt_deg": [
       0.04,
-      0.25
+      0.35
     ],
     "taper_pan_deg": [
-      0.4,
-      3.8
+      0.0,
+      3.5
     ],
     "taper_tilt_deg": [
-      0.4,
-      2.8
+      0.0,
+      3.0
     ],
     "in_flight_damping": [
-      0.3,
+      0.0,
       1.75
     ],
     "reversal_damping": [
       0.2,
-      0.98
+      1.0
     ],
     "cmd_accel_pan_deg_s2": [
-      90.0,
+      80.0,
       420.0
     ],
     "cmd_accel_tilt_deg_s2": [
-      70.0,
+      60.0,
       240.0
     ]
   },
-  "n_trials": 240,
-  "best_trial_number": 234,
-  "baseline_cost": 6.301230431731598,
-  "best_cost": 5.6512911740428535,
+  "n_trials": 480,
+  "best_trial_number": 430,
+  "baseline_cost": 4.646236346567806,
+  "best_cost": 3.7556329010278677,
   "accepted": true,
   "baseline_params": {
     "deadband_pan_deg": 0.04038715995804396,
@@ -54,45 +54,45 @@
     "cmd_accel_tilt_deg_s2": 233.93781263632877
   },
   "best_params": {
-    "deadband_pan_deg": 0.08682909675630078,
-    "deadband_tilt_deg": 0.13834074319667466,
-    "taper_pan_deg": 0.49674018370707906,
-    "taper_tilt_deg": 2.5366497918484354,
-    "in_flight_damping": 0.3969332110520191,
-    "reversal_damping": 0.9730820658321272,
-    "cmd_accel_pan_deg_s2": 413.3650028343589,
-    "cmd_accel_tilt_deg_s2": 186.12353375795868
+    "deadband_pan_deg": 0.06056456388053745,
+    "deadband_tilt_deg": 0.04577245711261515,
+    "taper_pan_deg": 0.003957958775463809,
+    "taper_tilt_deg": 2.0218250172707393,
+    "in_flight_damping": 1.222160749201222,
+    "reversal_damping": 0.916589589358609,
+    "cmd_accel_pan_deg_s2": 397.77355161387914,
+    "cmd_accel_tilt_deg_s2": 201.90247323994936
   },
   "top_k_params": [
     {
-      "deadband_pan_deg": 0.08682909675630078,
-      "deadband_tilt_deg": 0.13834074319667466,
-      "taper_pan_deg": 0.49674018370707906,
-      "taper_tilt_deg": 2.5366497918484354,
-      "in_flight_damping": 0.3969332110520191,
-      "reversal_damping": 0.9730820658321272,
-      "cmd_accel_pan_deg_s2": 413.3650028343589,
-      "cmd_accel_tilt_deg_s2": 186.12353375795868
+      "deadband_pan_deg": 0.06056456388053745,
+      "deadband_tilt_deg": 0.04577245711261515,
+      "taper_pan_deg": 0.003957958775463809,
+      "taper_tilt_deg": 2.0218250172707393,
+      "in_flight_damping": 1.222160749201222,
+      "reversal_damping": 0.916589589358609,
+      "cmd_accel_pan_deg_s2": 397.77355161387914,
+      "cmd_accel_tilt_deg_s2": 201.90247323994936
     },
     {
-      "deadband_pan_deg": 0.09874342920818083,
-      "deadband_tilt_deg": 0.1451327074642075,
-      "taper_pan_deg": 0.4105089557921996,
-      "taper_tilt_deg": 2.6356980358171165,
-      "in_flight_damping": 0.3147163676132795,
-      "reversal_damping": 0.9495592291706899,
-      "cmd_accel_pan_deg_s2": 413.85722195403775,
-      "cmd_accel_tilt_deg_s2": 189.03324428054717
+      "deadband_pan_deg": 0.050434222396639326,
+      "deadband_tilt_deg": 0.04669774952042991,
+      "taper_pan_deg": 0.02773325423671851,
+      "taper_tilt_deg": 1.9533346560456577,
+      "in_flight_damping": 1.2323557966044794,
+      "reversal_damping": 0.9388544908782848,
+      "cmd_accel_pan_deg_s2": 354.61088691646296,
+      "cmd_accel_tilt_deg_s2": 239.59932389649794
     },
     {
-      "deadband_pan_deg": 0.1056376478837288,
-      "deadband_tilt_deg": 0.15816083157030061,
-      "taper_pan_deg": 0.45574070848361997,
-      "taper_tilt_deg": 2.534027214234288,
-      "in_flight_damping": 0.3688498013982321,
-      "reversal_damping": 0.9608365503260122,
-      "cmd_accel_pan_deg_s2": 379.33858867707363,
-      "cmd_accel_tilt_deg_s2": 188.4631753647728
+      "deadband_pan_deg": 0.07027957630898214,
+      "deadband_tilt_deg": 0.06258359755429259,
+      "taper_pan_deg": 0.05066656131723893,
+      "taper_tilt_deg": 2.6341210782414803,
+      "in_flight_damping": 1.221977692619399,
+      "reversal_damping": 0.9355334252450156,
+      "cmd_accel_pan_deg_s2": 385.85186955992714,
+      "cmd_accel_tilt_deg_s2": 206.49815686835467
     }
   ],
   "extra": {

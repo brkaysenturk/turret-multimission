@@ -61,15 +61,15 @@ class ControlConfig:
     lead_time_min_s: float = 0.03        # Lead sure alt siniri
     lead_time_max_s: float = 0.40        # Lead sure ust siniri (dart ucus suresi olcegi)
     alpha_filter: float = 0.9751         # P giris EMA'sinda yeni deger agirligi (Webots Optuna Trial #145)
-    ego_tau_s: float = 0.0726            # Ego gozlemcisi zaman sabiti (Webots 100-trial Kalman Optuna Trial #58)
+    ego_tau_s: float = 0.0693            # Ego gozlemcisi zaman sabiti (Webots 150-trial Kalman Optuna Trial #143)
     ego_delay_frames: int = 3            # Kamera gecikmesine ego-hareket faz hizalamasi (3 kare ~ 96 ms)
     ego_motion_uncertainty_ratio: float = 0.35  # Olculmeyen servo hareketi bagil standart sapmasi
     ego_backlash_uncertainty_ratio: float = 0.25  # Disli boslugu alimi sirasindaki belirsizlik orani
     vff_enabled: bool = False            # Varsayilan Saf P (statik sifir salinim); P modunda [F] tusu ile acilir
-    vff_gain: float = 0.9841             # Kalman VFF kazanci (Webots 9-senaryo Optuna TPE Trial #65)
-    vff_deadband_low_deg_s: float = 2.8176   # VFF yumusak hiz olu bolgesi alt esigi (deg/s, Optuna TPE Trial #65)
-    vff_deadband_high_deg_s: float = 4.3800  # VFF yumusak hiz olu bolgesi ust esigi (deg/s, Optuna TPE Trial #65)
-    max_vff_speed_deg_s: float = 19.6374 # VFF maksimum ileri besleme hiz siniri (deg/s, Optuna TPE Trial #65)
+    vff_gain: float = 0.8099             # Kalman VFF kazanci (Webots 120-trial Optuna TPE Trial #12)
+    vff_deadband_low_deg_s: float = 0.5427   # VFF yumusak hiz olu bolgesi alt esigi (deg/s, Optuna TPE Trial #12)
+    vff_deadband_high_deg_s: float = 3.4620  # VFF yumusak hiz olu bolgesi ust esigi (deg/s, Optuna TPE Trial #12)
+    max_vff_speed_deg_s: float = 22.5600 # VFF maksimum ileri besleme hiz siniri (deg/s, Optuna TPE Trial #12)
 
 
 @dataclass(frozen=True)
@@ -84,15 +84,15 @@ class ActuatorConfig:
 @dataclass(frozen=True)
 class KalmanConfig:
     """Sabit hizli (CV) Kalman filtresi: CWNA Q/R cifti, NIS ve 100 px tekil-sicrama kapisi."""
-    r_var: float = 4.4623                # Olcum gurultusu varyansi (px^2), Webots 100-trial Optuna TPE Trial #58
-    sigma_a: float = 587.01              # Surec ivme gurultusu (px/s^2), Webots 100-trial Optuna TPE Trial #58
+    r_var: float = 5.1912                # Olcum gurultusu varyansi (px^2), Webots 150-trial Optuna TPE Trial #143
+    sigma_a: float = 596.41              # Surec ivme gurultusu (px/s^2), Webots 150-trial Optuna TPE Trial #143
     noise_reference_dt_s: float = 1.0 / 30.0  # CWNA spektral yogunluk referans periyodu (sigma_a^2 * dt_ref)
     innovation_gate_chi2: float = 13.81551056  # 2 serbestlik derecesi, %99.9 istatistiksel inovasyon kapisi
     max_prediction_step_s: float = 0.10  # Uzun dt araliklarinda maksimum alt-adim (sub-step) suresi
     reacquire_window_s: float = 0.35     # Aykiri adaylarin gecerlilik zaman penceresi (saniye)
     initial_velocity_var: float = 90000.0  # Ilk hiz kovaryansi (px/s)^2, hizli yakinsama icin
-    velocity_deadband_low_px_s: float = 28.16  # Bu hizin altinda cikis hizi sifir (Webots Trial #58)
-    velocity_deadband_high_px_s: float = 40.56 # Bu hizdan itibaren cikis hizi tam gecerli (Webots Trial #58)
+    velocity_deadband_low_px_s: float = 37.06  # Bu hizin altinda cikis hizi sifir (Webots 150-trial Trial #143)
+    velocity_deadband_high_px_s: float = 55.52 # Bu hizdan itibaren cikis hizi tam gecerli (Webots 150-trial Trial #143)
     outlier_jump_px: float = 100.0       # Tekil sahte kutu sicrama esigi (piksel inovasyon normu)
     reacquire_frames: int = 3            # Ust uste aykiri deger sonrasi yeni takip baslatma esigi
 
@@ -129,14 +129,14 @@ class BallisticsConfig:
 @dataclass(frozen=True)
 class RLConfig:
     """RL cikarim ve egitim ortaminin ortak sabitleri (tek kaynak - Yol A 15-D Simetrik PPO)."""
-    soft_deadband_enabled: bool = True   # Acisal yumusak olu bolge + taper anahtari
-    reversal_damping: float = 0.9455     # Yon degistiren aksiyonun sonum orani (120-trial Webots Optuna Trial #98)
+    soft_deadband_enabled: bool = True   # Yalnizca servo olu bolgesi aktif (deadband_only; 450k PPO kendi frenlemesini ogrenir)
+    reversal_damping: float = 1.0        # Kapali (180-trial Optuna #129 wrapper arsivi: 0.9798)
     reversal_hold_frames: int = 3        # Yon degisim sonumunu 3 kare (~90ms, gecikme+backlash) koru
-    taper_pan_deg: float = 0.2686        # Soft deadband gecis genisligi (pan - Webots Optuna Trial #98)
-    taper_tilt_deg: float = 0.2290       # Soft deadband gecis genisligi (tilt - Webots Optuna Trial #98)
-    deadband_pan_deg: float = 0.3160     # RL acisal olu bolge (pan - Webots Optuna Trial #98)
-    deadband_tilt_deg: float = 0.2716    # RL acisal olu bolge (tilt - Webots Optuna Trial #98)
-    in_flight_damping: float = 0.6565    # RL yoldaki komut sonumleme katsayisi (Webots Optuna Trial #98)
+    taper_pan_deg: float = 0.0           # Kapali (180-trial Optuna #129 wrapper arsivi: 0.2116)
+    taper_tilt_deg: float = 0.0          # Kapali (180-trial Optuna #129 wrapper arsivi: 0.2509)
+    deadband_pan_deg: float = 0.3160     # RL acisal olu bolge (pan; #129 wrapper arsivi: 0.2550)
+    deadband_tilt_deg: float = 0.2716    # RL acisal olu bolge (tilt; #129 wrapper arsivi: 0.2679)
+    in_flight_damping: float = 0.0       # Kapali (180-trial Optuna #129 wrapper arsivi: 0.1229)
     cmd_accel_pan_deg_s2: float = 414.84   # RL pan komut ivme siniri (P'den ayristirilmis SSOT)
     cmd_accel_tilt_deg_s2: float = 187.31  # RL tilt komut ivme siniri (P'den ayristirilmis SSOT)
     nominal_dt_s: float = 0.03333        # Egitim kare periyodu (adim limiti olcekleme referansi)

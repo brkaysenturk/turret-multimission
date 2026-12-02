@@ -30,10 +30,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from analysis.optuna_registry import extract_top_k_distinct, get_study_spec, save_presweep_result
+from analysis.static_tracker_scoring import (
+    STATIC_TRACKER_SCENARIO_DURATION_S,
+    score_static_tracker_arrays,
+)
 from analysis.turret_fcs.optuna_utils import recommended_startup_trials
 from turret_dart.config import CONFIG as DART_CONFIG
+from turret_dart.rl_tracker import RLTracker
 from turret_fcs.config import CONFIG as FCS_CONFIG
-from turret_fcs.rl_controller import RLController
 
 
 class StaticDartboardSimulator:
@@ -66,10 +70,11 @@ class StaticDartboardSimulator:
         self,
         board_x: float,
         board_y: float,
-        tracker: RLController,
-        sim_duration_s: float = 3.0,
+        tracker: RLTracker,
+        sim_duration_s: float = STATIC_TRACKER_SCENARIO_DURATION_S,
         dt: float = 0.032,
-    ) -> dict:
+        weight: float = 1.0,
+    ) -> tuple[float, dict]:
         """Belirtilen tahta konumunda (X, Y) taretin kapali cevrim bullseye takibini kosturur."""
         tracker.reset()
 
@@ -81,19 +86,13 @@ class StaticDartboardSimulator:
         act_tilt_deg = 0.0
         backlash_pan = 0.0
         backlash_tilt = 0.0
+        lock_thr = int(DART_CONFIG.board.lock_threshold_frames)
+        lock_counter = 0
 
         delay_frames = 3
         history = []
-
         time_steps = int(sim_duration_s / dt)
-        err_records = []
-        err_pan_records = []
-        err_tilt_records = []
-        cmd_pan_history = []
-        cmd_tilt_history = []
-
-        time_to_lock = None
-        lock_threshold_deg = 0.70
+        det_t, det_ep, det_et, det_lk, det_cp, det_ct = [], [], [], [], [], []
 
         for step in range(time_steps):
             t = step * dt
@@ -106,29 +105,25 @@ class StaticDartboardSimulator:
             px = self.cx0 + math.tan(math.radians(err_pan)) * self.fx
             py = self.cy0 - math.tan(math.radians(err_tilt)) * self.fy
 
-            history.append((px, py, board_y))
+            history.append((px, py, board_y, err_pan, err_tilt))
             if len(history) > delay_frames:
-                delayed_px, delayed_py, delayed_dist = history[-(delay_frames + 1)]
+                delayed_px, delayed_py, delayed_dist, del_ep, del_et = history[-(delay_frames + 1)]
             else:
-                delayed_px, delayed_py, delayed_dist = history[0]
+                delayed_px, delayed_py, delayed_dist, del_ep, del_et = history[0]
 
-            d_p, d_t = tracker.predict_angles(
-                bx=delayed_px,
-                by=delayed_py,
+            d_p, d_t, locked_cand = tracker.compute(
+                cx=delayed_px,
+                cy=delayed_py,
                 center_x=self.cx0,
                 center_y=self.cy0,
                 screen_w=self.cam_w,
                 screen_h=self.cam_h,
-                vx=0.0,
-                vy=0.0,
-                dist_m=delayed_dist,
+                distance_m=delayed_dist,
                 dt=dt,
             )
 
             cmd_pan_deg = float(np.clip(cmd_pan_deg + d_p, -75.0, 75.0))
             cmd_tilt_deg = float(np.clip(cmd_tilt_deg + d_t, -25.0, 35.0))
-            cmd_pan_history.append(cmd_pan_deg)
-            cmd_tilt_history.append(cmd_tilt_deg)
 
             q_pan = round(cmd_pan_deg / self.servo_deadband) * self.servo_deadband
             q_tilt = round(cmd_tilt_deg / self.servo_deadband) * self.servo_deadband
@@ -142,40 +137,28 @@ class StaticDartboardSimulator:
             act_tilt_deg = self._apply_backlash(lag_tilt_deg, backlash_tilt)
             backlash_tilt = act_tilt_deg
 
-            tot_err = math.hypot(err_pan, err_tilt)
-            err_records.append(tot_err)
-            err_pan_records.append(err_pan)
-            err_tilt_records.append(err_tilt)
+            if locked_cand:
+                lock_counter = min(lock_thr, lock_counter + 1)
+            else:
+                lock_counter = max(0, lock_counter - 1)
+            is_locked = lock_counter >= lock_thr
 
-            if tot_err < lock_threshold_deg and time_to_lock is None:
-                time_to_lock = t
+            det_t.append(t)
+            det_ep.append(del_ep)
+            det_et.append(del_et)
+            det_lk.append(1 if is_locked else 0)
+            det_cp.append(cmd_pan_deg)
+            det_ct.append(cmd_tilt_deg)
 
-        ss_steps = int(1.0 / dt)
-        ss_errs = err_records[-ss_steps:]
-        steady_state_rms = float(np.sqrt(np.mean(np.square(ss_errs))))
-
-        pan_diffs = np.diff(cmd_pan_history[-ss_steps:])
-        tilt_diffs = np.diff(cmd_tilt_history[-ss_steps:])
-        pan_revs = np.sum((pan_diffs[:-1] * pan_diffs[1:]) < -1e-5)
-        tilt_revs = np.sum((tilt_diffs[:-1] * tilt_diffs[1:]) < -1e-5)
-        hunting_ratio = float((pan_revs + tilt_revs) / (2.0 * max(1, ss_steps)))
-
-        settling = time_to_lock if time_to_lock is not None else sim_duration_s
-        ep_arr = np.asarray(err_pan_records, dtype=float)
-        et_arr = np.asarray(err_tilt_records, dtype=float)
-        init_sp = float(np.sign(ep_arr[0])) if abs(ep_arr[0]) > 1.0 else 0.0
-        init_st = float(np.sign(et_arr[0])) if abs(et_arr[0]) > 1.0 else 0.0
-        over_p = float(np.max(np.maximum(0.0, -init_sp * ep_arr))) if init_sp != 0.0 else 0.0
-        over_t = float(np.max(np.maximum(0.0, -init_st * et_arr))) if init_st != 0.0 else 0.0
-        overshoot_deg = max(over_p, over_t)
-
-        return {
-            "settling_time_s": settling,
-            "steady_state_rms_deg": steady_state_rms,
-            "hunting_ratio": hunting_ratio,
-            "final_err_deg": err_records[-1],
-            "overshoot_deg": overshoot_deg,
-        }
+        return score_static_tracker_arrays(
+            sim_t=np.asarray(det_t, dtype=float),
+            err_pan=np.asarray(det_ep, dtype=float),
+            err_tilt=np.asarray(det_et, dtype=float),
+            is_locked=np.asarray(det_lk, dtype=int),
+            cmd_pan=np.asarray(det_cp, dtype=float),
+            cmd_tilt=np.asarray(det_ct, dtype=float),
+            weight=weight,
+        )
 
 
 TEST_SCENARIOS = [
@@ -221,31 +204,13 @@ def _load_active_baseline(space: dict[str, tuple[float, float]]) -> tuple[dict[s
 
 
 def _evaluate_params(params: dict[str, float], fixed: dict[str, float], policy_path: Path) -> float:
-    controller = RLController(
-        model_path=str(policy_path),
-        deadband_pan_deg=params["deadband_pan_deg"],
-        deadband_tilt_deg=params["deadband_tilt_deg"],
-        taper_pan_deg=params["taper_pan_deg"],
-        taper_tilt_deg=params["taper_tilt_deg"],
-        in_flight_damping=params["in_flight_damping"],
-        reversal_damping=params["reversal_damping"],
-        cmd_accel_pan_deg_s2=params["cmd_accel_pan_deg_s2"],
-        cmd_accel_tilt_deg_s2=params["cmd_accel_tilt_deg_s2"],
-        d_err_ema_alpha=fixed["d_err_ema_alpha"],
-        soft_deadband_enabled=True,
-    )
+    params_full = dict(fixed)
+    params_full.update(params)
+    tracker = RLTracker(model_path=str(policy_path), params=params_full)
     sim = StaticDartboardSimulator()
     scenario_costs = []
     for board_x, board_y, _, weight in TEST_SCENARIOS:
-        res = sim.run_scenario(board_x=board_x, board_y=board_y, tracker=controller)
-        cost = (
-            0.35 * res["settling_time_s"]
-            + 6.0 * res["steady_state_rms_deg"]
-            + 25.0 * res["overshoot_deg"]
-            + 40.0 * (res["overshoot_deg"] ** 2)
-            + 20.0 * res["hunting_ratio"]
-            + 4.0 * res["final_err_deg"]
-        ) * weight
+        cost, _ = sim.run_scenario(board_x=board_x, board_y=board_y, tracker=tracker, weight=weight)
         scenario_costs.append(cost)
     return float(np.mean(scenario_costs) + 0.30 * np.max(scenario_costs))
 

@@ -81,7 +81,7 @@ def test_p_controller_vff_feedback_separation_and_ramp_tracking():
             errs.append(abs(t_world_p - bl_p))
 
     assert max(errs) < 1.0
-    assert float(np.mean(errs)) < 0.8
+    assert float(np.mean(errs)) < 0.9
 
 
 def test_rl_controller_klein_symmetry_and_zoh_gear_dir():

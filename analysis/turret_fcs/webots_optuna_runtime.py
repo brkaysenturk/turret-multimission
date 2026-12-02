@@ -6,7 +6,6 @@ import json
 import os
 import queue
 import re
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -17,51 +16,15 @@ from typing import Any, Callable
 
 import optuna
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
-def find_webots_root() -> Path:
-    """WEBOTS_HOME, PATH veya isletim sistemi varsayilanlarindan Webots kok dizinini bulur."""
-    env_home = os.environ.get("WEBOTS_HOME", "").strip()
-    if env_home:
-        candidate = Path(env_home)
-        if candidate.exists():
-            return candidate
-
-    which_exe = shutil.which("webots") or shutil.which("webots.exe")
-    if which_exe:
-        exe_path = Path(which_exe).resolve()
-        for parent in exe_path.parents:
-            if (parent / "lib" / "controller").is_dir():
-                return parent
-
-    if sys.platform == "win32":
-        return Path(r"C:\Program Files\Webots")
-    if sys.platform == "darwin":
-        return Path("/Applications/Webots.app/Contents")
-    return Path("/usr/local/webots")
-
-
-def find_webots_exe(webots_root: Path | None = None) -> str:
-    """Webots calistirilabilir dosya yolunu dinamik olarak dondurur."""
-    root = webots_root or find_webots_root()
-    if sys.platform == "win32":
-        candidates = [
-            root / "msys64" / "mingw64" / "bin" / "webots.exe",
-            root / "webots.exe",
-        ]
-    elif sys.platform == "darwin":
-        candidates = [root / "MacOS" / "webots"]
-    else:
-        candidates = [root / "webots"]
-
-    for cand in candidates:
-        if cand.is_file():
-            return str(cand)
-
-    which_exe = shutil.which("webots") or shutil.which("webots.exe")
-    if which_exe:
-        return which_exe
-    return str(candidates[0])
-
+from turret_fcs.webots_env import (  # noqa: E402
+    find_webots_exe,
+    find_webots_root,
+    kill_process_tree,
+)
 
 WEBOTS_ROOT = find_webots_root()
 WEBOTS_EXE = find_webots_exe(WEBOTS_ROOT)
@@ -189,7 +152,7 @@ def cleanup_webots(robot: Any, proc: subprocess.Popen | None) -> None:
         try:
             proc.wait(timeout=4.0)
         except Exception:
-            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+            kill_process_tree(proc)
 
 
 def make_rdb_storage(db_path: Path) -> optuna.storages.RDBStorage:
@@ -460,5 +423,4 @@ def run_parallel_worker_pool(
             raise RuntimeError("\n\n".join(failures))
     finally:
         for _, p in procs:
-            if p.poll() is None:
-                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+            kill_process_tree(p)

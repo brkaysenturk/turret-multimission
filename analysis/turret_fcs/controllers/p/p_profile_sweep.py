@@ -23,7 +23,7 @@ ANALYSIS_FCS_DIR = ROOT / "analysis" / "turret_fcs"
 if str(ANALYSIS_FCS_DIR) not in sys.path:
     sys.path.insert(0, str(ANALYSIS_FCS_DIR))
 from turret_fcs.config import CONFIG  # noqa: E402
-from webots_optuna_runtime import WEBOTS_EXE as WEBOTS  # noqa: E402
+from webots_optuna_runtime import WEBOTS_EXE as WEBOTS, kill_process_tree  # noqa: E402
 
 WORLD = ROOT / "webots" / "worlds" / "turret_fcs.wbt"
 LOG_DIR = ROOT / "webots" / "logs"
@@ -60,7 +60,7 @@ def run_one(profile, kp_pan, kp_tilt, seconds, label):
     try:
         proc.wait(timeout=seconds)
     except subprocess.TimeoutExpired:
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+        kill_process_tree(proc)
     time.sleep(4)
 
     new = [p for p in LOG_DIR.rglob("webots_telemetry_*.csv") if p not in before]

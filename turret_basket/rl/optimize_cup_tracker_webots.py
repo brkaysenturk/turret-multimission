@@ -39,6 +39,10 @@ if str(PROJECT_ROOT / "analysis" / "turret_fcs") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "analysis" / "turret_fcs"))
 
 from analysis.optuna_registry import build_webots_enqueued_trials, get_study_spec  # noqa: E402
+from analysis.static_tracker_scoring import (  # noqa: E402
+    STATIC_TRACKER_SCENARIO_DURATION_S,
+    score_static_tracker_arrays,
+)
 from optuna_utils import recommended_startup_trials  # noqa: E402
 from webots_optuna_runtime import (  # noqa: E402
     WEBOTS_EXE,
@@ -46,6 +50,7 @@ from webots_optuna_runtime import (  # noqa: E402
     cleanup_webots,
     create_extern_world,
     init_wal_study,
+    kill_process_tree,
     launch_webots_extern,
     make_rdb_storage,
     run_locked_ask_tell_optimize,
@@ -63,12 +68,12 @@ STUDY_NAME = "basket_cup_tracker"
 
 # 6 mesafe x ofset senaryosu: (Mesafe Y metre, Ofset X metre, Sure saniye, Agirlik)
 SCENARIOS = [
-    (1.00, -0.16, 3.0, 1.3),
-    (1.40, +0.20, 3.0, 1.1),
-    (1.80, -0.18, 3.0, 1.2),
-    (2.20, +0.22, 3.0, 1.0),
-    (2.60, -0.14, 3.0, 1.2),
-    (3.00, +0.18, 3.0, 1.1),
+    (1.00, -0.16, STATIC_TRACKER_SCENARIO_DURATION_S, 1.3),
+    (1.40, +0.20, STATIC_TRACKER_SCENARIO_DURATION_S, 1.1),
+    (1.80, -0.18, STATIC_TRACKER_SCENARIO_DURATION_S, 1.2),
+    (2.20, +0.22, STATIC_TRACKER_SCENARIO_DURATION_S, 1.0),
+    (2.60, -0.14, STATIC_TRACKER_SCENARIO_DURATION_S, 1.2),
+    (3.00, +0.18, STATIC_TRACKER_SCENARIO_DURATION_S, 1.1),
 ]
 
 # Mevcut cup_tracker_params.json yoksa kullanilacak varsayilan Baseline
@@ -95,56 +100,15 @@ def _score_det_arrays(
     cmd_tilt: np.ndarray,
     weight: float = 1.0,
 ) -> tuple[float, dict]:
-    if len(sim_t) < 15:
-        return 999.0, {"error": "insufficient_detections", "count": int(len(sim_t))}
-
-    err_tot = np.hypot(err_pan, err_tilt)
-
-    locked_idx = np.where(is_locked == 1)[0]
-    settling_time = float(sim_t[locked_idx[0]] - sim_t[0]) if len(locked_idx) > 0 else float(sim_t[-1] - sim_t[0])
-
-    t_end = sim_t[-1]
-    tail_mask = sim_t >= (t_end - 1.0)
-    tail_rms = (
-        float(np.sqrt(np.mean(err_tot[tail_mask] ** 2)))
-        if np.any(tail_mask)
-        else float(np.sqrt(np.mean(err_tot ** 2)))
+    return score_static_tracker_arrays(
+        sim_t=sim_t,
+        err_pan=err_pan,
+        err_tilt=err_tilt,
+        is_locked=is_locked,
+        cmd_pan=cmd_pan,
+        cmd_tilt=cmd_tilt,
+        weight=weight,
     )
-
-    init_sign_p = float(np.sign(err_pan[0])) if abs(err_pan[0]) > 1.0 else 0.0
-    over_p = float(np.max(np.maximum(0.0, -init_sign_p * err_pan))) if init_sign_p != 0.0 else 0.0
-    init_sign_t = float(np.sign(err_tilt[0])) if abs(err_tilt[0]) > 1.0 else 0.0
-    over_t = float(np.max(np.maximum(0.0, -init_sign_t * err_tilt))) if init_sign_t != 0.0 else 0.0
-    overshoot_deg = max(over_p, over_t)
-
-    diff_p = np.diff(cmd_pan)
-    diff_t = np.diff(cmd_tilt)
-    moves_p = diff_p[np.abs(diff_p) >= 0.05]
-    moves_t = diff_t[np.abs(diff_t) >= 0.05]
-    flip_p = float(np.mean(np.sign(moves_p[1:]) != np.sign(moves_p[:-1])) * 100.0) if len(moves_p) > 2 else 0.0
-    flip_t = float(np.mean(np.sign(moves_t[1:]) != np.sign(moves_t[:-1])) * 100.0) if len(moves_t) > 2 else 0.0
-    flip_rate = 0.5 * (flip_p + flip_t)
-
-    tail_lock_pct = float(np.mean(is_locked[tail_mask]) * 100.0) if np.any(tail_mask) else 0.0
-
-    cost = (
-        6.0 * tail_rms
-        + 18.0 * overshoot_deg
-        + 25.0 * (overshoot_deg ** 2)
-        + 0.15 * settling_time
-        + 0.25 * flip_rate
-        + 5.0 * (1.0 - tail_lock_pct / 100.0)
-    ) * weight
-
-    metrics = {
-        "settling_time": round(settling_time, 3),
-        "tail_rms": round(tail_rms, 3),
-        "overshoot_deg": round(overshoot_deg, 3),
-        "flip_rate": round(flip_rate, 2),
-        "tail_lock_pct": round(tail_lock_pct, 1),
-        "cost": round(cost, 3),
-    }
-    return float(cost), metrics
 
 
 def score_scenario_csv(csv_path: Path, weight: float = 1.0) -> tuple[float, dict]:
@@ -225,7 +189,7 @@ def run_single_simulation(
     try:
         proc.wait(timeout=max(30.0, sim_time * 5.0))
     except subprocess.TimeoutExpired:
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+        kill_process_tree(proc)
         time.sleep(0.5)
 
     return score_scenario_csv(csv_out)
@@ -266,8 +230,10 @@ def _write_checkpoint_from_study(
                 "cost": float(t.value),
                 "avg_rms": float(t.user_attrs.get("avg_rms", 99.0)),
                 "avg_over": float(t.user_attrs.get("avg_over", 99.0)),
+                "avg_settling": float(t.user_attrs.get("avg_settling", STATIC_TRACKER_SCENARIO_DURATION_S)),
                 "avg_lock": float(t.user_attrs.get("avg_lock", 0.0)),
                 "avg_flip": float(t.user_attrs.get("avg_flip", 99.0)),
+                "avg_jerk": float(t.user_attrs.get("avg_jerk", 99.0)),
                 "params": params_full,
                 "metrics": t.user_attrs.get("metrics", {}),
                 "wall_s": t.user_attrs.get("wall_s"),
@@ -553,8 +519,14 @@ def _run_persistent_worker(total_trials: int, port: int, worker_trials: int) -> 
             attrs = {
                 "avg_rms": float(np.mean([m["tail_rms"] for m in valid_m])) if valid_m else 99.0,
                 "avg_over": float(np.mean([m["overshoot_deg"] for m in valid_m])) if valid_m else 99.0,
+                "avg_settling": (
+                    float(np.mean([m["settling_time"] for m in valid_m]))
+                    if valid_m
+                    else STATIC_TRACKER_SCENARIO_DURATION_S
+                ),
                 "avg_lock": float(np.mean([m["tail_lock_pct"] for m in valid_m])) if valid_m else 0.0,
                 "avg_flip": float(np.mean([m["flip_rate"] for m in valid_m])) if valid_m else 99.0,
+                "avg_jerk": float(np.mean([m["cmd_jerk"] for m in valid_m])) if valid_m else 99.0,
                 "d_err_ema_alpha": fixed_d_err_alpha,
                 "metrics": scenario_metrics,
                 "wall_s": round(time.perf_counter() - t_tr0, 3),

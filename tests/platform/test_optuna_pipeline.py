@@ -290,3 +290,45 @@ def test_webots_optuna_geometry_scoring_and_startup_fixes():
     # 4. Warm-start startup budget is substantially lower than cold-start budget
     assert recommended_webots_startup_trials(8, 160, n_enqueued=7) < recommended_startup_trials(8, 160)
     assert recommended_webots_startup_trials(6, 120, n_enqueued=7) < recommended_startup_trials(6, 120)
+
+
+def test_unified_policy_and_static_tracker_scoring():
+    """All 3 missions share identical RL policy bytes, 8D space, and true settling/jerk scoring."""
+    import numpy as np
+    from analysis.static_tracker_scoring import score_static_tracker_arrays
+
+    fcs_bytes = (ROOT / "turret_fcs" / "rl" / "models" / "rl_v2-1_policy.npz").read_bytes()
+    cup_bytes = (ROOT / "turret_basket" / "rl" / "models" / "cup_tracker_policy.npz").read_bytes()
+    dart_bytes = (ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_policy.npz").read_bytes()
+    assert fcs_bytes == cup_bytes == dart_bytes
+
+    assert STUDY_SPECS["basket_cup"].search_space == STUDY_SPECS["dart_tracker"].search_space
+
+    # Last-unlocked settling time test: [0, 1, 1, 0, 1, 1, ...] must settle at index 4 (t = 0.4), not index 1
+    sim_t = np.arange(0, 20, dtype=float) * 0.1
+    err_pan = np.zeros_like(sim_t)
+    err_tilt = np.zeros_like(sim_t)
+    is_locked = np.ones(20, dtype=int)
+    is_locked[0] = 0
+    is_locked[3] = 0
+    cmd_smooth = np.linspace(0.0, 1.0, 20)
+    cmd_zeros = np.zeros(20)
+    c_smooth, m_smooth = score_static_tracker_arrays(
+        sim_t, err_pan, err_tilt, is_locked, cmd_smooth, cmd_zeros
+    )
+    assert m_smooth["settling_time"] == pytest.approx(0.4, abs=1e-6)
+
+    # Smooth trajectory must beat high-jerk jitter trajectory and overshoot trajectory
+    cmd_jerky = cmd_smooth + np.where(np.arange(20) % 2 == 0, 0.2, -0.2)
+    c_jerky, m_jerky = score_static_tracker_arrays(
+        sim_t, err_pan, err_tilt, is_locked, cmd_jerky, cmd_zeros
+    )
+    assert m_jerky["cmd_jerk"] > m_smooth["cmd_jerk"]
+    assert c_jerky > c_smooth
+
+    err_over = np.concatenate([[5.0, 2.0, -1.5, -0.5], np.zeros(16)])
+    c_over, m_over = score_static_tracker_arrays(
+        sim_t, err_over, err_tilt, is_locked, cmd_smooth, cmd_zeros
+    )
+    assert m_over["overshoot_deg"] == pytest.approx(1.5, abs=1e-6)
+    assert c_over > c_smooth
