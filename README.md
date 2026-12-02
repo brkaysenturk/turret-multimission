@@ -4,11 +4,11 @@
 
 Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 
-[![Release: v4.2](https://img.shields.io/badge/Release-v4.2%20Production-success.svg)](https://github.com/brkaysenturk/turret-multimission/releases/tag/v4.2)
+[![Release: v4.3](https://img.shields.io/badge/Release-v4.3%20Production-success.svg)](https://github.com/brkaysenturk/turret-multimission/releases/tag/v4.3)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10-3.12](https://img.shields.io/badge/Python-3.10--3.12-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml/badge.svg)](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-113%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-129%20passed-brightgreen.svg)](tests/)
 [![Hardware](https://img.shields.io/badge/Hardware-STM32F401RE-002B49.svg)](https://www.st.com/)
 [![Simulation](https://img.shields.io/badge/Simulation-Webots%20R2025a-red.svg)](https://cyberbotics.com/)
 [![MATLAB](https://img.shields.io/badge/MATLAB%20%26%20Simulink-R2025b-0076A8.svg)](analysis/turret_fcs/system/matlab/)
@@ -41,8 +41,8 @@ Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 | **Görsel Model** | YOLOv8n (`best.pt`) + ByteTrack (uzamsal kapılama & histerezis) | YOLO CupDetector + Geometrik elips tepe oranı (%10) | Hibrit CV + YOLO DartDetector + FFT hizalamalı `post_frame` darbe tespiti |
 | **Kestirim Modeli** | CV Kalman Filtresi (100 px inovasyon kapısı & aday geri oynatma) | Kutu EMA + Eğik menzil `sin/cos` + 0.0570 m paralaks | Kutu EMA + Eğik menzil `sin/cos` + 0.0570 m paralaks |
 | **Kontrol Mimarisi** | A/B Modu: Tip-1 P (+Kalman VFF) veya 15-D Simetrik PPO | Aşama 1: 15-D Simetrik PPO Cup Mouth Tracker | Aşama 1: 15-D Simetrik PPO Dart Sector Tracker |
-| **Balistik Çözücü** | 1.2 g karesel sürüklemeli RK4 + Kinematik lead | Aşama 2: 1.2 g Karesel RK4 + Gerçek Rezidüel PPO (%86 DR / %100 det.) | Aşama 2: 1.25 g Direkt Karesel RK4 Çözücü (~10 m/s) + 2B Rüzgar/Yükseklik ILC |
-| **Volan Kontrolü** | 217/255 (~%85 sabit nominal devir) | 80..255 mesafeye duyarlı dinamik PWM devri | 80..255 dinamik PWM (~10 m/s kararlı nominal bandı) |
+| **Balistik Çözücü** | 1.2 g karesel sürüklemeli RK4 + Kinematik lead | Aşama 2: 1.2 g Karesel RK4 + Gerçek Rezidüel PPO (%86 DR / %100 det.) | Aşama 2: 1.25 g Direkt Karesel RK4 Çözücü (`rl_ballistics` nominal 10.0 m/s; `config` varsayılan 8.5 m/s, azami 12.0 m/s) + 2B Rüzgar/Yükseklik ILC |
+| **Volan Kontrolü** | 217/255 (~%85 sabit nominal devir) | 80..255 mesafeye duyarlı dinamik PWM devri | 80..255 dinamik PWM (`~8.5–12.0 m/s`, nominal `10.0 m/s` bandı) |
 | **Webots Dünyası** | `webots/worlds/turret_fcs.wbt` (Balon hareketlendirici) | `webots/worlds/turret_basket.wbt` (Bardak & dart temas fiziği) | `webots/worlds/turret_dart.wbt` (1:1 dokulu 38 cm tahta, rüzgar & 3B CCD) |
 | **Tek Tıkla Başlatma** | `turret_fcs\main.bat` *(veya kök `main.bat` -> `F1`)* | `turret_basket\main.bat` *(veya kök `main.bat` -> `F2`)* | `turret_dart\main.bat` *(veya kök `main.bat` -> `F3`)* |
 | **Modül Komutu** | `python -m turret_fcs.main` | `python -m turret_basket.main` | `python -m turret_dart.main` |
@@ -106,7 +106,7 @@ Sistem, tek bir operatörün hava sahasını izlemesine ve yalnızca güvenli ki
 | **Gömülü denetleyici** | STM32F401RE Nucleo, ARM Cortex-M4 @ 84 MHz | 100 Hz servo/LiDAR döngüsü, güvenlik bekçileri |
 | **Eyleyiciler** | MG996R servolar, çift FF-180 volan, JF-0530B solenoid | Taret yönlendirme ve dart fırlatma |
 | **Arayüz** | MIL-STD taktik HUD + Telemetri şeması 2.1 | Operatör kararı ve mühendislik kaydı |
-| **Dijital ikiz** | Webots R2025a, 90.0 ms taşıma gecikmesi, 30.0 ms servo tau, 1.61° backlash (`turret_fcs.wbt`, `turret_basket.wbt`) | Donanıma zarar vermeden doğrulama |
+| **Dijital ikiz** | Webots R2025a, 96.0 ms taşıma gecikmesi (3 x 32 ms adım; nominal 30 FPS donanım 90.0 ms), 30.0 ms servo tau, 1.61° backlash (`turret_fcs.wbt`, `turret_basket.wbt`) | Donanıma zarar vermeden doğrulama |
 
 ---
 
@@ -312,9 +312,9 @@ YOLO kutularını güven, alan, en-boy oranı ve nisangah mesafesine göre filtr
 
 #### `kalman_filter.py` — CV Kalman filtresi
 
-Durum vektörü `[x, y, vx, vy]`, ölçüm `[x, y]` şeklindedir. Sabit hızlı model, Webots Optuna `Trial #58` ile kalibre edilmiş tek süreç gürültüsü `sigma_a = 587.01 px/s^2` ve tek ölçüm gürültüsü `r_var = 4.4623 px^2` ile çalışır. Kovaryans güncellemesi Joseph formundadır. Taretin son motor komutundan üretilen ego kayması `ServoMotionEstimator` içinde kamera taşıma gecikmesine 3 kare (`ego_delay_frames = 3`) faz hizalı, `ego_tau_s = 0.0726 s` birinci derece servo modeli ve merkezli `+/- 0.805°` dişli boşluğu histerezisi ile hesaplanıp kestirim adımına eklenir; böylece hız durumu dünya referanslı kalır.
+Durum vektörü `[x, y, vx, vy]`, ölçüm `[x, y]` şeklindedir. Sabit hızlı model, Webots Optuna `Trial #143` ile kalibre edilmiş tek süreç gürültüsü `sigma_a = 596.41 px/s^2` ve tek ölçüm gürültüsü `r_var = 5.1912 px^2` ile çalışır. Kovaryans güncellemesi Joseph formundadır. Taretin son motor komutundan üretilen ego kayması `ServoMotionEstimator` içinde kamera taşıma gecikmesine 3 kare (`ego_delay_frames = 3`) faz hizalı, `ego_tau_s = 0.0693 s` birinci derece servo modeli ve merkezli `+/- 0.805°` dişli boşluğu histerezisi ile hesaplanıp kestirim adımına eklenir; böylece hız durumu dünya referanslı kalır.
 
-Tek karelik 100 px üstü sahte kutu sıçramasında veya %99.9 Ki-kare istatistiksel inovasyon kapısında ölçüm durumu bozmaz; filtre yalnızca tahminle (`predict-only`) ilerletilir. Aynı yeni bölgede 3 tutarlı ölçüm görülürse ilk sıçrama karesinden itibaren aday ölçümler geri oynatılır (`replay`) ve hız vektörü sıfırlanmadan yeni hedefe geçilir. Çıkışta `28.16–40.56 px/s` yumuşak hız ölü bölgesi vardır.
+Tek karelik 100 px üstü sahte kutu sıçramasında veya %99.9 Ki-kare istatistiksel inovasyon kapısında ölçüm durumu bozmaz; filtre yalnızca tahminle (`predict-only`) ilerletilir. Aynı yeni bölgede 3 tutarlı ölçüm görülürse ilk sıçrama karesinden itibaren aday ölçümler geri oynatılır (`replay`) ve hız vektörü sıfırlanmadan yeni hedefe geçilir. Çıkışta `37.06–55.52 px/s` yumuşak hız ölü bölgesi vardır.
 
 **Ne sağlar:** YOLO kutu gürültüsünü ve taret dönüşünün yarattığı sahte hızı bastırır; kısa kayıplarda ve hedef sıçramalarında kararlı hız üretir.
 
@@ -334,15 +334,15 @@ Tek EMA (`alpha = 0.9751`) ile ölçüm gürültüsünü yumuşatır (Webots 160
 
 #### `velocity_ff.py` — Kalman Velocity Feedforward (VFF)
 
-Ego-kompanzasyonlu CV Kalman filtresinden gelen hedef hızını (`target_velocity`) açısal hız ileri beslemesine dönüştürür ve `P` kontrolcüsüne rampa gecikmesini azaltan ileri besleme ekler. Varsayılan olarak Saf P düzeninde kapalıdır (`vff_enabled = False`); Webots Optuna `Trial #65` parametreleriyle (`vff_gain = 0.9841`, `max_vff_speed_deg_s = 19.6374 deg/s`, yumuşak hız ölü bölgesi `2.82–4.38 deg/s`) hem gerçek donanımda hem Webots ortamında `P` modundayken `[F]` tuşuyla `set_enabled()` üzerinden darbesiz açılıp kapatılabilir.
+Ego-kompanzasyonlu CV Kalman filtresinden gelen hedef hızını (`target_velocity`) açısal hız ileri beslemesine dönüştürür ve `P` kontrolcüsüne rampa gecikmesini azaltan ileri besleme ekler. Varsayılan olarak Saf P düzeninde kapalıdır (`vff_enabled = False`); Webots Optuna `Trial #12` parametreleriyle (`vff_gain = 0.8099`, `max_vff_speed_deg_s = 22.5600 deg/s`, yumuşak hız ölü bölgesi `0.5427–3.4620 deg/s`) hem gerçek donanımda hem Webots ortamında `P` modundayken `[F]` tuşuyla `set_enabled()` üzerinden darbesiz açılıp kapatılabilir.
 
 **Ne sağlar:** Statik hedefte `%0.00` ek yön değişimi ile hareketli hedeflerde rampa gecikmesini ve jerk'i düşük tutarak takip kilidini artırır.
 
 #### `rl_controller.py` — Çevik takip kontrolcüsü
 
-15-D Simetrik PPO politikasını (`Trial #14` 450k + 2-eksen Webots wrapper `Trial #98`, çalışma zamanı 4-kadran Klein simetri projeksiyonu `Z_2 x Z_2`) Stable-Baselines3 veya PyTorch gerektirmeyen 15-64-64-2 NumPy MLP ile çalıştırır (`rl_v2-1_policy.npz`). Gözlem 15 boyuttur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)` (`d_err_ema_alpha = 0.7309`), normalize mesafe, son 4 adımın normalize eylem geçmişi ve dişli yönü (`gear_dir`). Yoldaki komut sönümü `in_flight_damping = 0.6565` ile taşınır.
+`450k` `cand1_t0_seed42` 15-D Simetrik PPO politikasını (çalışma zamanı 4-kadran Klein simetri projeksiyonu `Z_2 x Z_2`) Stable-Baselines3 veya PyTorch gerektirmeyen NumPy MLP ile çalıştırır (`rl_v2-1_policy.npz`; `equivariant_film_v1` ve `9/15/21-D` gözlem mimarilerini de destekler). 15-D gözlem vektörü şunlardan oluşur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)` (`d_err_ema_alpha = 0.7309`), normalize mesafe, son 4 adımın normalize eylem geçmişi ve dişli yönü (`gear_dir`).
 
-Çıkışta bağımsız açısal yumuşak ölü bölge (`pan 0.3160°`, `tilt 0.2716°`), Hermite taper (`pan 0.2686°`, `tilt 0.2290°`), yaklaşma bölgesinde ters işaretli frenleme yerine pasif 0.0 durdurma, 3 karelik (~90 ms) yön değiştirme sönümü (`reversal_damping = 0.9455`), tilt ekseninde `0.75°` donanımsal tavan, sıfır geçişli ters yön frenlemeli `asymmetric_braking` ve ayrıştırılmış RL ivme sınırları (`RLConfig.cmd_accel_pan/tilt = 414.84 / 187.31 deg/s^2`) uygulanır. P harmanı yoktur; politika doğrudan motor adımı üretir. (Aynı `Trial #14` politikası `turret_basket` ve `turret_dart` 1. aşama takipçilerinde de `d_err_ema_alpha = 0.7309` ile kullanılır; Webots 6-mesafe wrapper Basket `Trial #158` ve Dart `Trial #142` ile doğrulanmıştır.)
+Üretimde sıfır sarmalayıcı lehine `deadband_only` düzeni aktiftir: ince servo ölü bölgesi (`pan 0.3160°`, `tilt 0.2716°`) korunurken Hermite taper (`0.0° / 0.0°`), yoldaki komut sönümü (`in_flight_damping = 0.0`) ve yön değiştirme sönümü (`reversal_damping = 1.0`) kapalıdır (tam sarmalayıcı `Trial #129` arşivde tutulur). Yaklaşma bölgesinde pasif 0.0 durdurma, tilt ekseninde `0.75°` donanımsal tavan, sıfır geçişli ters yön frenlemeli `asymmetric_braking` ve ayrıştırılmış RL ivme sınırları (`RLConfig.cmd_accel_pan/tilt = 414.84 / 187.31 deg/s^2`) uygulanır; P harmanı yoktur. (Aynı `450k` `cand1_t0_seed42` politikası `SHA256 = A3F60415...` ile `turret_basket` ve `turret_dart` 1. aşama takipçilerinde de byte-özdeş olarak kullanılır; `static_tracker_scoring.py` üzerinde Basket `Trial #4` ve Dart `Trial #208` (`240`'ar Webots denemesi) ile doğrulanmıştır.)
 
 **Ne sağlar:** Hızlı manevralarda taşıma gecikmesini eylem geçmişiyle telafi ederek kilidi korur; merkezde mikro titreşimi sönümler.
 
@@ -393,13 +393,13 @@ Optik, kontrol, aktüatör, Kalman, balistik, RL, LiDAR, volan, montaj, kilit, h
 
 #### `turret_fcs/rl/turret_env.py` — Gymnasium ortamı
 
-Gerçek plant kısıtlarını modeller: 1.61° ölçülmüş merkezli dişli boşluğu (`+/-0.805°`), 0.10° servo ölü bölgesi, pan 1.50° / tilt 0.75° adım sınırları, 25-35 ms servo zaman sabiti, 1-3 kare taşıma gecikmesi, 25-45 ms FPS dalgalanması, C270 optik modeli, YOLO kutu gürültüsü ve harmonik jitter. Hedef yörüngeleri statik, doğrusal, zigzag, kaçış ve dairesel olarak rastgeleleştirilir. Gözlem 15 boyutlu tam simetrik vektördür: hata(2), hata türevi(2), mesafe(1), 4 adımlı eylem geçmişi(8) ve dişli yönü(2).
+Gerçek plant kısıtlarını modeller: 1.61° ölçülmüş merkezli dişli boşluğu (`+/-0.805°`), 0.10° servo ölü bölgesi, pan 1.50° / tilt 0.75° adım sınırları, 25-35 ms servo zaman sabiti (`ode_tau_s` + `sysid_profile` desteği), 1-3 kare taşıma gecikmesi (`fractional_delay_dr`), `33.3–55.5 ms` (`18–30 FPS`) dalgalanması, C270 optik modeli, YOLO kutu gürültüsü, `correlated_jitter` ve `scenario_mix` rastgeleleştirmesi. Varsayılan 15-D simetrik gözlemin (`err(2), d_err(2), dist(1), act_t-1..t-4(8), gear_dir(2)`) yanında `9/21-D` (`raw_history_21`) ve `30-D privileged_critic` modlarını destekler.
 
 **Ne sağlar:** Politikayı gerçek donanıma yakın bir plant üzerinde, gecikme ve gürültüye dayanıklı olarak eğitir.
 
 #### `turret_fcs/rl/train_rl.py` — PPO eğitimi
 
-350.000 adımlık (varsayılan) 15-D Simetrik PPO eğitimini çalıştırır; `turret_fcs/rl/models/` altına SB3 `.zip` modelini ve bağımsız NumPy `.npz` politika dosyasını üretir. `best_params.json` varsa `lambda_u`, `mu_du`, `d_err_ema_alpha`, `progress_gain`, `error_gain`, `ent_coef` ve öğrenme oranı oradan okunur. Ödül; hata azalışını pozitif, hata karesini, kontrol eforunu, eylem değişimini ve yön değiştirmeyi negatif ağırlıklandırır; bullseye ve sakinlik bonusu ekler.
+350.000 adımlık (CLI varsayılanı; üretimdeki `cand1_t0_seed42` `450.000` adımdır) Simetrik PPO / `equivariant_film_v1` eğitimini çalıştırır; `turret_fcs/rl/models/` altına SB3 `.zip` modelini ve bağımsız NumPy `.npz` politika dosyasını üretir. `best_params.json` varsa `lambda_u`, `mu_du`, `d_err_ema_alpha`, `progress_gain`, `error_gain`, `ent_coef` ve öğrenme oranı oradan okunur; `zero_wrapper_reward=True` moduyla doğrudan sıfır sarmalayıcılı `L1 + hinge` eğitimi de desteklenir.
 
 **Ne sağlar:** RL modunun dağıtılan politikasını yeniden üretilebilir biçimde eğitir.
 
@@ -407,18 +407,18 @@ Gerçek plant kısıtlarını modeller: 1.61° ölçülmüş merkezli dişli bo�
 
 | Kategori | Betik | Ne üretir? |
 | :--- | :--- | :--- |
-| **Optuna Orkestratörü** | `analysis/optuna_registry.py` / `analysis/run_optuna_pipeline.py` | 6 çalışma için 2 aşamalı (Python TPE -> Webots TPE warm-start) orkestrasyon ve `plot_webots_optuna_before_after.py` |
+| **Optuna Orkestratörü** | `analysis/optuna_registry.py` / `analysis/run_optuna_pipeline.py` | 6 çalışma için 2 aşamalı (Python TPE -> Webots TPE warm-start) orkestrasyon, `static_tracker_scoring.py` ve `plot_webots_optuna_before_after.py` |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/plot_tuned_system.py` | 20° basamak, faz portresi, Lissajous, balistik ve kapalı çevrim kilit figürleri (`python_fig1-5`) |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/generate_benchmark_plots.py` | TurretEnv üzerinde P, P+VFF ve PPO RL karşılaştırma paneli (`python_fig7`) |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/plot_controller_evolution.py` | Güncel `P`, `P+VFF` ve `RL` 5-senaryo + Webots 2m kıyaslaması (`python_fig10`) |
 | **Karşılaştırma** | `analysis/generate_diagrams.py` | Mimari, akış ve donanım SVG şemalarını üretir |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/optimize_selector_evt.py` | EVT ile hedef seçici güven eşiği optimizasyonu |
 | **Karşılaştırma** | `analysis/turret_fcs/comparison/optimize_ballistics_roc.py` | Vuruş olasılığı ROC / Youden J eşik optimizasyonu (`python_fig8`) |
-| **Sistem** | `analysis/turret_fcs/system/python/system_identification.py` | Sentetik FOPDT/SOPDT model uydurma ve kök-yer eğrisi |
+| **Sistem** | `analysis/turret_fcs/system/python/system_identification.py` / `fit_turret_env_sysid.py` | Sentetik FOPDT/SOPDT analizi ve Webots verisinden `TurretEnv` sysid profili uydurma |
 | **Sistem** | `analysis/turret_fcs/system/python/run_tau_identification.py` | Gerçek servo zaman sabiti step & Bode analizi |
 | **P / VFF kontrol** | `analysis/turret_fcs/controllers/p/optimize_p_controller.py` / `optimize_kalman_vff.py` | Aşama 1: Tip-1 P ve Kalman VFF Python Optuna TPE ön taraması (+ `*_webots.py`) |
 | **P kontrol** | `analysis/turret_fcs/controllers/p/p_profile_sweep.py` | 6 hedef profili × 8 P kazancı Webots taraması |
-| **RL** | `analysis/turret_fcs/controllers/rl/optimize_rl_wrapper.py` | RL sarmalayıcı taper ve yön değiştirme sönümü optimizasyonu |
+| **RL** | `analysis/turret_fcs/controllers/rl/optimize_rl_wrapper.py` / `run_zero_wrapper_overnight.py` | RL sarmalayıcı Optuna optimizasyonu ve gece boyu çok-tohumlu `320k/450k` taraması |
 | **RL** | `analysis/turret_fcs/controllers/rl/export_rl_policy.py` | SB3 `.zip` modelini bağımsız `.npz` NumPy MLP'ye aktarır |
 | **RL** | `analysis/turret_fcs/controllers/rl/rl_diagnose.py` | Üretim RL yolu ile ham politikayı aynı tohumlarda karşılaştırır |
 | **Kalman** | `analysis/turret_fcs/kalman/optimize_kalman.py` / `optimize_kalman_webots.py` | Aşama 1 CSV & Aşama 2 Webots yer-gerçeği CV Kalman ve `ego_tau_s` optimizasyonu |
@@ -426,14 +426,14 @@ Gerçek plant kısıtlarını modeller: 1.61° ölçülmüş merkezli dişli bo�
 | **Telemetri** | `analysis/turret_fcs/logs/inspect_logs.py` | Son telemetri CSV'sinde kilit, hata, salınım ve kesintisiz kilit serisi raporu |
 | **Telemetri** | `analysis/turret_fcs/logs/consolidate_telemetry_logs.py` | Parçalı logları birleştirme ve KPI özeti |
 | **Devriye** | `analysis/turret_fcs/patrol/plot_patrol_log.py` | Lissajous devriye yörüngesi ve servo adımları |
-| **Basket Analiz** | `analysis/turret_basket/run_all_basket_analyses.py` | Tüm 7 adet 300 DPI Basket doğrulama grafiğini (`fig1..fig7`) üretir |
+| **Basket / Dart Analiz** | `analysis/turret_basket/run_all_basket_analyses.py` / `analysis/turret_dart/generate_dart_plots.py` | 7 adet Basket (`fig1..7`) ve 4 adet Dart (`python_fig1..4`) 300 DPI doğrulama figürünü üretir |
 
 ### 6.7 Webots dijital ikizi
 
 | Modül | Ne işe yarar? |
 | :--- | :--- |
 | `webots_turret_fcs.py` | Üretim `FCSManager`, `EngagementManager`, HUD ve telemetri kodunu Webots'ta çalıştırır |
-| `webots_hardware_interface.py` | Motor, enkoder, kamera ve LiDAR cihazlarını üretim arayüzüne bağlar; 90.0 ms taşıma gecikmesi, 30.0 ms servo tau, 1.61° backlash ve 0.1° kuantalama uygular |
+| `webots_hardware_interface.py` | Motor, enkoder, kamera ve LiDAR cihazlarını üretim arayüzüne bağlar; 96.0 ms (`3 x 32 ms`) taşıma gecikmesi, 30.0 ms servo tau, 1.61° backlash ve 0.1° kuantalama uygular |
 | `webots_flywheel_launcher.py` | Volan spin-up, boşta dönüş ve solenoid tetiklemesini simüle eder |
 | `webots_virtual_ballistics.py` | Sanal mermi uçuşu ve namlu ofsetli isabet değerlendirmesi üretir |
 | `webots_telemetry_logger.py` | Webots oturumunu CSV olarak kaydeder |
@@ -527,26 +527,25 @@ p_hit = 100 * p_ballistic * s_tracking * s_gate
 
 ### 7.6 PPO RL formülasyonu
 
-Gözlem (15-D Simetrik):
+Gözlem (Varsayılan 15-D Simetrik; `9/21-D` `raw_history_21` ve `30-D privileged_critic` + `equivariant_film_v1` destekli):
 
 ```text
 [err_x, err_y, d_err_x, d_err_y, dist,
  act_t-1..t-4 (8), gear_dir_pan, gear_dir_tilt]
 ```
 
-Ödül:
+Ödül (gürültüsüz ödül + `near_lock_scale = 1.8` @ `dist < 0.08`, `r_overshoot` ve `-0.50` kadraj dışı cezası):
 
 ```text
 r = 2.1711 * (e_prev^2 - e^2)
     - 0.0199 * e^2
     - 0.0103 * |u|^2
     - 0.7101 * |du|^2
-    - reversal_penalty
-    + bullseye
-    + alive_bonus
+    - reversal_penalty - r_overshoot
+    + bullseye + alive_bonus
 ```
 
-Hata azalışı pozitif (`progress_gain = 2.1711`); hata karesi (`0.0199`), kontrol eforu (`0.0103`), eylem değişimi (`0.7101`) ve yön değişimi negatif ağırlıklıdır. `bullseye`, hata 0.05 normalize birimin altına indiğinde `0.50` olarak verilir; `alive_bonus` merkeze yakın sakin duruşu ödüllendirir. Eğitimde merkezli 1.61° backlash (`+/-0.805°`), 0.10° servo ölü bölgesi, pan 1.50° / tilt 0.75° adım sınırı, 1-3 kare gecikme ve 2-5 px YOLO gürültüsü kullanılır; çalışma zamanı çıkarımı 4-kadran Klein simetri projeksiyonu (`Z_2 x Z_2`) ile eksenler arası sıfır sızma ve tam simetri sağlar.
+Hata azalışı pozitif (`progress_gain = 2.1711`); hata karesi (`0.0199`), kontrol eforu (`0.0103`), eylem değişimi (`0.7101`), aşım (`r_overshoot`) ve yön değişimi negatif ağırlıklıdır; hedef kadrajdan çıkınca `-0.50` uygulanır. `zero_wrapper_reward=True` eğitiminde ise `L1 + hinge` biçimi ve `near_lock_scale = 2.2` kullanılır. `bullseye`, hata 0.05 normalize birimin altına indiğinde `0.50` olarak verilir; `alive_bonus` merkeze yakın sakin duruşu ödüllendirir. Eğitimde merkezli 1.61° backlash (`+/-0.805°`), 0.10° servo ölü bölgesi, pan 1.50° / tilt 0.75° adım sınırı, 1-3 kare kesirli taşıma gecikmesi ve 2-5 px korelasyonlu YOLO gürültüsü kullanılır; çalışma zamanı çıkarımı 4-kadran Klein simetri projeksiyonu (`Z_2 x Z_2`) ile eksenler arası sıfır sızma ve tam simetri sağlar.
 
 ---
 
@@ -592,17 +591,17 @@ Fiziksel taret üzerinde kontrolcüden bağımsız donanım karakterizasyonu tam
 | Uçtan uca taşıma gecikmesi | `9.1 ms` medyan PC döngüsü / `90.0 ms` toplam hat | `run_tau_identification.py`, saha telemetrisi |
 | YOLOv8n EVT güven eşikleri | Arama `0.30`, kilitli takip histerezisi `0.16` | `optimize_selector_evt.py` |
 
-### 9.2 v4.2 Kontrollü Kontrolcü ve Kestirim Karşılaştırması (2-Aşamalı Optuna & Webots)
+### 9.2 v4.3 Kontrollü Kontrolcü ve Kestirim Karşılaştırması (2-Aşamalı Optuna & Webots)
 
-Güncel **v4.2** parametrelerinin (`Saf Tip-1 P Trial #145`, `15-D Simetrik PPO Trial #98`, `CV Kalman Trial #58`, `P + Kalman VFF Trial #65`, `Basket Trial #158` ve `Dart 8D Trial #142`) 2 aşamalı Python-to-Webots Optuna hattı (`analysis/run_optuna_pipeline.py`) ile doğrulanmış dijital ikiz sonuçları:
+Güncel **v4.3** (FAZ 22) parametrelerinin (`Saf Tip-1 P Trial #145`, `450k cand1_t0_seed42 deadband_only` + arşiv `Trial #129`, `CV Kalman Trial #143`, `P + Kalman VFF Trial #12`, `Basket Trial #4` ve `Dart 8D Trial #208`) 2 aşamalı Python-to-Webots Optuna hattı (`analysis/run_optuna_pipeline.py`) ile doğrulanmış dijital ikiz sonuçları:
 
 | Doğrulama Paketi | Karşılaştırılan Kontrolcüler / Çalışma | Temel Bulgular |
 | :--- | :--- | :--- |
-| Webots Saf P (`fcs_p`, 160 deneme) | `v4.1 (#103)` -> `v4.2 (#145)` | Maliyet `-1.959 -> -31.384`; ortalama RMS `2.84 -> 2.17°`, kilit `%59.2 -> %71.4`, `P0_200cm` oturmuş (`t>=1s`) flip `%0.00` (`lock %100.0`), `P3 2m` kilit `%22.5 -> %57.8` |
-| Webots RL Wrapper (`fcs_rl`, 120 deneme) | `v4.1 (#5)` -> `v4.2 (#98)` | Maliyet `-33.951 -> -47.408`; ortalama RMS `2.35 -> 2.19°`, kilit `%72.1 -> %75.8`, `P0_200cm` oturmuş flip `%0.00` (`lock %100.0`), `P8` aşımları `%30-40` düşürüldü |
-| Webots CV Kalman (`fcs_kalman`, 100 deneme) | `v4.1 (#98)` -> `v4.2 (#58)` | Maliyet `5.349 -> 4.137`; hız RMSE `3.21 -> 2.29°/s`, işaret hatası `%0.59 -> %0.29`, `P0_200cm` kaçak `0.000°/s` (`sigma_a = 587.01`, `r_var = 4.4623`, `ego_tau_s = 0.0726 s`) |
-| Webots P + Kalman VFF (`fcs_vff`, 80 deneme) | `v4.1 (#62)` -> `v4.2 (#65)` | Maliyet `-50.043 -> -73.579`; ortalama RMS `1.92 -> 1.66°`, kilit `%81.3 -> %87.8`, `P0_200cm` tam epizo flip `%3.57 -> %0.00`, `P3 2m/3m` kilit `%87.7 / %88.2` |
-| 6-mesafe Webots (`Basket` / `Dart` Tracker) | `Cup (#158)` / `Dart (#142)` | Basket maliyet `1.544 -> 1.507`, RMS `0.083°`, aşım `0.004°`, kilit `%99.48`, flip `%0.00`; Dart 8D (`3.0 s`, `160` deneme) maliyet `4.342 -> 2.891`, RMS `0.307 -> 0.096°`, kilit `%100.0` (`6/6` mesafe), aşım `0.000°`, flip `%0.00` |
+| Webots Saf P (`fcs_p`, 240 deneme) | `v4.2/v4.3 Prod (#145)` korundu | `robstab mu = 1.186` ve `Z Ms = 1.844` güvenlik marjını korumak için `kp = (0.2792, 0.1707)`, `deadband = (0.3092, 0.2696°)`, `in_flight_damping = 0.8942` korundu (`Trial #145` adayı `mu = 1.004` sınırına indiğinden yükseltilmedi) |
+| Webots 450k PPO RL (`fcs_rl`, 180 deneme) | `cand1_t0_seed42` (`deadband_only` vs `Trial #129`) | Üretimde `deadband_only` (`-64.724`, `lock = %83.0`, `flip = %2.33`, `P0 flip = %0.00`) kullanılıyor; tam sarmalayıcı `Trial #129` (`-67.531`, `RMS = 1.996°`, `lock = %82.22`, `flip = %1.74`) arşivde |
+| Webots CV Kalman (`fcs_kalman`, 150 deneme) | `v4.2 (#58)` -> `v4.3 (#143)` | Maliyet `7.858 -> 4.241`; `r_var = 5.1912 px^2`, `sigma_a = 596.41 px/s^2`, `deadband = 37.06–55.52 px/s`, `ego_tau_s = 0.0693 s`, `P0` statik hız sızıntısı `0.068 -> 0.000°/s`, işaret hatası `%0.57 -> %0.41` |
+| Webots P + Kalman VFF (`fcs_vff`, 120 deneme) | `v4.2 (#65)` -> `v4.3 (#12)` | Maliyet `-69.777 -> -70.940`; `vff_gain = 0.8099`, `deadband = 0.5427–3.4620°/s`, `max_vff_speed_deg_s = 22.5600°/s` (sıfır statik sızıntılı Kalman `Trial #143` ile eşleştirildi) |
+| 6-mesafe Webots (`Basket` / `Dart` Tracker) | `Cup (#4, 240 den.)` / `Dart (#208, 240 den.)` | Ortak `static_tracker_scoring.py` ile Basket `4.8099 -> 1.1499` (`RMS = 0.0515°`, `over = 0.0037°`, `lock = %100.0`, `flip = %0.00`); Dart `8.7549 -> 1.1337` (`RMS = 0.0562°`, `over = 0.0000°`, `lock = %100.0`, `flip = %0.00`) |
 | Stateflow MIL Simulink (`turret_mil_stateflow.slx`) | `Tip-1 P`, `P+VFF`, `15-D PPO RL` (`run_turret_mil_verification.m`) | `4/4` Stateflow güvenlik MIL testi geçti; 2-eksen Figure-8 bileşik RMS: `Tip-1 P` `3.979°`, `15-D PPO RL` `3.512°`, **`P + Kalman VFF` `2.141°` (`Lock %35.2`)** |
 
 ![2-Aşamalı Optuna Before-After Karşılaştırması](analysis/webots_optuna_before_after_comparison.png)
@@ -643,7 +642,7 @@ Tüm analiz grafikleri `analysis/turret_*/figures/` altında `python/` ve `matla
 | `python_fig1_dart_windage_ilc_convergence.png` | 20-dilim hedefleme (`BULL`, `T20`, `D16`) ve yan rüzgarda Monte Carlo ±1σ bantlı 2B ILC yakınsaması |
 | `python_fig2_dart_ballistics_policy_and_speed.png` | Direkt karesel RK4 balistik eğim karar eğrisi ve sabit ~10 m/s hızın rüzgar/düşüş avantajı |
 | `python_fig3_post_frame_alignment_backlash.png` | MG996R servo kayması altında hizalamasız vs FFT alt-piksel hizalamalı `post_frame` tespiti |
-| `python_fig4_dart_tracker_optuna.png` | Webots 160-deneme (8D) Dart takipçi Optuna TPE yakınsaması ve 1.0–3.0 m menzil bazlı kilit performansı |
+| `python_fig4_dart_tracker_optuna.png` | Webots 240-deneme (8D) Dart takipçi Optuna TPE (`Trial #208`) yakınsaması ve 1.0–3.0 m menzil bazlı kilit performansı *(son tam figür paketi v4.2'de üretildi; yeni parametreler `webots_dart_tracker_trials.json` içinde)* |
 
 #### MATLAB & Simulink figürleri (`analysis/turret_fcs/figures/matlab/`)
 
@@ -657,7 +656,7 @@ Tüm analiz grafikleri `analysis/turret_*/figures/` altında `python/` ve `matla
 | `matlab_fig6_simulink_mil_stateflow.png` | 2-eksen Simulink (`Tip-1 P 3.979°`, `P+VFF 2.141°`, `15-D RL 3.512°`) Figure-8 takibi ve 4/4 Stateflow güvenlik MIL doğrulaması |
 | `matlab_fig7_mpc_benchmark.png` | Kısıtlı Doğrusal MPC & Smith Predictor vs `Tip-1 P`, `P+VFF` (`P7 %39.3`, `P5 %78.6` kilit) ve `15-D PPO RL` |
 | `matlab_fig8_simscape_torque_inertia.png` | Simscape Multibody 2-DOF CAD v10 tork/atalet analizi (`< 0.45 mN·m` Euler-Lagrange uyumu, `Pan 32.6x / Tilt 11.0x` tork marjı) |
-| `matlab_fig9_kalman_dare_and_ilc_stability.png` | Kalman `dare()` Riccati (`sigma_a = 587.01`, faz gecikmesi `70.6 ms`, `%100.0` glitch yakalama), Dart 2B ILC ve Basket 3B duyarlılık |
+| `matlab_fig9_kalman_dare_and_ilc_stability.png` | Kalman `dare()` Riccati (`ssot_params.json` v4.3'te `r_var = 5.1912`, `sigma_a = 596.41`; grafik son tam MATLAB koşumundan `sigma_a = 587.01`), Dart 2B ILC ve Basket 3B duyarlılık |
 | `matlab_fig10_hil_test_result.png` | Hardware-in-the-Loop (Sanal Donanım / Mock HIL; gerçek STM32 testi bekleniyor) |
 
 > **Not:** Gerçek donanım telemetri loglarından (`turret_fcs/logs/*.csv`) üretilen saha tanımlama figürleri depoda tutulmaz; güncel donanım logları toplandığında ilgili analiz betikleriyle yerelde yeniden üretilir.
@@ -717,21 +716,31 @@ Tüm analiz grafikleri `analysis/turret_*/figures/` altında `python/` ve `matla
 
 ### 10.2 Otomatik kurulum
 
+**Windows:**
+
 ```bash
 git clone https://github.com/brkaysenturk/turret-multimission.git
 cd turret-multimission
 setup_env.bat
 ```
 
-`setup_env.bat` sırasıyla uygun Python'u seçer, gerekirse `venv` ortamını yeniden kurar, bağımlılıkları CPU-only PyTorch indeksiyle `pip install -e ".[all]"` (yalnızca çalışma zamanı için `pip install -e .`, eğitim/analiz/test için `.[train]`, `.[analysis]`, `.[test]`) şeklinde yükler, temel importları doğrular ve Webots kontrolcüleri için yerel `runtime.ini` dosyalarını oluşturur.
+**Linux / macOS:**
+
+```bash
+git clone https://github.com/brkaysenturk/turret-multimission.git
+cd turret-multimission
+chmod +x setup_env.sh && ./setup_env.sh
+```
+
+`setup_env.bat` / `setup_env.sh` sırasıyla uygun Python'u seçer, gerekirse `venv` ortamını yeniden kurar, bağımlılıkları CPU-only PyTorch indeksiyle `pip install -e ".[all]"` (yalnızca çalışma zamanı için `pip install -e .`, eğitim/analiz/test için `.[train]`, `.[analysis]`, `.[test]`) şeklinde yükler, temel importları doğrular ve `python -B -m turret_fcs.webots_env` ile Webots kontrolcüleri için yerel `runtime.ini` dosyalarını oluşturur. Webots `runtime.ini` dosyalarını daha sonra tek başına yenilemek için `python -B -m turret_fcs.webots_env` komutunu çalıştırabilirsiniz.
 
 ### 10.3 Testler
 
 ```bash
-venv\Scripts\python.exe -m pytest -q
+venv\Scripts\python.exe -B -m pytest -q
 ```
 
-113 otomatik test (donanım kalibrasyon testleri dahil); P kontrolcü, Kalman aday geri oynatma, Kalman Velocity Feedforward (`VelocityFeedforward`), kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, `F` tuşu Kalman VFF geçişi, Webots tuning, 2 aşamalı Optuna kayıt defteri sözleşmesi, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, 3B kupa CCD, BasketManager eğik menzil trigonometrisi, telemetri, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, 3B tahta CCD, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, telemetri, UART, HUD) sözleşmelerini donanım olmadan doğrular.
+129 otomatik test (`tests/platform/test_portability.py` ve donanım kalibrasyon testleri dahil); P kontrolcü, Kalman aday geri oynatma, Kalman Velocity Feedforward (`VelocityFeedforward`), kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, `F` tuşu Kalman VFF geçişi, Webots tuning, 2 aşamalı Optuna kayıt defteri sözleşmesi, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, 3B kupa CCD, BasketManager eğik menzil trigonometrisi, telemetri, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, 3B tahta CCD, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, telemetri, UART, HUD) sözleşmelerini donanım olmadan doğrular.
 
 ### 10.4 Sistemi başlatma
 
@@ -821,6 +830,8 @@ Komut `best.pt` ve `yolov8n.pt` dosyalarını SHA256 doğrulamasıyla `weights/`
 
 **`turret_dart` ek operatör tuşları:** `1–6` hızlı hedef dilimi (`BULL`, `T20`, `D20`, `T19`, `T18`, `D16`), `T` konsoldan özel dilim/puan girişi (`T17`, `D12`, `60`, `32` vb.), `W` / `X` / `Z` yan rüzgar bozucusu (`+0.5` / `-0.5` / `0.0 m/s`), `R` filtre ve geri besleme sıfırlama (Webots'ta tahtayı yeniden konumlandırma).
 
+**`turret_basket` & `mission_launcher.py` ek tuşları:** Basket Webots sahnesinde `R` kupayı yeni rastgele konuma taşır; çoklu görev başlatıcı `mission_launcher.py` içinde `F1` (`turret_fcs`), `F2` (`turret_basket`) ve `F3` (`turret_dart`) ile ortak kamera ve STM32 bağlantısı üzerinden canlı görev değiştirilir.
+
 ### 11.2 Tipik oturum
 
 1. `turret_fcs\main.bat` ile sistemi açın; HUD'de kamera, STM32, LiDAR ve telemetri durumunu kontrol edin.
@@ -872,7 +883,19 @@ venv\Scripts\python.exe analysis\turret_fcs\kalman\generate_kalman_plots.py
 venv\Scripts\python.exe analysis\turret_fcs\comparison\generate_benchmark_plots.py
 
 # Mimari, akış ve donanım SVG şemalarını üret
-venv\Scripts\python.exe analysis\generate_diagrams.py
+venv\Scripts\python.exe -B analysis\generate_diagrams.py
+
+# 2 aşamalı Optuna boru hattı ve Optuna Before/After panoları
+venv\Scripts\python.exe -B analysis\run_optuna_pipeline.py
+venv\Scripts\python.exe -B analysis\plot_webots_optuna_before_after.py
+
+# Basket (7 figür) ve Dart (4 figür) analiz paketleri
+venv\Scripts\python.exe -B analysis\turret_basket\run_all_basket_analyses.py
+venv\Scripts\python.exe -B analysis\turret_dart\generate_dart_plots.py
+
+# TurretEnv sysid profili uydurma ve gece boyu PPO taraması
+venv\Scripts\python.exe -B analysis\turret_fcs\system\python\fit_turret_env_sysid.py
+venv\Scripts\python.exe -B analysis\turret_fcs\controllers\rl\run_zero_wrapper_overnight.py
 ```
 
 ### 12.3 RL politikasını yeniden eğitme
@@ -896,11 +919,15 @@ turret-multimission/
 ├── .github/workflows/ci.yml          # Python 3.10-3.12 + Windows test, ruff ve ARM GCC firmware matrisi
 ├── analysis/                         # Üç görev için doğrulama, benchmark, log ve figür araçları
 │   ├── README.md                     # Analiz paketi dizini
+│   ├── optuna_registry.py            # 6 Optuna çalışmasının ortak SSOT arama uzayı kayıt defteri
+│   ├── run_optuna_pipeline.py        # 2 aşamalı (Python TPE -> Webots TPE) Optuna orkestratörü
+│   ├── plot_webots_optuna_before_after.py # 6 çalışma Before/After + yakınsama panosu üreticisi
+│   ├── static_tracker_scoring.py     # Basket ve Dart 1. aşama takipçileri için ortak maliyet motoru
 │   ├── thesis_style.py               # Ortak 300 DPI IEEE / tez Matplotlib stili
 │   ├── generate_diagrams.py          # Üç görev için tek noktadan SVG mimari/akış/donanım üreteci
-│   ├── turret_fcs/                   # FCS Python & MATLAB analiz betikleri ve figürleri
+│   ├── turret_fcs/                   # FCS Python & MATLAB analiz betikleri, sysid, gece PPO taraması ve figürler
 │   ├── turret_basket/                # Basket 7 adet 300 DPI figür ve Optuna analizleri
-│   └── turret_dart/                  # Dart 4 adet 300 DPI figür üreticisi
+│   └── turret_dart/                  # Dart 4 adet 300 DPI figür üreticisi (`generate_dart_plots.py`)
 ├── docs/                             # Üç görev için teknik dokümantasyon, CAD ve SVG varlıkları
 │   ├── README.md                     # Dokümantasyon dizini
 │   ├── turret_fcs/                   # FCS firmware, reproducibility, CAD ve SVG varlıkları
@@ -916,8 +943,9 @@ turret-multimission/
 │   ├── config.py                     # FCS SSOT konfigürasyonu
 │   ├── main.py                       # Ana çalışma döngüsü
 │   ├── fcs_manager.py                # FCS karar çekirdeği
+│   ├── ballistics.py                 # 1.2 g karesel sürüklemeli RK4 süper-elevasyon çözücüsü
 │   ├── p_controller.py               # Tip-1 P kontrolcü
-│   ├── rl_controller.py              # PPO RL kontrolcü
+│   ├── rl_controller.py              # PPO RL kontrolcü (`equivariant_film_v1` + 4-kadran Klein)
 │   ├── velocity_ff.py                # Kalman Velocity Feedforward (VFF)
 │   ├── kalman_filter.py              # CV Kalman + aday geri oynatma
 │   ├── lock_manager.py               # Dinamik kilit + vuruş olasılığı
@@ -930,8 +958,9 @@ turret-multimission/
 │   ├── presenter.py                  # HUD sunum katmanı
 │   ├── telemetry.py                  # Telemetri şeması 2.1
 │   ├── patrol_generator.py           # Figure-8 devriye yörüngesi
-│   ├── weights.py                    # YOLO ağırlık yöneticisi
-│   ├── rl/                           # Gymnasium ortamı, eğitim motoru ve modeller
+│   ├── weights.py                    # YOLO ağırlık ve Webots varlık yöneticisi
+│   ├── webots_env.py                 # Çapraz platform Webots/venv/`runtime.ini` çözümleyicisi
+│   ├── rl/                           # Gymnasium ortamı, `symmetric_policy.py`, `sysid_profile.py`, eğitim ve modeller
 │   └── yolo/                         # Veri toplama ve etiketleme araçları
 ├── turret_basket/                    # Görev 2: Bardak İçi Dart Basket Görevi (Cup Basket Challenge)
 │   ├── main.bat                      # Basket görevi başlatıcı
@@ -943,6 +972,7 @@ turret-multimission/
 │   ├── cup_tracker.py                # Bardak takip arayüzü
 │   ├── engagement.py                 # Basket atış FSM
 │   ├── basket_comm.py                # Basket STM32 UART iletişimi
+│   ├── protocol.py                   # Basket PC-STM32 ortak protokol sözleşmesi
 │   ├── basket_hud.py                 # Basket taktik HUD
 │   ├── presenter.py                  # Basket sunum katmanı
 │   ├── telemetry.py                  # Basket oturum ve olay telemetrisi
@@ -958,7 +988,9 @@ turret-multimission/
 │   ├── rl_ballistics.py              # 1.25 g karesel RK4 balistik + 2B atış-arası geri bildirim
 │   ├── engagement.py                 # Dart atış FSM
 │   ├── dart_comm.py                  # Dart STM32 UART iletişimi
+│   ├── protocol.py                   # Dart PC-STM32 ortak protokol sözleşmesi
 │   ├── dart_hud.py                   # Dart taktik HUD (hedef dilim, rüzgar, 2B trim)
+│   ├── presenter.py                  # Dart HUD sunum katmanı
 │   ├── telemetry.py                  # Dart oturum, rüzgar/trim ve puan telemetrisi
 │   ├── rl/                           # Dartboard Gymnasium ortamı ve modeller
 │   └── yolo/                         # Hibrit CV + YOLO DartDetector & FFT hizalamalı darbe tespiti
@@ -976,7 +1008,11 @@ turret-multimission/
 │   ├── balloon_profile.json          # 9 hedef manevra profili (0-8)
 │   └── tuning_params.json            # Webots-only P kazanç ayarları
 ├── weights/                          # YOLO model ağırlıkları (best.pt, yolov8n.pt)
-├── setup_env.bat                     # Sanal ortam ve paket kurulumu
+├── .clang-format                     # STM32 C kod biçimlendirme ayarları
+├── .editorconfig                     # Editör satır sonu ve girinti kuralları
+├── .env.example                      # Yerel ortam değişkeni şablonu
+├── setup_env.bat                     # Windows sanal ortam ve paket kurulumu
+├── setup_env.sh                      # Linux/macOS sanal ortam ve paket kurulumu
 ├── pyproject.toml                    # Paket ve pytest yapılandırması
 ├── pyrightconfig.json                # Pyright tip ve modül yolu yapılandırması
 ├── ruff.toml                         # Ruff lint yapılandırması

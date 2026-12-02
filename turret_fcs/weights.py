@@ -19,7 +19,7 @@ from typing import Optional
 
 REPO_OWNER = "brkaysenturk"
 REPO_NAME = "turret-multimission"
-DEFAULT_RELEASE_TAG = "v4.2"
+DEFAULT_RELEASE_TAG = "v4.3"
 RELEASE_URL_TEMPLATE = "https://github.com/{owner}/{repo}/releases/download/{tag}/{filename}"
 DEFAULT_TIMEOUT_SEC = 30.0
 WEBOTS_ASSETS_ARCHIVE = "webots_assets.zip"

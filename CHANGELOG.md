@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3] - 2026-12-02
+
+### Added
+- **Cross-Platform Setup & Portability (`setup_env.sh`, `turret_fcs/webots_env.py`, `.github/workflows/ci.yml`, `tests/platform/test_portability.py`):** Added cross-platform Linux/macOS environment installer (`setup_env.sh`), unified Webots/venv `runtime.ini` resolver (`python -B -m turret_fcs.webots_env`), clean-install CI portability assertions, and expanded automated test coverage to `129` tests.
+- **Equivariant FiLM Policy, SysID Profile & Overnight Multi-Seed PPO Runner (`turret_fcs/rl/symmetric_policy.py`, `turret_fcs/rl/sysid_profile.py`, `analysis/turret_fcs/system/python/fit_turret_env_sysid.py`, `analysis/turret_fcs/controllers/rl/run_zero_wrapper_overnight.py`):** Added `equivariant_film_v1` policy architecture with `9/15/21-D` (`raw_history_21`) and `30-D privileged_critic` support, `sysid_profile` / `ode_tau_s` / `fractional_delay_dr` / `correlated_jitter` / `zero_wrapper_reward` plant enhancements, and `100 x 2 x 320k` + `5 x 3 x 450k` automated PPO screening.
+- **Unified Static Tracker Scoring (`analysis/static_tracker_scoring.py`):** Consolidated Stage-1 and Stage-2 `RLTracker` evaluation (`3.5 s` scenario, `1.0 s` tail, `settling_time`, `cmd_jerk`) into a single source of truth shared by `basket_cup` and `dart_tracker`.
+
+### Changed
+- **FAZ 22 `450k` `cand1_t0_seed42` PPO Promotion & `deadband_only` Production Mode (`turret_fcs/rl/models/rl_v2-1_policy.npz`, `turret_fcs/rl_controller.py`, `turret_fcs/config.py`, `turret_fcs/rl/model_metrics.json`):** Promoted `450k` `cand1_t0_seed42` (`-65.210` across 9 Webots scenarios, `mean_lock = 81.7%`, `p0_flip = 0.00%`; `TurretEnv v3` 50-seed `median = 7.32 px`, `step_lock = 100.0%`) byte-identically (`SHA256 = A3F60415...`) across FCS, Basket, and Dart; switched FCS RL to `deadband_only` (`taper = 0.0`, `in_flight_damping = 0.0`, `reversal_damping = 1.0`, servo deadband `0.3160 / 0.2716 deg`, archiving full wrapper `Trial #129` at `-67.531`).
+- **`60*d / 30*d` Webots Optuna Promotions (`turret_fcs/config.py`, `analysis/optuna_registry.py`, `cup_tracker_params.json`, `dart_tracker_params.json`):**
+  - **FCS CV Kalman (`fcs_kalman` Trial #143, `150` trials):** Promoted `r_var = 5.1912 px^2`, `sigma_a = 596.41 px/s^2`, velocity deadband `37.06–55.52 px/s`, and `ego_tau_s = 0.0693 s` (`cost: 7.858 -> 4.241`, `P0` static drift `0.068 -> 0.000 deg/s`).
+  - **FCS P + Kalman VFF (`fcs_vff` Trial #12, `120` trials):** Promoted `vff_gain = 0.8099`, speed deadband `0.5427–3.4620 deg/s`, and `max_vff_speed_deg_s = 22.5600 deg/s` (`cost: -69.777 -> -70.940`); retained `fcs_p` (`Trial #145`, `0.2792 / 0.1707`) to preserve MATLAB 27-corner `robstab mu = 1.186` safety margin.
+  - **Basket Cup Tracker (`basket_cup` Trial #4, `480` Pre / `240` Webots):** `cost: 4.8099 -> 1.1499`, `RMS = 0.0515 deg`, `over = 0.0037 deg`, `lock = 100.0%`, `flip = 0.00%`.
+  - **Dart Bullseye Tracker (`dart_tracker` Trial #208, `480` Pre / `240` Webots):** `cost: 8.7549 -> 1.1337`, `RMS = 0.0562 deg`, `over = 0.0000 deg`, `lock = 100.0%`, `flip = 0.00%`.
+- **Optical Hardware Calibration & MATLAB SSOT Sync (`analysis/turret_fcs/system/`, `turret_fcs/weights.py`, `AGENTS.md`, `README.md`):** Refined optical hardware calibration tool + regression tests, synced `ssot_params.json` (`r_var = 5.1912`, `sigma_a = 596.41`), updated `DEFAULT_RELEASE_TAG = "v4.3"`, and aligned documentation across `129` passing tests.
+
 ## [4.2] - 2026-11-30
 
 ### Changed

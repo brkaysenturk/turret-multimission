@@ -222,7 +222,7 @@ def test_rl_asymmetric_braking_eliminates_overshoot():
 
 def test_symmetric_turret_policy_and_zero_wrapper_env(tmp_path: Path):
     """Yapisal simetrik politika, CAPSPPO, tek-gecis .npz cikarimi, sifir accel bypass ve Webots-hizali TurretEnv."""
-    from stable_baselines3 import PPO
+    PPO = pytest.importorskip("stable_baselines3").PPO
     from turret_fcs.rl.symmetric_policy import CAPSPPO, SymmetricTurretPolicy, extract_equivariant_weights
     from turret_fcs.rl.turret_env import TurretEnv
     from turret_fcs.rl_controller import _NumpyPolicy, make_axis_symmetry_masks
@@ -304,7 +304,7 @@ def test_symmetric_turret_policy_and_zero_wrapper_env(tmp_path: Path):
 
 def test_21d_privileged_critic_zero_leakage_and_rl_controller(tmp_path: Path):
     """21-D ham gecmis + 30-D Privileged Critic sifir sizma, .npz aktarimi ve RLController cikarimi."""
-    from stable_baselines3 import PPO
+    PPO = pytest.importorskip("stable_baselines3").PPO
     from turret_fcs.rl.symmetric_policy import CAPSPPO, SymmetricTurretPolicy, extract_equivariant_weights
     from turret_fcs.rl.turret_env import TurretEnv
     from turret_fcs.rl_controller import _NumpyPolicy, make_axis_symmetry_masks
