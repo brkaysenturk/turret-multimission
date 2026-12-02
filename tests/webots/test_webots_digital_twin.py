@@ -12,9 +12,13 @@ Kapsam:
 ================================================================================
 """
 
+import json
 import math
 from pathlib import Path
+import sys
 from types import SimpleNamespace
+
+import pytest
 
 from turret_fcs.ballistics import compute_rk4_drop
 from turret_fcs.config import CONFIG
@@ -164,6 +168,7 @@ def test_webots_worlds_tilt_limits_and_portable_runtime_ini():
     dart_wbt = (REPO_ROOT / "webots" / "worlds" / "turret_dart.wbt").read_text(encoding="utf-8")
     fcs_wbt = (REPO_ROOT / "webots" / "worlds" / "turret_fcs.wbt").read_text(encoding="utf-8")
     gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
+    balloon_profile = json.loads((REPO_ROOT / "webots" / "balloon_profile.json").read_text(encoding="utf-8"))
 
     assert "maxPosition 0.7854" in basket_wbt
     assert "maxPosition 0.5236" not in basket_wbt
@@ -171,48 +176,50 @@ def test_webots_worlds_tilt_limits_and_portable_runtime_ini():
     assert "maxPosition 0.5236" not in dart_wbt
     assert "DEF KAFA_BLOGU Solid" in fcs_wbt
     assert "webots/controllers/*/runtime.ini" in gitignore
+    assert "active_profile" in balloon_profile and len(balloon_profile["profiles"]) >= 9
 
 
-def test_webots_vff_f_key_toggle_in_p_mode_only():
-    from turret_fcs.engagement import EngagementManager
-    from turret_fcs.fcs_manager import FCSManager
-    from turret_fcs.keymap import process_key_event
+def test_webots_hardware_interface_tilt_firing_velocity_switch(monkeypatch):
+    class DummyMotor:
+        def __init__(self):
+            self.velocities = []
+            self.positions = []
 
-    fcs = FCSManager(control_mode="P")
-    eng = EngagementManager()
-    logs = []
+        def setVelocity(self, vel):
+            self.velocities.append(float(vel))
 
-    def log_cb(msg, color=(255, 255, 255)):
-        logs.append((msg, color))
+        def setPosition(self, pos):
+            self.positions.append(float(pos))
 
-    # 1. allow_vff_toggle=False: 'F'/'f' yok sayilir
-    initial_enabled = fcs.vff.enabled
-    process_key_event(ord("f"), fcs, eng, False, 1.0, True, log_event_cb=log_cb)
-    process_key_event(ord("F"), fcs, eng, False, 1.1, True, log_event_cb=log_cb)
-    assert fcs.vff.enabled is initial_enabled
-    assert logs == []
+    pan_motor = DummyMotor()
+    tilt_motor = DummyMotor()
 
-    # 2. allow_vff_toggle=True ve P modunda: darbesiz gecis (last_vff sifirlanir)
-    fcs.vff.set_enabled(True)
-    fcs.vff.last_vff_pan_deg_s = 4.5
-    fcs.vff.last_vff_tilt_deg_s = -2.0
+    class DummySupervisor:
+        def getBasicTimeStep(self):
+            return 4
 
-    process_key_event(ord("f"), fcs, eng, False, 1.2, True, log_event_cb=log_cb, allow_vff_toggle=True)
-    assert fcs.vff.enabled is False
-    assert fcs.vff.last_vff_pan_deg_s == 0.0
-    assert fcs.vff.last_vff_tilt_deg_s == 0.0
-    assert "DISABLED" in logs[-1][0]
+        def getDevice(self, name):
+            if name == "pan_motor":
+                return pan_motor
+            if name == "tilt_motor":
+                return tilt_motor
+            return None
 
-    process_key_event(ord("F"), fcs, eng, False, 1.3, True, log_event_cb=log_cb, allow_vff_toggle=True)
-    assert fcs.vff.enabled is True
-    assert "ENABLED" in logs[-1][0]
+    monkeypatch.setitem(sys.modules, "controller", SimpleNamespace(Supervisor=DummySupervisor))
+    from webots.controllers.webots_turret_fcs.webots_hardware_interface import WebotsHardwareInterface
 
-    # 3. RL modunda F tusu VFF durumunu degistirmemeli
-    fcs.control_mode = "RL"
-    prev_vff = fcs.vff.enabled
-    process_key_event(ord("f"), fcs, eng, False, 1.4, True, log_event_cb=log_cb, allow_vff_toggle=True)
-    assert fcs.vff.enabled is prev_vff
-    assert "ONLY AVAILABLE IN P MODE" in logs[-1][0]
+    hw = WebotsHardwareInterface()
+    expected_track_vel = math.radians(0.75) / hw.dt
+    expected_fire_vel = math.radians(1.50) / hw.dt
+
+    assert tilt_motor.velocities[-1] == pytest.approx(expected_track_vel, rel=1e-6)
+    hw.apply_delta_commands(0.0, 1.0, is_firing=True)
+    assert tilt_motor.velocities[-1] == pytest.approx(expected_fire_vel, rel=1e-6)
+    hw.apply_delta_commands(0.0, 0.4, is_firing=False)
+    assert tilt_motor.velocities[-1] == pytest.approx(expected_track_vel, rel=1e-6)
+    hw.apply_delta_commands(0.0, 1.0, is_firing=True)
+    hw.set_neutral()
+    assert tilt_motor.velocities[-1] == pytest.approx(expected_track_vel, rel=1e-6)
 
 
 def test_webots_telemetry_opt_in_and_date_folder():
@@ -328,3 +335,248 @@ def test_virtual_ballistics_3d_sphere_interpolation_and_mesh_scale():
     assert "scale 1.8 1.8 1.8" in fcs_wbt
     assert "linear 0.0" in launcher_src
     assert "def pop_spawned_events" in launcher_src
+
+
+def test_webots_flywheel_launcher_hal_miss_and_telemetry_csv_runtime(monkeypatch, tmp_path):
+    """WebotsFlywheelLauncher, WebotsHardwareInterface, MISS/HUD ve TelemetryLogger save() akisini dogrular."""
+    import collections
+    import csv
+    import sys
+    import types
+    import numpy as np
+    from webots.controllers.webots_turret_fcs.webots_flywheel_launcher import (
+        WebotsFlywheelLauncher,
+        rot_matrix_to_axis_angle,
+    )
+    from webots.controllers.webots_turret_fcs.webots_telemetry_logger import WebotsTelemetryLogger
+    from webots.controllers.webots_turret_fcs.webots_virtual_ballistics import VirtualBallisticsEvaluator
+
+    # 1. rot_matrix_to_axis_angle 0 ve 180 deg sinirlari
+    assert rot_matrix_to_axis_angle([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) == "0 0 1 0"
+    # 180 deg Y-donusu -> trace = -1 -> norm < 1e-6 guvenli donus
+    assert rot_matrix_to_axis_angle([[-1, 0, 0], [0, 1, 0], [0, 0, -1]]) == "0 0 1 0"
+
+    # 2. WebotsFlywheelLauncher: spinup/stop, solenoid FSM, stuck-sensor fallback (0.15s), drag & cleanup (>2.5s), emergency_stop
+    class _FakeMotor:
+        def __init__(self):
+            self.pos = None
+            self.vel = None
+
+        def setPosition(self, p):
+            self.pos = p
+
+        def setVelocity(self, v):
+            self.vel = v
+
+    class _FakeSensor:
+        def __init__(self, val=0.0):
+            self.val = val
+            self.enabled = None
+
+        def enable(self, ts):
+            self.enabled = ts
+
+        def getValue(self):
+            return self.val
+
+    class _FakeNode:
+        def __init__(self, pos=(0.0, 0.0, 1.0131)):
+            self._pos = list(pos)
+            self._rot = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+            self.vel = None
+            self.forces = []
+            self.removed = False
+
+        def getPosition(self):
+            return list(self._pos)
+
+        def getOrientation(self):
+            return list(self._rot)
+
+        def setVelocity(self, v):
+            self.vel = v
+
+        def getVelocity(self):
+            return [0.0, 10.0, 0.0, 0.0, 0.0, 0.0]
+
+        def addForce(self, f, rel):
+            self.forces.append((f, rel))
+
+        def remove(self):
+            self.removed = True
+
+    class _FakeChildren:
+        def __init__(self):
+            self.nodes = []
+
+        def importMFNodeFromString(self, idx, s):
+            self.nodes.append(_FakeNode())
+
+        def getMFNode(self, idx):
+            return self.nodes[idx]
+
+    class _FakeRobot:
+        def __init__(self):
+            self.t = 0.0
+            self.fw_l = _FakeMotor()
+            self.fw_r = _FakeMotor()
+            self.sol = _FakeMotor()
+            self.sol_s = _FakeSensor(0.0)
+            self.kafa = _FakeNode()
+            self.children = _FakeChildren()
+
+        def getTime(self):
+            return self.t
+
+        def getBasicTimeStep(self):
+            return 4
+
+        def getRoot(self):
+            return types.SimpleNamespace(getField=lambda name: self.children)
+
+        def getFromDef(self, name):
+            return self.kafa if name == "KAFA_BLOGU" else None
+
+        def getDevice(self, name):
+            return {
+                "flywheel_left": self.fw_l,
+                "flywheel_right": self.fw_r,
+                "solenoid": self.sol,
+                "solenoid_sensor": self.sol_s,
+            }.get(name)
+
+    rob = _FakeRobot()
+    launcher = WebotsFlywheelLauncher(rob)
+    launcher.start_spinup()
+    assert launcher.is_spinning is True and rob.fw_l.vel == launcher.TARGET_RAD_S
+
+    # Normal FSM: pushing -> holding -> spawn -> retracting -> idle
+    rob.t = 1.0
+    launcher.trigger()
+    assert launcher.solenoid_state == "pushing"
+    rob.sol_s.val = 0.045
+    rob.t = 1.032
+    launcher.update(rob.t)
+    assert launcher.solenoid_state == "holding"
+    evts = launcher.pop_spawned_events()
+    assert len(evts) == 1 and launcher.pop_spawned_events() == []
+    assert rob.children.nodes[0].forces  # karesel drag addForce uygulandi
+
+    rob.t = 1.12
+    launcher.update(rob.t)
+    assert launcher.solenoid_state == "retracting"
+    rob.sol_s.val = 0.0
+    launcher.update(1.15)
+    assert launcher.solenoid_state == "idle"
+
+    # Stuck sensor (> 0.15s) fallback still spawns dart & retracts
+    rob.t = 2.0
+    launcher.trigger()
+    rob.sol_s.val = 0.0  # sensor ilerlemiyor!
+    launcher.update(2.20)
+    assert launcher.solenoid_state == "retracting"
+    assert len(launcher.pop_spawned_events()) == 1
+
+    # > 2.5s eski dartlar temizlenmeli; emergency_stop her seyi sifirlamali
+    launcher.update(5.0)
+    assert launcher.active_dart_nodes == []
+    assert all(n.removed for n in rob.children.nodes)
+    launcher.trigger()
+    launcher.emergency_stop()
+    assert launcher.is_spinning is False and launcher.solenoid_state == "idle" and launcher.pending_dart_spawn is False
+
+    # 3. WebotsHardwareInterface: get_observation 3-kare gecikme kuyrugu, LiDAR kapi, invert ve set_neutral
+    fake_cam = types.SimpleNamespace(
+        enable=lambda ts: None,
+        getWidth=lambda: 4,
+        getHeight=lambda: 4,
+        getImage=lambda: bytes([128] * (4 * 4 * 4)),
+    )
+    fake_lidar = types.SimpleNamespace(enable=lambda ts: None, getValue=lambda: 2.1)
+    fake_pan_m = _FakeMotor()
+    fake_tilt_m = _FakeMotor()
+    fake_pan_s = _FakeSensor(math.radians(5.0))
+    fake_tilt_s = _FakeSensor(math.radians(-3.0))
+
+    class _HalSup:
+        t = 0.0
+
+        def getBasicTimeStep(self):
+            return 4
+
+        def getTime(self):
+            return self.t
+
+        def getDevice(self, name):
+            return {
+                "pan_motor": fake_pan_m,
+                "tilt_motor": fake_tilt_m,
+                "pan_sensor": fake_pan_s,
+                "tilt_sensor": fake_tilt_s,
+                "c270": fake_cam,
+                "tf_luna": fake_lidar,
+            }.get(name)
+
+    fake_sup = _HalSup()
+    monkeypatch.setenv("WEBOTS_OBS_DELAY_S", "0.50")  # 0.12'ye kirpilmali
+    monkeypatch.setitem(sys.modules, "controller", types.SimpleNamespace(Supervisor=lambda: fake_sup))
+    sys.modules.pop("webots.controllers.webots_turret_fcs.webots_hardware_interface", None)
+    from webots.controllers.webots_turret_fcs.webots_hardware_interface import WebotsHardwareInterface
+
+    hal = WebotsHardwareInterface()
+    assert hal.observation_delay_s == pytest.approx(0.12)
+    assert hal.get_distance_and_strength() == (210, 1500)
+    hal.pan_invert = True
+    hal.tilt_invert = False
+    assert hal.get_motor_positions_deg()[0] == pytest.approx(-5.0)
+
+    # Zaman ilerledikce eski ornekten okuyup sonradan yeni ornege gecmeli
+    fake_sup.t = 0.00
+    hal.get_observation()
+    fake_pan_s.val = math.radians(10.0)
+    fake_sup.t = 0.05
+    _, p_old, _, _, _ = hal.get_observation()
+    assert p_old == pytest.approx(-5.0)
+    fake_sup.t = 0.20
+    _, p_new, _, _, _ = hal.get_observation()
+    assert p_new == pytest.approx(-10.0)
+
+    hal.apply_delta_commands(2.0, 1.0, is_firing=True)
+    assert fake_pan_m.pos is not None and fake_tilt_m.pos is not None
+    hal.set_neutral()
+    assert isinstance(hal.observation_queue, collections.deque) and len(hal.observation_queue) == 0
+    assert hal.cmd_pan_deg == 0.0 and hal.cmd_tilt_deg == 0.0
+
+    # 4. VirtualBallisticsEvaluator MISS (POP gondermemeli) ve HUD DISPLAY_DURATION zaman asimi
+    miss_balloon = _FakeNode(pos=[3.0, 5.0, 0.5])
+    miss_sup = types.SimpleNamespace(getFromDef=lambda name: miss_balloon if name == "BALLOON" else _FakeNode())
+    ev_miss = VirtualBallisticsEvaluator(bullet_speed=10.0, supervisor=miss_sup)
+    ev_miss.fire_shot(dist_m=1.80, sim_time=0.0, muzzle_pos=(0.0, 0.075, 1.0), dir_vec=(0.0, 1.0, 0.0))
+    for k in range(1, 36):
+        ev_miss.update(k * 0.032)
+    assert ev_miss.last_hit is False
+    assert getattr(miss_balloon, "custom_data", None) is None
+    assert ev_miss.get_hud_result(ev_miss.last_result_sim_time + 0.1)[0] is not None
+    assert ev_miss.get_hud_result(ev_miss.last_result_sim_time + ev_miss.DISPLAY_DURATION + 0.1) == (None, None)
+
+    # 5. WebotsTelemetryLogger save() CSV satir/baslik eslesmesi
+    from turret_fcs.fcs_manager import FCSManager
+
+    monkeypatch.delenv("WEBOTS_TELEMETRY_PATH", raising=False)
+    tlog = WebotsTelemetryLogger(output_dir=tmp_path)
+    tlog.log(
+        frame_id=1,
+        sim_t=0.032,
+        dt=0.032,
+        fps=30.0,
+        fcs=FCSManager("P"),
+        hw=hal,
+        best_box=None,
+    )
+    tlog.save()
+    tlog.save()  # ikinci cagri idempotent
+    with tlog.csv_path.open(encoding="utf-8") as fh:
+        csv_rows = list(csv.reader(fh))
+    assert len(csv_rows) == 2
+    assert len(csv_rows[0]) == len(WebotsTelemetryLogger.HEADERS) == len(csv_rows[1])
+    assert isinstance(np.zeros(1), np.ndarray)

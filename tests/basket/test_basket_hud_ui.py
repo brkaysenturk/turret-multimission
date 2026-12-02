@@ -41,6 +41,7 @@ def test_basket_hud_and_presenter():
     )
     out1 = presenter.render(dummy_frame.copy(), status=status_scan, fps=30.0)
     assert out1.shape == dummy_frame.shape
+    assert out1.sum() > 0
 
     # 2. Locked durumu
     status_locked = BasketStatus(
@@ -59,6 +60,44 @@ def test_basket_hud_and_presenter():
     )
     out2 = presenter.render(dummy_frame.copy(), status=status_locked, fps=30.0)
     assert out2.shape == dummy_frame.shape
+    assert out2.sum() > 0
+    assert not np.array_equal(out1, out2)
+
+    # 2b. Ozel center_px konumu varsayilan nisan noktasindan farkli piksel cizmeli
+    status_default_aim = BasketStatus(
+        cup_detected=True,
+        bbox=(200, 100, 300, 200),
+        confidence=0.90,
+        distance_m=1.80,
+        err_pan_deg=0.0,
+        err_tilt_deg=0.0,
+        is_locked=False,
+        firing=False,
+        is_estop=False,
+        lock_ratio=0.5,
+        speed_mps=4.4,
+        tilt_offset_deg=21.0,
+        center_px=None,
+    )
+    status_custom_aim = BasketStatus(
+        cup_detected=True,
+        bbox=(200, 100, 300, 200),
+        confidence=0.90,
+        distance_m=1.80,
+        err_pan_deg=0.0,
+        err_tilt_deg=0.0,
+        is_locked=False,
+        firing=False,
+        is_estop=False,
+        lock_ratio=0.5,
+        speed_mps=4.4,
+        tilt_offset_deg=21.0,
+        center_px=(235, 130),
+    )
+    out_default = presenter.render(dummy_frame.copy(), status=status_default_aim, fps=30.0)
+    out_custom = presenter.render(dummy_frame.copy(), status=status_custom_aim, fps=30.0)
+    assert not np.array_equal(out_custom, out_default)
+    assert out_custom[126:135, 231:240].sum() > 0
 
     # 3. Skor tablosu
     hud.record_shot(is_basket=True)

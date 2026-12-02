@@ -1,12 +1,6 @@
 """Kalman filtresi: yakinsama, ego telafisi, aykiri deger reddi ve olu bolge konsolide testleri."""
-import sys
-from pathlib import Path
-
 import pytest
 import numpy as np
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
 
 from turret_fcs.config import CONFIG
 from turret_fcs.kalman_filter import KalmanFilter
@@ -33,9 +27,9 @@ def test_kalman_convergence_lead_and_dt_normalization():
     assert kf.raw_vx == pytest.approx(100.0, rel=0.03)
     assert kf.smooth_vx == pytest.approx(100.0, rel=0.03)
 
-    # 3. Hiz ve onleme hesabi
+    # 3. Hiz ve onleme hesabi (100 px/s gercek hedef hizina karsi)
     vel_x, vel_y = kf.get_velocity()
-    assert vel_x == pytest.approx(kf.smooth_vx)
+    assert vel_x == pytest.approx(100.0, rel=0.03)
     assert vel_y == pytest.approx(0.0)
 
     # 4. Duzensiz dt orneklemesinde zaman normalizasyonu (200 px/s)
@@ -90,8 +84,6 @@ def test_kalman_outlier_gating_and_reacquire():
     # 1. Sabit hizla takip oturur (100 px/s)
     _constant(kf, 100.0, 41, dt=dt)
     assert kf.smooth_vx == pytest.approx(100.0, rel=0.05)
-    last_x = float(kf.x[0, 0])
-    vx_before = float(kf.smooth_vx)
 
     # 2. Dinamik donus ve manevrada 30-70 px normal inovasyonlarin asla sahte reset atmamasi
     kf_dyn = KalmanFilter()
@@ -177,8 +169,15 @@ def test_kalman_cwna_substep_and_ego_variance_nis_gate():
     kf_sub = KalmanFilter()
     kf_sub.update((640.0, 360.0), dt=0.033)
     _, P_sub = kf_sub._predict_state(0.20, 0.0, 0.0)
+    dt_full = 0.20
+    F_single = np.array(
+        [[1.0, 0.0, dt_full, 0.0], [0.0, 1.0, 0.0, dt_full], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]],
+        dtype=float,
+    )
+    P_single = F_single @ kf_sub.P @ F_single.T + kf_sub._process_noise(dt_full)
     assert P_sub[0, 0] > kf_sub.P[0, 0]
     assert np.allclose(P_sub, P_sub.T)
+    assert np.allclose(P_sub, P_single, rtol=1e-9, atol=1e-9)
 
     # 2. Yuksek ego_var_x belirsizliginde (hizli taret donusu) 115 px yenilik NIS kapisi sayesinde kabul edilmeli
     kf_ego = KalmanFilter()
@@ -235,3 +234,30 @@ def test_kalman_cwna_substep_and_ego_variance_nis_gate():
     shift_center = rotated_pixel_shift((0.0, 0.0), 1.0, 0.0, 1411.0, 1411.0)
     shift_edge = rotated_pixel_shift((500.0, 0.0), 1.0, 0.0, 1411.0, 1411.0)
     assert abs(shift_edge[0]) > abs(shift_center[0])
+
+    # 4. 3-kare gecikmeli ego modeli devriye->takip gecisinde 4 ilerleme sonrasi raporlanmali
+    est_warm = ServoMotionEstimator(delay_frames=3)
+    est_warm.command(1.2, 0.0)
+    for _ in range(4):
+        est_warm.advance(1.0 / 30.0, 1411.0, 1411.0)
+    assert est_warm.reported[0] > 0.0
+
+    # 5. Edge guards: baslatilmadan predict_only, NaN/Inf olcum -> 'invalid',
+    #    aday pencere zaman asimi ve rotated_pixel_shift kamera arkasi tekillik korumasi
+    kf_guard = KalmanFilter()
+    assert kf_guard.predict_only(0.033) == (0.0, 0.0, 0.0, 0.0)
+    assert kf_guard.measurement_status == "coasting"
+
+    _constant(kf_guard, 0.0, 25, dt=0.033, x0=500.0)
+    kf_guard.update((float("nan"), 360.0), dt=0.033)
+    assert kf_guard.measurement_status == "invalid"
+
+    # reacquire_window_s asilirsa onceki aykiri aday gecmisi sifirlanir
+    kf_guard.update((900.0, 360.0), dt=0.033)
+    assert kf_guard._outlier_frames == 1
+    kf_guard.update((901.0, 360.0), dt=kf_guard.reacquire_window_s + 0.05)
+    assert kf_guard._outlier_frames == 1
+
+    # ray[2] <= 1e-6 oldugunda sifir kayma doner
+    zero_shift = rotated_pixel_shift((0.0, 0.0), pan_deg=95.0, tilt_deg=0.0, fx=1411.0, fy=1411.0)
+    assert np.allclose(zero_shift, [0.0, 0.0])

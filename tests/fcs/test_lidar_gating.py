@@ -1,9 +1,4 @@
 """LiDAR menzil kapılama: sıçrama reddi, ateş dondurma, geometri ve yeniden yakalama."""
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
 from turret_fcs.fcs_manager import FCSManager
 
 

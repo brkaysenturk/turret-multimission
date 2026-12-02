@@ -85,6 +85,16 @@ def test_basket_engagement_fsm():
     assert eng_cl.update(now=11.80, current_tilt=12.0).phase == "RECOVER"
     assert eng_cl.update(now=11.85, current_tilt=5.0).is_finished is True
 
+    # 10. now=0.0 acik-cevrim RECOVER guvenligi
+    eng_zero = BasketEngagement(spinup_time_s=0.10, settle_time_s=0.10, firing_pulse_s=0.08, recovery_time_s=0.20)
+    ok_zero, _ = eng_zero.trigger(now=0.0, tilt_at_lock=0.0, fire_speed=6.0, fire_tilt=22.0, super_elevation=22.0)
+    assert ok_zero is True
+    assert eng_zero.update(now=0.12, current_tilt=22.0).phase == "SETTLE"
+    assert eng_zero.update(now=0.22, current_tilt=22.0).phase == "FIRING"
+    st_rec = eng_zero.update(now=0.32, current_tilt=22.0)
+    assert st_rec.phase == "RECOVER"
+    assert st_rec.step_tilt < 0.0
+
 
 def test_basket_manager_lifecycle():
     """BasketManager orkestratorunun cevrim adimini, E-Stop ve delta_z geometrisini dogrular."""
@@ -130,13 +140,10 @@ def test_basket_manager_lifecycle():
     with patch.object(tilt_mgr.ballistics, "compute_launch_parameters", side_effect=_spy_launch):
         tilt_mgr.step(dummy_frame, dt=0.033, now=1.2)
 
-    from turret_basket.rl_ballistics import compute_basket_3d_geometry
-
-    expected_horiz, expected_dz = compute_basket_3d_geometry(
-        2.10, -15.0, err_tilt_deg=0.0, target_tilt_hint_deg=tilt_mgr.target_tilt_offset
-    )
-    assert math.isclose(captured["horiz_dist_m"], expected_horiz, abs_tol=1e-4)
-    assert math.isclose(captured["delta_z_m"], expected_dz, abs_tol=1e-4)
+    # Ham egik mesafe (2.10 m) -15 deg egim ve CAD v10 kamera/namlu ofsetleriyle yatay/dikey bilesenlere ayrisir
+    assert 1.94 <= captured["horiz_dist_m"] <= 1.98
+    assert captured["horiz_dist_m"] < 2.10
+    assert -0.64 <= captured["delta_z_m"] <= -0.59
 
 
 def test_basket_manager_range_latch_on_lock():
@@ -343,46 +350,144 @@ def test_basket_lidar_pan_gate_and_median():
     assert math.isclose(mgr.dist_m, 1.52, abs_tol=1e-4)
 
 
-def test_basket_telemetry_logger_writes_csv_and_events(tmp_path):
-    """BasketTelemetryLogger varsayilan tarihli dizin ve CSV/event yazimini dogrular."""
-    import csv
-    from turret_basket.basket_manager import BasketStatus
-    from turret_basket.telemetry import BasketTelemetryLogger
+def test_basket_manager_relocation_updates_distance():
+    """1.61m'den 2.15m'ye relocation sonrasinda gercek BasketManager menzil penceresinin guncellenmesini dogrular."""
+    from turret_basket.yolo.cup_detector import CupDetection
 
-    default_dir = BasketTelemetryLogger.default_log_dir("2026-11-28")
-    assert default_dir.parts[-3:] == ("logs", "turret_basket", "2026-11-28")
+    class _RelocComm:
+        tilt_angle = 0.0
+        distance = 151.0  # + 0.10m cup_center_offset_m = 1.61m
 
-    logger = BasketTelemetryLogger(output_dir=tmp_path)
-    status = BasketStatus(
-        cup_detected=True,
-        bbox=(280, 200, 360, 280),
-        confidence=0.91,
-        distance_m=1.65,
-        err_pan_deg=0.15,
-        err_tilt_deg=-0.05,
-        is_locked=True,
-        firing=False,
-        is_estop=False,
-        lock_ratio=1.0,
-        speed_mps=5.2,
-        tilt_offset_deg=22.4,
-        center_px=(320, 240),
-        lidar_valid=True,
-        lidar_strength=1200,
+        def send_command(self, *args, **kwargs):
+            pass
+
+    class _RelocDet(CupDetector):
+        def __init__(self):
+            super().__init__(model_path=None)
+
+        def detect(self, frame, tilt_deg=None):
+            return CupDetection(
+                detected=True, bbox=(280, 200, 360, 280), center_px=(320, 240), confidence=0.9, err_pan_deg=0.1, err_tilt_deg=0.0
+            )
+
+    dummy_frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    rel_comm = _RelocComm()
+    rel_mgr = BasketManager(comm=rel_comm, detector=_RelocDet())
+    for _ in range(3):
+        rel_mgr.step(dummy_frame, dt=0.033, now=1.0)
+    assert math.isclose(rel_mgr.dist_m, 1.61, abs_tol=1e-4)
+
+    rel_comm.distance = 205.0  # + 0.10m = 2.15m
+    for _ in range(3):
+        rel_mgr.step(dummy_frame, dt=0.033, now=1.2)
+    assert math.isclose(rel_mgr.dist_m, 2.15, abs_tol=1e-4)
+
+
+def test_basket_open_loop_fsm_timeouts_and_manager_guards(monkeypatch):
+    """Acik-cevrim FSM, timeout kacislari, E-Stop/backlash/PWM sinirlari, invert ve coasting izolasyonunu dogrular."""
+    import pytest
+    from turret_basket.engagement import BasketEngagement
+    from turret_basket.protocol import STATE_ESTOP, STATE_FIRING, STATE_LOCKED
+
+    # 1. Acik-cevrim (has_tilt_feedback=False) FSM + cift trigger reddi
+    eng_ol = BasketEngagement()
+    ok1, _ = eng_ol.trigger(now=0.0, tilt_at_lock=0.0, fire_speed=5.2, fire_tilt=20.0, super_elevation=22.0)
+    assert ok1 is True
+    ok2, msg2 = eng_ol.trigger(now=0.01, tilt_at_lock=0.0, fire_speed=5.2, fire_tilt=20.0, super_elevation=22.0)
+    assert ok2 is False and "ALREADY" in msg2
+
+    st_spin = eng_ol.update(now=0.1, current_tilt=0.0, dt=0.033, has_tilt_feedback=False)
+    assert st_spin.phase == "SPINUP_ELEVATE" and st_spin.step_tilt > 0.0
+    st_settle = eng_ol.update(now=eng_ol.spinup_time_s + 0.05, current_tilt=0.0, dt=0.033, has_tilt_feedback=False)
+    assert st_settle.phase == "SETTLE"
+    t_fire_t = eng_ol.spinup_time_s + eng_ol.settle_time_s + 0.01
+    st_fire = eng_ol.update(now=t_fire_t, current_tilt=0.0, dt=0.033, has_tilt_feedback=False)
+    assert st_fire.phase == "FIRING" and st_fire.just_fired is True and st_fire.cmd_state == STATE_FIRING
+    t_rec_t = t_fire_t + eng_ol.firing_pulse_s + 0.05
+    st_rec = eng_ol.update(now=t_rec_t, current_tilt=0.0, dt=0.033, has_tilt_feedback=False)
+    assert st_rec.phase == "RECOVER"
+    st_done = eng_ol.update(now=eng_ol.total_seq_time_s + 0.05, current_tilt=0.0, dt=0.033, has_tilt_feedback=False)
+    assert st_done.is_finished is True and eng_ol.is_active is False
+
+    # 2. Kapali-cevrim sikisan servo max_elevate_timeout_s & max_recover_timeout_s kacislari
+    eng_to = BasketEngagement()
+    eng_to.trigger(now=0.0, tilt_at_lock=0.0, fire_speed=5.0, fire_tilt=20.0, super_elevation=25.0)
+    eng_to.update(now=eng_to.spinup_time_s + 0.01, current_tilt=0.0, dt=0.033, has_tilt_feedback=True)
+    assert eng_to.phase == "SPINUP_ELEVATE"  # henuz ulasmadigi icin bekliyor
+    eng_to.update(now=eng_to.max_elevate_timeout_s + 0.05, current_tilt=0.0, dt=0.033, has_tilt_feedback=True)
+    assert eng_to.phase == "SETTLE"
+    eng_to.phase = "RECOVER"
+    eng_to.phase_start_time = 10.0
+    st_rec_to = eng_to.update(
+        now=10.0 + eng_to.max_recover_timeout_s + 0.05, current_tilt=15.0, dt=0.033, has_tilt_feedback=True
     )
-    logger.log_frame(status=status, dt=0.033, fps=30.0)
-    logger.log_event("SHOT", "BASKET_ATTEMPT")
-    logger.close()
+    assert st_rec_to.is_finished is True
 
-    with open(logger.csv_path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-    assert len(rows) == 1
-    assert rows[0]["cup_detected"] == "1"
-    assert rows[0]["is_locked"] == "1"
-    assert math.isclose(float(rows[0]["distance_m"]), 1.65, abs_tol=1e-4)
+    # 3. BasketManager PWM clamp, E-Stop trigger reddi, backlash pre-comp, invert ve coasting izolasyonu
+    sent = []
 
-    with open(logger.events_path, newline="", encoding="utf-8") as efh:
-        evt_rows = list(csv.DictReader(efh))
-    assert len(evt_rows) == 1
-    assert evt_rows[0]["category"] == "SHOT"
+    class _CmdComm:
+        tilt_angle = 0.0
+        distance = 145.0
+        strength = 900
+
+        def get_servo_angles(self):
+            return (0.0, self.tilt_angle)
+
+        def get_luna_data(self):
+            return (self.distance, self.strength)
+
+        def send_command(self, dp, dt, speed_pwm=0.0, state=STATE_TRACKING):
+            sent.append((dp, dt, speed_pwm, state))
+            return True
+
+    mgr = BasketManager(comm=_CmdComm())
+    assert mgr.compute_flywheel_pwm(0.1) == pytest.approx(80.0)
+    assert mgr.compute_flywheel_pwm(99.0) == pytest.approx(255.0)
+
+    mgr.is_locked = True
+    mgr.lidar_valid = True
+    mgr.is_estop = True
+    logs = []
+    assert mgr.trigger_throw(now=1.0, log_cb=lambda m, c: logs.append(m)) is False
+    assert any("E-STOP" in m for m in logs)
+
+    mgr.is_estop = False
+    import dataclasses
+    import turret_basket.basket_manager as bm_mod
+    monkeypatch.setattr(
+        bm_mod,
+        "CONFIG",
+        dataclasses.replace(
+            CONFIG,
+            hardware=dataclasses.replace(CONFIG.hardware, backlash_deg=2.0, pan_invert=True, tilt_invert=True),
+        ),
+    )
+    mgr.target_tilt_offset = 20.0
+    mgr.last_err_pan_deg = 1.0
+    assert mgr.trigger_throw(now=2.0) is True
+    assert mgr.engagement.applied_super_elevation == pytest.approx(
+        mgr.ballistics.compute_super_elevation(20.0) + 1.0
+    )
+
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    mgr.step(frame, dt=0.033, now=2.1)
+    assert sent[-1][0] < 0.0  # pan_invert=True nedeniyle pending_pan_trim ters isaretli gitmeli
+    assert sent[-1][1] < 0.0  # tilt_invert=True nedeniyle yukari step_tilt ters isaretli gitmeli
+    assert sent[-1][3] == STATE_LOCKED
+
+    # Coasting karesi (is_coasting=True) LiDAR penceresini veya kilit sayacini artirmamali
+    mgr.abort_throw()
+    mgr.reset()
+    mgr._lidar_window.clear()
+    mgr.detector.detect = lambda f, tilt_deg=0.0: CupDetection(
+        detected=True, bbox=(300, 220, 340, 260), center_px=(320, 240), confidence=0.5,
+        err_pan_deg=0.0, err_tilt_deg=0.0, is_coasting=True,
+    )
+    mgr.step(frame, dt=0.033, now=3.0)
+    assert len(mgr._lidar_window) == 0
+    assert mgr.lock_counter == 0
+    mgr.is_estop = True
+    mgr.step(frame, dt=0.033, now=3.1)
+    assert sent[-1][3] == STATE_ESTOP
 

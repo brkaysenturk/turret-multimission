@@ -1,16 +1,10 @@
 """Webots tuning: kontrolcu override, kırpma uyarısı ve profil tavanları."""
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "webots" / "controllers" / "webots_turret_fcs"))
-
 from turret_fcs.fcs_manager import FCSManager
-from webots_tuning import LIMITS, apply_tuning, load_tuning
+from webots.controllers.webots_turret_fcs.webots_tuning import LIMITS, apply_tuning, load_tuning
 
 
 def _write_tuning(tmp_path, payload):
@@ -81,3 +75,53 @@ def test_webots_tuning_application_clamping_and_profiles(tmp_path, monkeypatch, 
     assert fcs.vff.max_speed_deg_s == pytest.approx(18.0)
     assert fcs.vff.deadband_low_deg_s == pytest.approx(1.5)
     assert fcs.vff.deadband_high_deg_s == pytest.approx(3.5)
+
+
+def test_webots_tuning_rl_ignore_limits_corrupt_json_and_vff_floor(tmp_path, monkeypatch):
+    """RLController dallari, WEBOTS_IGNORE_PROFILE_LIMITS, bozuk JSON ve VFF deadband sinirini dogrular."""
+    fcs_rl = FCSManager("RL")
+    fcs_rl._init_rl()
+    if fcs_rl.rl_controller is None:
+        pytest.skip("RL modeli bulunamadi")
+
+    tuned = apply_tuning(
+        fcs_rl,
+        {
+            "rl_in_flight_damping": 0.42,
+            "rl_deadband_pan_deg": 0.21,
+            "rl_deadband_tilt_deg": 0.19,
+            "rl_cmd_accel_pan_deg_s2": 300.0,
+            "rl_cmd_accel_tilt_deg_s2": 150.0,
+            "reversal_damping": 0.85,
+            "taper_pan_deg": 0.12,
+            "taper_tilt_deg": 0.14,
+            "d_err_ema_alpha": 0.65,
+            "vff_deadband_low_deg_s": 4.0,
+            "vff_deadband_high_deg_s": 3.0,  # low + 0.1 altinda verilince yukari cekilmeli
+        },
+    )
+    assert tuned["reversal_damping"] == pytest.approx(0.85)
+    assert fcs_rl.rl_controller.in_flight_damping == pytest.approx(0.42)
+    assert fcs_rl.rl_controller.deadband_pan_deg == pytest.approx(0.21)
+    assert fcs_rl.rl_controller.cmd_accel_tilt_deg_s2 == pytest.approx(150.0)
+    assert fcs_rl.rl_controller.reversal_damping == pytest.approx(0.85)
+    assert fcs_rl.vff.deadband_high_deg_s == pytest.approx(4.1)
+
+    # WEBOTS_IGNORE_PROFILE_LIMITS=1 iken profil-4 tavanina (0.15) takilmadan global limite kadar izin verilmeli
+    p_path = _write_tuning(tmp_path, {"kp_pan": 0.28})
+    monkeypatch.setenv("WEBOTS_TUNING_JSON", str(p_path))
+    monkeypatch.setenv("WEBOTS_BALLOON_PROFILE", "4")
+    monkeypatch.setenv("WEBOTS_IGNORE_PROFILE_LIMITS", "1")
+    assert load_tuning()["kp_pan"] == pytest.approx(0.28)
+
+    from webots.controllers.webots_turret_fcs.webots_tuning import DEFAULTS
+
+    # Bozuk JSON ve sayisal olmayan alan DEFAULTS'a guvenli dusmeli
+    bad_json = tmp_path / "bad_tune.json"
+    bad_json.write_text("{broken", encoding="utf-8")
+    monkeypatch.setenv("WEBOTS_TUNING_JSON", str(bad_json))
+    assert load_tuning()["kp_pan"] == pytest.approx(DEFAULTS["kp_pan"])
+
+    non_num = _write_tuning(tmp_path, {"kp_pan": "abc"})
+    monkeypatch.setenv("WEBOTS_TUNING_JSON", str(non_num))
+    assert load_tuning()["kp_pan"] == pytest.approx(DEFAULTS["kp_pan"])

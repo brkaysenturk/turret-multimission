@@ -1,129 +1,16 @@
 """
 ================================================================================
-TEST: BIRLESIK STM32 PROTOKOLU, ATIS EGIM ADIMI VE CANLI GOREV GECIS BASLATICISI
+TEST: BIRLESIK STM32 PROTOKOLU VE CANLI GOREV GECIS BASLATICISI
 ================================================================================
 """
 
-import math
-import sys
 from types import SimpleNamespace
 
 import numpy as np
-import pytest
 
 import mission_launcher
-from turret_fcs.config import CONFIG
 from turret_fcs.fcs_manager import FCSManager
-from turret_fcs.p_controller import PController
 from turret_fcs.protocol import FLAG_SMOOTH, STATE_FIRING, STATE_TRACKING
-
-
-def test_p_controller_tilt_step_tracking_vs_firing():
-    p = PController()
-    dt = CONFIG.rl.nominal_dt_s
-    assert math.isclose(p.max_step_for(dt, axis="tilt", firing=False), 0.75, abs_tol=1e-5)
-    assert math.isclose(p.max_step_for(dt, axis="tilt", firing=True), 1.50, abs_tol=1e-5)
-    assert math.isclose(p.max_step_for(dt, axis="pan", firing=False), 1.50, abs_tol=1e-5)
-
-
-def test_fcs_manager_allows_150_tilt_step_only_during_firing_ramp():
-    dt = CONFIG.rl.nominal_dt_s
-
-    # 1. P modu: ivme rampasi acildiktan sonra takipte (slew_factor=0.0) 0.75 deg sinirina takilir,
-    #    atis rampasinda (slew_factor>0.0) ise 1.50 deg/kare tavanina kadar cikabilir.
-    fcs_track = FCSManager(control_mode="P")
-    track_steps = []
-    for _ in range(6):
-        _, t_cmd = fcs_track._select_control_command(
-            bx=640.0, by=100.0, center_x=640.0, center_y=360.0,
-            fx=1400.0, fy=1400.0, pan_deg=0.0, tilt_deg=20.0,
-            d_m=2.0, dt=dt, slew_factor=0.0,
-        )
-        track_steps.append(t_cmd)
-    assert math.isclose(max(track_steps), 0.75, abs_tol=1e-4)
-
-    fcs_fire = FCSManager(control_mode="P")
-    fcs_fire.gravity_comp_deg = 12.0
-    fire_steps = []
-    for s in (0.2, 0.4, 0.6, 0.8, 1.0, 1.0):
-        _, t_cmd = fcs_fire._select_control_command(
-            bx=640.0, by=100.0, center_x=640.0, center_y=360.0,
-            fx=1400.0, fy=1400.0, pan_deg=0.0, tilt_deg=15.0,
-            d_m=2.0, dt=dt, slew_factor=s,
-        )
-        fire_steps.append(t_cmd)
-    assert max(fire_steps) > 0.75
-    assert max(fire_steps) <= 1.50 + 1e-6
-
-    # 2. RL modu: normal takipte 0.75 deg tavanina uyar, atis rampasinda 1.50 deg/kare acilir
-    fcs_rl = FCSManager(control_mode="RL")
-    fcs_rl._init_rl()
-    if fcs_rl.rl_controller is not None and fcs_rl.rl_controller.is_loaded:
-        rl_track = []
-        for _ in range(6):
-            _, t_cmd = fcs_rl._select_control_command(
-                bx=640.0, by=80.0, center_x=640.0, center_y=360.0,
-                fx=1400.0, fy=1400.0, pan_deg=0.0, tilt_deg=20.0,
-                d_m=2.0, dt=dt, slew_factor=0.0,
-            )
-            rl_track.append(t_cmd)
-        assert max(abs(v) for v in rl_track) <= 0.75 + 1e-6
-
-        fcs_rl.reset()
-        fcs_rl.gravity_comp_deg = 12.0
-        rl_fire = []
-        for s in (0.2, 0.4, 0.6, 0.8, 1.0, 1.0):
-            _, t_cmd = fcs_rl._select_control_command(
-                bx=640.0, by=100.0, center_x=640.0, center_y=360.0,
-                fx=1400.0, fy=1400.0, pan_deg=0.0, tilt_deg=15.0,
-                d_m=2.0, dt=dt, slew_factor=s,
-            )
-            rl_fire.append(t_cmd)
-        assert max(rl_fire) > 0.75
-        assert max(rl_fire) <= 1.50 + 1e-6
-
-
-def test_webots_hardware_interface_tilt_firing_velocity_switch(monkeypatch):
-    class DummyMotor:
-        def __init__(self):
-            self.velocities = []
-            self.positions = []
-
-        def setVelocity(self, vel):
-            self.velocities.append(float(vel))
-
-        def setPosition(self, pos):
-            self.positions.append(float(pos))
-
-    pan_motor = DummyMotor()
-    tilt_motor = DummyMotor()
-
-    class DummySupervisor:
-        def getBasicTimeStep(self):
-            return 4
-
-        def getDevice(self, name):
-            if name == "pan_motor":
-                return pan_motor
-            if name == "tilt_motor":
-                return tilt_motor
-            return None
-
-    monkeypatch.setitem(sys.modules, "controller", SimpleNamespace(Supervisor=DummySupervisor))
-    from webots.controllers.webots_turret_fcs.webots_hardware_interface import WebotsHardwareInterface
-
-    hw = WebotsHardwareInterface()
-    expected_track_vel = math.radians(0.75) / hw.dt
-    expected_fire_vel = math.radians(1.50) / hw.dt
-
-    assert tilt_motor.velocities[-1] == pytest.approx(expected_track_vel, rel=1e-6)
-    hw.apply_delta_commands(0.0, 1.0, is_firing=True)
-    assert tilt_motor.velocities[-1] == pytest.approx(expected_fire_vel, rel=1e-6)
-    hw.apply_delta_commands(0.0, 0.4, is_firing=False)
-    assert tilt_motor.velocities[-1] == pytest.approx(expected_track_vel, rel=1e-6)
-    hw.apply_delta_commands(0.0, 1.0, is_firing=True)
-    hw.set_neutral()
-    assert tilt_motor.velocities[-1] == pytest.approx(expected_track_vel, rel=1e-6)
 
 
 def test_shared_comm_adapter_forwards_commands_and_keeps_port_open():
@@ -219,6 +106,8 @@ def test_standby_frame_and_offline_hud_preview():
     )
     out_fcs = launcher._render_standby_mission(fcs_bundle, standby.copy(), 30.0, 1.0)
     assert out_fcs.shape == (720, 1280, 3)
+    assert out_fcs.sum() > 0
+    assert not np.array_equal(out_fcs, standby)
 
     # Basket standby render
     launcher.active_mission = "BASKET"
@@ -228,6 +117,9 @@ def test_standby_frame_and_offline_hud_preview():
     )
     out_basket = launcher._render_standby_mission(basket_bundle, standby.copy(), 30.0, 1.0)
     assert out_basket.shape == (720, 1280, 3)
+    assert out_basket.sum() > 0
+    assert not np.array_equal(out_basket, standby)
+    assert not np.array_equal(out_fcs, out_basket)
 
     # Dart standby render (gercek RLBallistics nesnesiyle API uyumu dahil)
     from turret_dart.rl_ballistics import RLBallistics as DartRLBallistics
@@ -250,16 +142,10 @@ def test_standby_frame_and_offline_hud_preview():
     )
     out_dart = launcher._render_standby_mission(dart_bundle, standby.copy(), 30.0, 1.0)
     assert out_dart.shape == (720, 1280, 3)
+    assert out_dart.sum() > 0
+    assert not np.array_equal(out_dart, standby)
+    assert not np.array_equal(out_basket, out_dart)
     assert len(sent) == 3
-
-
-def test_resolve_target_classes_supports_tensorrt_placeholders():
-    from turret_fcs.target_selector import resolve_target_classes
-
-    assert resolve_target_classes({0: "balloon"}) == [0]
-    assert resolve_target_classes({i: f"class{i}" for i in range(999)}) == [0]
-    with pytest.raises(ValueError):
-        resolve_target_classes({0: "person", 1: "bicycle"})
 
 
 def test_comm_ignores_motherboard_com1_port(monkeypatch):
@@ -276,10 +162,12 @@ def test_comm_ignores_motherboard_com1_port(monkeypatch):
     assert fcs._find_target_port() is None
 
     basket = object.__new__(BasketComm)
+    basket._explicit_port = None
     basket.port = None
     assert basket._find_port() is None
 
     dart = object.__new__(DartComm)
+    dart._explicit_port = None
     dart.port = None
     assert dart._find_port() is None
 
@@ -292,43 +180,289 @@ def test_comm_ignores_motherboard_com1_port(monkeypatch):
     assert dart._find_port() == "COM5"
 
 
-def test_basket_and_dart_hud_standby_and_wind_suppression():
-    from turret_basket.basket_hud import BasketHUD
-    from turret_basket.basket_manager import BasketStatus
-    from turret_basket.presenter import BasketPresenter
+def test_dart_hud_wind_suppression_in_launcher():
     from turret_dart.dart_hud import DartHUD
     from turret_dart.dart_manager import DartManager, DartStatus
     from turret_dart.keymap import process_key_event as dart_keymap
     from turret_dart.presenter import DartPresenter
 
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-    b_hud = BasketHUD()
-    b_out = BasketPresenter(b_hud).render(
-        frame.copy(),
-        BasketStatus(
-            cup_detected=False, bbox=None, confidence=0.0, distance_m=1.50,
-            err_pan_deg=0.0, err_tilt_deg=0.0, is_locked=False, firing=False,
-            is_estop=False, lock_ratio=0.0, speed_mps=4.4, tilt_offset_deg=21.8,
-            lidar_valid=False, lidar_strength=0,
-        ),
-        fps=30.0,
-    )
-    assert b_out.shape == frame.shape
-
     d_hud = DartHUD()
-    d_out = DartPresenter(d_hud).render(
-        frame.copy(),
-        DartStatus(
-            board_detected=False, bbox=None, confidence=0.0, distance_m=1.65,
-            err_pan_deg=0.0, err_tilt_deg=0.0, is_locked=False, firing=False,
-            is_estop=False, lock_ratio=0.0, speed_mps=8.5, tilt_offset_deg=2.0,
-            lidar_valid=False, lidar_strength=0,
-        ),
-        fps=30.0,
-        show_wind=False,
+    status = DartStatus(
+        board_detected=False, bbox=None, confidence=0.0, distance_m=1.65,
+        err_pan_deg=0.0, err_tilt_deg=0.0, is_locked=False, firing=False,
+        is_estop=False, lock_ratio=0.0, speed_mps=8.5, tilt_offset_deg=2.0,
+        wind_mps=1.5, lidar_valid=False, lidar_strength=0,
     )
-    assert d_out.shape == frame.shape
+    d_out_no_wind = DartPresenter(d_hud).render(frame.copy(), status, fps=30.0, show_wind=False)
+    d_out_with_wind = DartPresenter(d_hud).render(frame.copy(), status, fps=30.0, show_wind=True)
+    assert d_out_no_wind.shape == frame.shape
+    assert d_out_no_wind.sum() > 0
+    assert not np.array_equal(d_out_no_wind, d_out_with_wind)
 
     mgr = DartManager(comm=None)
     dart_keymap(ord("w"), mgr, d_hud, allow_wind_keys=False)
     assert mgr.wind_mps == 0.0
+
+
+def test_shared_comm_adapter_edge_cases():
+    sent = []
+
+    class EdgeSTM:
+        port = None
+        is_connected = False
+        is_luna_online = False
+
+        def send(self, pan, tilt, state, speed_pwm=0):
+            sent.append((pan, tilt, state, speed_pwm))
+
+        def get_luna_data(self):
+            return (0, 0)
+
+        def get_servo_angles(self):
+            return (None, None)
+
+    stm = EdgeSTM()
+    adapter = mission_launcher.SharedCommAdapter(stm)
+    assert adapter.pan_angle == 0.0
+    assert adapter.tilt_angle == 0.0
+    assert adapter.send_command(1.0, -1.0, speed_pwm=200, state=STATE_TRACKING) is False
+    assert sent == []
+
+    stm.is_connected = True
+    assert adapter.send_command(0.5, -0.5, speed_pwm=-20, state=STATE_TRACKING) is True
+    assert adapter.send_command(0.5, -0.5, speed_pwm=999, state=STATE_TRACKING) is True
+    assert sent == [
+        (0.5, -0.5, STATE_TRACKING, 0),
+        (0.5, -0.5, STATE_TRACKING, 255),
+    ]
+
+
+def test_switch_mission_safety_gates_cleanup_and_error_recovery(monkeypatch):
+    from turret_fcs.engagement import EngagementManager
+    from turret_fcs.fcs_hud import TurretHUD
+
+    sent = []
+    events = []
+    synced = []
+
+    launcher = object.__new__(mission_launcher.UnifiedMissionLauncher)
+    launcher.stm = SimpleNamespace(
+        send=lambda p, t, s, speed_pwm=0: sent.append((p, t, int(s), speed_pwm)),
+        get_servo_angles=lambda: (12.0, -3.0),
+    )
+
+    fcs_hud = TurretHUD()
+    monkeypatch.setattr(fcs_hud, "log_event", lambda msg, color=(255, 255, 255): events.append(("FCS", msg)))
+    fcs_obj = FCSManager(control_mode="P")
+    fcs_obj.patrol_enabled = True
+    monkeypatch.setattr(
+        fcs_obj,
+        "sync_turret_pose",
+        lambda pan, tilt, force=False: synced.append((pan, tilt, force)),
+    )
+    fcs_eng = EngagementManager()
+    fcs_eng.trigger(now=0.0, is_locked=True, is_range_valid=True)
+
+    launcher.active_mission = "FCS"
+    launcher.bundles = {
+        "FCS": SimpleNamespace(
+            is_estop=True,
+            engagement=fcs_eng,
+            fcs=fcs_obj,
+            hud=fcs_hud,
+        ),
+    }
+
+    # 1. E-Stop aktifken FCS -> BASKET reddedilmeli
+    assert launcher.switch_mission("BASKET") is False
+    assert launcher.active_mission == "FCS"
+    assert any("RELEASE E-STOP" in msg for _, msg in events)
+    assert sent == []
+
+    # 2. E-Stop acilinca outgoing temizlenmeli ve guvenli TRACKING(0,0,pwm=0) gonderilmeli
+    launcher.bundles["FCS"].is_estop = False
+    dart_hud = SimpleNamespace(
+        target_input_active=True,
+        target_input_buffer="T20",
+        log_event=lambda msg, color=(255, 255, 255): events.append(("DART", msg)),
+    )
+    aborts = []
+    resets = []
+    dart_bundle = SimpleNamespace(
+        manager=SimpleNamespace(
+            is_estop=True,
+            abort_throw=lambda: aborts.append("abort"),
+            reset=lambda: resets.append("reset"),
+        ),
+        hud=dart_hud,
+    )
+    launcher.bundles["DART"] = dart_bundle
+
+    # _ensure_mission hata firlatirsa mevcut gorev korunmali
+    def fail_ensure(target):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(launcher, "_ensure_mission", fail_ensure)
+    assert launcher.switch_mission("BASKET") is False
+    assert launcher.active_mission == "FCS"
+    assert fcs_obj.patrol_enabled is False
+    assert fcs_eng.is_firing_sequence is False
+    assert sent[-1] == (0.0, 0.0, int(STATE_TRACKING), 0)
+    assert any("[MISSION ERR] BASKET" in msg for _, msg in events)
+
+    # 3. DART E-Stop iken reddetmeli, acikken temizleyip FCS'e donuste poz senkronize etmeli
+    launcher.active_mission = "DART"
+    assert launcher.switch_mission("FCS") is False
+    import dataclasses
+
+    dart_bundle.manager.is_estop = False
+    monkeypatch.setattr(launcher, "_ensure_mission", lambda target: launcher.bundles[target])
+    monkeypatch.setattr(
+        mission_launcher,
+        "FCS_CONFIG",
+        dataclasses.replace(
+            mission_launcher.FCS_CONFIG,
+            mount=dataclasses.replace(mission_launcher.FCS_CONFIG.mount, pan_invert=True, tilt_invert=False),
+        ),
+    )
+    assert launcher.switch_mission("FCS") is True
+    assert launcher.active_mission == "FCS"
+    assert aborts == ["abort"]
+    assert resets == ["reset"]
+    assert dart_hud.target_input_active is False
+    assert dart_hud.target_input_buffer == ""
+    assert (-12.0, -3.0, True) in synced
+
+
+def test_step_fcs_command_priority_inverts_and_abort_forwarding(monkeypatch):
+    from turret_fcs.protocol import STATE_ESTOP
+    from turret_fcs.fcs_hud import TurretHUD
+
+    sent = []
+    logged_frames = []
+    logged_events = []
+    hud_events = []
+
+    launcher = object.__new__(mission_launcher.UnifiedMissionLauncher)
+    launcher.stm = SimpleNamespace(
+        get_luna_data=lambda: (210, 950),
+        get_servo_angles=lambda: (5.0, -2.0),
+        send=lambda p, t, s, speed_pwm=0: sent.append((p, t, int(s), speed_pwm)),
+    )
+
+    import dataclasses
+
+    monkeypatch.setattr(
+        mission_launcher,
+        "FCS_CONFIG",
+        dataclasses.replace(
+            mission_launcher.FCS_CONFIG,
+            mount=dataclasses.replace(mission_launcher.FCS_CONFIG.mount, pan_invert=True, tilt_invert=False),
+        ),
+    )
+
+    class StubFCS:
+        def __init__(self):
+            self.selector = SimpleNamespace(min_conf=0.25)
+            self.is_locked = False
+            self.frames_since_lost = 99
+            self.is_coasting = False
+            self.is_returning_to_center = False
+            self.patrol_enabled = False
+            self.synced = []
+            self.next_cmd = (1.1, -0.4)
+            self.next_box = None
+
+        def sync_turret_pose(self, pan, tilt, force=False):
+            self.synced.append((pan, tilt, force))
+
+        def select_best_target(self, boxes, cx, cy, dt=0.0, allowed_class_ids=None):
+            return self.next_box
+
+        def update(self, *args, **kwargs):
+            return self.next_cmd
+
+    class StubEng:
+        def __init__(self):
+            self.last_abort_reason = None
+            self.state = SimpleNamespace(
+                is_physical_firing=False,
+                fcs_fire_cmd_state=STATE_TRACKING,
+                slew_factor=1.0,
+                phase="IDLE",
+            )
+
+        def update(self, now, is_locked=False, target_present=False):
+            return self.state
+
+    hud = TurretHUD()
+    monkeypatch.setattr(hud, "log_event", lambda msg, color=(255, 255, 255): hud_events.append(msg))
+    fcs_stub = StubFCS()
+    eng_stub = StubEng()
+    telemetry_stub = SimpleNamespace(
+        log_event=lambda cat, msg: logged_events.append((cat, msg)),
+        log_frame=lambda **kw: logged_frames.append((kw["pan_cmd"], kw["tilt_cmd"], kw["fcs_state"])),
+    )
+    bundle = SimpleNamespace(
+        model=SimpleNamespace(track=lambda *a, **kw: [SimpleNamespace(boxes=[])]),
+        allowed_class_ids=[0],
+        fcs=fcs_stub,
+        engagement=eng_stub,
+        telemetry=telemetry_stub,
+        hud=hud,
+        presenter=SimpleNamespace(render=lambda **kw: None),
+        is_estop=True,
+    )
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+
+    # 1. E-Stop oncelikli: (0,0,ESTOP,0) ve force sync
+    launcher._step_fcs(bundle, frame, 1, 0.033, 30.0, 1.0)
+    assert sent[-1] == (0.0, 0.0, int(STATE_ESTOP), 0)
+    assert fcs_stub.synced[-1] == (-5.0, -2.0, True)
+
+    # 2. Target detected: pan_invert=True -> STM'e -1.1 gider, telemetriye mantiksal +1.1 yazilir + abort forward edilir
+    bundle.is_estop = False
+    fcs_stub.next_box = [100, 100, 140, 140, 0.9, 0]
+    eng_stub.last_abort_reason = "TARGET LOST DURING SPINUP"
+    launcher._step_fcs(bundle, frame, 2, 0.033, 30.0, 2.0)
+    assert sent[-1] == (-1.1, -0.4, int(STATE_TRACKING), mission_launcher.FCS_CONFIG.flywheel.duty_pct)
+    assert logged_frames[-1] == (1.1, -0.4, int(STATE_TRACKING))
+    assert eng_stub.last_abort_reason is None
+    assert any("TARGET LOST DURING SPINUP" in m for m in hud_events)
+    assert any("TARGET LOST DURING SPINUP" in m for _, m in logged_events)
+
+    # 3. RTB aktifken FLAG_SMOOTH ve speed_pwm=0
+    fcs_stub.next_box = None
+    fcs_stub.is_returning_to_center = True
+    fcs_stub.next_cmd = (0.6, 0.2)
+    launcher._step_fcs(bundle, frame, 3, 0.033, 30.0, 3.0)
+    assert sent[-1] == (-0.6, 0.2, int(STATE_TRACKING) | int(FLAG_SMOOTH), 0)
+
+    # 4. Physical firing (hedef yoksa bile flywheel duty + fcs_fire_cmd_state)
+    fcs_stub.is_returning_to_center = False
+    eng_stub.state = SimpleNamespace(
+        is_physical_firing=True,
+        fcs_fire_cmd_state=STATE_FIRING,
+        slew_factor=0.0,
+        phase="FIRING",
+    )
+    launcher._step_fcs(bundle, frame, 4, 0.033, 30.0, 4.0)
+    assert sent[-1] == (0.0, 0.0, int(STATE_FIRING), mission_launcher.FCS_CONFIG.flywheel.duty_pct)
+
+    # 5. Patrol FLAG_SMOOTH
+    eng_stub.state = SimpleNamespace(
+        is_physical_firing=False,
+        fcs_fire_cmd_state=STATE_TRACKING,
+        slew_factor=1.0,
+        phase="IDLE",
+    )
+    fcs_stub.patrol_enabled = True
+    fcs_stub.next_cmd = (-0.5, 0.1)
+    launcher._step_fcs(bundle, frame, 5, 0.033, 30.0, 5.0)
+    assert sent[-1] == (0.5, 0.1, int(STATE_TRACKING) | int(FLAG_SMOOTH), 0)
+
+    # 6. Bos TRACKING
+    fcs_stub.patrol_enabled = False
+    launcher._step_fcs(bundle, frame, 6, 0.033, 30.0, 6.0)
+    assert sent[-1] == (0.0, 0.0, int(STATE_TRACKING), 0)

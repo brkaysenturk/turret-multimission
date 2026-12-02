@@ -1,4 +1,4 @@
-"""SSOT configuration consistency: parametreler ve dosya yollari."""
+"""SSOT konfigurasyon tutarliligi: parametreler, C basliklari ve dosya yollari."""
 import math
 
 from turret_fcs.config import CONFIG
@@ -98,14 +98,7 @@ def test_config_ssot_and_component_defaults():
     assert CONFIG.paths.yolo_model.endswith(".pt")
 
     # 6. Webots Virtual Ballistics SSOT
-    import sys
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[2]
-    webots_fcs_ctrl = root / "webots" / "controllers" / "webots_turret_fcs"
-    if str(webots_fcs_ctrl) not in sys.path:
-        sys.path.insert(0, str(webots_fcs_ctrl))
-    import webots_virtual_ballistics as vball
+    from webots.controllers.webots_turret_fcs import webots_virtual_ballistics as vball
 
     evaluator = vball.VirtualBallisticsEvaluator(bullet_speed=10.0)
     assert math.isclose(
@@ -116,32 +109,58 @@ def test_config_ssot_and_component_defaults():
 
 
 def test_every_config_field_is_read():
-    """SSOT: her CONFIG alani uretim kodunda en az bir kez okunmali."""
+    """SSOT: her CONFIG alani uretim kodunda AST duzeyinde en az bir kez okunmali (yorum/ilgisiz sinif disi)."""
+    import ast
     import re
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
-    sources = []
-    for pattern in ("turret_fcs/**/*.py", "webots/controllers/**/*.py", "analysis/turret_fcs/**/*.py"):
-        for path in root.glob(pattern):
-            if path.name == "config.py":
-                continue
-            sources.append(path.read_text(encoding="utf-8", errors="ignore"))
-    blob = "\n".join(sources)
-
     cfg_text = (root / "turret_fcs" / "config.py").read_text(encoding="utf-8")
-    unused = []
+    sections: dict[str, list[str]] = {}
     section = None
     for line in cfg_text.splitlines():
         match = re.match(r"class (\w+)Config", line)
         if match:
-            section = match.group(1).lower()
+            sec_name = match.group(1)
+            section = None if sec_name == "Turret" else sec_name.lower()
+            if section:
+                sections.setdefault(section, [])
             continue
         field = re.match(r"\s+(\w+):\s", line)
         if field and section:
-            name = field.group(1)
-            if not re.search(r"\." + re.escape(name) + r"\b", blob):
-                unused.append(f"{section}.{name}")
+            sections[section].append(field.group(1))
+
+    valid_sections = set(sections.keys()) | {"paths"}
+    used_pairs: set[tuple[str, str]] = set()
+    used_root_attrs: set[str] = set()
+
+    for pattern in ("turret_fcs/**/*.py", "webots/controllers/**/*.py", "analysis/turret_fcs/**/*.py"):
+        for path in root.glob(pattern):
+            if path.name == "config.py":
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
+            aliases: dict[str, str] = {}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.Attribute):
+                    if node.value.attr in valid_sections:
+                        for target in node.targets:
+                            if isinstance(target, ast.Name):
+                                aliases[target.id] = node.value.attr
+                if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+                    if isinstance(node.value, ast.Attribute):
+                        used_pairs.add((node.value.attr, node.attr))
+                    elif isinstance(node.value, ast.Name):
+                        if node.value.id in aliases:
+                            used_pairs.add((aliases[node.value.id], node.attr))
+                        elif node.value.id in ("CONFIG", "cfg"):
+                            used_root_attrs.add(node.attr)
+
+    unused = []
+    for sec, fields in sections.items():
+        alt_sec = "paths" if sec == "path" else sec
+        for name in fields:
+            if (sec, name) not in used_pairs and (alt_sec, name) not in used_pairs:
+                unused.append(f"{sec}.{name}")
     assert unused == [], f"unused CONFIG fields: {unused}"
 
 
@@ -197,3 +216,39 @@ def test_python_and_c_protocol_headers_match():
     assert math.isclose(servo_macros["MAX_STEP_TILT_DEG"], 1.5, abs_tol=1e-5)
     assert math.isclose(servo_macros["MAX_RATE_PAN_DPS"], 60.0, abs_tol=1e-5)
     assert math.isclose(servo_macros["MAX_RATE_TILT_DPS"], 60.0, abs_tol=1e-5)
+
+    from turret_basket.config import CONFIG as BASKET_CONFIG
+    from turret_dart.config import CONFIG as DART_CONFIG
+    from analysis.turret_basket.calibration.pwm_fire_test import MIN_FIRE_PWM
+
+    assert math.isclose(servo_macros["PAN_MIN_DEG"], BASKET_CONFIG.hardware.pan_min_deg, abs_tol=1e-5)
+    assert math.isclose(servo_macros["PAN_MAX_DEG"], BASKET_CONFIG.hardware.pan_max_deg, abs_tol=1e-5)
+    assert math.isclose(servo_macros["TILT_MIN_DEG"], BASKET_CONFIG.hardware.tilt_min_deg, abs_tol=1e-5)
+    assert math.isclose(servo_macros["PAN_MIN_DEG"], DART_CONFIG.hardware.pan_min_deg, abs_tol=1e-5)
+    assert math.isclose(servo_macros["PAN_MAX_DEG"], DART_CONFIG.hardware.pan_max_deg, abs_tol=1e-5)
+    assert math.isclose(servo_macros["TILT_MIN_DEG"], DART_CONFIG.hardware.tilt_min_deg, abs_tol=1e-5)
+    assert math.isclose(servo_macros["MAX_STEP_PAN_DEG"], CONFIG.actuator.max_step_pan_deg, abs_tol=1e-5)
+    assert macros["PROTO_ESTOP_CONFIRM_FRAMES"] == 2
+
+    fw_hdr = (root / "stm32" / "Core" / "Inc" / "flywheel_solenoid.h").read_text(encoding="utf-8")
+    fw_macros = {
+        name: float(val) if "." in val else int(val, 0)
+        for name, val in macro_re.findall(fw_hdr)
+    }
+    assert fw_macros["FLYWHEEL_DEFAULT_DUTY_PCT"] == CONFIG.flywheel.duty_pct
+    assert fw_macros["FLYWHEEL_MIN_FIRE_DUTY"] == MIN_FIRE_PWM
+    assert math.isclose(
+        fw_macros["SOLENOID_PULSE_MS"] / 1000.0,
+        CONFIG.ballistics.firing_pulse_s,
+        abs_tol=1e-6,
+    )
+    assert math.isclose(
+        fw_macros["SOLENOID_PULSE_MS"] / 1000.0,
+        BASKET_CONFIG.ballistics.firing_pulse_s,
+        abs_tol=1e-6,
+    )
+    assert math.isclose(
+        fw_macros["SOLENOID_PULSE_MS"] / 1000.0,
+        DART_CONFIG.ballistics.firing_pulse_s,
+        abs_tol=1e-6,
+    )

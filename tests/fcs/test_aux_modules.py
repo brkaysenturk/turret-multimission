@@ -1,12 +1,8 @@
 """Kilit, HUD, firmware durum kodu ve telemetri konsolide testleri."""
 import csv
-import sys
-from pathlib import Path
+import time
 import numpy as np
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
 
 from turret_fcs.camera_thread import CameraThread
 from turret_fcs.config import FCSState
@@ -136,35 +132,28 @@ def test_telemetry_writes_columns(tmp_path):
 
 def test_camera_thread_device_detection(monkeypatch):
     """CameraThread MSMF ve DirectShow bagimsiz indeksleme ve C270 secimini dogrular."""
-    # 1. API fonksiyonlari hata vermeden liste donmeli
-    msmf_devs = CameraThread._list_msmf_devices()
-    dshow_devs = CameraThread._list_dshow_devices()
-    assert isinstance(msmf_devs, list)
-    assert isinstance(dshow_devs, list)
+    # 1. Coklu kamera durumunda (laptop kamerasi 0, C270 1) hem MSMF hem DirectShow C270'i secmeli
+    mock_msmf = ["HD User Facing Camera", "Logi C270 HD WebCam"]
+    mock_dshow = ["Logitech HD Webcam C270", "Integrated Camera"]
+    monkeypatch.setattr(CameraThread, "_list_msmf_devices", staticmethod(lambda: mock_msmf))
+    monkeypatch.setattr(CameraThread, "_list_dshow_devices", staticmethod(lambda: mock_dshow))
 
-    # 2. Varsayilan tarama calismali
-    idx_msmf, name_msmf = CameraThread.detect_camera(backend="msmf")
-    idx_dshow, name_dshow = CameraThread.detect_camera(backend="dshow")
-    assert isinstance(idx_msmf, int) and isinstance(name_msmf, str)
-    assert isinstance(idx_dshow, int) and isinstance(name_dshow, str)
+    idx_msmf, name_msmf = CameraThread.detect_camera(preferred_name="C270", backend="msmf")
+    assert idx_msmf == 1
+    assert "c270" in name_msmf.lower()
 
-    # 3. Coklu kamera durumunda (laptop kamerasi 0, C270 1) C270'i secmeli
-    mock_devices = ["HD User Facing Camera", "Logi C270 HD WebCam"]
-    monkeypatch.setattr(CameraThread, "_list_msmf_devices", staticmethod(lambda: mock_devices))
-    monkeypatch.setattr(CameraThread, "_list_dshow_devices", staticmethod(lambda: mock_devices))
+    idx_dshow, name_dshow = CameraThread.detect_camera(preferred_name="C270", backend="dshow")
+    assert idx_dshow == 0
+    assert "c270" in name_dshow.lower()
 
-    idx, name = CameraThread.detect_camera(preferred_name="C270", backend="msmf")
-    assert idx == 1
-    assert "c270" in name.lower()
-
-    # Ters sira (C270 0, Laptop kamerasi 1) durumunda C270 index 0 olmali
+    # Ters sira (C270 0, Laptop kamerasi 1) durumunda MSMF C270 index 0 olmali
     mock_reversed = ["Logitech HD Webcam C270", "Integrated Camera"]
     monkeypatch.setattr(CameraThread, "_list_msmf_devices", staticmethod(lambda: mock_reversed))
     idx_rev, name_rev = CameraThread.detect_camera(preferred_name="C270", backend="msmf")
     assert idx_rev == 0
     assert "c270" in name_rev.lower()
 
-    # 4. wait_for_new=True zaman asiminda duplike kare donmemeli
+    # 2. wait_for_new=True zaman asiminda duplike kare donmemeli
     import threading
 
     cam = object.__new__(CameraThread)
@@ -172,7 +161,7 @@ def test_camera_thread_device_detection(monkeypatch):
     cam.frame = np.zeros((4, 4, 3), dtype=np.uint8)
     cam.frame_id = 5
     cam._last_delivered_id = 5
-    cam.last_frame_time = 1e12
+    cam.last_frame_time = time.monotonic()
     cam.new_frame_event = threading.Event()
     cam.lock = threading.Lock()
     ok_t, fr_t, fid_t = cam.read(timeout=0.01, wait_for_new=True, return_id=True)
@@ -229,5 +218,120 @@ def test_lock_manager_trig_derivative_and_chndtr():
     expected_ratio = np.cos(np.radians(24.0)) ** 2
     assert (vx_e / vx_c) == pytest.approx(expected_ratio, abs=1e-4)
     assert (sp_e / sp_c) == pytest.approx(expected_ratio, abs=1e-4)
+
+
+def test_ballistics_and_camera_thread_runtime_edges(monkeypatch):
+    """Balistik target_y/vakum/clamp sinirlari ile CameraThread bayatlik ve arka plan dongusunu dogrular."""
+    import cv2
+    import threading
+    from turret_fcs.ballistics import compute_rk4_super_elevation
+
+    # 1. Yuksek hedef (target_y > 0) hem vakum (k=0) hem drag (k>0) ile daha yuksek aci istemeli
+    th_flat_vac, _ = compute_rk4_super_elevation(2.0, v0=10.0, k=0.0, target_y=0.0)
+    th_up_vac, t_up_vac = compute_rk4_super_elevation(2.0, v0=10.0, k=0.0, target_y=0.35)
+    assert th_up_vac > th_flat_vac and t_up_vac > 0.2
+
+    th_flat_drag, _ = compute_rk4_super_elevation(2.0, v0=10.0, k=0.0346, target_y=0.0)
+    th_up_drag, _ = compute_rk4_super_elevation(2.0, v0=10.0, k=0.0346, target_y=0.35, max_iter=1)
+    assert th_up_drag > th_flat_drag
+
+    # Erisilemez menzil ve dist_m < 0.20 kirpmasi
+    th_unreach, _ = compute_rk4_super_elevation(50.0, v0=10.0, k=0.0)
+    assert th_unreach == pytest.approx(44.0)
+    th_near_0, _ = compute_rk4_super_elevation(0.01, v0=10.0, k=0.0)
+    th_near_20, _ = compute_rk4_super_elevation(0.20, v0=10.0, k=0.0)
+    assert th_near_0 == pytest.approx(th_near_20)
+
+    # 2. CameraThread wait_for_new=False bayatlik kapisi + sahte VideoCapture ile _update/isOpened/release
+    frames = [
+        np.full((8, 8, 3), 10, dtype=np.uint8),
+        np.full((8, 8, 3), 20, dtype=np.uint8),
+        np.full((8, 8, 3), 30, dtype=np.uint8),
+    ]
+
+    class _FakeCap:
+        def __init__(self, *args):
+            self._open = True
+            self._idx = 0
+            self.released = False
+
+        def isOpened(self):
+            return self._open
+
+        def set(self, *args):
+            return True
+
+        def read(self):
+            if self._idx < len(frames):
+                img = frames[self._idx]
+                self._idx += 1
+                return True, img
+            time.sleep(0.01)
+            return False, None
+
+        def release(self):
+            self._open = False
+            self.released = True
+
+    monkeypatch.setattr(cv2, "VideoCapture", _FakeCap)
+    cam = CameraThread(src=0, fps=30)
+    try:
+        assert cam.isOpened() is True
+        ok_n, fr_n, fid_n = cam.read(timeout=0.3, wait_for_new=True, return_id=True)
+        assert ok_n is True and fr_n is not None and fid_n >= 1 and cam.current_frame_id >= fid_n
+
+        # Kopya izolasyonu: dis mutasyon dahili buffer'i bozmamali
+        fr_n[:] = 255
+        ok_c, fr_c = cam.read(timeout=0.3, wait_for_new=False)
+        assert ok_c is True and fr_c is not None and int(fr_c[0, 0, 0]) < 255
+
+        # Bayat kare hem read(wait_for_new=False) hem isOpened() (0.60s) tarafindan reddedilmeli
+        with cam.lock:
+            cam.last_frame_time = time.monotonic() - 1.0
+        assert cam.read(timeout=0.3, wait_for_new=False) == (False, None)
+        assert cam.isOpened() is False
+    finally:
+        cam.release()
+    assert cam.cap.released is True
+    # _thread referans kontrolu (temiz durdurma)
+    assert isinstance(cam.lock, type(threading.Lock()))
+
+
+def test_open_capture_device_uses_integer_backend_and_capture_dataset_avoids_string_api(monkeypatch):
+    """open_capture_device backend sabiti olarak string yerine tamsayi kullanmali."""
+    import cv2
+    from pathlib import Path
+
+    captured_calls = []
+
+    class _DummyCap:
+        def __init__(self, *args):
+            captured_calls.append(args)
+
+        def isOpened(self):
+            return True
+
+        def set(self, *args):
+            return True
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(cv2, "VideoCapture", _DummyCap)
+    monkeypatch.setattr(CameraThread, "detect_camera", classmethod(lambda cls, backend="msmf": (0, "Mock Camera Name")))
+
+    cap, resolved_src, cam_name = CameraThread.open_capture_device(width=640, height=480, fps=30)
+    assert cap.isOpened() is True
+    assert resolved_src == 0
+    assert cam_name == "Mock Camera Name"
+    assert len(captured_calls) == 1
+    if len(captured_calls[0]) > 1:
+        assert isinstance(captured_calls[0][1], int)
+
+    capture_src = (
+        Path(__file__).resolve().parents[2] / "turret_fcs" / "yolo" / "capture_dataset.py"
+    ).read_text(encoding="utf-8")
+    assert "open_capture_device" in capture_src
+    assert "cv2.VideoCapture(cam_idx, cam_api)" not in capture_src
 
 

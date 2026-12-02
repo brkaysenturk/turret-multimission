@@ -1,4 +1,4 @@
-"""Unit tests for the one-shot hardware optical & dynamic calibration tool."""
+"""Tek seferlik donanim optik ve dinamik kalibrasyon araci icin birim ve entegrasyon testleri."""
 
 from __future__ import annotations
 
@@ -311,6 +311,7 @@ def test_analyze_calibration_csv_recovers_all_synthetic_metrics(tmp_path: Path):
     assert sl["tilt_barrel_down_dps"] == pytest.approx(59.0, abs=1.0)
 
 
+@pytest.mark.integration
 def test_cli_analyze_mode_writes_report_json(tmp_path: Path):
     csv_path = tmp_path / "cli_calib.csv"
     _write_synthetic_calibration_csv(csv_path)
@@ -432,6 +433,8 @@ def _write_excite_calibration_csv(csv_path: Path) -> None:
         writer.writerows(rows)
 
 
+@pytest.mark.slow
+@pytest.mark.integration
 def test_fit_sysid_recovers_asymmetric_plant_and_plots(tmp_path: Path):
     csv_path = tmp_path / "hw_calib_excite.csv"
     _write_excite_calibration_csv(csv_path)
@@ -523,6 +526,7 @@ def test_turret_env_sysid_default_vs_loaded(tmp_path: Path):
     assert math.isfinite(rew)
 
 
+@pytest.mark.integration
 def test_export_ssot_params_includes_sysid_and_preserves_plant(tmp_path: Path):
     out = export_ssot_params(output_path=tmp_path / "ssot_test.json")
     payload = json.loads(out.read_text(encoding="utf-8"))

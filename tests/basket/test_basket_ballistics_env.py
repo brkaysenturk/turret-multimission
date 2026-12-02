@@ -17,6 +17,7 @@ from turret_basket.rl_ballistics import (
     LaunchParameters,
     RLBallistics,
     check_cup_ccd_3d,
+    compute_basket_3d_geometry,
     is_dart_settled_in_cup,
 )
 from turret_basket.rl.cup_env import (
@@ -79,11 +80,25 @@ def test_basket_rl_ballistics_inference():
             baskets += 1
     assert baskets >= 43, f"Residual PPO basket rate too low: {baskets}/50"
 
-    # 5. Deterministik (gurultusuz) ortamda %100 basket dogrulamasi
+    # 5. Deterministik (gurultusuz) ortamda %100 basket dogrulamasi ve uc yukseklik taban cozumu
     det_env = BallisticBasketEnv(domain_randomization=False)
     obs_det, _ = det_env.reset(seed=0)
     _, _, _, _, det_info = det_env.step(ballistics.predict_fn(obs_det))
     assert det_info["basket"] is True
+
+    tilt_hi, spd_hi = solve_basket_baseline(dist_m=1.0, delta_z_m=0.35)
+    ok_hi, miss_hi, _, _, _, _ = simulate_cup_shot(
+        dist_m=1.0,
+        v0=spd_hi,
+        theta_launch_rad=math.radians(tilt_hi),
+        table_rel_y=-0.15,
+        rim_rel_y=0.35,
+    )
+    assert ok_hi is True
+    assert miss_hi <= 0.02
+
+    d_f, dz = compute_basket_3d_geometry(dist_m=1.80, cam_tilt_deg=-10.0)
+    assert d_f > 1.0 and dz < 0.0
 
 
 def test_basket_ballistics_rk4_trajectory():
@@ -208,4 +223,20 @@ def test_webots_3d_muzzle_ballistics_and_ccd():
     assert rim_out is False
     tipped_settle, _, _ = is_dart_settled_in_cup([0.0, 2.005, 0.71 + 0.04], cup_pos, cup_inner_r, cup_rot=tilt_45)
     assert tipped_settle is False
+
+
+def test_basket_rl_ballistics_baseline_only_fallback(tmp_path):
+    """Model dosyalari eksik veya bozuk oldugunda RLBallistics'in baseline_only yedegine dustugunu dogrular."""
+    corrupt_npz = tmp_path / "corrupt_policy.npz"
+    corrupt_npz.write_text("not an npz", encoding="utf-8")
+
+    b_miss = RLBallistics(models_dir=tmp_path, model_name="missing_policy.npz")
+    assert b_miss.policy_type == "baseline_only"
+    lp_miss = b_miss.compute_launch_parameters(dist_m=1.80, delta_z_m=-0.20)
+    base_tilt, base_speed = solve_basket_baseline(dist_m=1.80, delta_z_m=-0.20)
+    assert abs(lp_miss.tilt_offset_deg - base_tilt) < 1e-4
+    assert abs(lp_miss.speed_mps - base_speed) < 1e-4
+
+    b_corrupt = RLBallistics(models_dir=tmp_path, model_name="corrupt_policy.npz")
+    assert b_corrupt.policy_type == "baseline_only"
 

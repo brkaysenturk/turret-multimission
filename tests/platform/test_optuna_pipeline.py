@@ -1,4 +1,4 @@
-"""Tests for the SSOT 2-stage Optuna pipeline (Python presweep -> Webots Optuna)."""
+"""SSOT 2-asamali Optuna boru hatti (Python on taramasi -> Webots Optuna) testleri."""
 
 from __future__ import annotations
 
@@ -11,8 +11,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from analysis.optuna_registry import (
     STUDY_ORDER,
@@ -150,6 +148,8 @@ def test_presweep_roundtrip_and_legacy_aliases(tmp_path: Path):
     assert norm_kf["deadband_span"] == pytest.approx(30.0)
 
 
+@pytest.mark.slow
+@pytest.mark.integration
 @pytest.mark.parametrize(
     "study_key",
     ["fcs_p", "fcs_rl", "fcs_kalman", "fcs_vff", "basket_cup", "dart_tracker"],
@@ -186,6 +186,7 @@ def test_stage1_presweep_smoke_isolated(study_key: str, tmp_path: Path):
     assert dart_prod.read_bytes() == dart_before
 
 
+@pytest.mark.integration
 def test_master_pipeline_dry_run():
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -202,8 +203,7 @@ def test_master_pipeline_dry_run():
         assert key in res.stdout
 
 
-def test_webots_optuna_geometry_scoring_and_startup_fixes():
-    import math
+def test_webots_optuna_geometry_scoring_and_startup_fixes(monkeypatch: pytest.MonkeyPatch):
     import numpy as np
 
     opt_paths = [
@@ -212,8 +212,7 @@ def test_webots_optuna_geometry_scoring_and_startup_fixes():
         str(ROOT / "analysis" / "turret_fcs" / "kalman"),
     ]
     for p in opt_paths:
-        if p not in sys.path:
-            sys.path.insert(0, p)
+        monkeypatch.syspath_prepend(p)
 
     import optimize_kalman_webots as kf_webots
     import optimize_p_controller_webots as p_webots
@@ -278,14 +277,14 @@ def test_webots_optuna_geometry_scoring_and_startup_fixes():
     assert m14["overshoot_deg"] == 0.0
     assert m15["overshoot_deg"] == 0.0
 
-    # 3. _balloon_world_az_el uses true camera-relative distance (dist_m - 0.440)
+    # 3. _balloon_world_az_el uses true camera-relative distance (dist_m - 0.440 = 1.560 m, not raw 2.0 m)
+    cam_rel_dist_m = 2.0 + p_webots.BALLOON_OFFSET_Y - p_webots.TURRET_CAM_Y_M
+    assert cam_rel_dist_m == pytest.approx(1.560, abs=1e-3)
     az_el = kf_webots._balloon_world_az_el(2, 2.0, 0.5)
     assert az_el is not None
-    dx, dz = p_webots._balloon_target_offsets(2, 0.5, 2.0)
-    dx += p_webots.BALLOON_TREMOR_M * math.sin(5.3 * 0.5)
-    expected_gx = p_webots.BALLOON_START_X + dx + p_webots.BALLOON_OFFSET_X
-    expected_gy = 2.0 + p_webots.BALLOON_OFFSET_Y - p_webots.TURRET_CAM_Y_M
-    assert az_el[0] == pytest.approx(math.degrees(math.atan2(expected_gx, expected_gy)), abs=1e-6)
+    assert az_el[0] == pytest.approx(2.9964, abs=1e-3)
+    assert az_el[1] == pytest.approx(7.4083, abs=1e-3)
+    assert abs(az_el[0]) > 2.80  # hatali gy=2.0 m degeri (~2.338 deg) uzerinde olmali
 
     # 4. Warm-start startup budget is substantially lower than cold-start budget
     assert recommended_webots_startup_trials(8, 160, n_enqueued=7) < recommended_startup_trials(8, 160)
@@ -293,14 +292,23 @@ def test_webots_optuna_geometry_scoring_and_startup_fixes():
 
 
 def test_unified_policy_and_static_tracker_scoring():
-    """All 3 missions share identical RL policy bytes, 8D space, and true settling/jerk scoring."""
+    """All 3 missions share a single canonical RL policy file, 8D space, and true settling/jerk scoring."""
+    import hashlib
     import numpy as np
     from analysis.static_tracker_scoring import score_static_tracker_arrays
+    from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
+    from turret_basket.rl_tracker import RLTracker as BasketTracker
+    from turret_dart.rl_tracker import RLTracker as DartTracker
+    from turret_fcs.rl_controller import RLController
 
-    fcs_bytes = (ROOT / "turret_fcs" / "rl" / "models" / "rl_v2-1_policy.npz").read_bytes()
-    cup_bytes = (ROOT / "turret_basket" / "rl" / "models" / "cup_tracker_policy.npz").read_bytes()
-    dart_bytes = (ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_policy.npz").read_bytes()
-    assert fcs_bytes == cup_bytes == dart_bytes
+    canonical_bytes = DEFAULT_TRACKER_POLICY_PATH.read_bytes()
+    assert hashlib.sha256(canonical_bytes).hexdigest().startswith("a3f604159b9a00db")
+    assert RLController(auto_load=False).model_path == DEFAULT_TRACKER_POLICY_PATH
+    assert BasketTracker().rl.model_path == DEFAULT_TRACKER_POLICY_PATH
+    assert DartTracker().rl.model_path == DEFAULT_TRACKER_POLICY_PATH
+    assert not (ROOT / "turret_basket" / "rl" / "models" / "cup_tracker_policy.npz").exists()
+    assert not (ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_policy.npz").exists()
+    assert not (ROOT / "turret_fcs" / "rl" / "models" / "rl_v2-1_policy.npz").exists()
 
     assert STUDY_SPECS["basket_cup"].search_space == STUDY_SPECS["dart_tracker"].search_space
 
@@ -332,3 +340,135 @@ def test_unified_policy_and_static_tracker_scoring():
     )
     assert m_over["overshoot_deg"] == pytest.approx(1.5, abs=1e-6)
     assert c_over > c_smooth
+
+
+def test_webots_optuna_runtime_and_telemetry_analysis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """webots_optuna_runtime kilit/atomik JSON/WAL/motor-snap ve consolidate_telemetry_logs analizini dogrular."""
+    import sys
+    import types
+    import optuna
+
+    monkeypatch.syspath_prepend(str(ROOT / "analysis" / "turret_fcs"))
+    import webots_optuna_runtime as wrt
+
+    # 1. create_extern_world varlik yollarini ve <extern>/<none> denetleyicilerini donusturmeli
+    wbt_in = tmp_path / "world.wbt"
+    wbt_in.write_text(
+        'EXTERNPROTO "protos/Cup.proto"\ncontroller "webots_turret_fcs"\ncontroller "balloon_mover"\n',
+        encoding="utf-8",
+    )
+    wbt_out = tmp_path / "out" / "extern.wbt"
+    wrt.create_extern_world(
+        orig_world=wbt_in,
+        worlds_dir=tmp_path / "worlds",
+        out_path=wbt_out,
+        asset_folders=("protos",),
+        extern_controller="webots_turret_fcs",
+        none_controllers=("balloon_mover",),
+    )
+    txt = wbt_out.read_text(encoding="utf-8")
+    assert 'controller "<extern>"' in txt
+    assert 'controller "<none>"' in txt
+    assert f'"{(tmp_path / "worlds").as_posix()}/protos/' in txt
+
+    # 2. atomic_write_json + CrossProcessFileLock (acma, zaman asimi, bayat kilit temizligi)
+    jpath = tmp_path / "nested" / "ckpt.json"
+    wrt.atomic_write_json(jpath, {"best": 1.25})
+    assert json.loads(jpath.read_text(encoding="utf-8")) == {"best": 1.25}
+
+    lock_path = tmp_path / "study.lock"
+    with wrt.CrossProcessFileLock(lock_path, timeout_s=0.2):
+        assert lock_path.is_file()
+        with pytest.raises(TimeoutError):
+            with wrt.CrossProcessFileLock(lock_path, timeout_s=0.05):
+                pass
+    assert not lock_path.exists()
+
+    # Bayat kilit (mtime gecmiste) temizlenip yeni kilit alinabilmeli
+    lock_path.write_text("999999\n", encoding="utf-8")
+    os.utime(lock_path, (0, 0))
+    with wrt.CrossProcessFileLock(lock_path, timeout_s=0.5):
+        assert lock_path.is_file()
+
+    # 3. init_wal_study, count_complete_trials ve run_locked_ask_tell_optimize
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+    db_path = tmp_path / "test_study.db"
+    study, _ = wrt.init_wal_study(db_path, "unit_study", enqueued_trials=[{"x": 0.5}], fresh=True)
+    assert len(study.trials) == 1
+    assert wrt.count_complete_trials(db_path, "unit_study") == 0
+
+    callbacks = []
+    wrt.run_locked_ask_tell_optimize(
+        study=study,
+        lock_path=tmp_path / "opt.lock",
+        n_trials=2,
+        suggest_fn=lambda tr: {"x": tr.suggest_float("x", 0.0, 2.0)},
+        eval_fn=lambda p: ((p["x"] - 1.0) ** 2, {"tag": "ok"}),
+        after_tell_fn=lambda s: callbacks.append(len(s.trials)),
+    )
+    assert wrt.count_complete_trials(db_path, "unit_study") == 2
+    assert len(callbacks) == 2
+
+    # 4. snap_motors_to_zero motor hizlarini geri yuklemeli ve simulationResetPhysics cagirmali
+    reset_calls = []
+
+    class _M:
+        def __init__(self):
+            self.vel = None
+            self.pos = None
+
+        def setVelocity(self, v):
+            self.vel = v
+
+        def setPosition(self, p):
+            self.pos = p
+
+    pm, tm = _M(), _M()
+    cb_calls = []
+    pos_out = wrt.snap_motors_to_zero(
+        robot=types.SimpleNamespace(simulationResetPhysics=lambda: reset_calls.append(True)),
+        step_fn=lambda: 0,
+        pan_motor=pm,
+        tilt_motor=tm,
+        get_pos_deg_fn=lambda: (0.0, 0.0),
+        restore_pan_vel=1.5,
+        restore_tilt_vel=0.9,
+        before_reset_cb=lambda: cb_calls.append(True),
+    )
+    assert pos_out == (0.0, 0.0)
+    assert len(reset_calls) == 1 and len(cb_calls) == 2
+    assert pm.vel == 1.5 and tm.vel == 0.9
+
+    # 5. consolidate_telemetry_logs.analyze_single_log gercek TelemetryLogger CSV ciktisini cozmeli
+    from turret_fcs.fcs_manager import FCSManager
+    from turret_fcs.telemetry import TelemetryLogger
+
+    fake_plt = types.ModuleType("matplotlib.pyplot")
+    monkeypatch.setitem(sys.modules, "matplotlib.pyplot", fake_plt)
+    from analysis.turret_fcs.logs.consolidate_telemetry_logs import analyze_single_log
+
+    fcs = FCSManager(control_mode="P")
+    tlog = TelemetryLogger(output_dir=str(tmp_path / "fcs_logs"), filename_prefix="consolidate")
+    for k in range(5):
+        fcs.lock_mgr.is_locked = k >= 2
+        tlog.log_frame(
+            dt=0.033,
+            fps=30,
+            target_detected=True,
+            best_box=[635, 355, 645, 365],
+            fcs=fcs,
+            pan_cmd=0.1,
+            tilt_cmd=0.05,
+            dist_cm=200,
+            strength=1000,
+            fcs_state=0,
+            frame_id=k + 1,
+        )
+    tlog.close()
+
+    kpi = analyze_single_log(str(tlog.csv_path))
+    assert kpi is not None
+    assert kpi["samples"] == 5
+    assert kpi["detected_count"] == 5
+    assert kpi["locked_count"] == 3
+    assert kpi["max_lock_streak_frames"] == 3

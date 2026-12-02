@@ -8,15 +8,11 @@ Kapsam:
 ================================================================================
 """
 
-import math
 import numpy as np
 
 from turret_basket.config import CONFIG
 from turret_basket.yolo.cup_detector import CupDetector
 from turret_basket.rl_tracker import RLTracker
-from turret_basket.basket_hud import BasketHUD
-from turret_basket.presenter import BasketPresenter
-from turret_basket.basket_manager import BasketStatus
 
 
 def test_basket_rl_tracker_inference():
@@ -67,7 +63,7 @@ def test_basket_rl_tracker_inference():
 
 
 def test_cup_mouth_lockon_and_distance_standardization():
-    """Gercek CupDetector perspektif agiz elipsini ve BasketManager relocation menzil guncellemesini dogrular."""
+    """Gercek CupDetector perspektif agiz elipsini dogrular."""
     det = CupDetector(model_path=None)
 
     # 1. Standart agiz orani
@@ -111,55 +107,42 @@ def test_cup_mouth_lockon_and_distance_standardization():
     assert det_horiz.detected and det_steep.detected
     assert det_steep.center_px[1] > det_horiz.center_px[1]
 
-    # 3. Presenter'in center_px'i dogrudan takip etmesi (retikul ile nisan noktasinin tam eslesmesi)
-    hud = BasketHUD()
-    presenter = BasketPresenter(hud)
-    status = BasketStatus(
-        cup_detected=True,
-        bbox=(200, 100, 300, 200),
-        confidence=0.9,
-        distance_m=1.8,
-        err_pan_deg=0.0,
-        err_tilt_deg=0.0,
-        is_locked=False,
-        firing=False,
-        is_estop=False,
-        lock_ratio=0.5,
-        speed_mps=4.4,
-        tilt_offset_deg=21.0,
-        center_px=(250, 110),
+    # 3. Hedef gecici kaybolunca MAX_LOST_FRAMES (8) kadar coasting vermeli, 9. karede lost donmeli
+    class _EmptyRes:
+        boxes = []
+
+    det.model.predict = lambda **kwargs: [_EmptyRes()]
+    for _ in range(det.MAX_LOST_FRAMES):
+        c_det = det.detect(dummy_frame, tilt_deg=0.0)
+        assert c_det.detected is True and c_det.is_coasting is True
+    lost_det = det.detect(dummy_frame, tilt_deg=0.0)
+    assert lost_det.detected is False and lost_det.is_coasting is False
+
+
+def test_basket_rl_tracker_corrupt_json_fallback_and_inflight_damping(tmp_path):
+    """Bozuk JSON yedeği, params dict gecisi ve in-flight sonum azalmasi dogrulanir."""
+    bad_json = tmp_path / "corrupt_tracker.json"
+    bad_json.write_text("{broken json", encoding="utf-8")
+    tr_bad = RLTracker(params_path=str(bad_json))
+    assert tr_bad.in_flight_damping > 0.0
+
+    tr_custom = RLTracker(
+        params={
+            "in_flight_damping": 2.0,
+            "taper_pan_deg": 0.0,
+            "taper_tilt_deg": 0.0,
+            "deadband_pan_deg": 0.0,
+            "deadband_tilt_deg": 0.0,
+            "cmd_accel_pan_deg_s2": 0.0,
+            "cmd_accel_tilt_deg_s2": 0.0,
+            "reversal_damping": 1.0,
+        }
     )
-    rendered = presenter.render(dummy_frame.copy(), status)
-    assert rendered.shape == dummy_frame.shape
-
-    # 4. 1.61m'den 2.15m'ye relocation sonrasinda gercek BasketManager menzil penceresinin guncellenmesi
-    from turret_basket.basket_manager import BasketManager
-    from turret_basket.yolo.cup_detector import CupDetection
-
-    class _RelocComm:
-        tilt_angle = 0.0
-        distance = 151.0  # + 0.10m cup_center_offset_m = 1.61m
-
-        def send_command(self, *args, **kwargs):
-            pass
-
-    class _RelocDet(CupDetector):
-        def __init__(self):
-            super().__init__(model_path=None)
-
-        def detect(self, frame, tilt_deg=None):
-            return CupDetection(
-                detected=True, bbox=(280, 200, 360, 280), center_px=(320, 240), confidence=0.9, err_pan_deg=0.1, err_tilt_deg=0.0
-            )
-
-    rel_comm = _RelocComm()
-    rel_mgr = BasketManager(comm=rel_comm, detector=_RelocDet())
-    for _ in range(3):
-        rel_mgr.step(dummy_frame, dt=0.033, now=1.0)
-    assert math.isclose(rel_mgr.dist_m, 1.61, abs_tol=1e-4)
-
-    rel_comm.distance = 205.0  # + 0.10m = 2.15m
-    for _ in range(3):
-        rel_mgr.step(dummy_frame, dt=0.033, now=1.2)
-    assert math.isclose(rel_mgr.dist_m, 2.15, abs_tol=1e-4)
+    assert tr_custom.in_flight_damping == 2.0
+    dp1, _, _ = tr_custom.compute(380.0, 240.0, 320.0, 240.0, 640, 480, distance_m=1.8, dt=0.033)
+    assert tr_custom._inflight_pan_deg != 0.0
+    assert abs(dp1) > 0.0
+    # Hedef kaybi durumunda _inflight bellegi sifirlanmali
+    tr_custom.on_target_lost()
+    assert tr_custom._inflight_pan_deg == 0.0 and tr_custom._inflight_tilt_deg == 0.0
 

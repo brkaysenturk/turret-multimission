@@ -1,4 +1,4 @@
-"""Unit tests for PWM-to-velocity calibration bench and 240 FPS video analyzer."""
+"""PWM-atis hizi kalibrasyon tezgahi ve 240 FPS video cozumleyicisi icin birim ve entegrasyon testleri."""
 
 from __future__ import annotations
 
@@ -173,6 +173,7 @@ def test_multipoint_ols_velocity_and_validation():
         fit_shot_velocity([(5, 100.0, 300.0), (5, 200.0, 300.0)], (100.0, 300.0), unit, px_per_m, 240.0, 160)
 
 
+@pytest.mark.integration
 def test_csv_summary_snippet_and_plot(tmp_path: Path):
     csv_path = tmp_path / "cal.csv"
     out_png = tmp_path / "cal.png"

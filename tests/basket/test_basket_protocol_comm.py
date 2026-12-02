@@ -147,3 +147,73 @@ def test_basket_comm_packet_serialization_and_checksum():
     assert abs(comm.pan_angle - 5.0) < 1e-3
     assert abs(comm.tilt_angle - (-5.0)) < 1e-3
 
+
+def test_basket_comm_timeouts_sanitization_and_auto_port_reconnect(monkeypatch):
+    """Bayat telemetri timeout'lari, NaN temizligi, yazma hatasi kopmasi ve port degisiminde reconnect dogrulanir."""
+    import time
+    from types import SimpleNamespace
+    import serial
+    import serial.tools.list_ports
+
+    comm = FCSCommunicator(port=None, stale_timeout=0.3, reconnect_interval=0.0)
+    comm._explicit_port = None
+    assert comm.is_connected() is False
+    assert comm.is_luna_online is False
+    assert comm.get_luna_data() == (0, 0)
+    assert comm.get_servo_angles() == (None, None)
+
+    class _MockSer:
+        def __init__(self, fail_write=False):
+            self.is_open = True
+            self.fail_write = fail_write
+            self.written = bytearray()
+
+        def write(self, data):
+            if self.fail_write:
+                raise OSError("usb unplugged")
+            self.written.extend(data)
+            return len(data)
+
+        def close(self):
+            self.is_open = False
+
+    comm.ser = _MockSer()
+    comm.distance = 175
+    comm.strength = 600
+    comm.pan_angle = 3.2
+    comm.tilt_angle = -1.4
+    comm.last_rx_time = time.monotonic() - 1.0
+    assert comm.is_connected() is False
+    assert comm.is_luna_online is False
+    assert comm.get_luna_data() == (0, 0)
+    assert comm.get_servo_angles() == (None, None)
+
+    # NaN/Inf temizlenip 0 olarak paketlenmeli
+    assert comm.send_command(float("nan"), float("inf"), speed_pwm=float("nan"), state=STATE_TRACKING) is True
+    _, p_t, t_t, spd_b, _ = struct.unpack(CMD_FORMAT, bytes(comm.ser.written[:-1]))
+    assert (p_t, t_t, spd_b) == (0, 0, 0)
+
+    # Yazma hatasinda port guvenlice kapatilip False donmeli
+    comm.ser.fail_write = True
+    assert comm.send_command(1.0, -1.0) is False
+    assert comm.ser is None
+
+    # port=None ile COM3'e baglandiktan sonra USB farkli COM7 ile gelirse _find_port yeni portu secmeli
+    monkeypatch.setattr(
+        serial.tools.list_ports,
+        "comports",
+        lambda: [SimpleNamespace(device="COM3", description="STLink Virtual COM", hwid="VID:0483", vid=0x0483)],
+    )
+    monkeypatch.setattr(serial, "Serial", lambda p, *a, **kw: _MockSer())
+    assert comm._connect() is True
+    assert comm.port == "COM3"
+
+    comm.ser = None
+    monkeypatch.setattr(
+        serial.tools.list_ports,
+        "comports",
+        lambda: [SimpleNamespace(device="COM7", description="STLink Virtual COM", hwid="VID:0483", vid=0x0483)],
+    )
+    assert comm._connect() is True
+    assert comm.port == "COM7"
+

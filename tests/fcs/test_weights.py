@@ -1,6 +1,4 @@
-"""
-Test suite for turret_fcs.weights manager: SHA256 verification and path resolution.
-"""
+"""`turret_fcs.weights` agirlik yoneticisi icin SHA256 dogrulama ve dosya yolu cozumleme testleri."""
 
 from pathlib import Path
 import pytest
@@ -12,8 +10,10 @@ from turret_fcs.weights import (
 )
 
 
-def test_weights_metadata_and_release_contracts():
-    """KNOWN_WEIGHTS sozluk yapisi ve GitHub Release v4.3 sozlesmelerini dogrular."""
+def test_weights_metadata_and_release_contracts(tmp_path: Path):
+    """KNOWN_WEIGHTS sozluk yapisi ve GitHub Release v4.3 indirme URL sozlesmelerini dogrular."""
+    import io
+    from unittest.mock import patch
     import turret_fcs.weights as weights
 
     # 1. Bilinen agirliklar ve SHA256 ozetleri
@@ -24,15 +24,32 @@ def test_weights_metadata_and_release_contracts():
         assert len(info["sha256"]) == 64
         int(info["sha256"], 16)  # gecerli hex olmali
 
-    # 2. Release surumu ve indirme URL sablonu
+    # 2. Release surumu ve download_weight_file uzerinden gercek URL olusturma
     assert weights.DEFAULT_RELEASE_TAG == "v4.3"
     assert not hasattr(weights, "LEGACY_RELEASE_TAG")
-    assert weights.RELEASE_URL_TEMPLATE.format(
-        owner=weights.REPO_OWNER,
-        repo=weights.REPO_NAME,
-        tag=weights.DEFAULT_RELEASE_TAG,
-        filename="best.pt",
-    ).endswith("/releases/download/v4.3/best.pt")
+
+    captured_urls: list[str] = []
+
+    class _FakeOkResp(io.BytesIO):
+        headers = {"content-length": "4"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_urlopen(req, timeout=None):
+        captured_urls.append(req.full_url)
+        return _FakeOkResp(b"test")
+
+    dest = tmp_path / "best.pt"
+    with patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+        ok = weights.download_weight_file("best.pt", dest, verify_checksum=False)
+    assert ok is True
+    assert captured_urls == [
+        "https://github.com/brkaysenturk/turret-multimission/releases/download/v4.3/best.pt"
+    ]
 
 
 def test_weights_resolution_and_hashing(tmp_path: Path):
@@ -85,3 +102,61 @@ def test_weights_sha256_tampering_rejected(tmp_path: Path):
     (tmp_path / "yolov8n.pt").write_bytes(b"corrupt" * 300)
     with patch("urllib.request.urlopen", side_effect=lambda *a, **kw: _FakeResp(tampered)):
         assert weights.ensure_all_weights(weights_dir=tmp_path) is False
+
+
+def test_weights_safe_extract_zip_and_webots_asset_lifecycle(tmp_path: Path):
+    """Zip-slip saldirilarinin engellenmesi ve Webots asset indir/reload akisi dogrulanir."""
+    import zipfile
+    from unittest.mock import patch
+    import turret_fcs.weights as weights
+
+    # 1. Path traversal (zip-slip) engeli
+    evil_zip = tmp_path / "evil.zip"
+    with zipfile.ZipFile(evil_zip, "w") as zf:
+        zf.writestr("../escape.txt", "pwned")
+    extract_dir = tmp_path / "out_evil"
+    extract_dir.mkdir()
+    with pytest.raises(ValueError, match="Guvensiz arsiv yolu"):
+        weights._safe_extract_zip(evil_zip, extract_dir)
+    assert not (tmp_path / "escape.txt").exists()
+
+    # 2. Gecerli Webots asset arsivi indirme -> cikarma -> gecici zip temizligi
+    worlds_dir = tmp_path / "worlds"
+    good_zip = tmp_path / "good.zip"
+    with zipfile.ZipFile(good_zip, "w") as zf:
+        for req_dir in weights.WEBOTS_REQUIRED_ASSET_DIRS:
+            zf.writestr(f"{req_dir}/placeholder.txt", "ok")
+
+    def _fake_download_ok(filename, dest_path, **kwargs):
+        dest_path.write_bytes(good_zip.read_bytes())
+        return True
+
+    reloaded = []
+
+    class _FakeSupervisor:
+        def worldReload(self):
+            reloaded.append(True)
+
+    with patch.object(weights, "download_weight_file", side_effect=_fake_download_ok):
+        assert weights.ensure_webots_assets_for_supervisor(_FakeSupervisor(), worlds_dir=worlds_dir) is True
+    assert len(reloaded) == 1
+    assert not (worlds_dir / weights.WEBOTS_ASSETS_ARCHIVE).exists()
+    for req_dir in weights.WEBOTS_REQUIRED_ASSET_DIRS:
+        assert (worlds_dir / req_dir / "placeholder.txt").is_file()
+
+    # 3. Varliklar zaten varken ikinci cagri worldReload tetiklememeli
+    assert weights.ensure_webots_assets_for_supervisor(_FakeSupervisor(), worlds_dir=worlds_dir) is False
+    assert len(reloaded) == 1
+
+    # 4. Cikarim sonrasi eksik zorunlu dizin kalirsa False donmeli
+    incomplete_worlds = tmp_path / "worlds_incomplete"
+    incomplete_zip = tmp_path / "incomplete.zip"
+    with zipfile.ZipFile(incomplete_zip, "w") as zf:
+        zf.writestr("unrelated/a.txt", "x")
+
+    def _fake_download_bad(filename, dest_path, **kwargs):
+        dest_path.write_bytes(incomplete_zip.read_bytes())
+        return True
+
+    with patch.object(weights, "download_weight_file", side_effect=_fake_download_bad):
+        assert weights.ensure_webots_assets(worlds_dir=incomplete_worlds) is False

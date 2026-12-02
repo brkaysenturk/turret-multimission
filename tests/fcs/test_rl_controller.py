@@ -1,12 +1,9 @@
 """Uretim RL kontrolcusu konsolide testleri (Yol A: 15-D Saf Simetrik PPO)."""
-import sys
+import math
 from pathlib import Path
 
 import numpy as np
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
 
 from turret_fcs.config import CONFIG
 from turret_fcs.fcs_manager import FCSManager
@@ -50,6 +47,12 @@ def test_rl_policy_loading_and_manager_wiring():
     assert np.allclose(a_pos, -a_neg, atol=1e-6)
     assert np.all(np.isfinite(a_pos))
     assert np.all(np.abs(a_pos) <= 1.0)
+    # Saf pan uyariminda tilt eksenine sifir sizinti olmali
+    pan_only = np.array(
+        [0.35, 0.0, 0.15, 0.0, 0.2, 0.3, 0.0, 0.2, 0.0, 0.1, 0.0, 0.0, 0.0, 0.4, 0.0],
+        dtype=np.float32,
+    )
+    assert abs(float(rl.model.predict(pan_only, deterministic=True)[0][1])) < 1e-6
 
     # 4. SB3 .zip sarmalayicisinin .npz ile ayni tek-fonksiyon simetrisini uyguladigini dogrula
     from turret_fcs.rl_controller import _SymmetricSB3Policy
@@ -78,7 +81,7 @@ def test_rl_policy_loading_and_manager_wiring():
 
 
 def test_rl_observation_and_action_history():
-    """15-Boyutlu durum gozlem vektoru, 4-adimli eylem gecmisi ve disli yonu akisini dogrular."""
+    """15-Boyutlu durum gozlem vektoru, d_err, 4-adimli eylem gecmisi kaymasi ve disli yonu akisini dogrular."""
     fake = _FakeModel([0.5, -0.25])
     rl = RLController(
         auto_load=False, soft_deadband_enabled=False,
@@ -87,16 +90,45 @@ def test_rl_observation_and_action_history():
     rl.model = fake
     rl.is_loaded = True
 
+    # 1. Adim: ilk hedef gorunumu -> d_err baslangicta (0.0, 0.0), eylem gecmisi sifir
     d_pan, d_tilt = rl.predict_angles(
         700.0, 360.0, 640.0, 360.0, 1280.0, 720.0,
         0.0, 0.0, 2.0, 0.0, 0.0, 0.03333,
     )
     assert fake.last_obs.shape == (15,)
     assert fake.last_obs[0] == pytest.approx(60.0 / 640.0)
+    assert fake.last_obs[2:4] == pytest.approx([0.0, 0.0], abs=1e-6)
     assert d_pan == pytest.approx(0.5 * CONFIG.actuator.max_step_pan_deg)
     assert d_tilt == pytest.approx(-0.25 * CONFIG.actuator.max_step_tilt_deg)
     assert rl.act_hist_1 == pytest.approx([0.5, -0.25], abs=1e-6)
     assert len(rl.act_history) == 4
+
+    # 2. Adim: hata artisi (bx: 700->764, by: 360->324) -> d_err_x > 0, d_err_y < 0 ve a_t-1 obs[5:7] konumunda
+    fake.action = np.array([0.8, -0.6], dtype=np.float32)
+    rl.predict_angles(764.0, 324.0, 640.0, 360.0, 1280.0, 720.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.03333)
+    assert fake.last_obs[2] > 0.0
+    assert fake.last_obs[3] < 0.0
+    assert fake.last_obs[5:7] == pytest.approx([0.5, -0.25], abs=1e-5)
+
+    # 3-5. Adimlar: tam 4 adimlik act_history kaymasi ve disli boslugu asilinca gear_dir isaretleri
+    fake.action = np.array([1.0, -1.0], dtype=np.float32)
+    rl.predict_angles(764.0, 324.0, 640.0, 360.0, 1280.0, 720.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.03333)
+    fake.action = np.array([1.0, -1.0], dtype=np.float32)
+    rl.predict_angles(764.0, 324.0, 640.0, 360.0, 1280.0, 720.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.03333)
+    fake.action = np.array([0.2, -0.1], dtype=np.float32)
+    rl.predict_angles(764.0, 324.0, 640.0, 360.0, 1280.0, 720.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.03333)
+
+    # Adim 5 giris gozlemi sirasiyla Adim 4, 3, 2, 1 eylemlerini icermeli
+    assert fake.last_obs[5:13] == pytest.approx(
+        [1.0, -1.0, 1.0, -1.0, 0.8, -0.6, 0.5, -0.25], abs=1e-4
+    )
+    assert fake.last_obs[13] == pytest.approx(1.0)
+    assert fake.last_obs[14] == pytest.approx(-1.0)
+
+    # ZOH gear_dir sifirlama sonrasi tek 1.5 deg adimda pozitif temas kurmali
+    rl.reset()
+    rl.record_applied(1.5, 0.0, dt=1.0 / 30.0)
+    assert rl.gear_dir_pan > 0.0
 
 
 def test_rl_deadband_taper_and_reversal_damping():
@@ -140,12 +172,12 @@ def test_rl_deadband_taper_and_reversal_damping():
     assert d_pan_rev == pytest.approx(-0.5 * CONFIG.actuator.max_step_pan_deg, abs=0.02)
     assert d_tilt_rev == pytest.approx(-0.5 * CONFIG.actuator.max_step_tilt_deg, abs=0.02)
 
-    # 5. Ivme sinirlama testi (accel * dt^2)
+    # 5. Ivme sinirlama testi (accel * dt^2) - bagimsiz taze model ile
     rl_accel = RLController(auto_load=False, cmd_accel_pan_deg_s2=10.0)
-    rl_accel.model = fake
+    rl_accel.model = _FakeModel([1.0, 0.0])
     rl_accel.is_loaded = True
     d1, _ = rl_accel.predict_angles(800.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 5.0, 0.0, 0.03333)
-    assert d1 == pytest.approx(-10.0 * (0.03333 ** 2), abs=1e-5)
+    assert d1 == pytest.approx(10.0 * (0.03333 ** 2), abs=1e-5)
 
 
 def test_rl_reset_and_rate_scaling():
@@ -177,7 +209,8 @@ def test_rl_reset_and_rate_scaling():
     assert fast[:2] == pytest.approx((0.40, 0.25), abs=1e-3)
     slow = rate_scaled_step_limits(0.80, 0.50, 0.06666)
     assert slow[0] <= CONFIG.control.max_output_deg
-    assert slow[1] <= CONFIG.control.max_output_deg
+    assert slow[1] == pytest.approx(CONFIG.actuator.max_step_tilt_deg, abs=1e-6)
+    assert slow[1] <= CONFIG.actuator.max_step_tilt_deg
 
 
 def test_rl_asymmetric_braking_eliminates_overshoot():
@@ -208,18 +241,31 @@ def test_rl_asymmetric_braking_eliminates_overshoot():
     assert d_rev_brake <= 0.0
 
     # Smith Predictor (_compensate_in_flight) cikisi sonumlerken gozlemdeki hata turevini (d_err) bozmamali:
-    rl_smith = RLController(auto_load=False, soft_deadband_enabled=True, in_flight_damping=0.6875)
-    rl_smith.model = fake
-    rl_smith.is_loaded = True
-    rl_smith.predict_angles(680.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 1.60, 0.0, 0.03333)
-    # Kameradaki hedef sabitken (bx=680.0) in-flight gecmisi degisse bile ham d_err_x 0.0 kalmali!
-    rl_smith.cmd_hist_pan_1 = 0.0
-    rl_smith.cmd_hist_pan_2 = 0.0
-    rl_smith.cmd_hist_pan_3 = 0.0
-    rl_smith.predict_angles(680.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 1.60, 0.0, 0.03333)
-    assert fake.last_obs[2] == pytest.approx(0.0, abs=1e-6)
+    fake_smith = _FakeModel([1.0, 0.0])
+    fake_no_smith = _FakeModel([1.0, 0.0])
+    rl_smith = RLController(
+        auto_load=False, soft_deadband_enabled=True, in_flight_damping=0.6875, cmd_accel_pan_deg_s2=5000.0
+    )
+    rl_no_smith = RLController(
+        auto_load=False, soft_deadband_enabled=True, in_flight_damping=0.0, cmd_accel_pan_deg_s2=5000.0
+    )
+    rl_smith.model, rl_smith.is_loaded = fake_smith, True
+    rl_no_smith.model, rl_no_smith.is_loaded = fake_no_smith, True
+
+    d1_smith, _ = rl_smith.predict_angles(680.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 1.20, 0.0, 0.03333)
+    d1_no_smith, _ = rl_no_smith.predict_angles(680.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 1.20, 0.0, 0.03333)
+    assert d1_smith == pytest.approx(d1_no_smith, abs=1e-6)
+
+    # 2. adimda cmd_hist_pan_1 dolu iken Smith sonumlemesi aktif olmali ama ham d_err_x 0.0 kalmali
+    d2_smith, _ = rl_smith.predict_angles(680.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 1.20, 0.0, 0.03333)
+    d2_no_smith, _ = rl_no_smith.predict_angles(680.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0, 0, 2.0, 1.20, 0.0, 0.03333)
+    assert d2_smith == 0.0
+    assert d2_no_smith > 0.0
+    assert fake_smith.last_obs[2] == pytest.approx(0.0, abs=1e-6)
 
 
+@pytest.mark.slow
+@pytest.mark.integration
 def test_symmetric_turret_policy_and_zero_wrapper_env(tmp_path: Path):
     """Yapisal simetrik politika, CAPSPPO, tek-gecis .npz cikarimi, sifir accel bypass ve Webots-hizali TurretEnv."""
     PPO = pytest.importorskip("stable_baselines3").PPO
@@ -302,6 +348,8 @@ def test_symmetric_turret_policy_and_zero_wrapper_env(tmp_path: Path):
     assert dt_cmd == pytest.approx(-0.6 * CONFIG.actuator.max_step_tilt_deg, abs=1e-5)
 
 
+@pytest.mark.slow
+@pytest.mark.integration
 def test_21d_privileged_critic_zero_leakage_and_rl_controller(tmp_path: Path):
     """21-D ham gecmis + 30-D Privileged Critic sifir sizma, .npz aktarimi ve RLController cikarimi."""
     PPO = pytest.importorskip("stable_baselines3").PPO
@@ -391,3 +439,182 @@ def test_21d_privileged_critic_zero_leakage_and_rl_controller(tmp_path: Path):
     assert np.isfinite(dp) and np.isfinite(dt_cmd)
     assert abs(dp) <= CONFIG.actuator.max_step_pan_deg + 1e-6
     assert abs(dt_cmd) <= CONFIG.actuator.max_step_tilt_deg + 1e-6
+
+
+@pytest.mark.integration
+def test_rl_static_target_zero_flip_passive_braking():
+    """RL controller produces zero command sign flips on static offset targets with jitter."""
+    fx = CONFIG.optics.compute_fx(1280)
+    fy = CONFIG.optics.compute_fy(720)
+    cx, cy = 640.0, 360.0
+    dt = 0.032
+    hb = 0.5 * CONFIG.actuator.backlash_deg
+    az = 1.0 - math.exp(-dt / CONFIG.mount.servo_tau)
+
+    for tp_w, tt_w in ((0.0, -4.5), (5.0, -3.5)):
+        fcs = FCSManager(control_mode="RL", patrol_enabled=False)
+        cmd_p = cmd_t = lag_p = lag_t = bl_p = bl_t = 0.0
+        dq = [(0.0, 0.0)] * 3
+        prev_dp = prev_dt = 0.0
+        flips = 0
+        for k in range(110):
+            ep_t = k * dt
+            cp, ct = dq.pop(0)
+            ex = cx + fx * math.tan(math.radians(tp_w - cp)) + 3.0 * (
+                0.65 * math.sin(7.3 * ep_t) + 0.35 * math.sin(17.1 * ep_t)
+            )
+            ey = cy - fy * math.tan(math.radians(tt_w - ct)) + 3.0 * (
+                0.60 * math.sin(9.7 * ep_t + 0.7) + 0.40 * math.sin(21.3 * ep_t)
+            )
+            dp, dtl = fcs.update([ex - 40, ey - 40, ex + 40, ey + 40], cx, cy, fx, fy, dt, dist_cm=200)
+            cmd_p += dp
+            cmd_t += dtl
+            qp = round(cmd_p / 0.1) * 0.1
+            qt = round(cmd_t / 0.1) * 0.1
+            lag_p += az * (qp - lag_p)
+            lag_t += az * (qt - lag_t)
+            if abs(lag_p - bl_p) > hb:
+                bl_p = lag_p - math.copysign(hb, lag_p - bl_p)
+            if abs(lag_t - bl_t) > hb:
+                bl_t = lag_t - math.copysign(hb, lag_t - bl_t)
+            dq.append((bl_p, bl_t))
+            if abs(dp) >= 0.05 and abs(prev_dp) >= 0.05 and dp * prev_dp < 0.0:
+                flips += 1
+            if abs(dtl) >= 0.05 and abs(prev_dt) >= 0.05 and dtl * prev_dt < 0.0:
+                flips += 1
+            if abs(dp) >= 0.05:
+                prev_dp = dp
+            if abs(dtl) >= 0.05:
+                prev_dt = dtl
+        assert flips == 0
+
+
+def test_numpy_policy_validation_legacy_slice_and_sysid_edges(tmp_path):
+    """_NumpyPolicy hata reddi / 11-D->9-D dilimleme, reversal_hold ve SysID rollout sinirlarini dogrular."""
+    from turret_fcs.rl.sysid_profile import load_sysid_profile, simulate_axis_rollout
+    from turret_fcs.rl_controller import _NumpyPolicy
+
+    # 1. Desteklenmeyen mimari, NaN ve uyumsuz sekil reddi
+    bad_arch = tmp_path / "bad_arch.npz"
+    np.savez(bad_arch, arch=np.array("unknown_arch"), obs_dim=np.array([9]), act_dim=np.array([2]))
+    with pytest.raises(ValueError, match="Desteklenmeyen politika mimarisi"):
+        _NumpyPolicy(bad_arch)
+
+    nan_npz = tmp_path / "nan_eq.npz"
+    h = 4
+    np.savez(
+        nan_npz,
+        arch=np.array("equivariant_film_v1"),
+        obs_dim=np.array([9]),
+        act_dim=np.array([2]),
+        symmetric=np.array(True),
+        pan_w1=np.full((h, 4), np.nan, dtype=np.float32),
+        pan_w2=np.zeros((h, h), dtype=np.float32),
+        pan_w3=np.zeros((1, h), dtype=np.float32),
+        pan_wg1=np.zeros((h, 1), dtype=np.float32),
+        pan_bg1=np.zeros((h,), dtype=np.float32),
+        pan_wg2=np.zeros((h, 1), dtype=np.float32),
+        pan_bg2=np.zeros((h,), dtype=np.float32),
+        tilt_w1=np.zeros((h, 4), dtype=np.float32),
+        tilt_w2=np.zeros((h, h), dtype=np.float32),
+        tilt_w3=np.zeros((1, h), dtype=np.float32),
+        tilt_wg1=np.zeros((h, 1), dtype=np.float32),
+        tilt_bg1=np.zeros((h,), dtype=np.float32),
+        tilt_wg2=np.zeros((h, 1), dtype=np.float32),
+        tilt_bg2=np.zeros((h,), dtype=np.float32),
+    )
+    with pytest.raises(ValueError, match="uyumsuz"):
+        _NumpyPolicy(nan_npz, target_obs_dim=9)
+
+    bad_obs = tmp_path / "bad_obs.npz"
+    np.savez(
+        bad_obs,
+        arch=np.array("legacy_mlp"),
+        obs_dim=np.array([7]),
+        act_dim=np.array([2]),
+        w1=np.zeros((4, 7), dtype=np.float32),
+        b1=np.zeros((4,), dtype=np.float32),
+        w2=np.zeros((4, 4), dtype=np.float32),
+        b2=np.zeros((4,), dtype=np.float32),
+        w3=np.zeros((2, 4), dtype=np.float32),
+        b3=np.zeros((2,), dtype=np.float32),
+    )
+    with pytest.raises(ValueError, match="gozlem boyutu"):
+        _NumpyPolicy(bad_obs)
+
+    # 2. Eski 11-D legacy_mlp agirligindan 4 ve 5. sutunlarin kayipsiz 9-D'ye dilimlenmesi
+    w1_11 = np.arange(8 * 11, dtype=np.float32).reshape(8, 11)
+    legacy_11 = tmp_path / "legacy_11.npz"
+    np.savez(
+        legacy_11,
+        arch=np.array("legacy_mlp"),
+        obs_dim=np.array([11]),
+        act_dim=np.array([2]),
+        symmetric=np.array(False),
+        w1=w1_11,
+        b1=np.zeros((8,), dtype=np.float32),
+        w2=np.zeros((8, 8), dtype=np.float32),
+        b2=np.zeros((8,), dtype=np.float32),
+        w3=np.zeros((2, 8), dtype=np.float32),
+        b3=np.zeros((2,), dtype=np.float32),
+    )
+    pol9 = _NumpyPolicy(legacy_11, target_obs_dim=9)
+    assert pol9.obs_dim == 9
+    assert np.allclose(pol9.w1, np.delete(w1_11, [4, 5], axis=1))
+
+    # 3. Cok-kareli reversal_hold_frames sonum suresinin korunmasi
+    rl_rev = RLController(
+        auto_load=False,
+        soft_deadband_enabled=False,
+        cmd_accel_pan_deg_s2=0.0,
+        cmd_accel_tilt_deg_s2=0.0,
+        asymmetric_braking=False,
+        in_flight_damping=0.0,
+        reversal_damping=0.5,
+    )
+    rl_rev.reversal_hold_frames = 3
+    rl_rev.model = _FakeModel([1.0, 0.0])
+    rl_rev.is_loaded = True
+    dp_f, _ = rl_rev.predict_angles(700.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0.0, 0.0, 2.0, dt=0.033)
+    rl_rev.model = _FakeModel([-1.0, 0.0])
+    dp_r1, _ = rl_rev.predict_angles(580.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0.0, 0.0, 2.0, dt=0.033)
+    dp_r2, _ = rl_rev.predict_angles(580.0, 360.0, 640.0, 360.0, 1280.0, 720.0, 0.0, 0.0, 2.0, dt=0.033)
+    assert abs(dp_r1) == pytest.approx(0.5 * abs(dp_f), rel=1e-4)
+    assert abs(dp_r2) == pytest.approx(0.5 * abs(dp_f), rel=1e-4)
+
+    # 4. sysid_profile yukleme hatalari, kirpma ve rollout kenar durumlari
+    bad_json = tmp_path / "bad_sysid.json"
+    bad_json.write_text("{corrupt", encoding="utf-8")
+    prof_bad, loaded_bad = load_sysid_profile(bad_json)
+    assert loaded_bad is False and prof_bad.dt_mean_s > 0.0
+
+    list_json = tmp_path / "list_sysid.json"
+    list_json.write_text("[1, 2, 3]", encoding="utf-8")
+    _, loaded_list = load_sysid_profile(list_json)
+    assert loaded_list is False
+
+    clamped_json = tmp_path / "clamp_sysid.json"
+    clamped_json.write_text('{"dt_mean_s": 99.0, "gain_pan": -5.0, "validation_metrics": "bad"}', encoding="utf-8")
+    prof_clamped, loaded_clamped = load_sysid_profile(clamped_json)
+    assert loaded_clamped is True
+    assert prof_clamped.dt_mean_s == pytest.approx(0.25)
+    assert prof_clamped.gain_pan == pytest.approx(0.5)
+    assert prof_clamped.validation_metrics == {}
+
+    assert simulate_axis_rollout([], 0.033).size == 0
+    with pytest.raises(ValueError, match="dt_s length"):
+        simulate_axis_rollout([1.0, 1.0], [0.033])
+    with pytest.raises(ValueError, match="t_arr length"):
+        simulate_axis_rollout([1.0, 1.0], 0.033, t_arr=[0.0])
+
+    # delay_s=0 ve hiz doyumu testi (2.0 deg yerine 10 deg/s * 0.05s = 0.5 deg siniri)
+    ro_zero = simulate_axis_rollout(
+        [2.0, 2.0],
+        0.05,
+        tau_pos_s=1e-4,
+        backlash_deg=0.0,
+        deadband_deg=0.0,
+        delay_s=0.0,
+        max_speed_pos_dps=10.0,
+    )
+    assert ro_zero[-1] == pytest.approx(1.0, abs=1e-2)

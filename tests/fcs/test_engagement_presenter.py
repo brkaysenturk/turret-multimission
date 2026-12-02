@@ -1,5 +1,6 @@
 """Angajman yoneticisi, tus haritasi ve presenter birim testleri."""
 import numpy as np
+import pytest
 
 from turret_fcs.engagement import EngagementManager
 from turret_fcs.keymap import process_key_event
@@ -78,6 +79,17 @@ def test_engagement_manager_transitions():
     assert s_abort.is_physical_firing is False
     assert em.last_abort_reason == "TARGET LOST BEFORE FIRE"
 
+    # 10. now=0.0 guvenligi ve FIRING darbesi sirasinda hedef kaybolsa bile iptal edilmemesi
+    em_zero = EngagementManager()
+    ok_trig, _ = em_zero.trigger(now=0.0, is_locked=True, is_range_valid=True, hit_probability=80.0)
+    assert ok_trig is True
+    assert em_zero.is_firing_sequence is True
+    assert em_zero.update(now=em_zero.spinup_duration + 0.02, is_locked=True, target_present=True).phase == "SETTLE"
+    st_fire = em_zero.update(
+        now=em_zero.spinup_duration + em_zero.settle_time_s + 0.02, is_locked=False, target_present=False
+    )
+    assert st_fire.phase == "FIRING"
+
 
 def test_keymap_events_and_entrypoint_contracts():
     """Operator klavye girdilerini, idle cagrilari ve giris noktalari AST sozlesmelerini dogrular."""
@@ -113,18 +125,39 @@ def test_keymap_events_and_entrypoint_contracts():
     assert estop is False
     assert fcs.is_locked is False
 
-    # 5. turret_fcs.py (-1 idle) ve tanimsiz tus ('y') cagri sozlesmesi
+    # 5. webots_turret_fcs.py (-1 idle), gercek tanimsiz tus ('x') ve atesleme ('y') sozlesmesi
     should_exit_idle, is_estop_idle = process_key_event(
         key_code=-1, fcs=fcs, engagement=em, is_estop=False, now=12.0,
         is_range_valid=True, log_event_cb=log_cb,
     )
     assert should_exit_idle is False and is_estop_idle is False
 
-    should_exit_unmapped, _ = process_key_event(
-        key_code=ord("y"), fcs=fcs, engagement=em, is_estop=False, now=12.0,
+    events_before = len(events)
+    should_exit_unmapped, estop_unmapped = process_key_event(
+        key_code=ord("x"), fcs=fcs, engagement=em, is_estop=False, now=12.0,
         is_range_valid=True, log_event_cb=log_cb,
     )
     assert should_exit_unmapped is False
+    assert estop_unmapped is False
+    assert len(events) == events_before
+
+    # 'y' tusu kilitsizken reddedilmeli, kilitli + menzilli iken atisi baslatmali
+    should_exit_fire_no_lock, _ = process_key_event(
+        key_code=ord("y"), fcs=fcs, engagement=em, is_estop=False, now=12.0,
+        is_range_valid=True, log_event_cb=log_cb,
+    )
+    assert should_exit_fire_no_lock is False
+    assert em.is_firing_sequence is False
+    assert any("TARGET NOT LOCKED" in e for e in events)
+
+    fcs.lock_mgr.is_locked = True
+    fcs.lock_mgr.hit_probability = 80.0
+    process_key_event(
+        key_code=ord("y"), fcs=fcs, engagement=em, is_estop=False, now=12.0,
+        is_range_valid=True, log_event_cb=log_cb,
+    )
+    assert em.is_firing_sequence is True
+    em.abort()
 
     # 6. Cikis (Q)
     should_exit, _ = process_key_event(ord("q"), fcs, em, estop, 10.0, True, log_cb)
@@ -163,6 +196,45 @@ def test_keymap_events_and_entrypoint_contracts():
         assert call_found, f"{rel_path} icinde process_key_event cagrisi bulunamadi"
 
 
+def test_fcs_keymap_vff_f_key_toggle_in_p_mode_only():
+    """P modunda [F] tusuyla Kalman VFF darbesiz acilip kapanmali; RL modunda engellenmelidir."""
+    fcs = FCSManager(control_mode="P")
+    eng = EngagementManager()
+    logs = []
+
+    def log_cb(msg, color=(255, 255, 255)):
+        logs.append((msg, color))
+
+    # 1. allow_vff_toggle=False: 'F'/'f' yok sayilir
+    initial_enabled = fcs.vff.enabled
+    process_key_event(ord("f"), fcs, eng, False, 1.0, True, log_event_cb=log_cb)
+    process_key_event(ord("F"), fcs, eng, False, 1.1, True, log_event_cb=log_cb)
+    assert fcs.vff.enabled is initial_enabled
+    assert logs == []
+
+    # 2. allow_vff_toggle=True ve P modunda: darbesiz gecis (last_vff sifirlanir)
+    fcs.vff.set_enabled(True)
+    fcs.vff.last_vff_pan_deg_s = 4.5
+    fcs.vff.last_vff_tilt_deg_s = -2.0
+
+    process_key_event(ord("f"), fcs, eng, False, 1.2, True, log_event_cb=log_cb, allow_vff_toggle=True)
+    assert fcs.vff.enabled is False
+    assert fcs.vff.last_vff_pan_deg_s == 0.0
+    assert fcs.vff.last_vff_tilt_deg_s == 0.0
+    assert "DISABLED" in logs[-1][0]
+
+    process_key_event(ord("F"), fcs, eng, False, 1.3, True, log_event_cb=log_cb, allow_vff_toggle=True)
+    assert fcs.vff.enabled is True
+    assert "ENABLED" in logs[-1][0]
+
+    # 3. RL modunda F tusu VFF durumunu degistirmemeli
+    fcs.control_mode = "RL"
+    prev_vff = fcs.vff.enabled
+    process_key_event(ord("f"), fcs, eng, False, 1.4, True, log_event_cb=log_cb, allow_vff_toggle=True)
+    assert fcs.vff.enabled is prev_vff
+    assert "ONLY AVAILABLE IN P MODE" in logs[-1][0]
+
+
 def test_hud_presenter_render():
     """HUDPresenter render isleminin hedefli, hedefsiz ve geri beslemeli sozlesmelerini dogrular."""
     hud = TurretHUD()
@@ -170,12 +242,12 @@ def test_hud_presenter_render():
     fcs = FCSManager(control_mode="P")
     em = EngagementManager()
 
-    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     state = em.update(now=0.0, is_locked=False)
 
     # 1. Hedef yokken render
+    frame_idle = np.zeros((720, 1280, 3), dtype=np.uint8)
     presenter.render(
-        frame=frame,
+        frame=frame_idle,
         fcs=fcs,
         engagement_state=state,
         target_box=None,
@@ -186,11 +258,13 @@ def test_hud_presenter_render():
         strength=1200,
         is_estop=False,
     )
-    assert frame.shape == (720, 1280, 3)
+    assert frame_idle.shape == (720, 1280, 3)
+    assert frame_idle.sum() > 0
 
     # 2. Hedef varken render (kilitli degilken takip cizgisi cizilir)
+    frame_target = np.zeros((720, 1280, 3), dtype=np.uint8)
     presenter.render(
-        frame=frame,
+        frame=frame_target,
         fcs=fcs,
         engagement_state=state,
         target_box=(600, 340, 680, 420),
@@ -202,13 +276,16 @@ def test_hud_presenter_render():
         is_estop=False,
         hit_feedback=None,
     )
-    assert frame.shape == (720, 1280, 3)
+    assert frame_target.shape == (720, 1280, 3)
+    assert frame_target.sum() > 0
+    assert not np.array_equal(frame_idle, frame_target)
 
-    # 3. Atis sonrasi merkeze donus (RTB) durumunda render hatasiz calismali
+    # 3. Atis sonrasi merkeze donus (RTB) durumunda render farkli HUD icerigi uretmeli
+    frame_rtb = np.zeros((720, 1280, 3), dtype=np.uint8)
     fcs.is_returning_to_center = True
     fcs.patrol_status = "RTB CENTER (8.5 deg)"
     presenter.render(
-        frame=frame,
+        frame=frame_rtb,
         fcs=fcs,
         engagement_state=state,
         target_box=None,
@@ -220,4 +297,66 @@ def test_hud_presenter_render():
         is_estop=False,
         hit_feedback=None,
     )
-    assert frame.shape == (720, 1280, 3)
+    assert frame_rtb.shape == (720, 1280, 3)
+    assert frame_rtb.sum() > 0
+    assert not np.array_equal(frame_idle, frame_rtb)
+
+
+def test_engagement_double_trigger_spinup_abort_and_extra_keys():
+    """Cift tetikleme reddi, SPINUP hedef kaybi iptali ve N/R/ESC/E-Stop/M fallback tuslari dogrulanir."""
+    em = EngagementManager()
+    ok1, _ = em.trigger(now=0.0, is_locked=True, is_range_valid=True, hit_probability=90.0)
+    assert ok1 is True
+    ok2, msg2 = em.trigger(now=0.01, is_locked=True, is_range_valid=True, hit_probability=90.0)
+    assert ok2 is False
+    assert "ALREADY IN PROGRESS" in msg2
+
+    # SPINUP fazinda hedef kaybolursa atis iptal edilmeli
+    st = em.update(now=0.02, is_locked=True, target_present=False)
+    assert st.is_active is False
+    assert em.is_firing_sequence is False
+    assert em.last_abort_reason == "TARGET LOST BEFORE FIRE"
+
+    # N tusu tareti sifirlarken fiziksel/yazilimsal poz ve ego_model'i korumali
+    fcs = FCSManager(control_mode="P")
+    fcs.sync_turret_pose(14.5, -3.2, force=True)
+    fcs.lock_mgr.is_locked = True
+    events = []
+
+    def log_cb(msg, color):
+        events.append(msg)
+
+    em.trigger(now=1.0, is_locked=True, is_range_valid=True, hit_probability=90.0)
+    process_key_event(ord("n"), fcs, em, False, 1.05, True, log_cb)
+    assert fcs.is_locked is False
+    assert em.is_firing_sequence is False
+    assert fcs.turret_pan_deg == pytest.approx(14.5)
+    assert fcs.turret_tilt_deg == pytest.approx(-3.2)
+
+    # E-Stop aktifken P ve Y reddedilmeli
+    _, estop_p = process_key_event(ord("p"), fcs, em, True, 2.0, True, log_cb)
+    assert estop_p is True and fcs.patrol_enabled is False
+    fcs.lock_mgr.is_locked = True
+    fcs.lock_mgr.hit_probability = 90.0
+    process_key_event(ord("y"), fcs, em, True, 2.0, True, log_cb)
+    assert em.is_firing_sequence is False
+    assert any("CANNOT FIRE - E-STOP" in m for m in events)
+
+    # M ile RL yuklenemezse P modunda kalmali; yukluyse RL -> P gecisi calismali
+    fcs_no_rl = FCSManager(control_mode="P")
+    fcs_no_rl.rl_controller = type("DummyRL", (), {"is_loaded": False, "reset": lambda self: None})()
+    process_key_event(ord("m"), fcs_no_rl, em, False, 2.5, True, log_cb)
+    assert fcs_no_rl.control_mode == "P"
+    assert any("STAYING IN P" in m for m in events)
+
+    process_key_event(ord("m"), fcs, em, False, 3.0, True, log_cb)
+    assert fcs.control_mode == "RL"
+    process_key_event(ord("m"), fcs, em, False, 3.5, True, log_cb)
+    assert fcs.control_mode == "P"
+
+    # R temizler ve ESC (27) cikis dondurur
+    em.trigger(now=4.0, is_locked=True, is_range_valid=True, hit_probability=90.0)
+    process_key_event(ord("r"), fcs, em, False, 4.05, True, log_cb)
+    assert em.is_firing_sequence is False
+    should_exit, _ = process_key_event(27, fcs, em, False, 4.1, True, log_cb)
+    assert should_exit is True

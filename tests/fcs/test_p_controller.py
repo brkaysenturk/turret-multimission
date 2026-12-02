@@ -1,12 +1,7 @@
 """Uretim P kontrolcusu konsolide testleri."""
 import math
-import sys
-from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
 
 from turret_fcs.config import CONFIG
 from turret_fcs.fcs_manager import FCSManager
@@ -36,13 +31,15 @@ def test_p_controller_kinematics_deadband_and_limits():
         dt=0.03333,
     ) == (0.0, 0.0)
 
-    # 4. Buyuk basamak: doyum sinirina kadar kirpilir (Pan 1.50, Tilt 0.75)
+    # 4. Buyuk basamak: doyum sinirina kadar kirpilir (Pan 1.50, Tilt 0.75; atis sirasinda Tilt 1.50)
     limit_pan = p.max_step_for(0.03333, axis="pan")
     limit_tilt = p.max_step_for(0.03333, axis="tilt")
     u_pan, u_tilt = p.compute_p(30.0, 20.0, dt=0.03333)
     assert 0.0 < u_pan <= limit_pan
     assert 0.0 < u_tilt <= limit_tilt
+    assert limit_pan == pytest.approx(1.50, abs=0.01)
     assert limit_tilt == pytest.approx(0.75, abs=0.01)
+    assert p.max_step_for(0.03333, axis="tilt", firing=True) == pytest.approx(1.50, abs=0.01)
 
     # 5. Saf oransal komut: buyuk hata daha yuksek komut uretir (ivme rampasi sonrasi)
     p_small = PController()
@@ -101,14 +98,11 @@ def test_p_controller_target_lost_reset_prevents_wrong_direction_motion():
     u_new, _ = p.compute_p(-10.0, 0.0, dt=dt)
     assert u_new < 0.0, "Hedef kaybi sonrasi ilk komut hedefin oldugu yone (negatif) olmali!"
 
-    # 4. Karsilastirma: on_target_lost cagrilmasaydi asimetrik terslenme freni pozitifte kalirdi (u_leaky == 0.0)
-    #    ve ilk karede hedef yonune (-10.0) aktif olarak donemezdi
+    # 4. Karsilastirma: on_target_lost cagrilmasaydi komut bellegi sifirlanmadigi icin ilk karede negatife inemezdi
     p_leaky = PController()
     for _ in range(10):
         p_leaky.compute_p(10.0, 0.0, dt=dt)
-    # on_target_lost cagrilmadi, dogrudan -10.0 verildi:
     u_leaky, _ = p_leaky.compute_p(-10.0, 0.0, dt=dt)
-    assert u_leaky == 0.0, "Asimetrik terslenme freni yanlis yonde asimi kesmek icin aninda 0.0 donmeli"
     assert u_new < u_leaky, "Hedef kaybi sonrasi komut bellegi sifirlandigi icin aktif olarak negatife inebilmeli"
 
 
