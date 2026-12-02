@@ -11,6 +11,7 @@ sonunda rl_v2-1.zip + symmetric=True isaretli rl_v2-1_policy.npz uretir.
 ================================================================================
 """
 
+import argparse
 from datetime import datetime
 import json
 import sys
@@ -29,9 +30,11 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv
 
 from turret_env import TurretEnv
+from sysid_profile import default_sysid_profile, load_sysid_profile
 from optimize_rl import evaluate_agent
 from analysis.turret_fcs.controllers.rl.export_rl_policy import export
 from turret_fcs.config import CONFIG
+from turret_fcs.rl.symmetric_policy import CAPSPPO, SymmetricTurretPolicy
 
 N_ENVS = 4
 
@@ -57,11 +60,30 @@ def load_hyperparams():
     return defaults
 
 
-def train(timesteps=350_000, seed=42):
+def train(
+    timesteps=350_000,
+    seed=42,
+    sysid_profile_path=None,
+    use_sysid=True,
+    arch="mlp",
+    zero_wrapper_env=False,
+    zero_wrapper_reward=False,
+    caps_s=0.0,
+    caps_t=0.0,
+    n_envs=N_ENVS,
+    output_path=None,
+):
     models_dir = current_dir / "models"
     logs_dir = current_dir / "logs"
     models_dir.mkdir(parents=True, exist_ok=True)
     logs_dir.mkdir(parents=True, exist_ok=True)
+
+    n_envs = max(1, int(n_envs))
+    caps_s = max(0.0, float(caps_s))
+    caps_t = max(0.0, float(caps_t))
+    arch = str(arch).strip().lower()
+    if arch not in ("mlp", "equivariant"):
+        raise ValueError(f"Desteklenmeyen mimari: {arch}")
 
     hp = load_hyperparams()
     lambda_u = hp["lambda_u"]
@@ -72,9 +94,18 @@ def train(timesteps=350_000, seed=42):
     progress_gain = hp["progress_gain"]
     error_gain = hp["error_gain"]
 
+    if use_sysid:
+        profile, sysid_loaded = load_sysid_profile(sysid_profile_path)
+    else:
+        profile, sysid_loaded = default_sysid_profile(), False
+
     torch.set_num_threads(4)
     print("==================================================", flush=True)
-    print(" TURRET FCS // YOL A: SAF SIMETRIK 15-D PPO (v3) ", flush=True)
+    print(
+        f" TURRET FCS // 15-D PPO (arch={arch}, zw_env={zero_wrapper_env}, "
+        f"zw_rew={zero_wrapper_reward}, caps=({caps_s:.2f},{caps_t:.2f}), n_envs={n_envs}) ",
+        flush=True,
+    )
     print("==================================================", flush=True)
     print(
         f"[HP] lu={lambda_u:.5f}, mu={mu_du:.5f}, lr={base_lr:.6f}, "
@@ -82,6 +113,29 @@ def train(timesteps=350_000, seed=42):
         f"prog={progress_gain:.3f}, err_g={error_gain:.4f}",
         flush=True,
     )
+    if sysid_loaded:
+        print(
+            f"[SYSID] Aktif profil yuklendi ({profile.fit_mode}): "
+            f"tau=(P {profile.tau_pan_s * 1000:.1f}, TU {profile.tau_tilt_up_s * 1000:.1f}, TD {profile.tau_tilt_down_s * 1000:.1f}) ms, "
+            f"bl=(P {profile.backlash_pan_deg:.2f}, T {profile.backlash_tilt_deg:.2f}) deg, "
+            f"delay={profile.delay_mean_s * 1000:.1f} ms",
+            flush=True,
+        )
+    else:
+        print("[SYSID] Profil bulunamadi veya devre disi -> CONFIG varsayilanlari kullaniliyor.", flush=True)
+
+    env_kwargs = {}
+    if zero_wrapper_env:
+        env_kwargs.update(
+            {
+                "ode_tau_s": 0.015,
+                "scenario_mix": "balanced",
+                "correlated_jitter": True,
+                "fractional_delay_dr": True,
+            }
+        )
+    if zero_wrapper_reward:
+        env_kwargs["zero_wrapper_reward"] = True
 
     def make_env():
         return Monitor(
@@ -92,20 +146,23 @@ def train(timesteps=350_000, seed=42):
                 mu_du=mu_du,
                 progress_gain=progress_gain,
                 error_gain=error_gain,
-                backlash_deg=CONFIG.actuator.backlash_deg,
+                backlash_deg=None,
                 enable_randomization=True,
                 action_history_len=4,
                 include_gear_dir=True,
                 d_err_ema_alpha=d_err_ema_alpha,
+                sysid_profile=profile if sysid_loaded else False,
+                **env_kwargs,
             )
         )
 
-    env = DummyVecEnv([make_env for _ in range(N_ENVS)])
-    model = PPO(
-        policy="MlpPolicy",
+    env = DummyVecEnv([make_env for _ in range(n_envs)])
+    policy_cls = SymmetricTurretPolicy if arch == "equivariant" else "MlpPolicy"
+    common_kwargs = dict(
+        policy=policy_cls,
         env=env,
         learning_rate=lambda progress: max(5e-5, base_lr * progress),
-        n_steps=max(256, 2048 // N_ENVS),
+        n_steps=max(256, 2048 // n_envs),
         batch_size=64,
         n_epochs=10,
         gamma=0.99,
@@ -117,12 +174,18 @@ def train(timesteps=350_000, seed=42):
         tensorboard_log=str(logs_dir),
         device="cpu",
     )
+    if caps_s > 0.0 or caps_t > 0.0:
+        model = CAPSPPO(**common_kwargs, caps_lambda_s=caps_s, caps_lambda_t=caps_t)
+    else:
+        model = PPO(**common_kwargs)
 
     start = time.time()
     model.learn(total_timesteps=timesteps, progress_bar=False)
     env.close()
     elapsed = time.time() - start
-    output = models_dir / "rl_v2-1.zip"
+    is_custom_output = output_path is not None
+    output = Path(output_path) if is_custom_output else (models_dir / "rl_v2-1.zip")
+    output.parent.mkdir(parents=True, exist_ok=True)
     model.save(str(output))
     print(f"[OK] {timesteps:,} adim, {elapsed:.1f} s -> {output}", flush=True)
 
@@ -136,6 +199,10 @@ def train(timesteps=350_000, seed=42):
         f"NL_rms={m['near_lock_rms_px']:.2f}px | NL_flip={m['near_lock_flip_pct']:.2f}%",
         flush=True,
     )
+
+    if is_custom_output:
+        print(f"[Aday Mod] Ozel cikti kaydedildi ({npz_out.name}); model_metrics.json guncellenmedi.", flush=True)
+        return
 
     metrics_path = current_dir / "model_metrics.json"
     metrics = {}
@@ -172,9 +239,22 @@ def train(timesteps=350_000, seed=42):
                 "n_epochs": 10,
             },
             "plant": {
-                "backlash_deg": float(CONFIG.actuator.backlash_deg),
-                "servo_deadband_deg": float(CONFIG.actuator.servo_deadband_deg),
-                "servo_tau_s": float(CONFIG.mount.servo_tau),
+                "sysid_loaded": bool(sysid_loaded),
+                "sysid_fit_mode": profile.fit_mode if sysid_loaded else "config_defaults",
+                "backlash_deg": float(0.5 * (profile.backlash_pan_deg + profile.backlash_tilt_deg))
+                if sysid_loaded
+                else float(CONFIG.actuator.backlash_deg),
+                "backlash_pan_deg": float(profile.backlash_pan_deg),
+                "backlash_tilt_deg": float(profile.backlash_tilt_deg),
+                "servo_deadband_deg": float(profile.deadband_pan_deg)
+                if sysid_loaded
+                else float(CONFIG.actuator.servo_deadband_deg),
+                "servo_tau_s": float(profile.tau_pan_s) if sysid_loaded else float(CONFIG.mount.servo_tau),
+                "tau_tilt_up_s": float(profile.tau_tilt_up_s),
+                "tau_tilt_down_s": float(profile.tau_tilt_down_s),
+                "delay_mean_s": float(profile.delay_mean_s)
+                if sysid_loaded
+                else float(CONFIG.ballistics.system_latency_s),
                 "max_step_pan_deg_per_frame": float(CONFIG.actuator.max_step_pan_deg),
                 "max_step_tilt_deg_per_frame": float(CONFIG.actuator.max_step_tilt_deg),
                 "latency_steps": 3,
@@ -206,5 +286,29 @@ def train(timesteps=350_000, seed=42):
 
 
 if __name__ == "__main__":
-    steps = int(sys.argv[1]) if len(sys.argv) > 1 else 350_000
-    train(steps)
+    parser = argparse.ArgumentParser(description="15-D Saf Simetrik PPO egitim motoru.")
+    parser.add_argument("timesteps", nargs="?", type=int, default=350_000, help="Toplam egitim adimi.")
+    parser.add_argument("--seed", type=int, default=42, help="Rastgele tohum.")
+    parser.add_argument("--sysid-profile", type=str, default=None, help="Ozel sysid_profile.json yolu.")
+    parser.add_argument("--no-sysid", action="store_true", help="SysID profilini yoksay ve CONFIG varsayilanlarini kullan.")
+    parser.add_argument("--arch", choices=("mlp", "equivariant"), default="mlp", help="Politika agi mimarisi.")
+    parser.add_argument("--zero-wrapper-env", action="store_true", help="Webots-hizali 2. kademe ODE + dengeli senaryo ortami.")
+    parser.add_argument("--zero-wrapper-reward", action="store_true", help="Hinge olu bolge + L1 seyreltme odulu.")
+    parser.add_argument("--caps-s", type=float, default=0.0, help="CAPS uzamsal puruzsuzluk katsayisi (L_S).")
+    parser.add_argument("--caps-t", type=float, default=0.0, help="CAPS zamansal puruzsuzluk katsayisi (L_T).")
+    parser.add_argument("--n-envs", type=int, default=N_ENVS, help="Paralel DummyVecEnv sayisi.")
+    parser.add_argument("--output", type=str, default=None, help="Ozel aday .zip cikti yolu (prod dosyalarini ezmez).")
+    args = parser.parse_args()
+    train(
+        timesteps=args.timesteps,
+        seed=args.seed,
+        sysid_profile_path=args.sysid_profile,
+        use_sysid=not bool(args.no_sysid),
+        arch=args.arch,
+        zero_wrapper_env=bool(args.zero_wrapper_env),
+        zero_wrapper_reward=bool(args.zero_wrapper_reward),
+        caps_s=args.caps_s,
+        caps_t=args.caps_t,
+        n_envs=args.n_envs,
+        output_path=args.output,
+    )

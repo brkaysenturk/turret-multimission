@@ -34,21 +34,21 @@
     "benchmarks": {
         "closed_loop_eval_50_seeds": {
             "seeds": "100..149",
-            "median_pixel_error_px": 28.9,
-            "iqr_pixel_error_px": 41.73,
-            "overall_lock_ratio": 0.357,
-            "mean_flip_pct": 11.9,
-            "median_action_jerk": 0.06375,
-            "near_lock_rms_px": 29.64,
-            "near_lock_flip_pct": 15.52,
-            "step_overshoot_deg": 0.13,
-            "step_settle_rms_deg": 0.64,
-            "step_settle_flip_pct": 15.71,
-            "step_lock_pct": 99.7
+            "median_pixel_error_px": 7.32,
+            "iqr_pixel_error_px": 31.9,
+            "overall_lock_ratio": 0.6247,
+            "mean_flip_pct": 1.85,
+            "median_action_jerk": 0.00132,
+            "near_lock_rms_px": 3.48,
+            "near_lock_flip_pct": 20.1,
+            "step_overshoot_deg": 0.06,
+            "step_settle_rms_deg": 0.1,
+            "step_settle_flip_pct": 22.64,
+            "step_lock_pct": 100.0
         }
     },
-    "benchmark_note": "Pure 15-D Symmetric PPO evaluated on TurretEnv v3 (3-frame delay, ZOH 30ms lag, 0.10 deg quant, 1.61 deg backlash, noise-free reward + noisy obs).",
-    "regenerated_date": "2026-11-25",
+    "benchmark_note": "Pure 15-D Symmetric PPO (450k timesteps, cand1_t0_seed42) evaluated on TurretEnv v3 (3-frame delay, ZOH 30ms lag, 0.10 deg quant, 1.61 deg backlash, noise-free reward + noisy obs).",
+    "regenerated_date": "2026-12-02",
     "policy_artifact": "rl_v2-1_policy.npz",
     "symmetric": true
 }
