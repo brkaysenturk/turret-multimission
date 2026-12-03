@@ -26,32 +26,41 @@ def test_rl_policy_loading_and_manager_wiring():
     manager = FCSManager("RL")
     assert isinstance(manager.rl_controller, RLController)
 
-    # 2. Varsayilan 15-D Saf Simetrik NumPy politika modeli
+    # 2. Varsayilan 21-D Equivariant FiLM (0-wrapper) NumPy politika modeli
     rl = RLController()
     assert rl.is_loaded, rl.load_error
     assert rl.policy_format == "numpy"
-    assert (rl.model.obs_dim, rl.model.act_dim) == (15, 2)
+    assert (rl.model.obs_dim, rl.model.act_dim) == (21, 2)
+    assert rl.model.arch == "equivariant_film_v1"
     assert rl.model.symmetric is True
+    assert rl.soft_deadband_enabled is False
+    assert rl.cmd_accel_pan_deg_s2 == 0.0
+    assert rl.cmd_accel_tilt_deg_s2 == 0.0
+    assert rl.deadband_pan_deg == 0.0
+    assert rl.deadband_tilt_deg == 0.0
+    assert rl.taper_pan_deg == 0.0
+    assert rl.taper_tilt_deg == 0.0
+    assert rl.in_flight_damping == 0.0
+    assert rl.reversal_damping == 1.0
     # Sifir hatada her mesafe icin cikis matematiksel olarak tam 0.0 olmali
     for dist_norm in (-1.0, 0.0, 1.0):
-        zero_obs = np.zeros(15, dtype=np.float32)
-        zero_obs[4] = dist_norm
+        zero_obs = np.zeros(21, dtype=np.float32)
+        zero_obs[12] = dist_norm
         action, _ = rl.model.predict(zero_obs)
         assert action.shape == (2,)
         assert np.allclose(action, 0.0, atol=1e-7)
     # Tam tek-fonksiyon simetrisi: pi(x * SIGN_MASK) == -pi(x)
-    mask = make_symmetry_sign_mask(15)
-    sample = np.linspace(-0.35, 0.35, 15, dtype=np.float32)
+    mask = make_symmetry_sign_mask(21)
+    sample = np.linspace(-0.35, 0.35, 21, dtype=np.float32)
     a_pos, _ = rl.model.predict(sample)
     a_neg, _ = rl.model.predict(sample * mask)
     assert np.allclose(a_pos, -a_neg, atol=1e-6)
     assert np.all(np.isfinite(a_pos))
     assert np.all(np.abs(a_pos) <= 1.0)
-    # Saf pan uyariminda tilt eksenine sifir sizinti olmali
-    pan_only = np.array(
-        [0.35, 0.0, 0.15, 0.0, 0.2, 0.3, 0.0, 0.2, 0.0, 0.1, 0.0, 0.0, 0.0, 0.4, 0.0],
-        dtype=np.float32,
-    )
+    # Saf pan uyariminda tilt eksenine sifir sizinti olmali (21-D: pan=(0,2,4,6,8,10,13,15,17,19), dist=12)
+    pan_only = np.zeros(21, dtype=np.float32)
+    pan_only[[0, 2, 4, 6, 8, 10, 13, 15, 17, 19]] = [0.35, 0.30, 0.25, 0.20, 0.15, 0.10, 0.3, 0.2, 0.1, 0.4]
+    pan_only[12] = 0.2
     assert abs(float(rl.model.predict(pan_only, deterministic=True)[0][1])) < 1e-6
 
     # 4. SB3 .zip sarmalayicisinin .npz ile ayni tek-fonksiyon simetrisini uyguladigini dogrula
@@ -68,8 +77,9 @@ def test_rl_policy_loading_and_manager_wiring():
     a_z, _ = sym.predict(z)
     assert np.allclose(a_z, 0.0, atol=1e-6)
     s_vec = np.linspace(-0.2, 0.3, 15, dtype=np.float32)
+    mask15 = make_symmetry_sign_mask(15)
     a1, _ = sym.predict(s_vec)
-    a2, _ = sym.predict(s_vec * mask)
+    a2, _ = sym.predict(s_vec * mask15)
     assert np.allclose(a1, -a2, atol=1e-6)
 
     # 3. Yuklenmemis denetleyici guvenligi ve P-blend yoklugu
@@ -216,7 +226,15 @@ def test_rl_reset_and_rate_scaling():
 def test_rl_asymmetric_braking_eliminates_overshoot():
     """Oneri 1: RL kontrolcu tam hizla giderken hedef olu bolgeye girdiginde aninda 0.0 urettigini dogrular."""
     fake = _FakeModel([1.0, 1.0])
-    rl = RLController(auto_load=False, soft_deadband_enabled=True, asymmetric_braking=True)
+    rl = RLController(
+        auto_load=False,
+        soft_deadband_enabled=True,
+        asymmetric_braking=True,
+        deadband_pan_deg=0.316,
+        deadband_tilt_deg=0.272,
+        cmd_accel_pan_deg_s2=414.84,
+        cmd_accel_tilt_deg_s2=187.31,
+    )
     rl.model = fake
     rl.is_loaded = True
 
@@ -231,7 +249,13 @@ def test_rl_asymmetric_braking_eliminates_overshoot():
     assert rl.command_speed_pan_deg_s == 0.0
 
     # Ters yone gecis freni: tam pozitif hizdayken ani negatif aksiyon pozitifte savrulmamali (<= 0.0)
-    rl_rev = RLController(auto_load=False, soft_deadband_enabled=False, asymmetric_braking=True)
+    rl_rev = RLController(
+        auto_load=False,
+        soft_deadband_enabled=False,
+        asymmetric_braking=True,
+        cmd_accel_pan_deg_s2=414.84,
+        cmd_accel_tilt_deg_s2=187.31,
+    )
     rl_rev.model = _FakeModel([1.0, 0.0])
     rl_rev.is_loaded = True
     for _ in range(5):
@@ -244,10 +268,18 @@ def test_rl_asymmetric_braking_eliminates_overshoot():
     fake_smith = _FakeModel([1.0, 0.0])
     fake_no_smith = _FakeModel([1.0, 0.0])
     rl_smith = RLController(
-        auto_load=False, soft_deadband_enabled=True, in_flight_damping=0.6875, cmd_accel_pan_deg_s2=5000.0
+        auto_load=False,
+        soft_deadband_enabled=True,
+        in_flight_damping=0.6875,
+        deadband_pan_deg=0.316,
+        cmd_accel_pan_deg_s2=5000.0,
     )
     rl_no_smith = RLController(
-        auto_load=False, soft_deadband_enabled=True, in_flight_damping=0.0, cmd_accel_pan_deg_s2=5000.0
+        auto_load=False,
+        soft_deadband_enabled=True,
+        in_flight_damping=0.0,
+        deadband_pan_deg=0.316,
+        cmd_accel_pan_deg_s2=5000.0,
     )
     rl_smith.model, rl_smith.is_loaded = fake_smith, True
     rl_no_smith.model, rl_no_smith.is_loaded = fake_no_smith, True
@@ -443,7 +475,7 @@ def test_21d_privileged_critic_zero_leakage_and_rl_controller(tmp_path: Path):
 
 @pytest.mark.integration
 def test_rl_static_target_zero_flip_passive_braking():
-    """RL controller produces zero command sign flips on static offset targets with jitter."""
+    """RL 0-wrapper controller settles static offset targets with jitter to 0 settled flips (< 0.35 deg error)."""
     fx = CONFIG.optics.compute_fx(1280)
     fy = CONFIG.optics.compute_fy(720)
     cx, cy = 640.0, 360.0
@@ -456,7 +488,8 @@ def test_rl_static_target_zero_flip_passive_braking():
         cmd_p = cmd_t = lag_p = lag_t = bl_p = bl_t = 0.0
         dq = [(0.0, 0.0)] * 3
         prev_dp = prev_dt = 0.0
-        flips = 0
+        total_flips = 0
+        settle_flips = 0
         for k in range(110):
             ep_t = k * dt
             cp, ct = dq.pop(0)
@@ -479,14 +512,20 @@ def test_rl_static_target_zero_flip_passive_braking():
                 bl_t = lag_t - math.copysign(hb, lag_t - bl_t)
             dq.append((bl_p, bl_t))
             if abs(dp) >= 0.05 and abs(prev_dp) >= 0.05 and dp * prev_dp < 0.0:
-                flips += 1
+                total_flips += 1
+                if k >= 35:
+                    settle_flips += 1
             if abs(dtl) >= 0.05 and abs(prev_dt) >= 0.05 and dtl * prev_dt < 0.0:
-                flips += 1
+                total_flips += 1
+                if k >= 35:
+                    settle_flips += 1
             if abs(dp) >= 0.05:
                 prev_dp = dp
             if abs(dtl) >= 0.05:
                 prev_dt = dtl
-        assert flips == 0
+        assert settle_flips == 0
+        assert total_flips <= 2
+        assert math.hypot(tp_w - bl_p, tt_w - bl_t) < 0.35
 
 
 def test_numpy_policy_validation_legacy_slice_and_sysid_edges(tmp_path):

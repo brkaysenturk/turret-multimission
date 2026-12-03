@@ -211,9 +211,12 @@ def count_complete_trials(db_path: Path, study_name: str) -> int:
 class CrossProcessFileLock:
     """Simple exclusive-create file lock to serialize SQLite ask/tell across parallel workers."""
 
-    def __init__(self, lock_path: Path, timeout_s: float = 120.0):
+    def __init__(self, lock_path: Path, timeout_s: float = 120.0, stale_after_s: float | None = None):
         self.lock_path = lock_path
         self.timeout_s = timeout_s
+        self.stale_after_s = (
+            max(float(timeout_s), 30.0) if stale_after_s is None else float(stale_after_s)
+        )
         self._fd: int | None = None
 
     def __enter__(self) -> "CrossProcessFileLock":
@@ -227,14 +230,15 @@ class CrossProcessFileLock:
             except FileExistsError as exc:
                 try:
                     age_s = time.time() - self.lock_path.stat().st_mtime
-                    if age_s > self.timeout_s:
+                    if age_s > self.stale_after_s:
                         self.lock_path.unlink(missing_ok=True)
                         continue
                 except OSError:
                     pass
-                if time.perf_counter() >= deadline:
+                remaining = deadline - time.perf_counter()
+                if remaining <= 0.0:
                     raise TimeoutError(f"Timed out acquiring lock: {self.lock_path}") from exc
-                time.sleep(0.03)
+                time.sleep(min(0.03, max(0.005, remaining)))
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         if self._fd is not None:

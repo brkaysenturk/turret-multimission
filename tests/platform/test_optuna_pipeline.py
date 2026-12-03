@@ -302,7 +302,7 @@ def test_unified_policy_and_static_tracker_scoring():
     from turret_fcs.rl_controller import RLController
 
     canonical_bytes = DEFAULT_TRACKER_POLICY_PATH.read_bytes()
-    assert hashlib.sha256(canonical_bytes).hexdigest().startswith("a3f604159b9a00db")
+    assert hashlib.sha256(canonical_bytes).hexdigest().startswith("f4e285a64a28e82f")
     assert RLController(auto_load=False).model_path == DEFAULT_TRACKER_POLICY_PATH
     assert BasketTracker().rl.model_path == DEFAULT_TRACKER_POLICY_PATH
     assert DartTracker().rl.model_path == DEFAULT_TRACKER_POLICY_PATH
@@ -444,6 +444,7 @@ def test_webots_optuna_runtime_and_telemetry_analysis(tmp_path: Path, monkeypatc
     from turret_fcs.telemetry import TelemetryLogger
 
     fake_plt = types.ModuleType("matplotlib.pyplot")
+    fake_plt.rcParams = {}
     monkeypatch.setitem(sys.modules, "matplotlib.pyplot", fake_plt)
     from analysis.turret_fcs.logs.consolidate_telemetry_logs import analyze_single_log
 
