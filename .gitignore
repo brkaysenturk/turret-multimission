@@ -116,6 +116,7 @@ webots/worlds/*.zip
 
 # Local backup models
 turret_fcs/rl/models/backup_*/
+turret_fcs/rl/models/overnight_zero_wrapper/
 
 # Local Reports & Thesis Drafts
 docs/reports/

@@ -128,20 +128,20 @@ class BallisticsConfig:
 
 @dataclass(frozen=True)
 class RLConfig:
-    """RL cikarim ve egitim ortaminin ortak sabitleri (tek kaynak - Yol A 15-D Simetrik PPO)."""
-    soft_deadband_enabled: bool = True   # Yalnizca servo olu bolgesi aktif (deadband_only; 450k PPO kendi frenlemesini ogrenir)
-    reversal_damping: float = 1.0        # Kapali (180-trial Optuna #129 wrapper arsivi: 0.9798)
-    reversal_hold_frames: int = 3        # Yon degisim sonumunu 3 kare (~90ms, gecikme+backlash) koru
-    taper_pan_deg: float = 0.0           # Kapali (180-trial Optuna #129 wrapper arsivi: 0.2116)
-    taper_tilt_deg: float = 0.0          # Kapali (180-trial Optuna #129 wrapper arsivi: 0.2509)
-    deadband_pan_deg: float = 0.3160     # RL acisal olu bolge (pan; #129 wrapper arsivi: 0.2550)
-    deadband_tilt_deg: float = 0.2716    # RL acisal olu bolge (tilt; #129 wrapper arsivi: 0.2679)
-    in_flight_damping: float = 0.0       # Kapali (180-trial Optuna #129 wrapper arsivi: 0.1229)
-    cmd_accel_pan_deg_s2: float = 414.84   # RL pan komut ivme siniri (P'den ayristirilmis SSOT)
-    cmd_accel_tilt_deg_s2: float = 187.31  # RL tilt komut ivme siniri (P'den ayristirilmis SSOT)
+    """RL cikarim ve egitim ortaminin ortak sabitleri (tek kaynak - 21-D Equivariant FiLM CAPSPPO, 0-wrapper)."""
+    soft_deadband_enabled: bool = False  # Tam 0-wrapper: yazilimsal olu bolge kapali (ag kendi durusunu ogrenir)
+    reversal_damping: float = 1.0        # Kapali (tam 0-wrapper)
+    reversal_hold_frames: int = 3        # Yon degisim sayac varsayilani (reversal_damping=1.0 iken etkisiz)
+    taper_pan_deg: float = 0.0           # Kapali (tam 0-wrapper)
+    taper_tilt_deg: float = 0.0          # Kapali (tam 0-wrapper)
+    deadband_pan_deg: float = 0.0        # Kapali (tam 0-wrapper)
+    deadband_tilt_deg: float = 0.0       # Kapali (tam 0-wrapper)
+    in_flight_damping: float = 0.0       # Kapali (tam 0-wrapper)
+    cmd_accel_pan_deg_s2: float = 0.0    # Kapali (<= 0.0 iken ivme sinirlayici baypas edilir)
+    cmd_accel_tilt_deg_s2: float = 0.0   # Kapali (<= 0.0 iken ivme sinirlayici baypas edilir)
     nominal_dt_s: float = 0.03333        # Egitim kare periyodu (adim limiti olcekleme referansi)
-    d_err_scale: float = 0.05            # Hata turevi gozlem olcegi (egitimle ayni)
-    d_err_ema_alpha: float = 0.7309      # Hata turevi EMA katsayisi (15-D PPO v3.3 Optuna TPE Trial #14)
+    d_err_scale: float = 0.05            # Hata turevi gozlem olcegi (geriye donuk 9/15-D destegi)
+    d_err_ema_alpha: float = 0.7309      # Hata turevi EMA katsayisi (geriye donuk 9/15-D destegi; 21-D'de ham gecmis)
     dist_min_m: float = 0.5              # Mesafe gozlemi alt siniri
     dist_max_m: float = 5.0              # Mesafe gozlemi ust siniri
     yolo_noise_std: float = 3.5          # Ortam varsayilan YOLO kutu gurultusu (px)
@@ -150,10 +150,10 @@ class RLConfig:
     servo_tau_min_s: float = 0.025       # Domain randomization servo zaman sabiti (olculen tau=0.030 s etrafinda)
     servo_tau_max_s: float = 0.035
     episode_steps: int = 300             # Egitim bolumu uzunlugu
-    lambda_u: float = 0.0103             # Kontrol eforu ceza katsayisi (15-D PPO v3.3 Optuna TPE Trial #14)
-    mu_du: float = 0.7101                # Komut degisimi (jerk) ceza katsayisi (15-D PPO v3.3 Optuna TPE Trial #14)
-    progress_gain: float = 2.1711        # Hata azalma ilerleme odulu katsayisi (15-D PPO v3.3 Optuna TPE Trial #14)
-    error_gain: float = 0.0199           # Kalici karesel hata ceza katsayisi (15-D PPO v3.3 Optuna TPE Trial #14)
+    lambda_u: float = 0.0282             # Kontrol eforu ceza katsayisi (21-D CAPSPPO sampiyon Trial #39)
+    mu_du: float = 0.2211                # Komut degisimi (jerk) ceza katsayisi (21-D CAPSPPO sampiyon Trial #39)
+    progress_gain: float = 1.6480        # Hata azalma ilerleme odulu katsayisi (21-D CAPSPPO sampiyon Trial #39)
+    error_gain: float = 0.0250           # Kalici karesel hata ceza katsayisi (21-D CAPSPPO sampiyon Trial #39)
     bullseye_reward: float = 0.50        # Tam merkez (bullseye) arti odulu
     bullseye_threshold_norm: float = 0.05  # Bullseye normalize hata yaricapi esigi
 

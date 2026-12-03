@@ -88,8 +88,8 @@ STUDY_SPECS: dict[str, StudySpec] = {
         key="fcs_rl",
         label="FCS RL Wrapper (6D)",
         search_space={
-            "rl_deadband_pan_deg": (0.25, 0.95),
-            "rl_deadband_tilt_deg": (0.25, 0.95),
+            "rl_deadband_pan_deg": (0.00, 0.95),
+            "rl_deadband_tilt_deg": (0.00, 0.95),
             "taper_pan_deg": (0.00, 1.80),
             "taper_tilt_deg": (0.00, 1.80),
             "reversal_damping": (0.25, 1.00),
