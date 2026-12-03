@@ -1,25 +1,22 @@
 """
 ================================================================================
-MODUL: RL KONTROLCU (SAF SIMETRIK 15-D PPO CIKARIM MOTORU)
+MODUL: RL KONTROLCU (21-D EQUIVARIANT FiLM CAPSPPO, 0-WRAPPER)
 ================================================================================
-Sinif adi RLController'dir. v2.1+ politikasi `rl_v2-1.zip` /
-`rl_v2-1_policy.npz` olarak egitilir; cikarim SB3/torch surumune
-bagimli degildir.
+Sinif adi RLController'dir. Uretim politikasi `turret_core/models/tracker_policy_v2-1.npz`
+ve `rl_v2-1.zip` uzerinden yuklenir; cikarim SB3/torch surumune bagimli degildir.
 
-TASARIM (Yol A - Saf Simetrik PPO):
-- Gozlem vektoru: 15 boyut [err_x, err_y, d_err_x, d_err_y, dist,
-  act_t1..t4 (8), gear_dir_pan, gear_dir_tilt (2)].
-  (Geriye donuk uyumluluk icin 9-D npz de otomatik desteklenir.)
-- Cikarim, SB3/torch gerektirmeyen 15-64-64-2 NumPy MLP ile yapilir.
-- Tam Tek-Fonksiyon Simetrisi (Odd-Function Symmetry):
-  symmetric=True ise act = 0.5 * (f(x) - f(x * SIGN_MASK)) uygulanir
-  (dist_norm cift/degismez, diger 14 bilesen tek/isaret degistirir).
-  Boylece sifir hatada cikis matematiksel olarak TAM 0.0000'dir ve
-  sag/sol + yukari/asagi kazanclari %100 simetriktir.
-- Cikista Optuna TPE ile optimize edilmis:
-  * Acisal yumusak olu bolge (soft deadband + Hermite taper),
-  * Yon degistiren aksiyonda sonum (reversal_damping),
-  * Fiziksel hiz uzayinda (deg/s) asimetrik ivme siniri.
+TASARIM (21-D Equivariant FiLM CAPSPPO + 0-Wrapper):
+- Gozlem vektoru: 21 boyutlu ham gecmis [err_t..t-5 (12), dist (1), act_t1..t4 (8)];
+  `gear_dir` ve `d_err` EMA sarmalayicisi yoktur.
+  (Geriye donuk uyumluluk icin 15-D ve 9-D npz politikalari da otomatik desteklenir.)
+- Cikarim, SB3/torch gerektirmeyen tek ileri gecisli `equivariant_film_v1`
+  NumPy MLP ile yapilir (4-gecisli Klein sarmalayicisina gerek yoktur).
+- Dogustan Eksensel Ayriklik ve Tek-Fonksiyon Simetrisi:
+  sifir hatada cikis matematiksel olarak TAM 0.0000'dir, eksenler arasi
+  sizinti yoktur ve sag/sol + yukari/asagi kazanclari %100 simetriktir.
+- Varsayilan 0-wrapper cikis: soft_deadband_enabled=False,
+  cmd_accel=0.0, in_flight_damping=0.0, reversal_damping=1.0 (geriye donuk
+  uyumluluk ve ozel gorevler icin istege bagli sarmalayici argumanlari korunur).
 ================================================================================
 """
 

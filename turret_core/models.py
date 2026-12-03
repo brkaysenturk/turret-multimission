@@ -3,7 +3,7 @@
 MODUL: PAYLASILAN RL POLITIKA MODEL YOLLARI (TURRET CORE MODELS)
 ================================================================================
 Uc gorevin (turret_fcs, turret_basket, turret_dart) kullandigi kanonik
-15-D Saf Simetrik PPO NumPy politika dosyasini tek merkezde tanimlar.
+21-D Equivariant FiLM CAPSPPO (0-wrapper) NumPy politika dosyasini tek merkezde tanimlar.
 ================================================================================
 """
 
