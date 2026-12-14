@@ -9,8 +9,12 @@ Kapsam:
 ================================================================================
 """
 
+import ast
 import math
+from pathlib import Path
+
 import numpy as np
+import pytest
 
 from turret_basket.config import CONFIG
 from turret_basket.rl_ballistics import (
@@ -45,7 +49,17 @@ def test_basket_rl_ballistics_inference():
     assert ballistics.compute_super_elevation(28.0) == 28.0
 
     # 3. Gercek donanim modeliyle 1.45m mesafede karesel RK4 yorungesinin on dudaga carpmadan kupaya girmesi
-    assert ballistics.policy_type == "residual_ppo"
+    assert ballistics.policy_type == "direct_ppo"
+    npz_path = Path(ballistics.models_dir) / ballistics.model_name
+    with np.load(str(npz_path), allow_pickle=False) as model_data:
+        assert str(np.asarray(model_data["policy_type"]).item()) == "direct_ppo"
+        assert list(model_data["obs_dim"]) == [2]
+        assert list(model_data["act_dim"]) == [2]
+        assert float(model_data["tilt_min_deg"]) == CONFIG.rl.tilt_offset_min_deg
+        assert float(model_data["tilt_max_deg"]) == CONFIG.rl.tilt_offset_max_deg
+        assert float(model_data["speed_min_mps"]) == CONFIG.rl.speed_min_mps
+        assert float(model_data["speed_max_mps"]) == CONFIG.rl.speed_max_mps
+
     params_145 = ballistics.compute_launch_parameters(dist_m=1.45, delta_z_m=-0.2322)
     final_y, _, _, vy, _, hit_table, hit_lip = solve_rk4_trajectory(
         1.45, params_145.speed_mps, math.radians(params_145.tilt_offset_deg), rim_rel_y=-0.2322
@@ -69,7 +83,7 @@ def test_basket_rl_ballistics_inference():
     assert hit_table_high is False
     assert ok_high is True
 
-    # 4. 50 rastgele test atisinda (domain randomization acik) >= %85 basket basari orani
+    # 4. 50 rastgele test atisinda (domain randomization acik) >= %86 basket basari orani
     eval_env = BallisticBasketEnv(domain_randomization=True)
     baskets = 0
     for ep in range(50):
@@ -78,7 +92,7 @@ def test_basket_rl_ballistics_inference():
         _, _, _, _, info = eval_env.step(act)
         if info["basket"]:
             baskets += 1
-    assert baskets >= 43, f"Residual PPO basket rate too low: {baskets}/50"
+    assert baskets >= 43, f"Direct PPO basket rate too low: {baskets}/50"
 
     # 5. Deterministik (gurultusuz) ortamda %100 basket dogrulamasi ve uc yukseklik taban cozumu
     det_env = BallisticBasketEnv(domain_randomization=False)
@@ -116,8 +130,15 @@ def test_basket_ballistics_rk4_trajectory():
     assert isinstance(hit_front_lip, bool)
 
 
-def test_basket_ballistics_gym_environment():
-    """BallisticBasketEnv Gymnasium ortaminda reset, step ve odul sozlesmelerini dogrular."""
+def test_basket_ballistics_gym_environment(monkeypatch):
+    """BallisticBasketEnv Gymnasium ortaminda reset, step (sifir RK4 tabani) ve odul sozlesmelerini dogrular."""
+    import turret_basket.rl.cup_env as cup_env_mod
+
+    def _forbid_baseline(*args, **kwargs):
+        raise AssertionError("BallisticBasketEnv.step() icinde solve_basket_baseline cagrilamaz")
+
+    monkeypatch.setattr(cup_env_mod, "solve_basket_baseline", _forbid_baseline)
+
     env = BallisticBasketEnv(domain_randomization=False)
     obs, info = env.reset(seed=42)
 
@@ -134,12 +155,15 @@ def test_basket_ballistics_gym_environment():
     assert "miss_dist_m" in step_info
     assert "speed_mps" in step_info
     assert "tilt_deg" in step_info
+    assert "base_tilt_deg" not in step_info
+    assert "base_speed_mps" not in step_info
 
 
 def test_webots_3d_muzzle_ballistics_and_ccd():
     """Webots'a ozel 3B namlu ucu balistigi (webots_ballistic_policy.npz) ve 20 alt adimli CCD dogrulamasi."""
     # 1. Webots'a ozel balistik model dosyasinin RLBallistics uzerinden 3B namlu ucu isabeti
     webots_ai = RLBallistics(model_name="webots_ballistic_policy.npz")
+    assert webots_ai.policy_type == "direct_mlp"
 
     b = 0.05
     g = 9.81
@@ -226,17 +250,133 @@ def test_webots_3d_muzzle_ballistics_and_ccd():
 
 
 def test_basket_rl_ballistics_baseline_only_fallback(tmp_path):
-    """Model dosyalari eksik veya bozuk oldugunda RLBallistics'in baseline_only yedegine dustugunu dogrular."""
+    """Model dosyalari eksik, bozuk veya eski residual_ppo oldugunda RK4 yedegine dusmeden hata firlatildigini dogrular."""
     corrupt_npz = tmp_path / "corrupt_policy.npz"
     corrupt_npz.write_text("not an npz", encoding="utf-8")
 
-    b_miss = RLBallistics(models_dir=tmp_path, model_name="missing_policy.npz")
-    assert b_miss.policy_type == "baseline_only"
-    lp_miss = b_miss.compute_launch_parameters(dist_m=1.80, delta_z_m=-0.20)
-    base_tilt, base_speed = solve_basket_baseline(dist_m=1.80, delta_z_m=-0.20)
-    assert abs(lp_miss.tilt_offset_deg - base_tilt) < 1e-4
-    assert abs(lp_miss.speed_mps - base_speed) < 1e-4
+    with pytest.raises(FileNotFoundError):
+        RLBallistics(models_dir=tmp_path, model_name="missing_policy.npz")
 
-    b_corrupt = RLBallistics(models_dir=tmp_path, model_name="corrupt_policy.npz")
-    assert b_corrupt.policy_type == "baseline_only"
+    with pytest.raises(ValueError):
+        RLBallistics(models_dir=tmp_path, model_name="corrupt_policy.npz")
+
+    legacy_residual_npz = tmp_path / "legacy_residual.npz"
+    np.savez(
+        str(legacy_residual_npz),
+        w1=np.zeros((4, 2), dtype=np.float32),
+        b1=np.zeros((4,), dtype=np.float32),
+        w2=np.zeros((4, 4), dtype=np.float32),
+        b2=np.zeros((4,), dtype=np.float32),
+        w3=np.zeros((2, 4), dtype=np.float32),
+        b3=np.zeros((2,), dtype=np.float32),
+        policy_type=np.array("residual_ppo"),
+    )
+    with pytest.raises(ValueError):
+        RLBallistics(models_dir=tmp_path, model_name="legacy_residual.npz")
+
+
+def test_basket_runtime_zero_rk4_ast_guard():
+    """turret_basket calisma zamaninin solve_basket_baseline veya solve_rk4_trajectory cagirmadigini AST ile dogrular."""
+    repo_root = Path(__file__).resolve().parents[2]
+    forbidden_names = {
+        "solve_basket_baseline",
+        "solve_rk4_trajectory",
+        "RESIDUAL_TILT_SPAN_DEG",
+        "RESIDUAL_SPEED_SPAN_MPS",
+    }
+
+    for rel_path in ("turret_basket/rl_ballistics.py", "turret_basket/basket_manager.py"):
+        src = (repo_root / rel_path).read_text(encoding="utf-8")
+        tree = ast.parse(src, filename=rel_path)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module and "cup_env" in node.module:
+                raise AssertionError(f"{rel_path} cup_env modulunden import yapamaz")
+            if isinstance(node, ast.Name) and node.id in forbidden_names:
+                raise AssertionError(f"{rel_path} yasakli RK4/reziduel sembolu iceriyor: {node.id}")
+            if isinstance(node, ast.Attribute) and node.attr in forbidden_names:
+                raise AssertionError(f"{rel_path} yasakli RK4/reziduel ogesine erisiyor: {node.attr}")
+
+    # BallisticBasketEnv.step() icinde de solve_basket_baseline olmamali
+    cup_env_src = (repo_root / "turret_basket/rl/cup_env.py").read_text(encoding="utf-8")
+    cup_tree = ast.parse(cup_env_src, filename="turret_basket/rl/cup_env.py")
+    for node in ast.walk(cup_tree):
+        if isinstance(node, ast.ClassDef) and node.name == "BallisticBasketEnv":
+            for item in node.body:
+                if isinstance(item, ast.FunctionDef) and item.name == "step":
+                    for sub in ast.walk(item):
+                        if isinstance(sub, ast.Name) and sub.id == "solve_basket_baseline":
+                            raise AssertionError("BallisticBasketEnv.step() solve_basket_baseline kullanamaz")
+
+
+def test_cup_tracker_env_tilt_sign_shape_guards_and_sb3_parity(tmp_path):
+    """CupTrackerEnv tilt overshoot isaretini, Basket bozuk katman boyut reddini ve SB3<->NPZ esligini dogrular."""
+    from stable_baselines3 import PPO
+    from turret_basket.rl.cup_tracker_env import CupTrackerEnv
+    from turret_basket.rl_tracker import DEFAULT_CUP_TRACKER_POLICY_PATH
+    from turret_fcs.rl_controller import _NumpyPolicy
+
+    # 1. CupTrackerEnv tilt overshoot isareti + trajectory_type options + pixel_quant
+    env = CupTrackerEnv(enable_randomization=False, max_steps=20, pixel_quant=True)
+    env.reset(seed=5, options={"trajectory_type": "near_lock"})
+    assert env.trajectory_type == "near_lock"
+    env.reset(seed=5, options={"trajectory_type": "corner_static"})
+    assert env.trajectory_type == "corner_static"
+    env.target_pos_3d = np.array([0.0, 0.25, 1.8], dtype=np.float32)
+    env.target_vel_3d[:] = 0.0
+    env.cmd_pan_deg = env.servo_lag_pan_deg = env.backlash_pan_out = env.ode_pan_deg = env.turret_pan = 0.0
+    env.cmd_tilt_deg = env.servo_lag_tilt_deg = env.backlash_tilt_out = env.ode_tilt_deg = env.turret_tilt = 0.0
+    s0 = env._get_sensor_obs()
+    assert env.last_pixel_pos[0].is_integer() and env.last_pixel_pos[1].is_integer()
+    env.init_err_sign = np.array([0.0, math.copysign(1.0, float(s0[1]))], dtype=np.float32)
+    _, r_app, _, _, _ = env.step(np.array([0.0, 0.0], dtype=np.float32))
+    env.cmd_tilt_deg = env.servo_lag_tilt_deg = env.backlash_tilt_out = env.ode_tilt_deg = env.turret_tilt = 15.0
+    _, r_over, _, _, _ = env.step(np.array([0.0, 0.0], dtype=np.float32))
+    assert r_app > -1.0 and r_over < r_app - 1.5
+    env.close()
+
+    # 2. Basket bozuk w2/b2 katman boyutunu yukleme aninda reddetmeli
+    bad_shape_npz = tmp_path / "bad_shape_cup_bal.npz"
+    np.savez(
+        str(bad_shape_npz),
+        w1=np.zeros((8, 2), dtype=np.float32),
+        b1=np.zeros((8,), dtype=np.float32),
+        w2=np.zeros((4, 4), dtype=np.float32),  # w1=8 ile uyumsuz
+        b2=np.zeros((4,), dtype=np.float32),
+        w3=np.zeros((2, 4), dtype=np.float32),
+        b3=np.zeros((2,), dtype=np.float32),
+        policy_type=np.array("direct_ppo"),
+    )
+    with pytest.raises(ValueError):
+        RLBallistics(models_dir=tmp_path, model_name="bad_shape_cup_bal.npz")
+
+    # 3. cup_tracker_policy & cup_ballistic_policy .npz cikarim + varsa SB3<->NPZ parity (< 1e-4)
+    rng = np.random.default_rng(88)
+    assert DEFAULT_CUP_TRACKER_POLICY_PATH.exists()
+    cup_t_np = _NumpyPolicy(DEFAULT_CUP_TRACKER_POLICY_PATH)
+    cup_t_zip = DEFAULT_CUP_TRACKER_POLICY_PATH.with_suffix(".zip")
+    cup_t_sb3 = PPO.load(str(cup_t_zip), device="cpu") if cup_t_zip.exists() else None
+    for _ in range(16):
+        obs = rng.uniform(-1.0, 1.0, size=(30,)).astype(np.float32)
+        a_np, _ = cup_t_np.predict(obs[:21])
+        assert np.all(np.isfinite(a_np)) and float(np.max(np.abs(a_np))) <= 1.0 + 1e-6
+        if cup_t_sb3 is not None:
+            a_sb3, _ = cup_t_sb3.predict(obs, deterministic=True)
+            assert float(np.max(np.abs(a_sb3 - a_np))) < 1e-4
+
+    bal = RLBallistics()
+    bal_npz = Path(bal.models_dir) / "cup_ballistic_policy.npz"
+    assert bal_npz.exists()
+    bal_zip = bal_npz.with_suffix(".zip")
+    cup_b_sb3 = PPO.load(str(bal_zip), device="cpu") if bal_zip.exists() else None
+    with np.load(str(bal_npz), allow_pickle=False) as d:
+        w1, b1, w2, b2, w3, b3 = d["w1"], d["b1"], d["w2"], d["b2"], d["w3"], d["b3"]
+    for _ in range(16):
+        obs = rng.uniform(-1.0, 1.0, size=(2,)).astype(np.float32)
+        h1 = np.tanh(obs @ w1.T + b1)
+        h2 = np.tanh(h1 @ w2.T + b2)
+        a_np = np.clip(h2 @ w3.T + b3, -1.0, 1.0)
+        assert np.all(np.isfinite(a_np)) and float(np.max(np.abs(a_np))) <= 1.0 + 1e-6
+        if cup_b_sb3 is not None:
+            a_sb3, _ = cup_b_sb3.predict(obs, deterministic=True)
+            assert float(np.max(np.abs(a_sb3 - a_np))) < 1e-4
 

@@ -8,19 +8,37 @@ Kapsam:
 ================================================================================
 """
 
+from pathlib import Path
+
 import numpy as np
 
 from turret_basket.config import CONFIG
+from turret_basket.rl_tracker import DEFAULT_CUP_TRACKER_POLICY_PATH, RLTracker
 from turret_basket.yolo.cup_detector import CupDetector
-from turret_basket.rl_tracker import RLTracker
+from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
+from turret_core.rl_tracker import StaticRLTrackerBase
 
 
 def test_basket_rl_tracker_inference():
-    """1. Model (RLTracker) PPO cikariminin soft deadband, aksiyon limitleri ve uzak menzil kilit olcegini dogrular."""
+    """1. Model (RLTracker) varsayilan 0-wrapper modunu, 21-D cikis limitlerini ve uzak menzil kilit olcegini dogrular."""
     tracker = RLTracker()
     tracker.reset()
 
-    # 1. Merkezdeki hedef (cx=320, cy=240, screen_w=640, screen_h=480)
+    assert tracker.zero_wrapper is True
+    assert Path(tracker.rl.model_path) == DEFAULT_CUP_TRACKER_POLICY_PATH
+    assert tracker.rl.active_obs_dim == 21
+    assert tracker.rl.soft_deadband_enabled is False
+    assert tracker.deadband_pan_deg == 0.0
+    assert tracker.deadband_tilt_deg == 0.0
+    assert tracker.taper_pan_deg == 0.0
+    assert tracker.taper_tilt_deg == 0.0
+    assert tracker.in_flight_damping == 0.0
+    assert tracker.reversal_damping == 1.0
+    assert tracker.cmd_accel_pan_deg_s2 == 0.0
+    assert tracker.cmd_accel_tilt_deg_s2 == 0.0
+    assert tracker.asymmetric_braking is False
+
+    # 1. Merkezdeki hedef (cx=320, cy=240, screen_w=640, screen_h=480) -> tam 0.0000 cikis
     d_pan, d_tilt, is_locked = tracker.compute(
         cx=320.0,
         cy=240.0,
@@ -32,8 +50,8 @@ def test_basket_rl_tracker_inference():
         dt=0.033,
     )
     assert is_locked is True
-    assert abs(d_pan) < 0.20
-    assert abs(d_tilt) < 0.20
+    assert abs(d_pan) < 1e-6
+    assert abs(d_tilt) < 1e-6
 
     # 2. Uzakta olan hedef (cx=100, cy=100)
     d_pan_far, d_tilt_far, is_locked_far = tracker.compute(
@@ -124,6 +142,8 @@ def test_basket_rl_tracker_corrupt_json_fallback_and_inflight_damping(tmp_path):
     bad_json = tmp_path / "corrupt_tracker.json"
     bad_json.write_text("{broken json", encoding="utf-8")
     tr_bad = RLTracker(params_path=str(bad_json))
+    assert tr_bad.zero_wrapper is False
+    assert Path(tr_bad.rl.model_path) == DEFAULT_TRACKER_POLICY_PATH
     assert tr_bad.in_flight_damping > 0.0
 
     tr_custom = RLTracker(
@@ -138,6 +158,7 @@ def test_basket_rl_tracker_corrupt_json_fallback_and_inflight_damping(tmp_path):
             "reversal_damping": 1.0,
         }
     )
+    assert tr_custom.zero_wrapper is False
     assert tr_custom.in_flight_damping == 2.0
     dp1, _, _ = tr_custom.compute(380.0, 240.0, 320.0, 240.0, 640, 480, distance_m=1.8, dt=0.033)
     assert tr_custom._inflight_pan_deg != 0.0
@@ -145,4 +166,43 @@ def test_basket_rl_tracker_corrupt_json_fallback_and_inflight_damping(tmp_path):
     # Hedef kaybi durumunda _inflight bellegi sifirlanmali
     tr_custom.on_target_lost()
     assert tr_custom._inflight_pan_deg == 0.0 and tr_custom._inflight_tilt_deg == 0.0
+
+
+def test_cup_tracker_policy_npz_artifact_and_symmetry():
+    """cup_tracker_policy.npz yapisi, Z_2 x Z_2 simetrisi ve 0-wrapper davranisi dogrulanir."""
+    assert DEFAULT_CUP_TRACKER_POLICY_PATH.exists()
+    with np.load(DEFAULT_CUP_TRACKER_POLICY_PATH, allow_pickle=False) as data:
+        assert str(data["arch"].item()) == "equivariant_film_v1"
+        assert data["obs_dim"].tolist() == [21]
+        assert data["act_dim"].tolist() == [2]
+        assert bool(data["symmetric"].item()) is True
+        assert "has_fire_head" not in data
+
+    # 1. Z_2 x Z_2 ayna simetrisi (sag/sol ve yukari/asagi tersleme)
+    tr_r = RLTracker()
+    tr_l = RLTracker()
+    tr_u = RLTracker()
+    tr_d = RLTracker()
+    dp_r, dt_r, _ = tr_r.compute(760.0, 440.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    dp_l, dt_l, _ = tr_l.compute(520.0, 440.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    dp_u, dt_u, _ = tr_u.compute(760.0, 280.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    dp_d, dt_d, _ = tr_d.compute(520.0, 280.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    assert np.isclose(dp_l, -dp_r, atol=1e-5)
+    assert np.isclose(dt_l, dt_r, atol=1e-5)
+    assert np.isclose(dp_u, dp_r, atol=1e-5)
+    assert np.isclose(dt_u, -dt_r, atol=1e-5)
+    assert np.isclose(dp_d, -dp_r, atol=1e-5)
+    assert np.isclose(dt_d, -dt_r, atol=1e-5)
+
+    # 2. zero_wrapper=True, params verilse bile tum sarmalayicilari ve fine_p/fine_t'yi baypas etmeli
+    tr_zw = StaticRLTrackerBase(
+        model_path=str(DEFAULT_CUP_TRACKER_POLICY_PATH),
+        params={"in_flight_damping": 2.5, "deadband_pan_deg": 0.5, "taper_pan_deg": 2.0},
+        zero_wrapper=True,
+    )
+    assert tr_zw.in_flight_damping == 0.0
+    assert tr_zw.deadband_pan_deg == 0.0
+    assert tr_zw.taper_pan_deg == 0.0
+    assert tr_zw.rl.soft_deadband_enabled is False
+    assert not hasattr(tr_zw, "_has_fire_head")
 

@@ -1,7 +1,11 @@
 """Dart Kategori 2: Bullseye CV Tespiti, 20-Dilim Hedef Puanlama & 1. Model RLTracker Testleri."""
+from pathlib import Path
+
 import cv2
 import numpy as np
 
+from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
+from turret_core.rl_tracker import StaticRLTrackerBase
 from turret_dart.config import CONFIG
 from turret_dart.dartboard_targets import (
     PRESET_TARGETS,
@@ -9,8 +13,14 @@ from turret_dart.dartboard_targets import (
     score_board_impact_2d,
     target_offset_to_pixel,
 )
-from turret_dart.rl_tracker import RLTracker
+from turret_dart.rl.dart_tracker_env import DartTrackerEnv
+from turret_dart.rl_tracker import (
+    DEFAULT_DART_ROTATING_TRACKER_POLICY_PATH,
+    DEFAULT_DART_TRACKER_POLICY_PATH,
+    RLTracker,
+)
 from turret_dart.yolo.dart_detector import DartDetector, compute_dartboard_score
+from turret_fcs.rl_controller import make_axis_symmetry_masks
 
 
 def test_dartboard_scoring_and_cv_detector(make_dartboard):
@@ -72,12 +82,26 @@ def test_dart_rl_tracker_inference():
     tracker = RLTracker()
     tracker.reset()
 
+    assert tracker.zero_wrapper is True
+    assert Path(tracker.rl.model_path) == DEFAULT_DART_TRACKER_POLICY_PATH
+    assert tracker.rl.active_obs_dim == 21
+    assert tracker.rl.soft_deadband_enabled is False
+    assert tracker.deadband_pan_deg == 0.0
+    assert tracker.deadband_tilt_deg == 0.0
+    assert tracker.taper_pan_deg == 0.0
+    assert tracker.taper_tilt_deg == 0.0
+    assert tracker.in_flight_damping == 0.0
+    assert tracker.reversal_damping == 1.0
+    assert tracker.cmd_accel_pan_deg_s2 == 0.0
+    assert tracker.cmd_accel_tilt_deg_s2 == 0.0
+    assert tracker.asymmetric_braking is False
+
     d_pan, d_tilt, locked = tracker.compute(
         cx=320.0, cy=240.0, center_x=320.0, center_y=240.0, screen_w=640, screen_h=480, distance_m=1.65
     )
     assert locked is True
-    assert abs(d_pan) < 0.20
-    assert abs(d_tilt) < 0.20
+    assert abs(d_pan) < 1e-6
+    assert abs(d_tilt) < 1e-6
 
     d_pan_far, d_tilt_far, locked_far = tracker.compute(
         cx=100.0, cy=100.0, center_x=320.0, center_y=240.0, screen_w=640, screen_h=480, distance_m=1.65
@@ -85,6 +109,16 @@ def test_dart_rl_tracker_inference():
     assert locked_far is False
     assert abs(d_pan_far) <= CONFIG.hardware.max_step_deg
     assert abs(d_tilt_far) <= CONFIG.hardware.max_step_deg
+
+    # Uzak mesafede kilit penceresinin daraltilmasi
+    _, _, locked_near = tracker.compute(
+        cx=331.0, cy=240.0, center_x=320.0, center_y=240.0, screen_w=640, screen_h=480, distance_m=1.50
+    )
+    _, _, locked_dist_far = tracker.compute(
+        cx=331.0, cy=240.0, center_x=320.0, center_y=240.0, screen_w=640, screen_h=480, distance_m=2.50
+    )
+    assert locked_near is True
+    assert locked_dist_far is False
 
 
 def test_dartboard_target_specs_and_2d_scoring():
@@ -173,10 +207,12 @@ def test_dart_detector_fusion_coasting_impact_guards_and_tracker_edges(make_dart
     same_res = det.detect_impact(pre, pre.copy(), (170, 90, 470, 390), bullseye_px=(320, 240))
     assert same_res.hit_detected is False and same_res.ring_name == "MISS"
 
-    # RLTracker bozuk JSON yedegi + params override + in_flight damping
+    # RLTracker bozuk JSON yedegi + params override + in_flight damping (geriye donuk uyumluluk)
     bad_json = tmp_path / "bad_dart_tracker.json"
     bad_json.write_text("{corrupt", encoding="utf-8")
     tr_bad = RLTracker(params_path=str(bad_json))
+    assert tr_bad.zero_wrapper is False
+    assert Path(tr_bad.rl.model_path) == DEFAULT_TRACKER_POLICY_PATH
     assert tr_bad.in_flight_damping > 0.0
 
     tr_custom = RLTracker(
@@ -191,7 +227,218 @@ def test_dart_detector_fusion_coasting_impact_guards_and_tracker_edges(make_dart
             "reversal_damping": 1.0,
         }
     )
+    assert tr_custom.zero_wrapper is False
     dp, _, _ = tr_custom.compute(380.0, 240.0, 320.0, 240.0, 640, 480, distance_m=1.65, dt=0.033)
     assert dp != 0.0 and tr_custom._inflight_pan_deg != 0.0
     tr_custom.on_target_lost()
     assert tr_custom._inflight_pan_deg == 0.0 and tr_custom._inflight_tilt_deg == 0.0
+
+
+def test_dart_tracker_policy_npz_symmetry_fire_trigger_and_env():
+    """Saf 21-D dart_tracker_policy.npz yapisi, Z_2 x Z_2 simetrisi, 27-D Fire Policy ve DartTrackerEnv dogrulanir."""
+    assert DEFAULT_DART_TRACKER_POLICY_PATH.exists()
+    with np.load(DEFAULT_DART_TRACKER_POLICY_PATH, allow_pickle=False) as data:
+        assert str(data["arch"].item()) == "equivariant_film_v1"
+        assert data["obs_dim"].tolist() == [21]
+        assert data["act_dim"].tolist() == [2]
+        assert bool(data["symmetric"].item()) is True
+        assert "has_fire_head" not in data
+        assert "fire_w1" not in data
+
+    # 1. Z_2 x Z_2 Pan/Tilt ayna simetrisi
+    tr_r = RLTracker()
+    tr_l = RLTracker()
+    tr_u = RLTracker()
+    tr_d = RLTracker()
+    dp_r, dt_r, _ = tr_r.compute(760.0, 440.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    dp_l, dt_l, _ = tr_l.compute(520.0, 440.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    dp_u, dt_u, _ = tr_u.compute(760.0, 280.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    dp_d, dt_d, _ = tr_d.compute(520.0, 280.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    assert np.isclose(dp_l, -dp_r, atol=1e-5)
+    assert np.isclose(dt_l, dt_r, atol=1e-5)
+    assert np.isclose(dp_u, dp_r, atol=1e-5)
+    assert np.isclose(dt_u, -dt_r, atol=1e-5)
+    assert np.isclose(dp_d, -dp_r, atol=1e-5)
+    assert np.isclose(dt_d, -dt_r, atol=1e-5)
+
+    # 2. 27-D Bagimsiz Fire Policy Klein-4 degismezligi ve durum davranisi
+    assert tr_r.has_standalone_fire is True
+    m_p, m_t, m_pt = make_axis_symmetry_masks(21)
+    tr_r.set_fire_context(target_radius_m=0.015, dist_m=1.8, speed_mps=11.7, det_conf=0.92, shot_unc=0.50)
+
+    trig_off, prob_off = tr_r.predict_fire()
+    assert isinstance(trig_off, bool) and isinstance(prob_off, float)
+    assert 0.0 <= prob_off <= 1.0
+    assert trig_off is False  # Uzak hedef (760, 440) -> ates etmemeli
+
+    obs_ref = tr_r._last_obs_21.copy()
+    for mask in (m_p, m_t, m_pt):
+        tr_r._last_obs_21 = obs_ref * mask
+        _, prob_m = tr_r.predict_fire()
+        assert np.isclose(prob_m, prob_off, atol=1e-6)
+
+    # Merkezde kararli kilit -> atesleme olasiligi yukselmeli ve tetiklemeli; dusuk guvende beklemeli
+    tr_center = RLTracker()
+    tr_center.set_fire_context(target_radius_m=0.015, dist_m=1.8, speed_mps=11.7, det_conf=0.95, shot_unc=0.35)
+    for _ in range(30):
+        tr_center.compute(640.0, 360.0, 640.0, 360.0, 1280, 720, distance_m=1.8, dt=0.032)
+    trig_on, prob_on = tr_center.predict_fire()
+    assert prob_on > prob_off
+    assert trig_on is True
+    assert tr_center.last_fire_prob == prob_on
+
+    tr_center.set_fire_context(det_conf=0.28)
+    trig_blur, prob_blur = tr_center.predict_fire()
+    assert prob_blur < prob_on
+    assert trig_blur is False
+
+    tr_center.reset()
+    assert tr_center.predict_fire() == (False, 0.0)
+    assert tr_center.last_fire_prob == 0.0
+
+    # 3. zero_wrapper=True params verilse bile baypas etmeli
+    tr_zw = StaticRLTrackerBase(
+        model_path=str(DEFAULT_DART_TRACKER_POLICY_PATH),
+        params={"in_flight_damping": 2.5, "deadband_pan_deg": 0.5, "taper_pan_deg": 2.0},
+        zero_wrapper=True,
+    )
+    assert tr_zw.in_flight_damping == 0.0
+    assert tr_zw.deadband_pan_deg == 0.0
+    assert tr_zw.rl.soft_deadband_enabled is False
+
+    # 4. DartTrackerEnv 3-D eylem + circular_spin ortami
+    env = DartTrackerEnv(enable_randomization=False, max_steps=40)
+    obs, _ = env.reset(seed=7, options={"trajectory_type": "circular_spin"})
+    assert obs.shape == (30,)
+    assert env.action_space.shape == (3,)
+    obs2, rew, term, trunc, info = env.step(np.array([0.1, 0.05, -0.8], dtype=np.float32))
+    assert obs2.shape == (30,)
+    assert np.isfinite(rew)
+    assert info["trajectory_type"] == "circular_spin"
+    assert term is False and trunc is False
+    env.close()
+
+
+def test_dart_rl_tracker_zero_oracle_motion_autoswitch():
+    """Sifir oracle tahta-bagil gorsel hiz dedektoru ve statik/donen otomatik gecisi dogrular."""
+    import math
+
+    # 1. Varsayilan cift model yuklemesi + baslangicta statik mod
+    tracker = RLTracker()
+    assert DEFAULT_DART_ROTATING_TRACKER_POLICY_PATH.exists()
+    assert tracker._rotating_tracker is not None
+    assert tracker.is_rotating_mode is False
+
+    # 2. Statik T20 hedefte kamera ego-pan/tilt hareketine ragmen statik mod korunmali
+    board_r = 120.0
+    rel_dx = 0.0
+    rel_dy = -50.0
+    for step_idx in range(20):
+        bx = 640.0 + 18.0 * math.sin(0.3 * step_idx)
+        by = 360.0 + 12.0 * math.cos(0.25 * step_idx)
+        mode = tracker.update_target_motion(
+            aim_px=(bx + rel_dx, by + rel_dy),
+            board_center_px=(bx, by),
+            board_radius_px=board_r,
+            dt=0.032,
+        )
+        assert mode is False
+
+    # 3. Ani 1-karelik dilim sicramasi (BULL -> T20) yanlis tetikleme yapmamali
+    tracker.update_target_motion((640.0, 360.0), (640.0, 360.0), board_r, dt=0.032)
+    tracker.update_target_motion((640.0, 360.0 - 50.0), (640.0, 360.0), board_r, dt=0.032)
+    assert tracker.is_rotating_mode is False
+
+    # 4. 30 deg/s donen T20 hedefte <= 10 karede rotating moda gecmeli, compute + fire uretmeli
+    omega_rad_s = math.radians(30.0)
+    t20_r_px = 50.0
+    entered = False
+    theta = 0.0
+    for _ in range(10):
+        theta += omega_rad_s * 0.032
+        ax = 640.0 + t20_r_px * math.sin(theta)
+        ay = 360.0 - t20_r_px * math.cos(theta)
+        if tracker.update_target_motion((ax, ay), (640.0, 360.0), board_r, dt=0.032):
+            entered = True
+            break
+    assert entered is True
+    assert tracker.is_rotating_mode is True
+
+    dp, dt_s, _ = tracker.compute(650.0, 320.0, 640.0, 360.0, 1280, 720, distance_m=1.65, dt=0.032)
+    assert math.isfinite(dp) and math.isfinite(dt_s)
+    trig, prob = tracker.predict_fire()
+    assert isinstance(trig, bool) and (0.0 <= prob <= 1.0)
+
+    # Donus durdugunda <= 15 karede statik moda geri donmeli
+    exited = False
+    still_x = 640.0 + t20_r_px * math.sin(theta)
+    still_y = 360.0 - t20_r_px * math.cos(theta)
+    for _ in range(15):
+        if not tracker.update_target_motion((still_x, still_y), (640.0, 360.0), board_r, dt=0.032):
+            exited = True
+            break
+    assert exited is True
+    assert tracker.is_rotating_mode is False
+
+    # 5. Tek model acikca verildiginde oto-gecis kapali kalmali
+    single = RLTracker(model_path=str(DEFAULT_DART_TRACKER_POLICY_PATH))
+    assert single._rotating_tracker is None
+    assert single.update_target_motion((690.0, 360.0), (640.0, 360.0), board_r, dt=0.032) is False
+
+    # 6. 1-3 px bbox gurultusunda statik tahtada 0/120 sahte tetikleme + BULL->OBULL + bumpless + on_target_lost
+    rng = np.random.default_rng(42)
+    for noise_px in (1.0, 2.5, 3.0):
+        tr_n = RLTracker()
+        false_hits = 0
+        for _ in range(120):
+            ax = 640.0 + float(rng.normal(0.0, noise_px))
+            ay = 360.0 - 0.52 * 80.0 + float(rng.normal(0.0, noise_px))
+            bx = 640.0 + float(rng.normal(0.0, 0.5 * noise_px))
+            by = 360.0 + float(rng.normal(0.0, 0.5 * noise_px))
+            if tr_n.update_target_motion((ax, ay), (bx, by), 80.0, dt=0.033):
+                false_hits += 1
+        assert false_hits == 0
+
+    # Kucuk dilim gecisi (BULL -> OBULL < 0.20) sahte donen mod tetiklememeli
+    tr_s = RLTracker()
+    tr_s.update_target_motion((640.0, 360.0), (640.0, 360.0), 120.0, dt=0.033)
+    tr_s.reset_motion_detector()
+    for _ in range(12):
+        assert tr_s.update_target_motion((640.0, 360.0 - 15.0), (640.0, 360.0), 120.0, dt=0.033) is False
+
+    # Statik -> donen bumpless gecis (tamponlar korunmali) ve on_target_lost() _is_rotating_mode=False
+    tr_b = RLTracker()
+    tr_b.compute(680.0, 340.0, 640.0, 360.0, 1280, 720, distance_m=1.65, dt=0.033)
+    tr_b._sync_controller_state(tr_b.rl, tr_b._rotating_tracker.rl)
+    assert np.allclose(tr_b._rotating_tracker.rl.act_hist_1, tr_b.rl.act_hist_1)
+    th_b = 0.0
+    for _ in range(10):
+        th_b += math.radians(35.0) * 0.033
+        tr_b.update_target_motion(
+            (640.0 + 60.0 * math.sin(th_b), 360.0 - 60.0 * math.cos(th_b)),
+            (640.0, 360.0),
+            120.0,
+            dt=0.033,
+        )
+    assert tr_b.is_rotating_mode is True
+    tr_b.on_target_lost()
+    assert tr_b.is_rotating_mode is False
+
+
+def test_dart_standalone_27d_fire_policy_runtime():
+    """27-D sifir-oracle bagimsiz fire politikasinin DartTracker ve DartManager icinde aktifligini dogrular."""
+    from turret_dart.dart_manager import DartManager
+    from turret_dart.rl_fire import DEFAULT_DART_FIRE_POLICY_PATH
+
+    assert DEFAULT_DART_FIRE_POLICY_PATH.exists()
+    tr = RLTracker()
+    assert tr.has_standalone_fire is True
+    assert tr._rotating_tracker is not None
+    assert tr._rotating_tracker.has_standalone_fire is False
+
+    mgr = DartManager(comm=object(), detector=object(), ballistics=object())
+    assert mgr.tracker.has_standalone_fire is True
+
+    tr_no_fire = RLTracker(load_fire_policy=False)
+    assert tr_no_fire.has_standalone_fire is False
+    assert tr_no_fire.predict_fire() == (False, 0.0)

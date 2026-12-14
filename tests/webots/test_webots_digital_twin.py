@@ -580,3 +580,71 @@ def test_webots_flywheel_launcher_hal_miss_and_telemetry_csv_runtime(monkeypatch
     assert len(csv_rows) == 2
     assert len(csv_rows[0]) == len(WebotsTelemetryLogger.HEADERS) == len(csv_rows[1])
     assert isinstance(np.zeros(1), np.ndarray)
+
+
+def test_webots_dart_and_basket_pure_rl_contracts():
+    """Webots Dart ve Basket kontrolculerinin sifir-RK4 AST, 0-wrapper, PRE_AIM/RL_FIRE ve guvenlik sozlesmelerini dogrular."""
+    import ast
+
+    dart_ctrl_path = REPO_ROOT / "webots" / "controllers" / "webots_turret_dart" / "webots_turret_dart.py"
+    basket_ctrl_path = REPO_ROOT / "webots" / "controllers" / "webots_turret_basket" / "webots_turret_basket.py"
+    dart_src = dart_ctrl_path.read_text(encoding="utf-8")
+    basket_src = basket_ctrl_path.read_text(encoding="utf-8")
+
+    # 1. AST/Import sifir-RK4 ve sifir analitik ILC kontrolu
+    def _collect_refs(source: str) -> set[str]:
+        tree = ast.parse(source)
+        refs: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    refs.add(alias.name)
+            elif isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    refs.add(alias.name)
+            elif isinstance(node, ast.Name):
+                refs.add(node.id)
+            elif isinstance(node, ast.Attribute):
+                refs.add(node.attr)
+        return refs
+
+    dart_refs = _collect_refs(dart_src)
+    for forbidden in (
+        "solve_rk4_dart_trajectory",
+        "solve_rk4_launch",
+        "solve_webots_3d_launch",
+        "_predict_crosswind_drift_m",
+    ):
+        assert forbidden not in dart_refs, f"webots_turret_dart.py icinde yasakli referans: {forbidden}"
+
+    basket_refs = _collect_refs(basket_src)
+    for forbidden in ("solve_basket_baseline", "solve_rk4_trajectory"):
+        assert forbidden not in basket_refs, f"webots_turret_basket.py icinde yasakli referans: {forbidden}"
+
+    # 2. 0-wrapper varsayilan takipci + PRE_AIM -> READY (volan kapali) -> ARM -> RL FIRE sozlesmesi
+    assert "DartTracker() if tuning_json is None" in dart_src
+    assert "CupTracker() if tuning_json is None" in basket_src
+    assert "engagement.begin_pre_aim(" in dart_src
+    assert "engagement.begin_pre_aim(" in basket_src
+    assert "active=(eng_step.cmd_state in (STATE_LOCKED, STATE_FIRING))" in dart_src
+    assert "active=(eng_step.cmd_state in (STATE_LOCKED, STATE_FIRING))" in basket_src
+    assert "DART_ROTATING_SPEED_DPS" in dart_src
+    assert "tracker.predict_fire()" in dart_src
+    assert "engagement.arm(" in dart_src and "engagement.cancel(" in dart_src
+    assert "engagement.arm(" in basket_src and "engagement.cancel(" in basket_src
+
+    # 3. Dunya dosyalari beklenen hedef dugumlerini icermeli
+    dart_wbt = (REPO_ROOT / "webots" / "worlds" / "turret_dart.wbt").read_text(encoding="utf-8")
+    basket_wbt = (REPO_ROOT / "webots" / "worlds" / "turret_basket.wbt").read_text(encoding="utf-8")
+    assert "DEF DARTBOARD Solid" in dart_wbt and "DEF DART_DESK Desk" in dart_wbt
+    assert "DEF CUP Robot" in basket_wbt and "DEF CUP_DESK Desk" in basket_wbt
+    assert 'controller "webots_turret_dart"' in dart_wbt
+    assert 'controller "webots_turret_basket"' in basket_wbt
+
+    # 4. Cift cos_tilt carpimi olmamali, Basket plant.backlash_pan_out oracle'ini okumamali,
+    #    Dart gecikmeli obs_board_rot_deg ve tracker.is_rotating_mode kullanmali
+    assert "* cos_tilt" not in dart_src
+    assert "* cos_tilt" not in basket_src
+    assert "plant.backlash_pan_out" not in basket_src
+    assert "obs_board_rot_deg" in dart_src
+    assert "engagement.moving_mode = is_moving_detected" in dart_src

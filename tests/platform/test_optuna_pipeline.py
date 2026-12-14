@@ -292,23 +292,41 @@ def test_webots_optuna_geometry_scoring_and_startup_fixes(monkeypatch: pytest.Mo
 
 
 def test_unified_policy_and_static_tracker_scoring():
-    """All 3 missions share a single canonical RL policy file, 8D space, and true settling/jerk scoring."""
+    """Basket ve Dart ayri 0-wrapper politikalari (cup/dart_tracker_policy.npz), FCS ise v2-1 kullanir."""
     import hashlib
     import numpy as np
     from analysis.static_tracker_scoring import score_static_tracker_arrays
     from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
-    from turret_basket.rl_tracker import RLTracker as BasketTracker
-    from turret_dart.rl_tracker import RLTracker as DartTracker
+    from turret_basket.rl_tracker import DEFAULT_CUP_TRACKER_POLICY_PATH, RLTracker as BasketTracker
+    from turret_dart.rl_tracker import DEFAULT_DART_TRACKER_POLICY_PATH, RLTracker as DartTracker
     from turret_fcs.rl_controller import RLController
 
     canonical_bytes = DEFAULT_TRACKER_POLICY_PATH.read_bytes()
     assert hashlib.sha256(canonical_bytes).hexdigest().startswith("f4e285a64a28e82f")
     assert RLController(auto_load=False).model_path == DEFAULT_TRACKER_POLICY_PATH
-    assert BasketTracker().rl.model_path == DEFAULT_TRACKER_POLICY_PATH
-    assert DartTracker().rl.model_path == DEFAULT_TRACKER_POLICY_PATH
-    assert not (ROOT / "turret_basket" / "rl" / "models" / "cup_tracker_policy.npz").exists()
-    assert not (ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_policy.npz").exists()
+
+    basket_tr = BasketTracker()
+    dart_tr = DartTracker()
+    assert basket_tr.zero_wrapper is True
+    assert dart_tr.zero_wrapper is True
+    assert Path(basket_tr.rl.model_path) == DEFAULT_CUP_TRACKER_POLICY_PATH
+    assert Path(dart_tr.rl.model_path) == DEFAULT_DART_TRACKER_POLICY_PATH
+    assert DEFAULT_CUP_TRACKER_POLICY_PATH.exists()
+    assert DEFAULT_DART_TRACKER_POLICY_PATH.exists()
+    assert dart_tr.has_standalone_fire is True
     assert not (ROOT / "turret_fcs" / "rl" / "models" / "rl_v2-1_policy.npz").exists()
+
+    # Legacy wrapper parametreleri acikca verildiginde geriye donuk uyumluluk korunmali
+    basket_legacy = BasketTracker(
+        params_path=str(ROOT / "turret_basket" / "rl" / "models" / "cup_tracker_params.json")
+    )
+    dart_legacy = DartTracker(
+        params_path=str(ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_params.json")
+    )
+    assert basket_legacy.zero_wrapper is False
+    assert dart_legacy.zero_wrapper is False
+    assert Path(basket_legacy.rl.model_path) == DEFAULT_TRACKER_POLICY_PATH
+    assert Path(dart_legacy.rl.model_path) == DEFAULT_TRACKER_POLICY_PATH
 
     assert STUDY_SPECS["basket_cup"].search_space == STUDY_SPECS["dart_tracker"].search_space
 

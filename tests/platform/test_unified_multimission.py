@@ -466,3 +466,103 @@ def test_step_fcs_command_priority_inverts_and_abort_forwarding(monkeypatch):
     fcs_stub.patrol_enabled = False
     launcher._step_fcs(bundle, frame, 6, 0.033, 30.0, 6.0)
     assert sent[-1] == (0.0, 0.0, int(STATE_TRACKING), 0)
+
+
+def test_unified_multimission_pure_rl_pre_aim_ready_arm_and_safety():
+    """Basket ve Dart gorevlerinin SharedCommAdapter uzerinden 0-wrapper PRE_AIM->READY->ARM ve guvenlik akisini dogrular."""
+    from pathlib import Path
+    from turret_basket.basket_manager import BasketManager
+    from turret_basket.rl_tracker import DEFAULT_CUP_TRACKER_POLICY_PATH
+    from turret_basket.yolo.cup_detector import CupDetection, CupDetector
+    from turret_dart.dart_manager import DartManager
+    from turret_dart.rl_tracker import DEFAULT_DART_TRACKER_POLICY_PATH
+    from turret_dart.yolo.dart_detector import DartDetection, DartDetector
+    from turret_fcs.protocol import STATE_ESTOP, STATE_FIRING, STATE_LOCKED
+
+    class _FakeSTM:
+        def __init__(self, dist_cm: float):
+            self.port = "COM_TEST"
+            self.is_connected = True
+            self.is_luna_online = True
+            self.dist_cm = dist_cm
+            self.tilt_deg = 0.0
+            self.sent = []
+
+        def send(self, pan, tilt, state, speed_pwm=0):
+            self.sent.append((float(pan), float(tilt), int(state), int(speed_pwm)))
+
+        def get_luna_data(self):
+            return (self.dist_cm, 1200)
+
+        def get_servo_angles(self):
+            return (0.0, self.tilt_deg)
+
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+
+    # 1. Basket: 0-wrapper tracker + direct_ppo ballistics + PRE_AIM->READY (volan kapali) -> ARM (volan acik)
+    stm_b = _FakeSTM(dist_cm=155.0)
+    adapter_b = mission_launcher.SharedCommAdapter(stm_b)
+    b_det = CupDetector(model_path=None)
+    b_det.detect = lambda f, tilt_deg=0.0: CupDetection(
+        detected=True, bbox=(280, 200, 360, 280), center_px=(320, 240),
+        confidence=0.92, err_pan_deg=0.0, err_tilt_deg=0.0,
+    )
+    bm = BasketManager(comm=adapter_b, detector=b_det)
+    assert bm.tracker.zero_wrapper is True
+    assert Path(bm.tracker.rl.model_path) == DEFAULT_CUP_TRACKER_POLICY_PATH
+    assert bm.ballistics.policy_type == "direct_ppo"
+
+    t_b = 1.0
+    for _ in range(bm.MAX_LOCK_FRAMES + 10):
+        t_b += 0.033
+        st_b = bm.step(frame, dt=0.033, now=t_b)
+        if bm.engagement.is_active and not st_b.is_ready:
+            stm_b.tilt_deg = bm.engagement.applied_super_elevation
+        if st_b.is_ready:
+            break
+    assert st_b.eng_phase == "READY" and st_b.is_ready is True and st_b.firing is False
+    assert all(s == int(STATE_TRACKING) and pwm == 0 for _, _, s, pwm in stm_b.sent)
+
+    assert bm.trigger_throw(now=t_b) is True
+    st_b_arm = bm.step(frame, dt=0.033, now=t_b + 0.05)
+    assert st_b_arm.eng_phase == "ARMED" and st_b_arm.is_armed is True
+    assert stm_b.sent[-1][2] == int(STATE_LOCKED) and stm_b.sent[-1][3] > 0
+
+    # [N] Iptal -> volan derhal sifirlanmali
+    bm.abort_throw(now=t_b + 0.06)
+    assert stm_b.sent[-1][2] == int(STATE_TRACKING) and stm_b.sent[-1][3] == 0
+
+    # 2. Dart: 0-wrapper + 27-D standalone fire + PRE_AIM->READY -> ARM -> RL FIRE
+    stm_d = _FakeSTM(dist_cm=165.0)
+    adapter_d = mission_launcher.SharedCommAdapter(stm_d)
+    d_det = DartDetector(model_path=None)
+    d_det.detect = lambda f, tilt_deg=0.0: DartDetection(
+        detected=True, bbox=(170, 90, 470, 390), center_px=(320, 240),
+        confidence=0.94, err_pan_deg=0.0, err_tilt_deg=0.0, board_radius_px=150.0,
+    )
+    dm = DartManager(comm=adapter_d, detector=d_det, moving_target_mode=True)
+    assert dm.tracker.zero_wrapper is True
+    assert Path(dm.tracker.rl.model_path) == DEFAULT_DART_TRACKER_POLICY_PATH
+    assert dm.tracker.has_standalone_fire is True
+
+    t_d = 1.0
+    for _ in range(dm.MAX_LOCK_FRAMES + 10):
+        t_d += 0.033
+        st_d = dm.step(frame, dt=0.033, now=t_d)
+        if dm.engagement.is_active and not st_d.is_ready:
+            stm_d.tilt_deg = dm.engagement.applied_super_elevation
+        if st_d.is_ready:
+            break
+    assert st_d.eng_phase == "READY" and st_d.is_ready is True and st_d.firing is False
+    assert all(s == int(STATE_TRACKING) and pwm == 0 for _, _, s, pwm in stm_d.sent)
+
+    assert dm.trigger_throw(now=t_d) is True
+    dm.tracker.predict_fire = lambda: (True, 0.95)
+    st_d_fire = dm.step(frame, dt=0.033, now=t_d + dm.engagement.spinup_time_s + 0.02)
+    assert st_d_fire.eng_phase == "FIRING"
+    assert stm_d.sent[-1][2] == int(STATE_FIRING) and stm_d.sent[-1][3] > 0
+
+    stm_d.sent.clear()
+    assert dm.toggle_estop() is True
+    assert [s for _, _, s, _ in stm_d.sent] == [int(STATE_ESTOP), int(STATE_ESTOP)]
+    assert all(pwm == 0 for _, _, _, pwm in stm_d.sent)
