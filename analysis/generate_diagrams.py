@@ -219,7 +219,7 @@ class SVG:
             f"{body}\n</svg>\n"
         )
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(output, encoding="utf-8")
+        path.write_text(output, encoding="utf-8", newline="\n")
         print(f"[OK] {path.relative_to(ROOT)}")
 
 
@@ -229,7 +229,7 @@ def architecture() -> None:
     svg.text(40, 34, "Turret FCS - System Architecture", size=21, color=INK, weight="bold")
     svg.text(
         40, 57,
-        "Camera + LiDAR -> Detection -> Estimation / Ballistics -> P(+VFF) or 15-D PPO -> STM32 -> Servos / Launcher",
+        "Camera + LiDAR -> Detection -> Estimation / Ballistics -> P(+VFF) or 21-D FiLM PPO -> STM32 -> Servos / Launcher",
         size=12, color=NOTE,
     )
 
@@ -352,7 +352,7 @@ def architecture() -> None:
         "[M] P/RL | [F] P-VFF toggle",
         [
             "P (+VFF): precision, low jitter",
-            "RL: agile tracking (15-D PPO)",
+            "RL: agile tracking (21-D FiLM PPO)",
             "[F]: bumpless Kalman FF toggle in P mode",
         ],
         "#64748b", tag="keymap.py",
@@ -360,11 +360,11 @@ def architecture() -> None:
     svg.card(
         890, 604, 664, 166,
         "RL Controller - Agile Tracking",
-        "Pure PPO | 15-64-64-2 NumPy MLP (Symmetric)",
+        "Zero-Wrapper Equivariant FiLM | 21-D CAPSPPO (96-96)",
         [
-            "15-D obs: err(2), d_err(2), dist(1), action(t-1..4), gear_dir(2)",
-            f"Wrapper (#5): DB {C.rl.deadband_pan_deg:.2f}/{C.rl.deadband_tilt_deg:.2f}, taper {C.rl.taper_pan_deg:.2f}/{C.rl.taper_tilt_deg:.2f} deg",
-            f"Reversal damping {C.rl.reversal_damping:.2f} (3f), in-flight {C.rl.in_flight_damping:.2f}, no P blend",
+            "21-D obs: err(2), d_err(2), dist(1), act(t-1..4), act_lag(2), gear_dir(2)",
+            f"r6_t039_s561 (tracker_policy_v2-1.npz); 0-wrapper DB {C.rl.deadband_pan_deg:.2f}/{C.rl.deadband_tilt_deg:.2f} deg",
+            f"Reversal {C.rl.reversal_damping:.2f}, in-flight {C.rl.in_flight_damping:.2f}, Z_2 x Z_2 Klein-4 symmetric",
         ],
         "#7c3aed", tag="rl_controller.py",
     )
@@ -417,7 +417,7 @@ def architecture() -> None:
 
     svg.arrow([(1148, 430), (1172, 430)], "#0f766e", label="error", label_at=(1160, 414))
     svg.arrow([(970, 532), (970, 556), (283, 556), (283, 604)], "#b45309", label="angle + lead", label_at=(620, 550))
-    svg.arrow([(1060, 532), (1060, 556), (1112, 556), (1112, 604)], "#7c3aed", label="15-D obs", label_at=(1140, 574))
+    svg.arrow([(1060, 532), (1060, 556), (1112, 556), (1112, 604)], "#7c3aed", label="21-D obs", label_at=(1140, 574))
     svg.arrow([(542, 687), (518, 687)], "#b45309", label="P", label_at=(530, 673))
     svg.arrow([(864, 687), (890, 687)], "#7c3aed", label="RL", label_at=(877, 673))
     svg.arrow([(283, 770), (283, 854)], "#b45309", label="step (P)", label_at=(283, 812))
@@ -487,7 +487,7 @@ def flowchart() -> None:
         "Aim point = measured center + velocity * lead_time",
     ], "#0f766e")
     step(954, 86, "8. Controller execution + logging", [
-        "[P+VFF] ([F] toggle) or [RL] 15-D Symmetric PPO",
+        "[P+VFF] ([F] toggle) or [RL] 21-D Zero-Wrapper FiLM PPO",
         "Asymmetric braking + accel limit + Kalman VFF",
     ], "#b45309")
     svg.arrow([(590, 566), (590, 620)], "#7c3aed", label="YES", label_at=(620, 596))
@@ -636,14 +636,6 @@ def hardware() -> None:
 def basket_architecture() -> None:
     BC = BASKET_CONFIG
     tp = _load_json(ROOT / "turret_basket" / "rl" / "models" / "cup_tracker_params.json")
-    db_p = float(tp.get("deadband_pan_deg", 0.095))
-    db_t = float(tp.get("deadband_tilt_deg", 0.090))
-    tp_p = float(tp.get("taper_pan_deg", 1.35))
-    tp_t = float(tp.get("taper_tilt_deg", 0.60))
-    inf_d = float(tp.get("in_flight_damping", 1.08))
-    rev_d = float(tp.get("reversal_damping", 0.45))
-    acc_p = float(tp.get("cmd_accel_pan_deg_s2", 196.88))
-    acc_t = float(tp.get("cmd_accel_tilt_deg_s2", 121.88))
     aim_r = float(tp.get("aim_mouth_ratio", BC.cup.aim_mouth_ratio))
     total_seq = BC.ballistics.spinup_time_s + BC.ballistics.settle_time_s + BC.ballistics.firing_pulse_s + BC.ballistics.recovery_time_s
 
@@ -651,7 +643,7 @@ def basket_architecture() -> None:
     svg.text(40, 34, "Turret Basket Challenge - System Architecture", size=21, color=INK, weight="bold")
     svg.text(
         40, 57,
-        "Camera + LiDAR -> Cup Rim Detection -> 2-Stage Hierarchical RL (15-D PPO + Residual RK4) -> STM32 -> Curved Basket Launch",
+        "Camera + LiDAR -> Cup Rim Detection -> 2-Stage Pure RL (21-D FiLM PPO + 2-D Direct PPO) -> STM32 -> Curved Basket Launch",
         size=12, color=NOTE,
     )
 
@@ -692,16 +684,16 @@ def basket_architecture() -> None:
     )
 
     # Layer 2
-    svg.band(28, 296, 1544, 254, "2. 2-STAGE HIERARCHICAL AI AND DECISION CORE", "#0f766e")
+    svg.band(28, 296, 1544, 254, "2. 2-STAGE PURE RL DECISION CORE (NO RUNTIME RK4)", "#0f766e")
     svg.card(
         48, 330, 480, 202,
         "Stage 1: Cup Lock-On (RLTracker)",
-        "15-64-64-2 Symmetric PPO | cup_tracker_policy.npz",
+        "21-D Equivariant FiLM CAPSPPO (96-96) | cup_tracker_policy.npz",
         [
-            "Aligns cup mouth to optical boresight (err -> 0)",
-            f"Webots Optuna #158: DB {db_p:.3f}/{db_t:.3f} deg, taper {tp_p:.2f}/{tp_t:.2f} deg",
-            f"In-flight damping {inf_d:.2f} (tau 145 ms), reversal {rev_d:.2f}",
-            f"Accel {acc_p:.0f}/{acc_t:.0f} deg/s^2, max {BC.hardware.max_step_deg:.2f} deg (45 deg/s)",
+            "Aligns cup rim to optical boresight (err -> 0)",
+            "Zero-wrapper direct d_pan/d_tilt increment output",
+            "Z_2 x Z_2 Klein-4 axis symmetry + 30-D asymmetric critic",
+            f"Max hardware step {BC.hardware.max_step_deg:.2f} deg (45 deg/s ceiling)",
         ],
         "#0f766e", tag="rl_tracker.py",
     )
@@ -713,34 +705,34 @@ def basket_architecture() -> None:
             "Cup rim centering tolerance:",
             f"  |err_pan| < {BC.cup.lock_tolerance_pan_deg:.2f} deg and |err_tilt| < {BC.cup.lock_tolerance_tilt_deg:.2f} deg",
             f"{BC.cup.lock_threshold_frames} consecutive frames (100% Lock Ratio)",
-            "Firing cleared when locked with valid 3D range",
+            "Triggers auto PRE_AIM when locked with valid 3D range",
         ],
         "#b45309", tag="basket_manager.py",
     )
     svg.card(
         1008, 330, 546, 202,
-        "Stage 2: Quadratic RK4 + Residual PPO Ballistics",
-        f"1.2 g Quadratic Drag (k={BC.ballistics.drag_k:.4f} 1/m) | cup_ballistic_policy.npz",
+        "Stage 2: Pure RL Ballistics (Zero Runtime RK4)",
+        "2-128-128-2 Direct PPO MLP | cup_ballistic_policy.npz",
         [
             "Input: [norm_dist, norm_height_offset] + 5.7 cm CAD v10 parallax",
-            f"Output 1: Superelevation (+{BC.rl.tilt_offset_min_deg:.1f}..+{BC.rl.tilt_offset_max_deg:.1f} deg) + 0.5*bl",
+            f"Output 1: Superelevation (+{BC.rl.tilt_offset_min_deg:.1f}..+{BC.rl.tilt_offset_max_deg:.1f} deg)",
             f"Output 2: Dynamic Flywheel Speed ({BC.rl.speed_min_mps:.1f} - {BC.rl.speed_max_mps:.1f} m/s)",
-            "Residual correction trained on 2D cup-mouth crossing plane",
+            "Direct end-to-end NumPy MLP inference (zero RK4 solver)",
         ],
         "#7c3aed", tag="rl_ballistics.py / cup_env.py",
     )
 
     # Layer 3
-    svg.band(28, 568, 1544, 230, "3. ENGAGEMENT AND 4-STAGE LAUNCH STATE MACHINE (FSM)", "#b45309")
+    svg.band(28, 568, 1544, 230, "3. AUTO PRE-AIM AND AUTHORIZED LAUNCH STATE MACHINE (FSM)", "#b45309")
     svg.card(
         48, 604, 970, 166,
-        "BasketEngagement: 4-Stage Launch Sequence",
-        f"SPINUP_ELEVATE ({BC.ballistics.spinup_time_s:.2f} s) -> SETTLE ({BC.ballistics.settle_time_s:.2f} s) -> FIRING ({BC.ballistics.firing_pulse_s:.2f} s) -> RECOVER ({BC.ballistics.recovery_time_s:.2f} s)",
+        "BasketEngagement: Auto Pre-Aim & Authorized Launch FSM",
+        f"PRE_AIM -> READY (flywheel OFF) -> ARMED ({BC.ballistics.spinup_time_s:.2f}s+{BC.ballistics.settle_time_s:.2f}s) -> FIRING ({BC.ballistics.firing_pulse_s * 1000:.0f}ms) -> RECOVER ({BC.ballistics.recovery_time_s:.2f}s)",
         [
-            f"1. SPINUP_ELEVATE ({BC.ballistics.spinup_time_s:.2f} s): Turret elevates to firing angle; flywheels ramp to PWM",
-            f"2. SETTLE ({BC.ballistics.settle_time_s:.2f} s): Aim angle held steady; servo lag & gear backlash settle",
+            "1. PRE_AIM -> READY (STATE_TRACKING): auto-slew to ballistic elevation with flywheel OFF",
+            f"2. ARMED ([Y]/[F], STATE_LOCKED): flywheel spin-up ({BC.ballistics.spinup_time_s:.2f} s) + mechanical settle ({BC.ballistics.settle_time_s:.2f} s)",
             f"3. FIRING ({BC.ballistics.firing_pulse_s * 1000:.0f} ms): STM32 triggers 12 V solenoid pulse (STATE_FIRING)",
-            f"4. RECOVER ({BC.ballistics.recovery_time_s:.2f} s): Turret returns to optical lock (total {total_seq:.2f} s)",
+            f"4. RECOVER ({BC.ballistics.recovery_time_s:.2f} s): turret returns to optical lock (total {total_seq:.2f} s)",
         ],
         "#b45309", tag="engagement.py",
     )
@@ -822,7 +814,7 @@ def basket_flowchart() -> None:
 
     svg = SVG(1180, 1860)
     svg.text(40, 36, "Turret Basket Challenge - Algorithmic Flowchart", size=21, color=INK, weight="bold")
-    svg.text(40, 58, "Cup detection, optical lock-on via 2-stage hierarchical AI, and 4-stage basket launch sequence", size=12, color=NOTE)
+    svg.text(40, 58, "Cup detection, 21-D zero-wrapper lock-on, 2-D pure RL ballistics, and auto PRE_AIM launch FSM", size=12, color=NOTE)
 
     center = 590
     width = 560
@@ -832,11 +824,11 @@ def basket_flowchart() -> None:
         svg.card(left, y, width, h, title, None, bullets, color)
 
     svg.rect(370, 84, 440, 52, "#ECFDF5", "#15803D", rx=26, sw=1.6)
-    svg.text(center, 116, "START: Initialize system and 2-stage models", size=13, color="#065F46", weight="bold", anchor="middle")
+    svg.text(center, 116, "START: Initialize system and 2-stage RL models", size=13, color="#065F46", weight="bold", anchor="middle")
 
     step(166, 86, "1. Hardware and model initialization", [
         f"Initialize C270 camera, STM32 UART ({BC.hardware.baudrate} Baud), and TF-Luna LiDAR",
-        "Load YOLOv8 (yolov8n.pt), 15-D RLTracker, and Residual RLBallistics",
+        "Load YOLOv8 (yolov8n.pt), 21-D RLTracker, and 2-D Pure RLBallistics",
     ], "#0ea5e9")
     step(282, 74, "2. Frame capture (CameraThread)", [
         f"camera_thread yields latest {BC.camera.width}x{BC.camera.height} frame; compute dt and FPS",
@@ -869,8 +861,8 @@ def basket_flowchart() -> None:
         "Slant sin/cos projection + CAD v10 3D range & elevation offset",
     ], "#0f766e")
     step(858, 86, "7. Stage 1: Cup lock-on policy (RLTracker)", [
-        "15-D Symmetric PPO 15-64-64-2 NumPy MLP (cup_tracker_policy.npz)",
-        "Optuna #158: near-zero overshoot (0.004 deg) d_pan/d_tilt increments",
+        "21-D Equivariant FiLM CAPSPPO (96-96) NumPy MLP (cup_tracker_policy.npz)",
+        "Zero-wrapper direct d_pan/d_tilt increments (45 deg/s ceiling)",
     ], "#0f766e")
     svg.arrow([(590, 576), (590, 630)], "#7c3aed", label="YES", label_at=(620, 606))
     svg.arrow([(590, 714), (590, 744)], "#0f766e")
@@ -886,13 +878,13 @@ def basket_flowchart() -> None:
     ], "#64748b")
     svg.arrow([(199, 978), (199, 325), (310, 325)], "#64748b", dash="6 5", label="loop", label_at=(199, 740))
 
-    step(1104, 84, f"9. Lock stability counter ({BC.cup.lock_threshold_frames} Frames)", [
+    step(1104, 84, f"9. Lock stability ({BC.cup.lock_threshold_frames} frames) & Auto PRE_AIM", [
         f"Condition: |err_pan| < {BC.cup.lock_tolerance_pan_deg:.2f} deg and |err_tilt| < {BC.cup.lock_tolerance_tilt_deg:.2f} deg",
-        f"STATE_LOCKED granted after {BC.cup.lock_threshold_frames} consecutive frames (100% Lock)",
+        "Optical lock -> PRE_AIM slews to ballistic angle (flywheel OFF -> READY)",
     ], "#b45309")
-    step(1218, 86, "10. Stage 2: Quadratic RK4 + Residual PPO Ballistics", [
-        f"Quadratic RK4 (k={BC.ballistics.drag_k:.4f} 1/m) + Residual PPO (+0.5*backlash pre-comp)",
-        "Compute optimal superelevation & flywheel PWM for 3D cup rim flight",
+    step(1218, 86, "10. Stage 2: Pure RL Ballistics (Zero Runtime RK4)", [
+        "2-128-128-2 Direct PPO MLP (cup_ballistic_policy.npz) + 5.7 cm parallax",
+        "Predicts superelevation & flywheel PWM directly for 3D cup rim flight",
     ], "#7c3aed")
     svg.diamond(center, 1386, 300, 104, ["11. [Y] / [F Webots]", "launch auth?"], "#FFFBEB", "#b45309")
     svg.arrow([(590, 1078), (590, 1104)], "#b45309", label="YES", label_at=(620, 1092))
@@ -904,11 +896,11 @@ def basket_flowchart() -> None:
         "Optical lock & telemetry remain active",
     ], "#64748b")
 
-    step(1468, 120, "12. 4-Stage launch sequence (BasketEngagement)", [
-        f"1. SPINUP_ELEVATE {BC.ballistics.spinup_time_s:.2f} s: slew to superelevation + flywheel ramp",
-        f"2. SETTLE {BC.ballistics.settle_time_s:.2f} s: mechanical settling & servo stabilization",
-        f"3. FIRING {BC.ballistics.firing_pulse_s * 1000:.0f} ms: edge-triggered 12 V solenoid pulse",
-        f"4. RECOVER {BC.ballistics.recovery_time_s:.2f} s: return to optical lock (total {total_seq:.2f} s)",
+    step(1468, 120, "12. Authorized launch sequence (BasketEngagement)", [
+        "1. PRE_AIM -> READY (STATE_TRACKING): pre-aimed at superelevation, flywheel OFF",
+        f"2. ARMED ([Y], STATE_LOCKED): flywheel spin-up {BC.ballistics.spinup_time_s:.2f} s + settle {BC.ballistics.settle_time_s:.2f} s",
+        f"3. FIRING ({BC.ballistics.firing_pulse_s * 1000:.0f} ms): edge-triggered 12 V solenoid pulse",
+        f"4. RECOVER ({BC.ballistics.recovery_time_s:.2f} s): return to optical lock (total {total_seq:.2f} s)",
     ], "#dc2626")
     svg.arrow([(590, 1438), (590, 1468)], "#b45309", label="YES", label_at=(620, 1452))
     svg.arrow([(590, 1588), (590, 1628)], "#dc2626")
@@ -924,20 +916,13 @@ def basket_flowchart() -> None:
 
 def dart_architecture() -> None:
     DC = DART_CONFIG
-    tp = _load_json(ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_params.json")
-    db_p = float(tp.get("deadband_pan_deg", 0.095))
-    db_t = float(tp.get("deadband_tilt_deg", 0.090))
-    tp_p = float(tp.get("taper_pan_deg", 1.35))
-    tp_t = float(tp.get("taper_tilt_deg", 0.60))
-    inf_d = float(tp.get("in_flight_damping", 1.08))
-    rev_d = float(tp.get("reversal_damping", 0.45))
     total_seq = DC.ballistics.spinup_time_s + DC.ballistics.settle_time_s + DC.ballistics.firing_pulse_s + DC.ballistics.recovery_time_s
 
     svg = SVG(1600, 1120)
     svg.text(40, 34, "Turret Dart Challenge - System Architecture", size=21, color=INK, weight="bold")
     svg.text(
         40, 57,
-        "C270 + LiDAR -> Hybrid CV/YOLO + 20-Sector -> 15-D PPO + 1.25g Direct RK4 + 2D Online ILC -> FFT Scoring",
+        "C270 + LiDAR -> Hybrid CV/YOLO + 20-Sector -> 21-D 0-Wrapper PPO + 27-D Fire Policy + 8-D Pure RL Ballistics -> FFT Scoring",
         size=12, color=NOTE,
     )
 
@@ -978,18 +963,18 @@ def dart_architecture() -> None:
     )
 
     # Layer 2
-    svg.band(28, 296, 1544, 254, "2. 20-SECTOR TARGETING, TRACKING AND 2D ILC BALLISTICS", "#0f766e")
+    svg.band(28, 296, 1544, 254, "2. 20-SECTOR TRACKING, 27-D FIRE POLICY AND PURE RL BALLISTICS", "#0f766e")
     svg.card(
         48, 330, 480, 202,
-        "Stage 1: Sector Center Lock (RLTracker)",
-        "15-64-64-2 Symmetric PPO | dart_tracker_policy.npz",
+        "Stage 1: Tracker & 27-D Fire Policy",
+        "21-D FiLM CAPSPPO (96-96) + 27-96-96-2 Fire MLP",
         [
-            "20-sector polar offset centering (BULL, T20, D16...)",
-            f"Optuna #95: DB {db_p:.3f}/{db_t:.3f} deg, taper {tp_p:.2f}/{tp_t:.2f} deg",
-            f"In-flight {inf_d:.2f} (tau 145 ms), reversal {rev_d:.2f}",
-            "1-6 quick sectors & [T] console custom sector/score input",
+            "Static & rotating 21-D policies (dart_tracker / rotating_tracker .npz)",
+            "Zero-wrapper Equivariant FiLM; ~0.16 s visual motion auto-switch",
+            "Standalone 27-D Klein-4 Fire Policy (dart_fire_policy.npz, thr=0.45)",
+            "20-sector polar targeting (1-6 quick sectors & [T] custom input)",
         ],
-        "#0f766e", tag="rl_tracker.py / dartboard_targets.py",
+        "#0f766e", tag="rl_tracker.py / rl_fire.py",
     )
     svg.card(
         548, 330, 440, 202,
@@ -999,34 +984,34 @@ def dart_architecture() -> None:
             f"Lock gate: |err_pan| < {DC.board.lock_tolerance_pan_deg:.2f}, |err_tilt| < {DC.board.lock_tolerance_tilt_deg:.2f} deg",
             f"Bullseye r={DC.board.bullseye_radius_m * 100:.1f} cm, 3x={DC.board.triple_ring_radius_m * 100:.1f} cm, outer={DC.board.board_radius_m * 100:.1f} cm",
             "Per-shot score (0..60) + (dx_m, dz_m) miss vector",
-            "Online 2D windage/elevation update between shots",
+            "Feeds 2D impact error & last action into Stage 2 RL",
         ],
         "#b45309", tag="dart_manager.py",
     )
     svg.card(
         1008, 330, 546, 202,
-        "Stage 2: Direct RK4 Ballistics + 2D Online ILC",
-        f"1.25 g Direct RK4 (k={DC.ballistics.drag_k:.5f} 1/m) | <0.02 mm Error",
+        "Stage 2: Pure RL Ballistics (Zero RK4 / Zero ILC)",
+        "8-128-128-3 Direct PPO MLP | dart_ballistic_policy.npz",
         [
-            f"Superelevation ({DC.rl.tilt_offset_min_deg:.0f}..+{DC.rl.tilt_offset_max_deg:.0f} deg) + speed ({DC.rl.speed_min_mps:.1f}-{DC.rl.speed_max_mps:.1f} m/s)",
-            "5.7 cm CAD v10 vertical parallax + 1 mm floor cache",
-            "2D Online ILC (gain=0.60/0.75): effective_wind, pan/tilt_trim",
-            "Automatic sector convergence within 2-3 shots under crosswind",
+            f"Outputs: superelevation ({DC.rl.tilt_offset_min_deg:.0f}..+{DC.rl.tilt_offset_max_deg:.0f} deg), speed ({DC.rl.speed_min_mps:.1f}-{DC.rl.speed_max_mps:.1f} m/s), pan_trim",
+            "Input: CAD v10 3D range/height + prior 2D FFT miss & last action",
+            "Zero runtime RK4 integration & zero analytical ILC formula",
+            "Multi-shot crosswind & bias adaptation learned end-to-end",
         ],
         "#7c3aed", tag="rl_ballistics.py / dart_env.py",
     )
 
     # Layer 3
-    svg.band(28, 568, 1544, 230, "3. ENGAGEMENT AND 4-STAGE LAUNCH STATE MACHINE (FSM)", "#b45309")
+    svg.band(28, 568, 1544, 230, "3. AUTO PRE-AIM AND AUTHORIZED LAUNCH STATE MACHINE (FSM)", "#b45309")
     svg.card(
         48, 604, 970, 166,
-        "DartEngagement: Pre/Post-Frame Synced Shot Sequence",
-        f"SPINUP_ELEVATE ({DC.ballistics.spinup_time_s:.2f} s) -> SETTLE ({DC.ballistics.settle_time_s:.2f} s) -> FIRING ({DC.ballistics.firing_pulse_s:.2f} s) -> RECOVER ({DC.ballistics.recovery_time_s:.2f} s)",
+        "DartEngagement: Auto Pre-Aim & Authorized Launch FSM",
+        f"PRE_AIM -> READY (flywheel OFF) -> ARMED ({DC.ballistics.spinup_time_s:.2f}s+{DC.ballistics.settle_time_s:.2f}s) -> FIRING ({DC.ballistics.firing_pulse_s * 1000:.0f}ms) -> RECOVER ({DC.ballistics.recovery_time_s:.2f}s)",
         [
-            f"1. SPINUP_ELEVATE ({DC.ballistics.spinup_time_s:.2f} s): capture pre_frame, slew to pan_trim + elevation",
-            f"2. SETTLE ({DC.ballistics.settle_time_s:.2f} s): hold aiming angle; damp mechanical servo oscillation",
+            "1. PRE_AIM -> READY (STATE_TRACKING): auto-slew to ballistic angle with flywheel OFF",
+            f"2. ARMED ([Y]/[F], STATE_LOCKED): spin-up ({DC.ballistics.spinup_time_s:.2f} s) + settle ({DC.ballistics.settle_time_s:.2f} s); rotating waits for 27-D predict_fire()",
             f"3. FIRING ({DC.ballistics.firing_pulse_s * 1000:.0f} ms): STM32 12 V solenoid pulse (STATE_FIRING)",
-            f"4. RECOVER ({DC.ballistics.recovery_time_s:.2f} s): return to center + post_frame FFT score + 2D ILC ({total_seq:.2f} s)",
+            f"4. RECOVER ({DC.ballistics.recovery_time_s:.2f} s): return to center + post_frame FFT score -> Stage 2 RL ({total_seq:.2f} s)",
         ],
         "#b45309", tag="engagement.py",
     )
@@ -1106,7 +1091,7 @@ def dart_flowchart() -> None:
 
     svg = SVG(1180, 1860)
     svg.text(40, 36, "Turret Dart Challenge - Algorithmic Flowchart", size=21, color=INK, weight="bold")
-    svg.text(40, 58, "20-sector targeting, 15-D PPO centering, RK4 ballistics, FFT impact detection, and 2D online ILC loop", size=12, color=NOTE)
+    svg.text(40, 58, "20-sector targeting, 21-D 0-wrapper PPO, 27-D standalone fire policy, 8-D pure RL ballistics, and FFT scoring", size=12, color=NOTE)
 
     center = 590
     width = 560
@@ -1120,7 +1105,7 @@ def dart_flowchart() -> None:
 
     step(166, 86, "1. Hardware initialization", [
         f"Initialize C270 camera, STM32 ({DC.hardware.baudrate} Baud, turret_multimission.bin), and TF-Luna",
-        "Load DartDetector (person=0 banned), 15-D RLTracker, and Direct RK4 RLBallistics",
+        "Load DartDetector, 21-D RLTracker, 27-D Fire Policy & 8-D RLBallistics",
     ], "#0ea5e9")
     step(282, 74, "2. Frame capture & sector selection", [
         f"Grab {DC.camera.width}x{DC.camera.height} frame; operator selects target sector via [1-6] or [T]",
@@ -1153,8 +1138,8 @@ def dart_flowchart() -> None:
         "Decompose slant range into horizontal distance and height via sin/cos",
     ], "#0f766e")
     step(858, 86, "7. Stage 1: Sector centering (RLTracker)", [
-        "15-D Symmetric PPO 15-64-64-2 NumPy MLP (dart_tracker_policy.npz)",
-        "Generate d_pan/d_tilt via Optuna #95 wrapper",
+        "21-D FiLM PPO (dart_tracker_policy.npz & rotating_tracker)",
+        "Zero-wrapper d_pan/d_tilt; auto-switches rotating tracker on board motion",
     ], "#0f766e")
     svg.arrow([(590, 576), (590, 630)], "#7c3aed", label="YES", label_at=(620, 606))
     svg.arrow([(590, 714), (590, 744)], "#0f766e")
@@ -1170,15 +1155,15 @@ def dart_flowchart() -> None:
     ], "#64748b")
     svg.arrow([(199, 978), (199, 325), (310, 325)], "#64748b", dash="6 5", label="loop", label_at=(199, 740))
 
-    step(1104, 84, f"9. Lock stability counter ({DC.board.lock_threshold_frames} Frames)", [
+    step(1104, 84, f"9. Lock stability ({DC.board.lock_threshold_frames} frames) & Auto PRE_AIM", [
         f"Condition: |err_pan| < {DC.board.lock_tolerance_pan_deg:.2f} deg and |err_tilt| < {DC.board.lock_tolerance_tilt_deg:.2f} deg",
-        f"STATE_LOCKED granted after {DC.board.lock_threshold_frames} consecutive frames",
+        "Optical lock confirmed -> auto PRE_AIM to ballistic angle (flywheel OFF)",
     ], "#b45309")
-    step(1218, 86, "10. Stage 2: Direct RK4 Ballistics + 2D ILC Trim", [
-        f"1.25 g Direct RK4 Solver (<0.02 mm, 1 mm cache) + 5.7 cm parallax + {DC.rl.speed_min_mps:.0f}-{DC.rl.speed_max_mps:.0f} m/s",
-        "Apply learned pan_trim and tilt_trim from prior shots to aim point",
+    step(1218, 86, "10. Stage 2: Pure RL Ballistics (Zero RK4 / Zero ILC)", [
+        f"8-128-128-3 PPO (dart_ballistic_policy.npz) + 5.7 cm parallax ({DC.rl.speed_min_mps:.0f}-{DC.rl.speed_max_mps:.0f} m/s)",
+        "Uses prior 2D FFT miss feedback to output tilt, speed & windage pan_trim",
     ], "#7c3aed")
-    svg.diamond(center, 1386, 300, 104, ["11. [Y] / [F Webots]", "launch auth?"], "#FFFBEB", "#b45309")
+    svg.diamond(center, 1386, 300, 104, ["11. [Y] ARM +", "27-D Fire ready?"], "#FFFBEB", "#b45309")
     svg.arrow([(590, 1078), (590, 1104)], "#b45309", label="YES", label_at=(620, 1092))
     svg.arrow([(590, 1188), (590, 1218)], "#7c3aed")
     svg.arrow([(590, 1304), (590, 1334)], "#b45309")
@@ -1188,21 +1173,21 @@ def dart_flowchart() -> None:
         "Sector lock & trim values retained",
     ], "#64748b")
 
-    step(1468, 120, "12. Launch, FFT Impact Detection & 2D ILC Learning", [
-        f"SPINUP_ELEVATE {BC_FMT(DC.ballistics.spinup_time_s)} (pre_frame) -> SETTLE {BC_FMT(DC.ballistics.settle_time_s)} -> FIRING {DC.ballistics.firing_pulse_s * 1000:.0f} ms",
+    step(1468, 120, "12. Launch, FFT Impact Detection & Next-Shot RL Feedback", [
+        f"PRE_AIM->READY -> ARMED ({DC.ballistics.spinup_time_s:.2f}+{DC.ballistics.settle_time_s:.2f}s) -> 27-D Fire -> FIRING {DC.ballistics.firing_pulse_s * 1000:.0f}ms",
         f"RECOVER {BC_FMT(DC.ballistics.recovery_time_s)} (total {total_seq:.2f} s): return to optical lock & capture post_frame",
         "Measure real impact offset (dx_m, dz_m) via cv2.phaseCorrelate FFT sub-pixel alignment",
-        "update_from_impact(lr=0.65): update pan_trim, tilt_trim & wind -> hit on shot 2-3",
+        "Feed (dx_m, dz_m) & last action to 8-D RLBallistics for adaptive next-shot correction",
     ], "#dc2626")
     svg.arrow([(590, 1438), (590, 1468)], "#b45309", label="YES", label_at=(620, 1452))
     svg.arrow([(590, 1588), (590, 1628)], "#dc2626")
 
     svg.rect(330, 1628, 520, 64, "#F8FAFC", "#475569", rx=14, sw=1.4)
-    svg.text(center, 1656, "Score & 2D ILC updated / Next shot: return to Step 2", size=13, color=INK, weight="bold", anchor="middle")
+    svg.text(center, 1656, "Score & RL feedback updated / Next shot: return to Step 2", size=13, color=INK, weight="bold", anchor="middle")
     svg.text(center, 1676, "[W/X/Z] crosswind test | [R] reset trim | [SPACE] / [E] E-STOP", size=11, color="#B91C1C", weight="bold", anchor="middle")
     svg.arrow([(330, 1660), (260, 1660), (260, 340), (310, 340)], "#64748b", dash="6 5", label="loop", label_at=(260, 1530))
 
-    svg.text(40, 1818, f"Note: 38.0 cm board ({DC.board.nominal_distance_m:.2f} m Webots/test); 2D Online ILC rejects crosswind or parallax error within 2-3 shots.", size=10.5, color=NOTE)
+    svg.text(40, 1818, "Note: 38.0 cm board (nominal Webots/test); 8-D Pure RL Ballistics adapts to crosswind & parallax within 2-3 shots.", size=10.5, color=NOTE)
     svg.save(DART_ASSETS / "turret_dart_flowchart.svg")
 
 

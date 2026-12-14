@@ -384,27 +384,32 @@ DEF DARTBOARD Solid {
         }
       ]
     }
-    Pose {
-      translation 0 -0.011 0
-      rotation 1 0 0 1.5708
+    DEF BOARD_ROTOR Pose {
+      rotation 0 -1 0 0
       children [
-        Shape {
-          appearance PBRAppearance {
-            baseColorMap ImageTexture {
-              url [
-                "textures/dartboard_38cm.png"
-              ]
+        Pose {
+          translation 0 -0.011 0
+          rotation 1 0 0 1.5708
+          children [
+            Shape {
+              appearance PBRAppearance {
+                baseColorMap ImageTexture {
+                  url [
+                    "textures/dartboard_38cm.png"
+                  ]
+                }
+                roughness 0.8
+                metalness 0.0
+              }
+              geometry Cylinder {
+                height 0.002
+                radius 0.190
+                subdivision 64
+                bottom FALSE
+                side FALSE
+              }
             }
-            roughness 0.8
-            metalness 0.0
-          }
-          geometry Cylinder {
-            height 0.002
-            radius 0.190
-            subdivision 64
-            bottom FALSE
-            side FALSE
-          }
+          ]
         }
       ]
     }

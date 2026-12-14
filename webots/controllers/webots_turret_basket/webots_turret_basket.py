@@ -1,14 +1,13 @@
 """
 ================================================================================
-BASKET CHALLENGE: WEBOTS TARET KONTROLCUSU (HIYERARSIK 2-ASAMALI MIMARI)
+BASKET CHALLENGE: WEBOTS TARET KONTROLCUSU (SAF RL 0-WRAPPER + PRE_AIM -> READY)
 ================================================================================
-1. Asama: Model 1 (CupTracker - PPO) ile kupayi optik eksenin tam ortasina kilitler.
-2. Asama: Hedef kilitlendiginde LiDAR mesafesine gore:
-          - Dinamik Tilt Asirtma Acisi (Süper-elevasyon)
-          - Dinamik Volan Sürücü Hizi (Muzzle Velocity)
-          ile kupanin agzindan iceriye basket atar.
-HUD: turret_fcs tasarimiyla tam uyumlu, Ingilizce, [RL CONTROLLER] banneri,
-     Y: Fire, N: Abort, SPACE: E-Stop, ESC/Q: Quit kontrolleri.
+1. Asama: Model 1 (CupTracker - 21-D 0-wrapper PPO) ile kupayi optik eksenin
+          tam ortasina kilitler.
+2. Otomatik PRE_AIM -> READY: Kilit ve LiDAR dogrulandiginda volan kapali
+          (`STATE_TRACKING`) olarak otomatik balistik super-elevasyona cikar.
+3. Operator [Y] (ARM): Volani devirlendirir (`STATE_LOCKED`), sabit kupaya
+          namlu oynamadan atis yapar (`FIRING`) ve kilit acisina doner (`RECOVER`).
 ================================================================================
 """
 
@@ -31,10 +30,11 @@ for p in [str(project_root), str(basket_dir), str(fcs_ctrl_dir)]:
         sys.path.insert(0, p)
 
 from actuator_plant import WebotsActuatorPlant, compute_quadratic_drag_force
-from turret_core.geometry import rot_matrix_to_axis_angle
+from turret_core.geometry import apply_centered_backlash, rot_matrix_to_axis_angle
 from turret_fcs.config import CONFIG as FCS_CONFIG
 from turret_fcs.weights import ensure_webots_assets_for_supervisor
 from turret_basket.config import CONFIG
+from turret_basket.protocol import STATE_FIRING, STATE_LOCKED
 from turret_basket.yolo.cup_detector import CupDetector
 from turret_basket.rl_tracker import RLTracker as CupTracker
 from turret_basket.rl_ballistics import (
@@ -43,6 +43,7 @@ from turret_basket.rl_ballistics import (
     compute_basket_3d_geometry,
     is_dart_settled_in_cup,
 )
+from turret_basket.engagement import BasketEngagement
 from turret_basket.basket_hud import BasketHUD
 
 BARREL_WORLD_Z_M = 1.0387
@@ -68,10 +69,9 @@ def main():
     dt = timestep / 1000.0
 
     print("=" * 65)
-    print(f"[WEBOTS] CUP BASKET CHALLENGE (2-STAGE RL TURRET FCS) | Timestep: {timestep}ms ({1.0/dt:.1f} FPS)")
+    print(f"[WEBOTS] CUP BASKET CHALLENGE (PURE RL PRE_AIM->ARM) | Timestep: {timestep}ms ({1.0/dt:.1f} FPS)")
     print("=" * 65)
 
-    # 1. Motor ve Sensor Baglantilari (hiz/gecikme siniri RLController + WebotsActuatorPlant icinde uygulanir)
     physics_substeps = max(1, round(timestep / basic_step)) if basic_step > 0 else 1
     pan_motor = robot.getDevice('pan_motor')
     tilt_motor = robot.getDevice('tilt_motor')
@@ -90,7 +90,6 @@ def main():
     if tilt_sensor:
         tilt_sensor.enable(timestep)
 
-    # Kamera C270
     camera = robot.getDevice('c270')
     if camera:
         camera.enable(timestep)
@@ -99,16 +98,13 @@ def main():
     else:
         cam_w, cam_h = 640, 480
 
-    # TF-Luna LiDAR
     lidar = robot.getDevice('tf_luna')
     if lidar:
         lidar.enable(timestep)
 
-    # Klavye
     keyboard = robot.getKeyboard()
     keyboard.enable(timestep)
 
-    # Volan Motorlari
     flywheel_left = robot.getDevice('flywheel_left')
     flywheel_right = robot.getDevice('flywheel_right')
     if flywheel_left and flywheel_right:
@@ -117,18 +113,17 @@ def main():
         flywheel_left.setVelocity(0.0)
         flywheel_right.setVelocity(0.0)
 
-    # Dugum Baglantilari
     cup_node = robot.getFromDef("CUP")
     desk_node = robot.getFromDef("CUP_DESK")
     kafa_node = robot.getFromDef("KAFA_BLOGU")
     root_children = robot.getRoot().getField("children")
 
-    # Ortam Degiskenleri (Optuna Webots Tuning ve Headless Destegi)
     headless = os.environ.get("CUP_HEADLESS", "0").strip() == "1"
     auto_fire = os.environ.get("CUP_AUTO_FIRE", "0").strip() == "1"
     max_sim_time_env = os.environ.get("CUP_MAX_SIM_TIME", "").strip()
     max_sim_time = float(max_sim_time_env) if max_sim_time_env else None
     tuning_json = os.environ.get("CUP_TUNING_JSON", "").strip() or None
+    ballistic_model_env = os.environ.get("CUP_BALLISTIC_MODEL", "").strip() or None
     telemetry_path = os.environ.get("CUP_TELEMETRY_CSV", "").strip() or None
     target_x_env = os.environ.get("CUP_TARGET_X", "").strip()
     target_y_env = os.environ.get("CUP_TARGET_Y", "").strip()
@@ -146,13 +141,17 @@ def main():
                 trans_field.setSFVec3f([tx, ty, 0.71])
                 print(f"[INIT] Cup repositioned by ENV: X={tx:.2f}m, Y={ty:.2f}m (Desk Y={ty:.2f}m)")
 
-    # 2. Moduller: Tespitci, Model 1 (Tracker), Model 2 (Uretim RLBallistics) ve Modern HUD
     detector = CupDetector()
-    tracker = CupTracker(params_path=tuning_json)  # 1. MODEL: turret-fcs PPO Agirliklari
-    ballistics = RLBallistics()
+    tracker = CupTracker() if tuning_json is None else CupTracker(params_path=tuning_json)
+    if ballistic_model_env is not None:
+        bp = Path(ballistic_model_env)
+        ballistics = RLBallistics(models_dir=bp.parent, model_name=bp.name)
+    else:
+        ballistics = RLBallistics()
+    engagement = BasketEngagement()
     hud = BasketHUD()
     hud.log_event("[SYS] BASKET CHALLENGE DIGITAL TWIN READY", (0, 255, 128))
-    hud.log_event("[RL] RESIDUAL RL CONTROLLER ACTIVE", (0, 215, 255))
+    hud.log_event("[RL] 0-WRAPPER PPO TRACKER + DIRECT PPO BALLISTICS", (0, 215, 255))
 
     ideal_actuator = os.environ.get("WEBOTS_IDEAL_ACTUATOR", "0").strip() == "1"
     obs_delay_s = float(os.environ.get("WEBOTS_OBS_DELAY_S", str(3 * dt)))
@@ -166,27 +165,40 @@ def main():
     )
 
     def drive_motors(cmd_pan: float, cmd_tilt: float):
+        nonlocal est_pan_out, est_tilt_out
+        bl_deg = float(FCS_CONFIG.actuator.backlash_deg)
+        est_pan_out = apply_centered_backlash(cmd_pan, est_pan_out, bl_deg)
+        est_tilt_out = apply_centered_backlash(cmd_tilt, est_tilt_out, bl_deg)
         act_pan, act_tilt = plant.step_command(cmd_pan, cmd_tilt)
         if pan_motor:
             pan_motor.setPosition(math.radians(-act_pan))
         if tilt_motor:
             tilt_motor.setPosition(math.radians(act_tilt))
 
-    # Taret Aci, Kilit ve E-Stop Durumlari
+    def set_flywheel_speed(speed_mps: float, active: bool):
+        nonlocal is_spinning
+        if flywheel_left and flywheel_right:
+            if active:
+                wheel_rad_s = float(speed_mps) * 246.0
+                flywheel_left.setVelocity(wheel_rad_s)
+                flywheel_right.setVelocity(-wheel_rad_s)
+                is_spinning = True
+            elif is_spinning:
+                flywheel_left.setVelocity(0.0)
+                flywheel_right.setVelocity(0.0)
+                is_spinning = False
+
     pan_cmd_deg = 0.0
     tilt_cmd_deg = 0.0
+    est_pan_out = 0.0
+    est_tilt_out = 0.0
     is_spinning = False
-    shot_in_progress = False
-    dart_spawned = False
-    shot_time = 0.0
     total_darts = 0
     is_estop = False
-    active_fire_speed = CONFIG.ballistics.default_speed_mps
-    active_fire_tilt = 21.8
-    applied_tilt_deg = 0.0
     last_valid_dist_m = CONFIG.cup.nominal_distance_m
     dist_m = last_valid_dist_m
     lidar_window = collections.deque(maxlen=3)
+    lidar_valid = False
     locked_dist_m = None
     target_tilt_offset = 21.8
     target_speed_mps = CONFIG.ballistics.default_speed_mps
@@ -194,9 +206,6 @@ def main():
 
     lock_counter = 0
     LOCK_THRESHOLD_FRAMES = CONFIG.cup.lock_threshold_frames
-    t_fire_ready = CONFIG.ballistics.spinup_time_s + CONFIG.ballistics.settle_time_s
-    t_fire_end = t_fire_ready + CONFIG.ballistics.firing_pulse_s
-    t_total_seq = t_fire_end + CONFIG.ballistics.recovery_time_s
     prev_locked = False
     target_lost_counter = 0
 
@@ -227,7 +236,6 @@ def main():
         vy = fy * v0_mps
         vz = fz * v0_mps
 
-        # Gercek agir uclu sunger dart yunuslama (weathercocking) acisal hizi (karesel surukleme uyumlu)
         th_rad = math.radians(launch_pitch_deg)
         r_sp = 0.075 * math.cos(th_rad) - 0.0256 * math.sin(th_rad)
         d_fl = max(0.50, target_dist_m - r_sp)
@@ -246,7 +254,6 @@ def main():
         wy = ry * omega_pitch
         wz = rz * omega_pitch
 
-        # Silindir govdesini namlu eksenine hizala (VRML Cylinder Z eksenindedir, namlu Y eksenindedir)
         R_pitch90 = [
             [1.0, 0.0, 0.0],
             [0.0, 0.0, 1.0],
@@ -314,7 +321,6 @@ def main():
         else:
             print("[ERROR] root_children is None! Supervisor permissions required.")
 
-    # 3. Ana Kontrol Dongusu
     prev_wall_t = time.perf_counter()
     live_fps = 31.0
 
@@ -322,7 +328,6 @@ def main():
         step_start_wall = time.perf_counter()
         sim_t = robot.getTime()
 
-        # Gercek dunya FPS olcumu (Simulasyon hizi gostergesi)
         now_wall = time.perf_counter()
         dt_wall = now_wall - prev_wall_t
         prev_wall_t = now_wall
@@ -330,7 +335,6 @@ def main():
             inst_fps = 1.0 / dt_wall
             live_fps = 0.90 * live_fps + 0.10 * inst_fps
 
-        # Ham sensor + kamera verisini oku ve 96 ms gozlem gecikme kuyrugundan cek
         tilt_raw_deg = math.degrees(tilt_sensor.getValue()) if tilt_sensor else tilt_cmd_deg
         pan_raw_deg = -math.degrees(pan_sensor.getValue()) if pan_sensor else pan_cmd_deg
         raw_lidar_val = lidar.getValue() if lidar else None
@@ -348,14 +352,11 @@ def main():
             sim_t, (frame_raw, pan_raw_deg, tilt_raw_deg, raw_lidar_val)
         )
 
-        # Kupa Tespiti (once tespit, sonra gercekci LiDAR pan kapilama)
         detection = detector.detect(frame_bgr, tilt_deg=tilt_sensor_deg)
 
-        # TF-Luna egik mesafe olcer; yalnizca kamera retikulu kupa govdesi icindeyken (dar pan/tilt kapisi) guncellenir
         CUP_CENTER_OFFSET_M = CONFIG.cup.cup_center_offset_m
-        cos_tilt = max(0.5, math.cos(math.radians(tilt_sensor_deg)))
         if obs_lidar_val is not None and obs_lidar_val > 0.0:
-            lidar_center_dist = (float(obs_lidar_val) + CUP_CENTER_OFFSET_M) * cos_tilt
+            lidar_center_dist = float(obs_lidar_val) + CUP_CENTER_OFFSET_M
         else:
             lidar_center_dist = 0.0
 
@@ -366,22 +367,95 @@ def main():
             and (CONFIG.cup.lidar_range_min_m <= lidar_center_dist <= CONFIG.cup.lidar_range_max_m)
         )
         if beam_on_cup:
-            # On-plan (kupa on yuzeyi) filtresi: penceredeki olasi arka masa sicramasina karsi alt-medyan / min secimi
             lidar_window.append(lidar_center_dist)
             sorted_w = sorted(lidar_window)
             dist_m = float(sorted_w[len(sorted_w) // 2])
             last_valid_dist_m = dist_m
+            lidar_valid = True
         else:
             dist_m = last_valid_dist_m
+            if len(lidar_window) == 0 and not is_locked and not engagement.is_active:
+                lidar_valid = False
 
-        # Kilitli veya atis halinde mesafeyi kilit anindaki degerde dondur (Menzil Kilit Mandal / Range Latch)
-        if (is_locked or shot_in_progress) and locked_dist_m is not None:
+        if (is_locked or engagement.is_active) and locked_dist_m is not None:
             dist_m = locked_dist_m
 
-        # 1. ASAMA: Model 1 (CupTracker / RLController) ile Merkezleme & Kilitlenme
-        is_locked = False
-        if not is_estop:
-            if detection.detected and not shot_in_progress:
+        # 2. ASAMA: Uretim Saf RLBallistics (Direct PPO, sifir RK4)
+        if not engagement.is_active:
+            d_flight, delta_z_m = compute_basket_3d_geometry(
+                dist_m,
+                tilt_sensor_deg,
+                err_tilt_deg=(detection.err_tilt_deg if detection.detected else 0.0),
+                target_tilt_hint_deg=target_tilt_offset,
+            )
+            launch_params = ballistics.compute_launch_parameters(d_flight, delta_z_m=delta_z_m)
+            target_tilt_offset = launch_params.tilt_offset_deg
+            target_speed_mps = launch_params.speed_mps
+
+        # 1. ASAMA & ANGAJMAN: Takip -> Otomatik PRE_AIM -> READY -> ARM -> FIRING -> RECOVER
+        if is_estop:
+            lock_counter = 0
+            is_locked = False
+            prev_locked = False
+            locked_dist_m = None
+            pan_cmd_deg = 0.0
+            tilt_cmd_deg = 0.0
+            set_flywheel_speed(0.0, False)
+            drive_motors(0.0, 0.0)
+
+        elif engagement.is_active:
+            prev_phase = engagement.phase
+            eng_step = engagement.update(
+                now=sim_t,
+                current_tilt=plant.servo_lag_tilt_deg,
+                dt=dt,
+                has_tilt_feedback=True,
+            )
+            pan_cmd_deg = float(np.clip(pan_cmd_deg + eng_step.step_pan, PAN_MIN_DEG, PAN_MAX_DEG))
+            tilt_cmd_deg = float(np.clip(tilt_cmd_deg + eng_step.step_tilt, TILT_MIN_DEG, TILT_MAX_DEG))
+            drive_motors(pan_cmd_deg, tilt_cmd_deg)
+
+            # Donanim guvenligi: volan yalnizca ARMED (STATE_LOCKED) ve FIRING (STATE_FIRING) fazinda doner
+            set_flywheel_speed(
+                eng_step.active_fire_speed,
+                active=(eng_step.cmd_state in (STATE_LOCKED, STATE_FIRING)),
+            )
+
+            if prev_phase == "PRE_AIM" and eng_step.phase == "READY":
+                hud.log_event("[READY] BALLISTIC POSE REACHED - [Y] FIRE / [N] CANCEL (FLYWHEEL OFF)", (0, 255, 128))
+
+            if eng_step.just_fired:
+                actual_th = math.degrees(tilt_sensor.getValue()) if tilt_sensor else eng_step.applied_super_elevation
+                spawn_dart(
+                    v0_mps=eng_step.active_fire_speed,
+                    launch_pitch_deg=actual_th,
+                    target_dist_m=dist_m,
+                )
+                hud.log_event(
+                    f"[THROW] DART #{total_darts} RELEASED ({eng_step.active_fire_speed:.1f} M/S @ +{actual_th:.1f} DEG)",
+                    (0, 255, 128),
+                )
+                print(
+                    f"[FIRE] Dart #{total_darts} released! Launch Velocity: {eng_step.active_fire_speed:.1f} m/s, Actual Pitch: +{actual_th:.1f} deg"
+                )
+
+            if eng_step.is_finished:
+                tracker.reset()
+                locked_dist_m = None
+                lock_counter = 0
+                is_locked = False
+                prev_locked = False
+                set_flywheel_speed(0.0, False)
+
+        else:
+            set_flywheel_speed(0.0, False)
+            if engagement.is_in_cooldown(sim_t):
+                lock_counter = 0
+                is_locked = False
+                prev_locked = False
+                locked_dist_m = None
+
+            if detection.detected:
                 target_lost_counter = 0
                 cx, cy = detection.center_px
                 d_pan, d_tilt, locked_cand = tracker.compute(
@@ -392,18 +466,21 @@ def main():
                     screen_w=cam_w,
                     screen_h=cam_h,
                     distance_m=dist_m,
-                    dt=dt
+                    dt=dt,
                 )
                 pan_cmd_deg = float(np.clip(pan_cmd_deg + d_pan, PAN_MIN_DEG, PAN_MAX_DEG))
                 tilt_cmd_deg = float(np.clip(tilt_cmd_deg + d_tilt, TILT_MIN_DEG, TILT_MAX_DEG))
                 drive_motors(pan_cmd_deg, tilt_cmd_deg)
 
-                if locked_cand:
-                    lock_counter = min(LOCK_THRESHOLD_FRAMES, lock_counter + 1)
+                if not engagement.is_in_cooldown(sim_t):
+                    if locked_cand:
+                        lock_counter = min(LOCK_THRESHOLD_FRAMES, lock_counter + 1)
+                    else:
+                        lock_counter = max(0, lock_counter - 1)
+                    is_locked = (lock_counter >= LOCK_THRESHOLD_FRAMES)
                 else:
-                    lock_counter = max(0, lock_counter - 1)
+                    is_locked = False
 
-                is_locked = (lock_counter >= LOCK_THRESHOLD_FRAMES)
                 if is_locked:
                     if locked_dist_m is None:
                         locked_dist_m = dist_m
@@ -411,11 +488,40 @@ def main():
                     dist_m = locked_dist_m
                     if not prev_locked:
                         hud.log_event(f"[AIM] CUP ALIGNED (+{target_tilt_offset:.1f} DEG)", (0, 255, 128))
-                elif not shot_in_progress:
+
+                    if lidar_valid:
+                        pan_trim_now = 0.0
+                        if 0.05 < abs(detection.err_pan_deg) < 2.0:
+                            bl_p = float(FCS_CONFIG.actuator.backlash_deg)
+                            if bl_p > 0.0:
+                                desired_pan_out = est_pan_out + detection.err_pan_deg
+                                needed_pan_cmd = desired_pan_out + math.copysign(0.5 * bl_p, detection.err_pan_deg)
+                                target_pan = float(np.clip(needed_pan_cmd, PAN_MIN_DEG, PAN_MAX_DEG))
+                            else:
+                                target_pan = float(np.clip(pan_cmd_deg + detection.err_pan_deg, PAN_MIN_DEG, PAN_MAX_DEG))
+                            pan_trim_now = target_pan - pan_cmd_deg
+
+                        half_bl_t = 0.5 * FCS_CONFIG.actuator.backlash_deg
+                        tilt_dir = target_tilt_offset - est_tilt_out
+                        bl_comp_t = math.copysign(half_bl_t, tilt_dir) if abs(tilt_dir) > 0.05 else 0.0
+                        super_elev = float(np.clip(target_tilt_offset + bl_comp_t, TILT_MIN_DEG, TILT_MAX_DEG))
+                        ok, pre_msg = engagement.begin_pre_aim(
+                            now=sim_t,
+                            tilt_at_lock=plant.servo_lag_tilt_deg,
+                            fire_speed=target_speed_mps,
+                            fire_tilt=target_tilt_offset,
+                            super_elevation=super_elev,
+                            pan_at_lock=pan_cmd_deg,
+                            pan_trim_deg=pan_trim_now,
+                            moving_mode=False,
+                        )
+                        if ok:
+                            hud.log_event(f"[PRE-AIM] {pre_msg}", (0, 215, 255))
+                else:
                     locked_dist_m = None
 
                 prev_locked = is_locked
-            elif not detection.detected and not shot_in_progress:
+            else:
                 target_lost_counter += 1
                 lock_counter = max(0, lock_counter - 1)
                 is_locked = False
@@ -431,13 +537,6 @@ def main():
                     if abs(tilt_cmd_deg) < 0.05:
                         tilt_cmd_deg = 0.0
                     drive_motors(pan_cmd_deg, tilt_cmd_deg)
-        else:
-            lock_counter = 0
-            is_locked = False
-            locked_dist_m = None
-            pan_cmd_deg = 0.0
-            tilt_cmd_deg = 0.0
-            drive_motors(0.0, 0.0)
 
         if telemetry_path:
             telemetry_rows.append({
@@ -449,50 +548,6 @@ def main():
                 "cmd_pan_deg": f"{pan_cmd_deg:.4f}",
                 "cmd_tilt_deg": f"{tilt_cmd_deg:.4f}",
             })
-
-        # 2. ASAMA: Uretim RLBallistics (RK4 + Reziduel PPO) Balistik Cikarimi
-        # Salt sensor fuzyonu (Kamera acisi + piksel hatasi + LiDAR + CAD v10 3B namlu ucu kinematigi; sifir GT hilesi)
-        if not shot_in_progress:
-            d_flight, delta_z_m = compute_basket_3d_geometry(
-                dist_m,
-                tilt_sensor_deg,
-                err_tilt_deg=(detection.err_tilt_deg if detection.detected else 0.0),
-                target_tilt_hint_deg=target_tilt_offset,
-            )
-            launch_params = ballistics.compute_launch_parameters(d_flight, delta_z_m=delta_z_m)
-            target_tilt_offset = launch_params.tilt_offset_deg
-            target_speed_mps = launch_params.speed_mps
-
-        # Atis Firlatma ve Toparlanma Sekansi (CONFIG.ballistics zamanlamalari)
-        if shot_in_progress and not is_estop:
-            time_since_trigger = sim_t - shot_time
-            if not dart_spawned:
-                drive_motors(pan_cmd_deg, applied_tilt_deg)
-            elif time_since_trigger >= t_fire_end:
-                drive_motors(pan_cmd_deg, tilt_cmd_deg)
-
-            actual_tilt = math.degrees(tilt_sensor.getValue()) if tilt_sensor else plant.backlash_tilt_out
-            tilt_settled = (
-                abs(plant.servo_lag_tilt_deg - applied_tilt_deg) < 0.4
-                and abs(actual_tilt - plant.backlash_tilt_out) < 0.5
-            )
-
-            if ((tilt_settled and time_since_trigger >= t_fire_ready) or (time_since_trigger >= 1.25)) and not dart_spawned:
-                dart_spawned = True
-                actual_th = math.degrees(tilt_sensor.getValue()) if tilt_sensor else applied_tilt_deg
-                spawn_dart(v0_mps=active_fire_speed, launch_pitch_deg=actual_th, target_dist_m=dist_m)
-                hud.log_event(f"[THROW] DART #{total_darts} RELEASED ({active_fire_speed:.1f} M/S @ +{actual_th:.1f} DEG)", (0, 255, 128))
-                print(f"[FIRE] Dart #{total_darts} released! Launch Velocity: {active_fire_speed:.1f} m/s, Actual Pitch: +{actual_th:.1f} deg")
-
-            if time_since_trigger > t_total_seq:
-                shot_in_progress = False
-                dart_spawned = False
-                locked_dist_m = None
-                if is_spinning and flywheel_left and flywheel_right:
-                    flywheel_left.setVelocity(0.0)
-                    flywheel_right.setVelocity(0.0)
-                    is_spinning = False
-                drive_motors(pan_cmd_deg, tilt_cmd_deg)
 
         # Basket Kontrolu: Karesel aerodinamik surukleme + 3B CCD + kupa ici yerlesme teyidi
         if active_darts:
@@ -569,7 +624,6 @@ def main():
                                     active_darts.remove(entry)
                                     cleanup_darts.append((dart_node, sim_t))
                                 else:
-                                    # Kenardan disari sekti (rim-out) veya kupa devrildi
                                     entry[3] = None
 
                         if (not scored_now) and ((sim_t - spawn_t) > 2.2):
@@ -586,7 +640,6 @@ def main():
                 except Exception:
                     pass
 
-        # Atisi tamamlanmis dartlari 1.5 saniye sonra sahneden temizle
         for d_node, finish_t in list(cleanup_darts):
             if (sim_t - finish_t) > 1.5:
                 try:
@@ -595,7 +648,6 @@ def main():
                     pass
                 cleanup_darts.remove((d_node, finish_t))
 
-        # Zaman asimina ugrayan eski aktif dartlari temizle
         if active_darts and (sim_t - active_darts[0][1]) > 3.0:
             old_entry = active_darts.pop(0)
             try:
@@ -603,11 +655,18 @@ def main():
             except Exception:
                 pass
 
-        # Modern Bilgilendirici HUD Render (Headless modda render/imshow yukunu atla)
         if not headless:
             lock_ratio = float(lock_counter / LOCK_THRESHOLD_FRAMES)
-            disp_speed = active_fire_speed if shot_in_progress else target_speed_mps
-            disp_tilt = active_fire_tilt if shot_in_progress else target_tilt_offset
+            disp_speed = engagement.active_fire_speed if engagement.is_active else target_speed_mps
+            disp_tilt = engagement.applied_super_elevation if engagement.is_active else target_tilt_offset
+            eng_phase = engagement.phase if (engagement.is_active and engagement.phase) else "IDLE"
+            is_ready_hud = bool(engagement.is_active and engagement.phase == "READY")
+            is_armed_hud = bool(engagement.is_active and engagement.phase == "ARMED")
+            is_firing_hud = bool(
+                engagement.is_active
+                and engagement.phase in ("ARMED", "FIRING", "RECOVER")
+                and not engagement.is_cancelling
+            )
             rendered = hud.render(
                 frame=frame_bgr,
                 cup_detected=detection.detected,
@@ -618,19 +677,20 @@ def main():
                 err_tilt_deg=detection.err_tilt_deg,
                 fps=live_fps,
                 is_locked=is_locked,
-                firing=shot_in_progress,
+                firing=is_firing_hud,
                 is_estop=is_estop,
                 lock_ratio=lock_ratio,
                 speed_mps=disp_speed,
                 tilt_offset_deg=disp_tilt,
                 center_px=detection.center_px,
-                lidar_valid=(dist_m > 0.05),
-                lidar_strength=1500 if dist_m > 0.05 else 0,
+                lidar_valid=lidar_valid,
+                lidar_strength=1500 if lidar_valid else 0,
+                eng_phase=eng_phase,
+                is_ready=is_ready_hud,
+                is_armed=is_armed_hud,
             )
             cv2.imshow(WINDOW_NAME, rendered)
 
-            # Gercek zamanli 1.0x oynatma hizi sabitlemesi (Pacing):
-            # 32 ms adimda (31.25 FPS) hesaplama erken biterse kalan sure kadar beklenerek normal insan gozu hizina kilitlenir.
             elapsed_step = time.perf_counter() - step_start_wall
             rem_ms = int(round((dt - elapsed_step) * 1000.0))
             wait_ms = max(1, min(33, rem_ms)) if rem_ms > 0 else 1
@@ -638,7 +698,6 @@ def main():
         else:
             cv_k = 255
 
-        # Klavye Olaylari: HEM Webots 3B Gorunumu HEM DE OpenCV HUD Penceresinden Tuslari Topla!
         keys_pressed = []
         wb_k = keyboard.getKey()
         while wb_k > 0:
@@ -647,7 +706,7 @@ def main():
 
         if cv_k not in (255, 0):
             keys_pressed.append(cv_k)
-        if auto_fire and is_locked and not shot_in_progress and total_darts == 0:
+        if auto_fire and engagement.is_active and engagement.phase == "READY" and not active_darts and not cleanup_darts and total_darts == 0:
             keys_pressed.append(ord('Y'))
 
         should_break = False
@@ -657,83 +716,57 @@ def main():
                 if is_estop:
                     print("[SAFETY] Safety stop engaged! Motors halted.")
                     hud.log_event("[E-STOP] MOTORS HALTED & ZEROED", (0, 60, 255))
-                    shot_in_progress = False
-                    dart_spawned = False
+                    engagement.abort(clear_cooldown=True)
                     lock_counter = 0
                     is_locked = False
+                    prev_locked = False
                     locked_dist_m = None
-                    if flywheel_left and flywheel_right:
-                        flywheel_left.setVelocity(0.0)
-                        flywheel_right.setVelocity(0.0)
-                        is_spinning = False
+                    set_flywheel_speed(0.0, False)
                     tracker.reset()
                     detector.reset()
                     plant.reset()
                     lidar_window.clear()
+                    lidar_valid = False
+                    pan_cmd_deg = 0.0
+                    tilt_cmd_deg = 0.0
+                    est_pan_out = 0.0
+                    est_tilt_out = 0.0
                     drive_motors(0.0, 0.0)
                 else:
                     print("[SAFETY] System resumed.")
                     hud.log_event("[E-STOP] DISENGAGED - RESUMING ALIGNMENT", (0, 255, 128))
 
-            elif k in (ord('Y'), ord('y')):  # Y: Atisi Baslat / Authorize Fire
+            elif k in (ord('Y'), ord('y')):  # Y: Atis Izni (ARM)
                 if is_estop:
                     hud.log_event("[WARN] CANNOT FIRE - E-STOP ACTIVE", (0, 60, 255))
-                elif not shot_in_progress:
-                    if is_locked:
-                        # Tetik aninda kameradaki kalan ince yatay (pan) hatasini ve disli boslugunu yazilimsal komut gecmisiyle telafi et
-                        if detection.detected and abs(detection.err_pan_deg) < 2.0:
-                            desired_pan = plant.backlash_pan_out + detection.err_pan_deg
-                            half_bl_p = 0.5 * FCS_CONFIG.actuator.backlash_deg
-                            if abs(detection.err_pan_deg) > 0.05:
-                                pan_cmd_deg = float(np.clip(
-                                    desired_pan + math.copysign(half_bl_p, detection.err_pan_deg),
-                                    PAN_MIN_DEG,
-                                    PAN_MAX_DEG,
-                                ))
-
-                        active_fire_speed = target_speed_mps
-                        active_fire_tilt = target_tilt_offset
-                        # Yukari dogru (+24 deg) monotonik sahlanmada yarim disli boslugu (+0.805 deg) on-telafisi
-                        half_bl_t = 0.5 * FCS_CONFIG.actuator.backlash_deg
-                        applied_tilt_deg = float(np.clip(active_fire_tilt + half_bl_t, TILT_MIN_DEG, TILT_MAX_DEG))
-                        print(f"[INPUT] FIRE command received (Key: Y)! Range: {dist_m:.2f}m (LOCKED) -> Speed: {active_fire_speed:.1f} m/s, Elevating to +{applied_tilt_deg:.1f} deg & spin-up...")
-                        shot_in_progress = True
-                        dart_spawned = False
-                        shot_time = sim_t
-                        hud.log_event(f"[AUTH] THROW INITIATED: +{applied_tilt_deg:.1f} DEG @ {active_fire_speed:.1f} M/S", (0, 191, 255))
-
-                        # Volan Suruculerini Dondurulan Hiza Cikar
-                        wheel_rad_s = active_fire_speed * 246.0
-                        if flywheel_left and flywheel_right:
-                            flywheel_left.setVelocity(wheel_rad_s)
-                            flywheel_right.setVelocity(-wheel_rad_s)
-                            is_spinning = True
-
-                        drive_motors(pan_cmd_deg, applied_tilt_deg)
+                elif engagement.is_active and engagement.phase in ("PRE_AIM", "READY"):
+                    if not lidar_valid:
+                        hud.log_event("[WARN] CANNOT FIRE - LIDAR RANGE INVALID", (0, 60, 255))
                     else:
-                        print("[WARN] Cannot fire: Target cup not locked! Wait for lock bar to fill.")
-                        hud.log_event("[WARN] CANNOT FIRE - CUP NOT LOCKED", (0, 0, 255))
+                        ok, reason = engagement.arm(now=sim_t)
+                        if ok:
+                            print(f"[INPUT] ARM command (Key: Y)! {reason}")
+                            hud.log_event(f"[AUTH] {reason}", (0, 191, 255))
+                elif not engagement.is_active:
+                    print("[WARN] Cannot fire: Target cup not locked / not pre-aimed.")
+                    hud.log_event("[WARN] CANNOT FIRE - CUP NOT LOCKED", (0, 0, 255))
 
             elif k in (ord('N'), ord('n')):  # N: Kilidi Birak / Atisi Iptal Et
                 lock_counter = 0
                 is_locked = False
+                prev_locked = False
                 locked_dist_m = None
-                if shot_in_progress:
-                    shot_in_progress = False
-                    dart_spawned = False
-                    if flywheel_left and flywheel_right:
-                        flywheel_left.setVelocity(0.0)
-                        flywheel_right.setVelocity(0.0)
-                        is_spinning = False
-                    drive_motors(pan_cmd_deg, tilt_cmd_deg)
-                    hud.log_event("[ABORT] THROW CANCELLED BY OPERATOR", (0, 60, 255))
+                set_flywheel_speed(0.0, False)
+                if engagement.is_active:
+                    engagement.cancel(now=sim_t)
+                    hud.log_event("[ABORT] THROW CANCELLED BY OPERATOR - FLYWHEEL OFF", (0, 60, 255))
+                else:
+                    engagement.cancel(now=sim_t)
 
             elif k in (ord('R'), ord('r')):  # R: Kupayi Yeni Konuma Tasi / Relocate
                 if cup_node:
-                    # Mesafe: 1.20m - 2.40m, Yatay Sapma: -0.35m ile +0.35m
                     rand_y = float(np.random.uniform(1.20, 2.40))
                     rand_x = float(np.random.uniform(-0.35, 0.35))
-                    # Masa ve Kupa Yuksekligi: Masa tablasini -0.30m (alçak sehpa) ile +0.20m (yüksek masa) arasi rastgele tasi
                     rand_table_dz = float(np.random.uniform(-0.30, 0.20))
                     desk_z = rand_table_dz
                     cup_z = 0.71 + rand_table_dz
@@ -756,7 +789,6 @@ def main():
                         except Exception:
                             pass
 
-                    # Onceki tum atis dartlarini dunya agacindan temizle
                     for item in list(active_darts) + list(cleanup_darts):
                         try:
                             item[0].remove()
@@ -765,17 +797,13 @@ def main():
                     active_darts.clear()
                     cleanup_darts.clear()
 
-                    # Atis sekansi devam ediyorsa guvenli sekilde sifirla
-                    shot_in_progress = False
-                    dart_spawned = False
-                    if is_spinning and flywheel_left and flywheel_right:
-                        flywheel_left.setVelocity(0.0)
-                        flywheel_right.setVelocity(0.0)
-                        is_spinning = False
+                    engagement.abort(clear_cooldown=True)
+                    set_flywheel_speed(0.0, False)
 
                     lock_counter = 0
                     locked_dist_m = None
                     lidar_window.clear()
+                    lidar_valid = False
                     last_valid_dist_m = CONFIG.cup.nominal_distance_m
                     dist_m = last_valid_dist_m
                     target_lost_counter = 0
@@ -787,7 +815,7 @@ def main():
                     print(f"[WORLD] Cup relocated: Range={rand_y:.2f}m, X={rand_x:.2f}m, Table_Z={cup_z:.2f}m (Delta_Z={delta_z_display:+.2f}m)")
                     hud.log_event(f"[CUP] REPOSITIONED ({rand_y:.2f}m | dZ:{delta_z_display:+.2f}m)", (200, 210, 220))
 
-            elif k in (ord('Q'), ord('q'), 27):  # Q veya ESC: Cikis
+            elif k in (ord('Q'), ord('q'), 27):
                 should_break = True
                 break
 

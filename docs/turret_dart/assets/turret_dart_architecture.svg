@@ -10,7 +10,7 @@
 </defs>
 <rect width="1600" height="1120" fill="#FFFFFF"/>
 <text x="40" y="34" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="21" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Turret Dart Challenge - System Architecture</text>
-<text x="40" y="57" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="12" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">C270 + LiDAR -&gt; Hybrid CV/YOLO + 20-Sector -&gt; 15-D PPO + 1.25g Direct RK4 + 2D Online ILC -&gt; FFT Scoring</text>
+<text x="40" y="57" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="12" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">C270 + LiDAR -&gt; Hybrid CV/YOLO + 20-Sector -&gt; 21-D 0-Wrapper PPO + 27-D Fire Policy + 8-D Pure RL Ballistics -&gt; FFT Scoring</text>
 <rect x="28" y="78" width="1544" height="198" rx="14" ry="14" fill="#F5F3FF" stroke="#A78BFA" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
 <text x="46" y="104" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">1. PERCEPTION, 20-SECTOR TARGETING AND IMPACT DETECTION</text>
 <rect x="48" y="112" width="462" height="146" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
@@ -38,16 +38,16 @@
 <text x="1056" y="213" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Slant sin/cos horizontal range and height decomposition</text>
 <text x="1540" y="248" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">dart_manager.py</text>
 <rect x="28" y="296" width="1544" height="254" rx="14" ry="14" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
-<text x="46" y="322" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">2. 20-SECTOR TARGETING, TRACKING AND 2D ILC BALLISTICS</text>
+<text x="46" y="322" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">2. 20-SECTOR TRACKING, 27-D FIRE POLICY AND PURE RL BALLISTICS</text>
 <rect x="48" y="330" width="480" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3" opacity="1.0"/>
 <rect x="48" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="64" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Stage 1: Sector Center Lock (RLTracker)</text>
-<text x="64" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">15-64-64-2 Symmetric PPO | dart_tracker_policy.npz</text>
-<text x="64" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 20-sector polar offset centering (BULL, T20, D16...)</text>
-<text x="64" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Optuna #95: DB 0.045/0.056 deg, taper 1.46/2.53 deg</text>
-<text x="64" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- In-flight 1.59 (tau 145 ms), reversal 0.95</text>
-<text x="64" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1-6 quick sectors &amp; [T] console custom sector/score input</text>
-<text x="514" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">rl_tracker.py / dartboard_targets.py</text>
+<text x="64" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Stage 1: Tracker &amp; 27-D Fire Policy</text>
+<text x="64" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#0F766E" font-weight="bold" text-anchor="start" opacity="1.0">21-D FiLM CAPSPPO (96-96) + 27-96-96-2 Fire MLP</text>
+<text x="64" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Static &amp; rotating 21-D policies (dart_tracker / rotating_tracker .npz)</text>
+<text x="64" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Zero-wrapper Equivariant FiLM; ~0.16 s visual motion auto-switch</text>
+<text x="64" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Standalone 27-D Klein-4 Fire Policy (dart_fire_policy.npz, thr=0.45)</text>
+<text x="64" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 20-sector polar targeting (1-6 quick sectors &amp; [T] custom input)</text>
+<text x="514" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">rl_tracker.py / rl_fire.py</text>
 <rect x="548" y="330" width="440" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
 <rect x="548" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="564" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Lock &amp; 2D Scoring Manager</text>
@@ -55,27 +55,27 @@
 <text x="564" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Lock gate: |err_pan| &lt; 1.10, |err_tilt| &lt; 1.10 deg</text>
 <text x="564" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Bullseye r=1.5 cm, 3x=9.0 cm, outer=19.0 cm</text>
 <text x="564" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Per-shot score (0..60) + (dx_m, dz_m) miss vector</text>
-<text x="564" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Online 2D windage/elevation update between shots</text>
+<text x="564" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Feeds 2D impact error &amp; last action into Stage 2 RL</text>
 <text x="974" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">dart_manager.py</text>
 <rect x="1008" y="330" width="546" height="202" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
 <rect x="1008" y="330" width="5" height="202" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="1024" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Stage 2: Direct RK4 Ballistics + 2D Online ILC</text>
-<text x="1024" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">1.25 g Direct RK4 (k=0.03325 1/m) | &lt;0.02 mm Error</text>
-<text x="1024" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Superelevation (-20..+28 deg) + speed (4.0-12.0 m/s)</text>
-<text x="1024" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 5.7 cm CAD v10 vertical parallax + 1 mm floor cache</text>
-<text x="1024" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2D Online ILC (gain=0.60/0.75): effective_wind, pan/tilt_trim</text>
-<text x="1024" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Automatic sector convergence within 2-3 shots under crosswind</text>
+<text x="1024" y="356" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Stage 2: Pure RL Ballistics (Zero RK4 / Zero ILC)</text>
+<text x="1024" y="376" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#5B21B6" font-weight="bold" text-anchor="start" opacity="1.0">8-128-128-3 Direct PPO MLP | dart_ballistic_policy.npz</text>
+<text x="1024" y="397" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Outputs: superelevation (-20..+28 deg), speed (4.0-12.0 m/s), pan_trim</text>
+<text x="1024" y="414" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Input: CAD v10 3D range/height + prior 2D FFT miss &amp; last action</text>
+<text x="1024" y="431" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Zero runtime RK4 integration &amp; zero analytical ILC formula</text>
+<text x="1024" y="448" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Multi-shot crosswind &amp; bias adaptation learned end-to-end</text>
 <text x="1540" y="522" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">rl_ballistics.py / dart_env.py</text>
 <rect x="28" y="568" width="1544" height="230" rx="14" ry="14" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.2" stroke-dasharray="6 4" opacity="1.0"/>
-<text x="46" y="594" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">3. ENGAGEMENT AND 4-STAGE LAUNCH STATE MACHINE (FSM)</text>
+<text x="46" y="594" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">3. AUTO PRE-AIM AND AUTHORIZED LAUNCH STATE MACHINE (FSM)</text>
 <rect x="48" y="604" width="970" height="166" rx="10" ry="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.3" opacity="1.0"/>
 <rect x="48" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#B45309" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="64" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">DartEngagement: Pre/Post-Frame Synced Shot Sequence</text>
-<text x="64" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">SPINUP_ELEVATE (0.50 s) -&gt; SETTLE (0.25 s) -&gt; FIRING (0.08 s) -&gt; RECOVER (0.50 s)</text>
-<text x="64" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1. SPINUP_ELEVATE (0.50 s): capture pre_frame, slew to pan_trim + elevation</text>
-<text x="64" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2. SETTLE (0.25 s): hold aiming angle; damp mechanical servo oscillation</text>
+<text x="64" y="630" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">DartEngagement: Auto Pre-Aim &amp; Authorized Launch FSM</text>
+<text x="64" y="650" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="10.5" fill="#B45309" font-weight="bold" text-anchor="start" opacity="1.0">PRE_AIM -&gt; READY (flywheel OFF) -&gt; ARMED (0.50s+0.25s) -&gt; FIRING (80ms) -&gt; RECOVER (0.50s)</text>
+<text x="64" y="671" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 1. PRE_AIM -&gt; READY (STATE_TRACKING): auto-slew to ballistic angle with flywheel OFF</text>
+<text x="64" y="688" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2. ARMED ([Y]/[F], STATE_LOCKED): spin-up (0.50 s) + settle (0.25 s); rotating waits for 27-D predict_fire()</text>
 <text x="64" y="705" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 3. FIRING (80 ms): STM32 12 V solenoid pulse (STATE_FIRING)</text>
-<text x="64" y="722" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 4. RECOVER (0.50 s): return to center + post_frame FFT score + 2D ILC (1.33 s)</text>
+<text x="64" y="722" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 4. RECOVER (0.50 s): return to center + post_frame FFT score -&gt; Stage 2 RL (1.33 s)</text>
 <text x="1004" y="760" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9" fill="#64748B" font-weight="normal" text-anchor="end" opacity="1.0">engagement.py</text>
 <rect x="1038" y="604" width="516" height="166" rx="10" ry="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3" opacity="1.0"/>
 <rect x="1038" y="604" width="5" height="166" rx="2.5" ry="2.5" fill="#475569" stroke="none" stroke-width="0" opacity="1.0"/>
