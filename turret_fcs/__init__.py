@@ -9,7 +9,7 @@ P/RL kontrol, balistik cozum ve STM32 haberlesme alt sistemlerini disari aktarir
 
 from .config import CONFIG, FCSState
 
-__version__ = "4.3"
+__version__ = "5.0"
 
 _LAZY_IMPORTS = {
     "FCSManager": ".fcs_manager",

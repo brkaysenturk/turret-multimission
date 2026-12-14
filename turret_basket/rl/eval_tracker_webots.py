@@ -5,7 +5,7 @@ BASKET CHALLENGE: 1. MODEL WEBOTS 6-MESAFE KARSILASTIRMA DEGERLENDIRICISI
 Bu betik; Webots dijital ikizinde 6 farkli mesafe ve yanal ofset senaryosunda
 (100, 140, 180, 220, 260, 300 cm; her biri 3.5 s) iki takipciyi kafa kafaya
 kiyaslar:
-  1. Eski Sarmalayicili (Wrapped) Taban: `tracker_policy_v2-1.npz` + `cup_tracker_params.json`
+  1. Eski Sarmalayicili (Wrapped) Taban: `fcs_tracker_policy.npz` + `cup_tracker_params.json`
   2. Yeni 0-Wrapper Saf RL: `cup_tracker_policy.npz` (`zero_wrapper=True`)
 
 Metrikler (`turret_core/static_tracker_scoring.py`):

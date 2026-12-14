@@ -65,7 +65,7 @@ Basket Challenge görevi iki aşamalı hiyerarşik model mimarisi kullanır:
 
 ```
 turret_core/models/
-└── tracker_policy_v2-1.npz          # 1. Model: Ortak 15-64-64-2 saf NumPy MLP ağırlıkları (SHA256: a3f60415...)
+└── fcs_tracker_policy.npz           # 1. Model: Ortak saf NumPy MLP ağırlıkları (SHA256: a3f60415...)
 
 turret_basket/rl/models/
 ├── cup_tracker_params.json        # 1. Model: Optuna TPE ile optimize edilmiş takip parametreleri

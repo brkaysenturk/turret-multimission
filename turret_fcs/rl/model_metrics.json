@@ -59,7 +59,7 @@
     },
     "benchmark_note": "21-D Equivariant FiLM CAPSPPO actor (trained with 30-D Asymmetric Privileged Critic, 1.2M steps, r6_t039_s561) evaluated across all 10 Webots FCS scenarios with true 0-wrapper (single forward pass, zero deadband/taper/accel/damping).",
     "regenerated_date": "2026-12-03",
-    "policy_artifact": "turret_core/models/tracker_policy_v2-1.npz",
+    "policy_artifact": "turret_core/models/fcs_tracker_policy.npz",
     "policy_sha256_prefix": "f4e285a64a28e82f",
     "symmetric": true
 }

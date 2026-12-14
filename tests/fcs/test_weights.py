@@ -11,7 +11,7 @@ from turret_fcs.weights import (
 
 
 def test_weights_metadata_and_release_contracts(tmp_path: Path):
-    """KNOWN_WEIGHTS sozluk yapisi ve GitHub Release v4.3 indirme URL sozlesmelerini dogrular."""
+    """KNOWN_WEIGHTS sozluk yapisi ve GitHub Release v5.0 indirme URL sozlesmelerini dogrular."""
     import io
     from unittest.mock import patch
     import turret_fcs.weights as weights
@@ -25,7 +25,7 @@ def test_weights_metadata_and_release_contracts(tmp_path: Path):
         int(info["sha256"], 16)  # gecerli hex olmali
 
     # 2. Release surumu ve download_weight_file uzerinden gercek URL olusturma
-    assert weights.DEFAULT_RELEASE_TAG == "v4.3"
+    assert weights.DEFAULT_RELEASE_TAG == "v5.0"
     assert not hasattr(weights, "LEGACY_RELEASE_TAG")
 
     captured_urls: list[str] = []
@@ -48,7 +48,7 @@ def test_weights_metadata_and_release_contracts(tmp_path: Path):
         ok = weights.download_weight_file("best.pt", dest, verify_checksum=False)
     assert ok is True
     assert captured_urls == [
-        "https://github.com/brkaysenturk/turret-multimission/releases/download/v4.3/best.pt"
+        "https://github.com/brkaysenturk/turret-multimission/releases/download/v5.0/best.pt"
     ]
 
 

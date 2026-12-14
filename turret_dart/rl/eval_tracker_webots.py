@@ -4,7 +4,7 @@ DART CHALLENGE: 1. MODEL WEBOTS 6-MESAFE VE DONEN HEDEF DEGERLENDIRICISI
 ================================================================================
 Bu betik; Webots dijital ikizinde:
   1. 6 farkli statik mesafe ve yanal ofset senaryosunda (100..300 cm, 3.5 s):
-     - Eski Sarmalayicili (Wrapped) Taban: `tracker_policy_v2-1.npz` + `dart_tracker_params.json`
+     - Eski Sarmalayicili (Wrapped) Taban: `fcs_tracker_policy.npz` + `dart_tracker_params.json`
      - Yeni 0-Wrapper Saf RL: `dart_tracker_policy.npz` (`zero_wrapper=True`)
      kafa kafaya kiyaslar (`turret_core/static_tracker_scoring.py` metrikleri).
   2. Donen dart tahtasi dilimi (carkifelek) senaryolarinda takip RMS, kilit %,

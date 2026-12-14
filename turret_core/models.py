@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 MODELS_DIR = Path(__file__).resolve().parent / "models"
-DEFAULT_TRACKER_POLICY_PATH = MODELS_DIR / "tracker_policy_v2-1.npz"
+DEFAULT_TRACKER_POLICY_PATH = MODELS_DIR / "fcs_tracker_policy.npz"
 
 __all__ = [
     "MODELS_DIR",

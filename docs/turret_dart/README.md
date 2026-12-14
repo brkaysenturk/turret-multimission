@@ -1,23 +1,21 @@
 # Turret Dart — Dart Tahtası Hedefleme Görevi (`docs/turret_dart/`)
 
-Bu doküman; 38.0 cm standart BDO/WDF dart tahtası üzerinde **Bullseye (50 puan)** veya operatörün seçtiği **20 dilimden (T20, D16, BULL vb.)** herhangi birini otonom olarak vuran, atış sonrası kameradan dartın saplandığı noktayı (`post_frame` FFT alt-piksel hizalamalı fark tespiti) ölçerek sonraki atışlarda **2B Online Rüzgar ve Dikey İnce Ayar (ILC Windage & Elevation Trim)** öğrenen `turret_dart` görev paketini açıklar.
+Bu doküman; 38.0 cm standart BDO/WDF dart tahtası üzerinde **Bullseye (50 puan)** veya operatörün seçtiği **20 dilimden (T20, D16, BULL vb.)** herhangi birini otonom olarak hedefleyen, statik ve dönen tahtaları `21-D` sıfır sarmalayıcılı FiLM PPO takipçileriyle izleyen, bağımsız `27-D` sıfır-oracle Fire Policy ile atış anını tetikleyen ve atış sonrası `post_frame` FFT alt-piksel hizalamalı dart tespitiyle sonraki atışları **`8-D` Saf RL Balistik & Rüzgar Adaptasyonu** üzerinden iyileştiren `turret_dart` görev paketini açıklar.
 
 ---
 
-## 1. Hiyerarşik Sistem Mimarisi
+## 1. Saf-RL Çok Aşamalı Sistem Mimarisi
 
 ![Turret Dart Sistem Mimarisi](assets/turret_dart_architecture.svg)
 
-1. **1. Model (Görsel Kilitlenme ve 20-Dilim Nişan - DartTracker):**
-   * Dosyalar: [rl_tracker.py](file:///c:/YTU/turret-multimission/turret_dart/rl_tracker.py), [dartboard_targets.py](file:///c:/YTU/turret-multimission/turret_dart/dartboard_targets.py) ve [tracker_policy_v2-1.npz](file:///c:/YTU/turret-multimission/turret_core/models/tracker_policy_v2-1.npz)
-   * 15-64-64-2 Simetrik NumPy PPO mimarisini kullanır.
-   * Seçilen hedef diliminin (`BULL`, `OBULL`, `T20`, `T19`, `D20`, `D16` veya özel dilim) kutupsal ofsetini (`r_norm`, `theta_rad`) piksel uzayına dönüştürerek kamerayı doğrudan o dilimin merkezine kilitler (`err_x -> 0`, `err_y -> 0`).
+1. **1. Model (21-D Görsel Kilitlenme & 27-D Bağımsız Ateşleme Politikası):**
+   * Dosyalar: [rl_tracker.py](file:///c:/YTU/turret-multimission/turret_dart/rl_tracker.py), [rl_fire.py](file:///c:/YTU/turret-multimission/turret_dart/rl_fire.py), [dartboard_targets.py](file:///c:/YTU/turret-multimission/turret_dart/dartboard_targets.py)
+   * Modeller: [dart_tracker_policy.npz](file:///c:/YTU/turret-multimission/turret_dart/rl/models/dart_tracker_policy.npz) (statik), [dart_rotating_tracker_policy.npz](file:///c:/YTU/turret-multimission/turret_dart/rl/models/dart_rotating_tracker_policy.npz) (dönen, ~0.16 s görsel hareket algılamayla otomatik geçiş) ve [dart_fire_policy.npz](file:///c:/YTU/turret-multimission/turret_dart/rl/models/dart_fire_policy.npz) (`27-96-96-2` Klein-4 değişmez `StandaloneFirePolicy`, `thr = 0.45`).
+   * Seçilen hedef diliminin (`BULL`, `OBULL`, `T20`, `T19`, `D20`, `D16` veya özel dilim) kutupsal ofsetini (`r_norm`, `theta_rad`) piksel uzayına dönüştürür; dönen hedeflerde yalnızca gerçek çalışma zamanı görsel/eylemsizlik/atış belirsizliği gözlemlerini kullanan 27-D Fire Policy en uygun tetik penceresinde ateşlemeyi başlatır.
 
-2. **2. Aşama (Direkt Karesel RK4 Balistik Çözücü ve 2B ILC Rüzgar Telafisi):**
-   * Dosyalar: [rl_ballistics.py](file:///c:/YTU/turret-multimission/turret_dart/rl_ballistics.py) ve [dart_env.py](file:///c:/YTU/turret-multimission/turret_dart/rl/dart_env.py)
-   * ToF LiDAR eğik menzilini (`dist_m`) ve taretin mevcut tilt açısını kullanarak yatay menzili (`horiz_dist_m = dist_m * cos(tilt)`) ve kot farkını (`delta_z_m = dist_m * sin(tilt) - 0.0570`) ayrıştırır.
-   * 1.25 g sünger dartın karesel hava direnci (`k_drag = 0.03878 1/m`) ve 5.7 cm CAD v10 dikey paralaksı altında hızlı/düz uçuş (`~10.0 m/s`) için gereken süper-elevasyon açısını ve volan hızını (`4.0 - 12.0 m/s`) doğrudan RK4 + 20 adımlı ikili arama ile çözer (`< 0.02 mm` deterministik hata, 1 mm kuantalamalı taban-çözüm önbelleği, BC/MLP eğitimi gerektirmez).
-   * **2B Online Geri Besleme (ILC):** Önceki atışın yatay (`dx_m`) ve dikey (`dz_m`) vuruş hatasından etkin yan rüzgarı (`effective_wind_mps`) ve dikey trim açısını (`feedback_tilt_trim_deg`) öğrenerek sıradaki atışta otomatik `pan_trim` ve `tilt_trim` uygular.
+2. **2. Aşama (8-D Saf RL Balistik Çıkarım Motoru — Sıfır RK4 / Sıfır Analitik ILC):**
+   * Dosyalar: [rl_ballistics.py](file:///c:/YTU/turret-multimission/turret_dart/rl_ballistics.py), [dart_env.py](file:///c:/YTU/turret-multimission/turret_dart/rl/dart_env.py) ve [dart_ballistic_policy.npz](file:///c:/YTU/turret-multimission/turret_dart/rl/models/dart_ballistic_policy.npz)
+   * Çalışma zamanında hiçbir RK4 integrasyonu ve hiçbir analitik ILC formülü çalıştırmaz; ToF LiDAR menzili, CAD v10 3B dikey kot farkı ve önceki atışın 2B FFT darbe hatası (`dx_m`, `dz_m`) ile son eylemden oluşan `8-D` girdiyi `8-128-128-3` Direct PPO ağına vererek `tilt_offset_deg`, `speed_mps` ve `pan_trim_deg` değerlerini doğrudan üretir.
 
 3. **FFT Alt-Piksel Hizalamalı Vuruş Tespiti (`DartDetector`):**
    * Dosya: [dart_detector.py](file:///c:/YTU/turret-multimission/turret_dart/yolo/dart_detector.py)
@@ -32,19 +30,17 @@ Bu doküman; 38.0 cm standart BDO/WDF dart tahtası üzerinde **Bullseye (50 pua
 Dosya: [engagement.py](file:///c:/YTU/turret-multimission/turret_dart/engagement.py)
 
 ```text
-[Y] ──> SPINUP_ELEVATE (0.50 s)
-          │  pre_frame referans karesi alınır; taret pan_trim ve süper-elevasyon açısına yönelir, volanlar devirlenir
-          v
-        SETTLE (0.25 s)
-          │  nişan açısı sabit tutulur, servo mekanik salınımı sönümlenir
-          v
-        FIRING (80 ms / 0.08 s)
-          │  STM32 kenar tetiklemeli 12 V darbe ile solenoidi iter, dart fırlatılır
-          v
-        RECOVER (0.50 s)
-          │  taret optik merkeze döner; bitişte post_frame alınarak FFT hizalamalı vuruş puanı ve 2B ILC trim hesaplanır
-          v
-        COMPLETED (toplam 1.33 s)
+Optik Kilit ──> PRE_AIM -> READY (volan KAPALI / STATE_TRACKING)
+                   │  pre_frame alınır; taret pan_trim ve süper-elevasyon açısına yönelir
+                   v
+[Y] / [F]   ──> ARMED (SPINUP 0.50 s + SETTLE 0.25 s, STATE_LOCKED)
+                   │  volanlar devirlenir; dönen hedefte 27-D predict_fire() tetik anını bekler
+                   v
+                FIRING (80 ms / 0.08 s)
+                   │  STM32 kenar tetiklemeli 12 V darbe ile solenoidi iter, dart fırlatılır
+                   v
+                RECOVER (0.50 s, STATE_TRACKING)
+                     taret optik merkeze döner; post_frame FFT hatası 8-D RL balistiğe beslenir
 ```
 
 ---
@@ -69,7 +65,7 @@ Webots üzerinden [webots/worlds/turret_dart.wbt](file:///c:/YTU/turret-multimis
 
 ### Operatör Tuş Takımı ([keymap.py](file:///c:/YTU/turret-multimission/turret_dart/keymap.py))
 
-* **`Y` (`F` Webots):** Atış sekansını başlatır (`SPINUP_ELEVATE -> SETTLE -> FIRING -> RECOVER`).
+* **`Y` (`F` Webots):** `READY` konumunda bekleyen atışı yetkilendirir (`ARMED -> FIRING -> RECOVER`).
 * **`SPACE` veya `E`:** Mandallı E-Stop Acil Durum Freni (aktif atışı anında keser, volanları durdurur).
 * **`N`:** Başlatılan atışı iptal eder.
 * **`1` - `6`:** Hızlı hedef dilimi seçimi (`1: BULL`, `2: OBULL`, `3: T20`, `4: T19`, `5: D20`, `6: D16`).
@@ -84,8 +80,10 @@ Webots üzerinden [webots/worlds/turret_dart.wbt](file:///c:/YTU/turret-multimis
 
 1:1 basılabilir dart tahtası şablonları (`dartboard_38cm_a2_print.pdf`, `dartboard_29cm_a3_print.pdf`, `dartboard_38cm_300dpi.png`) [printables/](printables/) dizini altındadır.
 
-Balistik çözücü doğrudan karesel RK4 fiziğine dayandığı için 2. aşamada ayrıca bir BC/MLP eğitimi gerekmez. 300 DPI akademik doğrulama figürlerini ([generate_dart_plots.py](../../analysis/turret_dart/generate_dart_plots.py)) üretmek için:
+Doğrulama ve eğitim ortamı (`DartEnv`) için 300 DPI akademik figürleri ([generate_dart_plots.py](../../analysis/turret_dart/generate_dart_plots.py)) ve 27-D Fire Policy eğitimini çalıştırmak için:
 
 ```powershell
-python analysis/turret_dart/generate_dart_plots.py
+python -B turret_dart/rl/train_rl.py --timesteps 120000
+python -B turret_dart/rl/train_fire_policy.py
+python -B analysis/turret_dart/generate_dart_plots.py
 ```

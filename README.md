@@ -4,31 +4,31 @@
 
 Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 
-[![Release: v4.3](https://img.shields.io/badge/Release-v4.3%20Production-success.svg)](https://github.com/brkaysenturk/turret-multimission/releases/tag/v4.3)
+[![Release: v5.0](https://img.shields.io/badge/Release-v5.0%20Production-success.svg)](https://github.com/brkaysenturk/turret-multimission/releases/tag/v5.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10-3.12](https://img.shields.io/badge/Python-3.10--3.12-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml/badge.svg)](https://github.com/brkaysenturk/turret-multimission/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-148%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-165%20passed-brightgreen.svg)](tests/)
 [![Hardware](https://img.shields.io/badge/Hardware-STM32F401RE-002B49.svg)](https://www.st.com/)
 [![Simulation](https://img.shields.io/badge/Simulation-Webots%20R2025a-red.svg)](https://cyberbotics.com/)
 [![MATLAB](https://img.shields.io/badge/MATLAB%20%26%20Simulink-R2025b-0076A8.svg)](analysis/turret_fcs/system/matlab/)
 [![LiDAR](https://img.shields.io/badge/LiDAR-TF--Luna%20ToF-blueviolet.svg)](https://en.benewake.com/)
 [![Detection](https://img.shields.io/badge/Detection-YOLOv8n%20%2B%20ByteTrack-00AEEF.svg)](https://ultralytics.com/)
-[![Control](https://img.shields.io/badge/Control-Type--1%20P%20%2B%20Kalman%20VFF%20%2B%2015--D%20PPO-orange.svg)](turret_fcs/p_controller.py)
-[![Ballistics](https://img.shields.io/badge/Ballistics-RK4%20%2B%20Residual%20PPO-teal.svg)](turret_basket/rl_ballistics.py)
-[![Windage](https://img.shields.io/badge/Windage-Online%202D%20ILC-9333ea.svg)](turret_dart/rl_ballistics.py)
+[![Control](https://img.shields.io/badge/Control-Type--1%20P%20%2B%20Kalman%20VFF%20%2B%2021--D%20FiLM%20PPO-orange.svg)](turret_fcs/p_controller.py)
+[![Ballistics](https://img.shields.io/badge/Ballistics-Pure%20Direct%20PPO%20(Zero%20RK4)-teal.svg)](turret_basket/rl_ballistics.py)
+[![Fire Policy](https://img.shields.io/badge/Fire%20Policy-27--D%20Zero--Oracle%20MLP-9333ea.svg)](turret_dart/rl_fire.py)
 
 **Turret Multi-Mission Platform**, modüler bir 2-eksenli elektro-optik taret üzerinde çalışan üç bağımsız ve uzmanlaşmış otonom görevi bünyesinde barındıran monorepo mimarisidir:
-1. **Hava Savunma Atış Kontrol Sistemi (`turret_fcs`):** Dinamik hava tehditlerine (balon/İHA) karşı yalnızca özel `best.pt` modeliyle optik tespit, sabit hızlı Kalman kestirimi, Kalman VFF (`[F]`) destekli Tip-1 P veya 15-D Simetrik PPO RL takip, STM32 100 Hz devriye mikro-interpolasyonu ve kapalı form vuruş olasılığı ile önleme.
-2. **Kupa Bardağı Basketi Görevi (`turret_basket`):** Dar ağızlı bardağa kavisli dart basketi atan 2-aşamalı hiyerarşik yapay zeka (15-D Simetrik PPO Cup Mouth Tracker + 1.2 g Karesel Hava Dirençli RK4 ve Gerçek Rezidüel PPO Balistiği) ve Webots temas fiziği optimizasyonu.
-3. **Dart Tahtası Bullseye & 20-Dilim Görevi (`turret_dart`):** 38 cm dart tahtasında seçilebilir 20-dilim hedefleme (`1–6 / T`: `BULL`, `T20`, `D16` vb.), hibrit CV + YOLO tespitçi (insan sınıfı yasaklı), 15-D Simetrik PPO takipçi, 1.25 g karesel sürüklemeli balistik çözücü, yan rüzgar bozucusu (`W/X/Z`) + sensörsüz 2B rüzgar telafisi (ILC) ve MG996R backlash'ine dayanıklı FFT alt-piksel hizalamalı `post_frame` otomatik puan okuma.
+1. **Hava Savunma Atış Kontrol Sistemi (`turret_fcs`):** Dinamik hava tehditlerine (balon/İHA) karşı yalnızca özel `best.pt` modeliyle optik tespit, sabit hızlı Kalman kestirimi, Kalman VFF (`[F]`) destekli Tip-1 P veya sıfır sarmalayıcılı 21-D Equivariant FiLM CAPSPPO (`r6_t039_s561`) RL takip, STM32 100 Hz devriye mikro-interpolasyonu ve kapalı form vuruş olasılığı ile önleme.
+2. **Kupa Bardağı Basketi Görevi (`turret_basket`):** Dar ağızlı bardağa kavisli dart basketi atan 2-aşamalı saf yapay zeka (`21-D` Equivariant FiLM PPO Cup Mouth Tracker `cup_tracker_policy.npz` + çalışma zamanında sıfır RK4 çalışan `2-128-128-2` Saf RL Balistik `cup_ballistic_policy.npz`) ve otomatik `PRE_AIM -> READY -> ARMED` angajman akışı.
+3. **Dart Tahtası Bullseye & 20-Dilim Görevi (`turret_dart`):** 38 cm dart tahtasında seçilebilir 20-dilim hedefleme (`1–6 / T`: `BULL`, `T20`, `D16` vb.), hibrit CV + YOLO tespitçi (insan sınıfı yasaklı), `21-D` statik/dönen hedef FiLM PPO takipçileri (`dart_tracker_policy.npz` + ~0.16 s görsel hareket algılamalı `dart_rotating_tracker_policy.npz`), bağımsız sıfır-oracle **`27-D` Klein-4 Ateşleme Politikası** (`dart_fire_policy.npz`), çalışma zamanında sıfır RK4 / sıfır analitik ILC kullanan **`8-D` Saf RL Balistik & Rüzgar/Elevasyon Adaptasyonu** (`dart_ballistic_policy.npz`) ve FFT alt-piksel hizalamalı `post_frame` otomatik puan okuma.
 
 Üç görev de aynı fiziksel donanım omurgasını (STM32F401RE Nucleo, MG996R servolar, TF-Luna ToF LiDAR, çift FF-180 volan, JF-0530B solenoid ve C270 kamera) ve Webots R2025a dijital ikiz altyapısını paylaşır.
 
 > **English Overview:** Modular Autonomous Turret Platform developed as a senior capstone project at Yildiz Technical University. Built as an extensible monorepo, it houses three specialized mission pipelines sharing the same physical and simulated hardware:
-> - **Mission 1 (`turret_fcs`):** Autonomous Air Defense Fire Control System with custom `best.pt` YOLOv8n + ByteTrack, CV Kalman filter with outlier rejection, Type-1 P (+Kalman VFF) & pure 15-D Symmetric PPO tracking, 100 Hz STM32 patrol micro-interpolation, lead compensation, and closed-form Gaussian hit probability.
-> - **Mission 2 (`turret_basket`):** Cup Basket Challenge featuring a 2-stage hierarchical AI (15-D Symmetric PPO Cup Mouth Tracker + Quadratic-Drag RK4 & Residual PPO Ballistics) solving 1.2 g foam dart arc dynamics into a narrow cup.
-> - **Mission 3 (`turret_dart`):** Dartboard Challenge with 20-sector geometric targeting (`1–6 / T`), hybrid CV/YOLO localization, 15-D Symmetric PPO centering, quadratic-drag ballistics, crosswind disturbance (`W/X/Z`) with 2D online windage ILC, and FFT sub-pixel aligned `post_frame` impact scoring.
+> - **Mission 1 (`turret_fcs`):** Autonomous Air Defense Fire Control System with custom `best.pt` YOLOv8n + ByteTrack, CV Kalman filter with outlier rejection, Type-1 P (+Kalman VFF) & zero-wrapper 21-D Equivariant FiLM CAPSPPO (`r6_t039_s561`) tracking, 100 Hz STM32 patrol micro-interpolation, lead compensation, and closed-form Gaussian hit probability.
+> - **Mission 2 (`turret_basket`):** Cup Basket Challenge featuring a 2-stage pure RL pipeline (`21-D` FiLM PPO Cup Mouth Tracker + zero-runtime-RK4 `2-128-128-2` Direct PPO Ballistics) with automatic `PRE_AIM -> READY` engagement.
+> - **Mission 3 (`turret_dart`):** Dartboard Challenge with 20-sector geometric targeting (`1–6 / T`), hybrid CV/YOLO localization, `21-D` static/rotating FiLM PPO trackers, an independent zero-oracle `27-D` Klein-4 Fire Policy (`dart_fire_policy.npz`, `88.2%` Webots hit rate), zero-RK4 / zero-ILC `8-D` Direct PPO Ballistics adapting to crosswind via `post_frame` FFT sub-pixel impact feedback.
 
 ---
 
@@ -40,8 +40,8 @@ Bitirme Çalışması ve Tasarım Projesi (Senior Capstone & Design Project)
 | **Hedef Tipi** | Dinamik uçan balonlar ve mikro İHA'lar (`best.pt` zorunlu) | Statik / yarı-statik kupa bardağı ağız elipsi | Statik 38 cm dart tahtası (`BULL`, `T20`, `D16` vb.; insan sınıfı yasaklı) |
 | **Görsel Model** | YOLOv8n (`best.pt`) + ByteTrack (uzamsal kapılama & histerezis) | YOLO CupDetector + Geometrik elips tepe oranı (%10) | Hibrit CV + YOLO DartDetector + FFT hizalamalı `post_frame` darbe tespiti |
 | **Kestirim Modeli** | CV Kalman Filtresi (100 px inovasyon kapısı & aday geri oynatma) | Kutu EMA + Eğik menzil `sin/cos` + 0.0570 m paralaks | Kutu EMA + Eğik menzil `sin/cos` + 0.0570 m paralaks |
-| **Kontrol Mimarisi** | A/B Modu: Tip-1 P (+Kalman VFF) veya 15-D Simetrik PPO | Aşama 1: 15-D Simetrik PPO Cup Mouth Tracker | Aşama 1: 15-D Simetrik PPO Dart Sector Tracker |
-| **Balistik Çözücü** | 1.2 g karesel sürüklemeli RK4 + Kinematik lead | Aşama 2: 1.2 g Karesel RK4 + Gerçek Rezidüel PPO (%86 DR / %100 det.) | Aşama 2: 1.25 g Direkt Karesel RK4 Çözücü (`rl_ballistics` nominal 10.0 m/s; `config` varsayılan 8.5 m/s, azami 12.0 m/s) + 2B Rüzgar/Yükseklik ILC |
+| **Kontrol Mimarisi** | A/B Modu: Tip-1 P (+Kalman VFF) veya 21-D 0-Wrapper FiLM CAPSPPO | Aşama 1: 21-D 0-Wrapper FiLM PPO (`cup_tracker_policy.npz`) | Aşama 1: 21-D Statik/Dönen FiLM PPO + 27-D Fire Policy (`dart_fire_policy.npz`) |
+| **Balistik Çözücü** | 1.2 g karesel sürüklemeli RK4 + Kinematik lead | Aşama 2: `2-128-128-2` Saf RL Direct PPO (`cup_ballistic_policy.npz`, sıfır runtime RK4) | Aşama 2: `8-128-128-3` Saf RL Direct PPO (`dart_ballistic_policy.npz`, sıfır RK4 / sıfır analitik ILC) |
 | **Volan Kontrolü** | 217/255 (~%85 sabit nominal devir) | 80..255 mesafeye duyarlı dinamik PWM devri | 80..255 dinamik PWM (`~8.5–12.0 m/s`, nominal `10.0 m/s` bandı) |
 | **Webots Dünyası** | `webots/worlds/turret_fcs.wbt` (Balon hareketlendirici) | `webots/worlds/turret_basket.wbt` (Bardak & dart temas fiziği) | `webots/worlds/turret_dart.wbt` (1:1 dokulu 38 cm tahta, rüzgar & 3B CCD) |
 | **Tek Tıkla Başlatma** | `turret_fcs\main.bat` *(veya kök `main.bat` -> `F1`)* | `turret_basket\main.bat` *(veya kök `main.bat` -> `F2`)* | `turret_dart\main.bat` *(veya kök `main.bat` -> `F3`)* |
@@ -247,10 +247,10 @@ Bu bölüm, her modülün **ne olduğunu ve sistem içinde hangi işi yaptığı
 | **Webots** | `webots/controllers/webots_turret_fcs/` | Üretim kodunu dijital ikizde çalıştırır | Simülasyon oturumu |
 | **Gömülü** | `stm32/` | Üç görev için tek ortak STM32F401RE firmware'i (`turret_multimission.bin`) | PWM / UART / GPIO |
 | **Basket (Orkestrasyon)** | `turret_basket/basket_manager.py` | Bardağa kilitlenme, ToF menzil kapılama ve 2-aşamalı yapay zeka | Basket atış komutu |
-| **Basket (Takip & Balistik)** | `turret_basket/rl_tracker.py`, `rl_ballistics.py` | Cup Mouth Tracker ve sinir ağı / RK4 süper-elevasyon balistiği | Açı + volan hızı |
+| **Basket (Takip & Balistik)** | `turret_basket/rl_tracker.py`, `rl_ballistics.py` | 21-D FiLM Cup Tracker ve 2-D Saf RL balistik | Açı + volan hızı |
 | **Basket (Webots)** | `webots/controllers/webots_turret_basket/` | Dart-bardak temas fiziği ve kupa dünyası simülasyonu | Simülasyon oturumu |
-| **Dart (Orkestrasyon)** | `turret_dart/dart_manager.py`, `dartboard_targets.py` | 20-dilim hedef geometrisi, rüzgar trimi ve puanlama | Dart atış komutu |
-| **Dart (Takip & Balistik)** | `turret_dart/rl_tracker.py`, `rl_ballistics.py` | 15-D PPO takipçi ve 1.25 g karesel RK4 + 2B rüzgar ILC | Açı + volan hızı |
+| **Dart (Orkestrasyon)** | `turret_dart/dart_manager.py`, `dartboard_targets.py` | 20-dilim hedef geometrisi, rüzgar geri bildirimi ve puanlama | Dart atış komutu |
+| **Dart (Takip, Fire & Balistik)** | `turret_dart/rl_tracker.py`, `rl_fire.py`, `rl_ballistics.py` | 21-D statik/dönen FiLM takipçi, 27-D bağımsız fire policy ve 8-D saf RL balistik | Açı, hız & tetik |
 | **Dart (Webots)** | `webots/controllers/webots_turret_dart/` | 38 cm tahta, yan rüzgar (`W/X/Z`) ve 3B CCD puanlama simülasyonu | Simülasyon oturumu |
 
 ### 6.2 Çalışma zamanı ve orkestrasyon
@@ -340,9 +340,9 @@ Ego-kompanzasyonlu CV Kalman filtresinden gelen hedef hızını (`target_velocit
 
 #### `rl_controller.py` — Çevik takip kontrolcüsü
 
-`450k` `cand1_t0_seed42` 15-D Simetrik PPO politikasını (çalışma zamanı 4-kadran Klein simetri projeksiyonu `Z_2 x Z_2`) Stable-Baselines3 veya PyTorch gerektirmeyen NumPy MLP ile çalıştırır (`turret_core/models/tracker_policy_v2-1.npz`; `equivariant_film_v1` ve `9/15/21-D` gözlem mimarilerini de destekler). 15-D gözlem vektörü şunlardan oluşur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)` (`d_err_ema_alpha = 0.7309`), normalize mesafe, son 4 adımın normalize eylem geçmişi ve dişli yönü (`gear_dir`).
+`r6_t039_s561` **21-D 0-Wrapper Equivariant FiLM CAPSPPO** politikasını (`turret_core/models/fcs_tracker_policy.npz`; çalışma zamanı 4-kadran Klein simetri projeksiyonu `Z_2 x Z_2`) Stable-Baselines3 veya PyTorch gerektirmeyen NumPy MLP ile çalıştırır (eski `9/15-D` gözlem mimarilerini de destekler). 21-D gözlem vektörü şunlardan oluşur: normalize hata `(x, y)`, EMA ile filtrelenmiş hata türevi `(x, y)`, normalize mesafe, son 4 adımın ham eylem geçmişi (8), gecikmiş eylem geçmişi (2) ve dişli yönü (`gear_dir`, 2). Eğitimde `30-D` asimetrik privileged critic kullanılmıştır.
 
-Üretimde sıfır sarmalayıcı lehine `deadband_only` düzeni aktiftir: ince servo ölü bölgesi (`pan 0.3160°`, `tilt 0.2716°`) korunurken Hermite taper (`0.0° / 0.0°`), yoldaki komut sönümü (`in_flight_damping = 0.0`) ve yön değiştirme sönümü (`reversal_damping = 1.0`) kapalıdır (tam sarmalayıcı `Trial #129` arşivde tutulur). Yaklaşma bölgesinde pasif 0.0 durdurma, tilt ekseninde `0.75°` donanımsal tavan, sıfır geçişli ters yön frenlemeli `asymmetric_braking` ve ayrıştırılmış RL ivme sınırları (`RLConfig.cmd_accel_pan/tilt = 414.84 / 187.31 deg/s^2`) uygulanır; P harmanı yoktur. (Aynı `450k` `cand1_t0_seed42` politikası `SHA256 = A3F60415...` ile `turret_basket` ve `turret_dart` 1. aşama takipçilerinde de byte-özdeş olarak kullanılır; `static_tracker_scoring.py` üzerinde Basket `Trial #4` ve Dart `Trial #208` (`240`'ar Webots denemesi) ile doğrulanmıştır.)
+Üretimde sıfır sarmalayıcı (`zero_wrapper`, tüm sarmalayıcılar `deadband/taper/damping` kapalı) düzeni aktiftir; Webots 10-senaryo benchmarkında `-73.6826` toplam maliyet, `2.0703°` ortalama RMS, `%81.13` ortalama kilit ve `%0.00` statik `P0` yön değişimi sağlar (`model_metrics.json`). (Basket ve Dart görevleri de kendi 21-D Equivariant FiLM CAPSPPO 0-wrapper politikalarını — `cup_tracker_policy.npz`, `dart_tracker_policy.npz`, `dart_rotating_tracker_policy.npz` — çalıştırır; Dart ek olarak bağımsız 27-D `dart_fire_policy.npz` ile ateşleme kararı verir.)
 
 **Ne sağlar:** Hızlı manevralarda taşıma gecikmesini eylem geçmişiyle telafi ederek kilidi korur; merkezde mikro titreşimi sönümler.
 
@@ -740,7 +740,7 @@ chmod +x setup_env.sh && ./setup_env.sh
 venv\Scripts\python.exe -B -m pytest -q
 ```
 
-148 otomatik test (`tests/platform/test_portability.py`, `tests/platform/test_stm32_c_firmware.py` host C firmware derleme/birim doğrulaması ve donanım kalibrasyon testleri dahil); P kontrolcü, Kalman aday geri oynatma, Kalman Velocity Feedforward (`VelocityFeedforward`), kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 15-D Simetrik PPO RL sarmalayıcı, kesintisiz devriye, `F` tuşu Kalman VFF geçişi, Webots tuning, 2 aşamalı Optuna kayıt defteri sözleşmesi, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (karesel RK4 + Rezidüel PPO balistik, 15-D RLTracker, 3B kupa CCD, BasketManager eğik menzil trigonometrisi, telemetri, UART TX/RX, HUD, FSM) ve `turret_dart` (20-dilim hedefleme, 2B rüzgar telafisi, 3B tahta CCD, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, karesel RK4 balistik, DartManager, telemetri, UART, HUD) sözleşmelerini donanım olmadan doğrular.
+165 otomatik test (`tests/platform/test_portability.py`, `tests/platform/test_stm32_c_firmware.py` host C firmware derleme/birim doğrulaması, `tests/platform/test_rl_ballistics_nan_guard.py` ve donanım kalibrasyon testleri dahil); P kontrolcü, Kalman aday geri oynatma, Kalman Velocity Feedforward (`VelocityFeedforward`), kilit/vuruş olasılığı, LiDAR kapılama ve duvar reddi, atış öncesi hedef kaybı iptali, 21-D 0-wrapper Equivariant FiLM PPO, kesintisiz devriye, `F` tuşu Kalman VFF geçişi, Webots tuning, 2 aşamalı Optuna kayıt defteri sözleşmesi, ağırlık yöneticisi (SHA256 bütünlük denetimi), Python/C ikili protokol başlığı ve `CONFIG` tutarlılığı, `turret_basket` (21-D FiLM RLTracker, 2-D saf RL balistik, `PRE_AIM -> READY -> ARMED` FSM, 3B kupa CCD, BasketManager eğik menzil trigonometrisi, telemetri, UART TX/RX, HUD) ve `turret_dart` (20-dilim hedefleme, 21-D statik/dönen FiLM tracker, 27-D sıfır-oracle Fire Policy, 8-D saf RL balistik ve sıfır-RK4/sıfır-ILC AST doğrulaması, 3B tahta CCD, FFT alt-piksel hizalamalı `post_frame` darbe tespiti, DartManager, telemetri, UART, HUD) sözleşmelerini donanım olmadan doğrular.
 
 ### 10.4 Sistemi başlatma
 
@@ -969,43 +969,44 @@ turret-multimission/
 │   ├── protocols.py                  # Kamera, dedektör, takipçi ve haberleşme arayüzleri
 │   ├── camera_thread.py              # Sıfır gecikmeli çoklu-platform kamera iş parçacığı
 │   ├── comm.py                       # STM32 seri haberleşme tabanı ve ortak tutamaç
-│   ├── rl_tracker.py                 # 15-D Simetrik PPO takipçi tabanı
-│   ├── engagement.py                 # Ortak 4 aşamalı atış FSM tabanı
+│   ├── rl_tracker.py                 # 21-D 0-wrapper Equivariant FiLM PPO takipçi tabanı
+│   ├── engagement.py                 # Ortak auto PRE_AIM -> READY -> ARMED atış FSM tabanı
 │   ├── hud.py                        # Ortak HUD çizim ilkelleri ve taban sınıfı
 │   ├── telemetry.py                  # Tamponlu CSV telemetri taban sınıfı
 │   ├── weights.py                    # YOLO ağırlık ve Webots varlık indirici
-│   ├── models.py                     # Kanonik RL politika yolu çözücü (`tracker_policy_v2-1.npz`)
-│   └── models/                       # Paylaşılan görsel kilit politikası (`tracker_policy_v2-1.npz`)
+│   ├── models.py                     # Kanonik RL politika yolu çözücü (`fcs_tracker_policy.npz`)
+│   └── models/                       # Paylaşılan görsel kilit politikası (`fcs_tracker_policy.npz`)
 ├── turret_basket/                    # Görev 2: Bardak İçi Dart Basket Görevi (Cup Basket Challenge)
 │   ├── main.bat                      # Basket görevi başlatıcı
 │   ├── config.py                     # Basket SSOT konfigürasyonu (1.2 g dart, 0.0570 m paralaks)
 │   ├── main.py                       # Basket ana döngüsü
-│   ├── basket_manager.py             # Basket karar çekirdeği (eğik menzil sin/cos)
-│   ├── rl_tracker.py                 # Cup Mouth Tracker (1. aşama PPO, `turret_core.rl_tracker`)
-│   ├── rl_ballistics.py              # Karesel RK4 + Gerçek Rezidüel PPO (2. aşama)
+│   ├── basket_manager.py             # Basket karar çekirdeği (eğik menzil sin/cos + auto PRE_AIM)
+│   ├── rl_tracker.py                 # Cup Mouth Tracker (21-D FiLM CAPSPPO, `cup_tracker_policy.npz`)
+│   ├── rl_ballistics.py              # Saf RL Balistik (2-128-128-2 Direct PPO, sıfır RK4)
 │   ├── engagement.py                 # Basket atış FSM
 │   ├── basket_comm.py                # Basket STM32 UART iletişimi
 │   ├── protocol.py                   # Basket PC-STM32 ortak protokol sözleşmesi
 │   ├── basket_hud.py                 # Basket taktik HUD
 │   ├── presenter.py                  # Basket sunum katmanı
 │   ├── telemetry.py                  # Basket oturum ve olay telemetrisi
-│   ├── rl/                           # Kupa Gymnasium ortamı (2B ağız geçişi + PPO) ve modeller
+│   ├── rl/                           # Kupa takip/balistik Gymnasium ortamları ve modeller
 │   └── yolo/                         # Bardak tespit modeli (CupDetector)
 ├── turret_dart/                      # Görev 3: Dart Tahtası 20-Dilim & Bullseye Görevi
 │   ├── main.bat                      # Dart görevi başlatıcı
 │   ├── config.py                     # Dart SSOT konfigürasyonu (insan sınıfı yasaklı, 1.25 g)
 │   ├── main.py                       # Dart ana döngüsü
 │   ├── dartboard_targets.py          # 38 cm 20-dilim hedef geometrisi ve 2B puanlama (SSOT)
-│   ├── dart_manager.py               # Dart karar çekirdeği + 2B rüzgar telafisi & skorlama
-│   ├── rl_tracker.py                 # 15-D Simetrik PPO takipçisi
-│   ├── rl_ballistics.py              # 1.25 g karesel RK4 balistik + 2B atış-arası geri bildirim
+│   ├── dart_manager.py               # Dart karar çekirdeği + 27-D fire tetikleme & FFT skorlama
+│   ├── rl_tracker.py                 # 21-D statik/dönen FiLM CAPSPPO takipçileri
+│   ├── rl_fire.py                    # 27-D sıfır-oracle Klein-4 bağımsız ateşleme politikası
+│   ├── rl_ballistics.py              # 8-D Saf RL Balistik (sıfır RK4 / sıfır ILC) + atış-arası geri bildirim
 │   ├── engagement.py                 # Dart atış FSM
 │   ├── dart_comm.py                  # Dart STM32 UART iletişimi
 │   ├── protocol.py                   # Dart PC-STM32 ortak protokol sözleşmesi
-│   ├── dart_hud.py                   # Dart taktik HUD (hedef dilim, rüzgar, 2B trim)
+│   ├── dart_hud.py                   # Dart taktik HUD (hedef dilim, rüzgar, fire prob & trim)
 │   ├── presenter.py                  # Dart HUD sunum katmanı
 │   ├── telemetry.py                  # Dart oturum, rüzgar/trim ve puan telemetrisi
-│   ├── rl/                           # Dartboard Gymnasium ortamı ve modeller
+│   ├── rl/                           # Dartboard takip/ateşleme/balistik RL ortamları ve modeller
 │   └── yolo/                         # Hibrit CV + YOLO DartDetector & FFT hizalamalı darbe tespiti
 ├── webots/                           # Webots R2025a Dijital İkiz
 │   ├── worlds/

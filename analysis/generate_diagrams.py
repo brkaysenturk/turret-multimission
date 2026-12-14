@@ -363,7 +363,7 @@ def architecture() -> None:
         "Zero-Wrapper Equivariant FiLM | 21-D CAPSPPO (96-96)",
         [
             "21-D obs: err(2), d_err(2), dist(1), act(t-1..4), act_lag(2), gear_dir(2)",
-            f"r6_t039_s561 (tracker_policy_v2-1.npz); 0-wrapper DB {C.rl.deadband_pan_deg:.2f}/{C.rl.deadband_tilt_deg:.2f} deg",
+            f"r6_t039_s561 (fcs_tracker_policy.npz); 0-wrapper DB {C.rl.deadband_pan_deg:.2f}/{C.rl.deadband_tilt_deg:.2f} deg",
             f"Reversal {C.rl.reversal_damping:.2f}, in-flight {C.rl.in_flight_damping:.2f}, Z_2 x Z_2 Klein-4 symmetric",
         ],
         "#7c3aed", tag="rl_controller.py",

@@ -2,7 +2,7 @@
 ================================================================================
 MODUL: RL KONTROLCU (21-D EQUIVARIANT FiLM CAPSPPO, 0-WRAPPER)
 ================================================================================
-Sinif adi RLController'dir. Uretim politikasi `turret_core/models/tracker_policy_v2-1.npz`
+Sinif adi RLController'dir. Uretim politikasi `turret_core/models/fcs_tracker_policy.npz`
 ve `rl_v2-1.zip` uzerinden yuklenir; cikarim SB3/torch surumune bagimli degildir.
 
 TASARIM (21-D Equivariant FiLM CAPSPPO + 0-Wrapper):
