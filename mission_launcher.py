@@ -26,7 +26,6 @@ os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
 import cv2
 import numpy as np
 
-from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
 from turret_core.paths import resolve_runtime_root
 from turret_fcs.camera_thread import CameraThread
 from turret_fcs.config import CONFIG as FCS_CONFIG, FCSState
@@ -308,10 +307,7 @@ class UnifiedMissionLauncher:
 
         models_dir = Path(__file__).resolve().parent / "turret_basket" / "rl" / "models"
         detector = CupDetector()
-        tracker = RLTracker(
-            model_path=str(DEFAULT_TRACKER_POLICY_PATH),
-            params_path=str(models_dir / "cup_tracker_params.json"),
-        )
+        tracker = RLTracker()
         ballistics = RLBallistics(models_dir)
         engagement = BasketEngagement()
         manager = BasketManager(
@@ -346,12 +342,8 @@ class UnifiedMissionLauncher:
         from turret_dart.telemetry import DartTelemetryLogger
         from turret_dart.yolo.dart_detector import DartDetector
 
-        models_dir = Path(__file__).resolve().parent / "turret_dart" / "rl" / "models"
         detector = DartDetector()
-        tracker = RLTracker(
-            model_path=str(DEFAULT_TRACKER_POLICY_PATH),
-            params_path=str(models_dir / "dart_tracker_params.json"),
-        )
+        tracker = RLTracker()
         ballistics = RLBallistics()
         engagement = DartEngagement()
         manager = DartManager(
@@ -616,6 +608,13 @@ class UnifiedMissionLauncher:
         )
         if telemetry is not None:
             telemetry.log_frame(status=status, dt=dt, fps=fps)
+        if self.active_mission == "DART":
+            return bundle.presenter.render(
+                frame=frame,
+                status=status,
+                fps=fps,
+                moving_mode=bool(getattr(bundle.manager, "moving_target_mode", False)),
+            )
         return bundle.presenter.render(frame=frame, status=status, fps=fps)
 
     def _render_standby_mission(
@@ -703,6 +702,13 @@ class UnifiedMissionLauncher:
                 tilt_trim_deg=mgr.ballistics.feedback_tilt_trim_deg,
                 lidar_valid=(dist_cm > 0),
                 lidar_strength=strength,
+            )
+        if self.active_mission == "DART":
+            return bundle.presenter.render(
+                frame=frame,
+                status=status,
+                fps=fps,
+                moving_mode=bool(getattr(bundle.manager, "moving_target_mode", False)),
             )
         return bundle.presenter.render(frame=frame, status=status, fps=fps)
 

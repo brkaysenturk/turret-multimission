@@ -27,4 +27,18 @@ def rot_matrix_to_axis_angle(R: Sequence[Sequence[float]] | Any) -> str:
     return f"{x / norm:.4f} {y / norm:.4f} {z / norm:.4f} {theta:.4f}"
 
 
-__all__ = ["rot_matrix_to_axis_angle"]
+def apply_centered_backlash(cmd_deg: float, prev_out_deg: float, backlash_deg: float) -> float:
+    """Merkezlenmis mekanik disli boslugu (backlash) nedensel gozlemci modeli."""
+    half = 0.5 * max(0.0, float(backlash_deg))
+    cmd = float(cmd_deg)
+    out = float(prev_out_deg)
+    if half <= 0.0:
+        return cmd
+    if cmd - out > half:
+        return cmd - half
+    if cmd - out < -half:
+        return cmd + half
+    return out
+
+
+__all__ = ["rot_matrix_to_axis_angle", "apply_centered_backlash"]
