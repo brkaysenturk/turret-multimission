@@ -410,7 +410,7 @@ def train_ballistic_agent(
     )
     print(f"[Kontrol] SB3 vs NumPy max fark = {max_diff:.2e} (< 1e-4)")
 
-    # 200 rastgele atista hizli dogrulama (sifir RK4)
+    # 200 rastgele atista hizli dogrulama
     val_rate, val_miss = _eval_weights_dr(weights, n_shots=200, seed=1000)
     print("=" * 68)
     print(f"DOGRULAMA SONUCU: %{val_rate:.1f} BASKET | ORT SAPMA: {val_miss:.2f} cm")

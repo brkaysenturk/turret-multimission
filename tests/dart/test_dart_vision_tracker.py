@@ -82,7 +82,7 @@ def test_dart_rl_tracker_inference():
     tracker = RLTracker()
     tracker.reset()
 
-    assert tracker.zero_wrapper is True
+    assert tracker.direct_policy is True
     assert Path(tracker.rl.model_path) == DEFAULT_DART_TRACKER_POLICY_PATH
     assert tracker.rl.active_obs_dim == 21
     assert tracker.rl.soft_deadband_enabled is False
@@ -211,7 +211,7 @@ def test_dart_detector_fusion_coasting_impact_guards_and_tracker_edges(make_dart
     bad_json = tmp_path / "bad_dart_tracker.json"
     bad_json.write_text("{corrupt", encoding="utf-8")
     tr_bad = RLTracker(params_path=str(bad_json))
-    assert tr_bad.zero_wrapper is False
+    assert tr_bad.direct_policy is False
     assert Path(tr_bad.rl.model_path) == DEFAULT_TRACKER_POLICY_PATH
     assert tr_bad.in_flight_damping > 0.0
 
@@ -227,7 +227,7 @@ def test_dart_detector_fusion_coasting_impact_guards_and_tracker_edges(make_dart
             "reversal_damping": 1.0,
         }
     )
-    assert tr_custom.zero_wrapper is False
+    assert tr_custom.direct_policy is False
     dp, _, _ = tr_custom.compute(380.0, 240.0, 320.0, 240.0, 640, 480, distance_m=1.65, dt=0.033)
     assert dp != 0.0 and tr_custom._inflight_pan_deg != 0.0
     tr_custom.on_target_lost()
@@ -296,11 +296,11 @@ def test_dart_tracker_policy_npz_symmetry_fire_trigger_and_env():
     assert tr_center.predict_fire() == (False, 0.0)
     assert tr_center.last_fire_prob == 0.0
 
-    # 3. zero_wrapper=True params verilse bile baypas etmeli
+    # 3. direct_policy=True params verilse bile baypas etmeli
     tr_zw = StaticRLTrackerBase(
         model_path=str(DEFAULT_DART_TRACKER_POLICY_PATH),
         params={"in_flight_damping": 2.5, "deadband_pan_deg": 0.5, "taper_pan_deg": 2.0},
-        zero_wrapper=True,
+        direct_policy=True,
     )
     assert tr_zw.in_flight_damping == 0.0
     assert tr_zw.deadband_pan_deg == 0.0

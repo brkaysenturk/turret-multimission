@@ -74,7 +74,7 @@ class DartTrackerEnv(TurretEnv):
             scenario_mix="balanced",
             correlated_jitter=True,
             fractional_delay_dr=True,
-            zero_wrapper_reward=True,
+            hinge_l1_reward=True,
             obs_mode="raw_history_21",
             privileged_critic=True,
             l1_u=l1_u,

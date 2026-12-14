@@ -583,7 +583,7 @@ def test_webots_flywheel_launcher_hal_miss_and_telemetry_csv_runtime(monkeypatch
 
 
 def test_webots_dart_and_basket_pure_rl_contracts():
-    """Webots Dart ve Basket kontrolculerinin sifir-RK4 AST, 0-wrapper, PRE_AIM/RL_FIRE ve guvenlik sozlesmelerini dogrular."""
+    """Webots Dart ve Basket kontrolculerinin saf-RL AST, PRE_AIM/RL_FIRE ve guvenlik sozlesmelerini dogrular."""
     import ast
 
     dart_ctrl_path = REPO_ROOT / "webots" / "controllers" / "webots_turret_dart" / "webots_turret_dart.py"
@@ -591,7 +591,7 @@ def test_webots_dart_and_basket_pure_rl_contracts():
     dart_src = dart_ctrl_path.read_text(encoding="utf-8")
     basket_src = basket_ctrl_path.read_text(encoding="utf-8")
 
-    # 1. AST/Import sifir-RK4 ve sifir analitik ILC kontrolu
+    # 1. AST/Import yasakli RK4 ve analitik ILC kontrolu
     def _collect_refs(source: str) -> set[str]:
         tree = ast.parse(source)
         refs: set[str] = set()
@@ -621,7 +621,7 @@ def test_webots_dart_and_basket_pure_rl_contracts():
     for forbidden in ("solve_basket_baseline", "solve_rk4_trajectory"):
         assert forbidden not in basket_refs, f"webots_turret_basket.py icinde yasakli referans: {forbidden}"
 
-    # 2. 0-wrapper varsayilan takipci + PRE_AIM -> READY (volan kapali) -> ARM -> RL FIRE sozlesmesi
+    # 2. Varsayilan takipci + PRE_AIM -> READY (volan kapali) -> ARM -> RL FIRE sozlesmesi
     assert "DartTracker() if tuning_json is None" in dart_src
     assert "CupTracker() if tuning_json is None" in basket_src
     assert "engagement.begin_pre_aim(" in dart_src

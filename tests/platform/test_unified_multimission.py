@@ -469,7 +469,7 @@ def test_step_fcs_command_priority_inverts_and_abort_forwarding(monkeypatch):
 
 
 def test_unified_multimission_pure_rl_pre_aim_ready_arm_and_safety():
-    """Basket ve Dart gorevlerinin SharedCommAdapter uzerinden 0-wrapper PRE_AIM->READY->ARM ve guvenlik akisini dogrular."""
+    """Basket ve Dart gorevlerinin SharedCommAdapter uzerinden PRE_AIM->READY->ARM ve guvenlik akisini dogrular."""
     from pathlib import Path
     from turret_basket.basket_manager import BasketManager
     from turret_basket.rl_tracker import DEFAULT_CUP_TRACKER_POLICY_PATH
@@ -499,7 +499,7 @@ def test_unified_multimission_pure_rl_pre_aim_ready_arm_and_safety():
 
     frame = np.zeros((480, 640, 3), dtype=np.uint8)
 
-    # 1. Basket: 0-wrapper tracker + direct_ppo ballistics + PRE_AIM->READY (volan kapali) -> ARM (volan acik)
+    # 1. Basket: direct tracker + direct_ppo ballistics + PRE_AIM->READY (volan kapali) -> ARM (volan acik)
     stm_b = _FakeSTM(dist_cm=155.0)
     adapter_b = mission_launcher.SharedCommAdapter(stm_b)
     b_det = CupDetector(model_path=None)
@@ -508,7 +508,7 @@ def test_unified_multimission_pure_rl_pre_aim_ready_arm_and_safety():
         confidence=0.92, err_pan_deg=0.0, err_tilt_deg=0.0,
     )
     bm = BasketManager(comm=adapter_b, detector=b_det)
-    assert bm.tracker.zero_wrapper is True
+    assert bm.tracker.direct_policy is True
     assert Path(bm.tracker.rl.model_path) == DEFAULT_CUP_TRACKER_POLICY_PATH
     assert bm.ballistics.policy_type == "direct_ppo"
 
@@ -532,7 +532,7 @@ def test_unified_multimission_pure_rl_pre_aim_ready_arm_and_safety():
     bm.abort_throw(now=t_b + 0.06)
     assert stm_b.sent[-1][2] == int(STATE_TRACKING) and stm_b.sent[-1][3] == 0
 
-    # 2. Dart: 0-wrapper + 27-D standalone fire + PRE_AIM->READY -> ARM -> RL FIRE
+    # 2. Dart: direct tracker + 27-D standalone fire + PRE_AIM->READY -> ARM -> RL FIRE
     stm_d = _FakeSTM(dist_cm=165.0)
     adapter_d = mission_launcher.SharedCommAdapter(stm_d)
     d_det = DartDetector(model_path=None)
@@ -541,7 +541,7 @@ def test_unified_multimission_pure_rl_pre_aim_ready_arm_and_safety():
         confidence=0.94, err_pan_deg=0.0, err_tilt_deg=0.0, board_radius_px=150.0,
     )
     dm = DartManager(comm=adapter_d, detector=d_det, moving_target_mode=True)
-    assert dm.tracker.zero_wrapper is True
+    assert dm.tracker.direct_policy is True
     assert Path(dm.tracker.rl.model_path) == DEFAULT_DART_TRACKER_POLICY_PATH
     assert dm.tracker.has_standalone_fire is True
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-DART CHALLENGE: PARALEL OPTUNA + COK-SEED SAF 21-D 0-WRAPPER & WEBOTS ELEME
+DART CHALLENGE: PARALEL OPTUNA + COK-SEED SAF 21-D & WEBOTS ELEME
 ================================================================================
 `turret_fcs` katmanina hic dokunmadan `DartTrackerPanTiltEnv` (2-B soguk baslangic
 CAPSPPO, tek olcekli ucus-sonrasi odul) ve `SymmetricTurretFirePolicy` (donmus
@@ -76,7 +76,7 @@ from turret_fcs.rl.symmetric_policy import (  # noqa: E402
     extract_equivariant_weights,
 )
 
-DEFAULT_OUT_DIR = Path(tempfile.gettempdir()) / "turret_dart_zero_wrapper"
+DEFAULT_OUT_DIR = Path(tempfile.gettempdir()) / "turret_dart_tracker_optuna"
 
 SEARCH_SPACE: dict[str, tuple[float, float, bool]] = {
     "caps_s": (0.015, 0.250, True),
@@ -170,7 +170,7 @@ def _make_2d_train_env(params: dict[str, float], pure_spin: bool = False) -> Mon
 def _make_tracker_from_npz(npz_path: Path) -> StaticRLTrackerBase:
     return StaticRLTrackerBase(
         model_path=str(npz_path),
-        zero_wrapper=True,
+        direct_policy=True,
         compute_fx=DART_CONFIG.camera.compute_fx,
         compute_fy=DART_CONFIG.camera.compute_fy,
     )
@@ -528,7 +528,7 @@ def _run_phase1_worker(args: argparse.Namespace) -> None:
     db_path = out_dir / "phase1_optuna.db"
     lock_path = db_path.with_suffix(".lock")
     pure_spin = bool(args.pure_spin)
-    study_name = "dart_pure_spin_21d" if pure_spin else "dart_zero_wrapper_21d"
+    study_name = "dart_pure_spin_21d" if pure_spin else "dart_direct_21d"
 
     storage = make_rdb_storage(db_path)
     sampler = optuna.samplers.TPESampler(
@@ -913,11 +913,11 @@ def run_webots_elimination(
                 configs=[
                     {
                         "name": "baseline_current",
-                        "factory": lambda p=baseline_npz: DartTracker(model_path=str(p), zero_wrapper=True),
+                        "factory": lambda p=baseline_npz: DartTracker(model_path=str(p), direct_policy=True),
                     },
                     {
                         "name": best_cand["model_id"],
-                        "factory": lambda p=cand_path: DartTracker(model_path=str(p), zero_wrapper=True),
+                        "factory": lambda p=cand_path: DartTracker(model_path=str(p), direct_policy=True),
                     },
                 ],
                 port=port_base + 25,
@@ -975,7 +975,7 @@ def run_coordinator(args: argparse.Namespace) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     db_path = out_dir / "phase1_optuna.db"
     pure_spin = bool(args.pure_spin)
-    study_name = "dart_pure_spin_21d" if pure_spin else "dart_zero_wrapper_21d"
+    study_name = "dart_pure_spin_21d" if pure_spin else "dart_direct_21d"
     enqueued = (
         [{k: v for k, v in t.items() if k != "spin_prob"} for t in WARM_START_TRIALS]
         if pure_spin
@@ -1100,7 +1100,7 @@ def run_coordinator(args: argparse.Namespace) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Dart 21-D 0-wrapper paralel Optuna + Webots eleme hatti.")
+    p = argparse.ArgumentParser(description="Dart 21-D paralel Optuna + Webots eleme hatti.")
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     p.add_argument("--phase", choices=("all", "phase1", "phase2", "webots"), default="all")
     p.add_argument("--trials", type=int, default=12)

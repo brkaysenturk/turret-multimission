@@ -342,7 +342,7 @@ class BallisticBasketEnv(gym.Env):
         cur_table_y = -0.3287 + self.cup_height_offset_m
         cur_rim_y = -0.2222 + self.cup_height_offset_m
 
-        # Dogrudan mutlak [tilt_offset_deg, speed_mps] eslemesi (calisma zamaninda sifir RK4)
+        # Dogrudan mutlak [tilt_offset_deg, speed_mps] eslemesi
         tilt_min = float(CONFIG.rl.tilt_offset_min_deg)
         tilt_max = float(CONFIG.rl.tilt_offset_max_deg)
         speed_min = float(CONFIG.rl.speed_min_mps)

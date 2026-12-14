@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 ================================================================================
-MODUL: GECE BOYU TAM 0-WRAPPER (21-D PRIVILEGED CAPSPPO) EGITIM & WEBOTS ELEME
+MODUL: GECE BOYU (21-D PRIVILEGED CAPSPPO) EGITIM & WEBOTS ELEME
 ================================================================================
 Uretim modellerini (rl_v2-1_policy.npz) ve CONFIG'i hic ezmeden:
   - Faz 1: 21-D ham gozlem (6-kare hata + dist + 4-kare eylem; gear_dir ve d_err EMA yok)
@@ -9,14 +9,14 @@ Uretim modellerini (rl_v2-1_policy.npz) ve CONFIG'i hic ezmeden:
            + Equivariant FiLM + Batched CAPSPPO uzerinde paralel Optuna TPE taramasi
            (SQLite WAL + --resume + Seed-1 MedianPruner + 4-paket Webots-vekili skor).
   - Faz 2: Parametre uzayinda cesitlendirilmis Top-K adayi N seed x M adim paralel egitir
-           ve ardindan tum final modelleri tek kalici Webots oturumunda GERCEK 0-WRAPPER
-           olarak 10 senaryoda yaristirip OVERNIGHT_REPORT.md uretir.
+           ve ardindan tum final modelleri tek kalici Webots oturumunda
+           10 senaryoda yaristirip OVERNIGHT_REPORT.md uretir.
 
 Kullanim (Tam Gece Kosusu ~14-17 saat):
-    python analysis/turret_fcs/controllers/rl/run_zero_wrapper_overnight.py
+    python analysis/turret_fcs/controllers/rl/run_overnight_ppo.py
 
 Hizli Duman Testi (Smoke Test):
-    python analysis/turret_fcs/controllers/rl/run_zero_wrapper_overnight.py --smoke --out-dir ...
+    python analysis/turret_fcs/controllers/rl/run_overnight_ppo.py --smoke --out-dir ...
 ================================================================================
 """
 
@@ -75,7 +75,7 @@ from analysis.turret_fcs.webots_optuna_runtime import (  # noqa: E402
 )
 from turret_fcs.config import CONFIG  # noqa: E402
 
-DEFAULT_OUT_DIR = ROOT / "turret_fcs" / "rl" / "models" / "overnight_zero_wrapper"
+DEFAULT_OUT_DIR = ROOT / "turret_fcs" / "rl" / "models" / "overnight_ppo"
 
 # 9-D arama uzayi: (lo, hi, is_log)
 SEARCH_SPACE: dict[str, tuple[float, float, bool]] = {
@@ -176,7 +176,7 @@ def _make_train_env(params: dict[str, float], use_sysid: bool = False):
             scenario_mix="balanced",
             correlated_jitter=True,
             fractional_delay_dr=True,
-            zero_wrapper_reward=True,
+            hinge_l1_reward=True,
             obs_mode="raw_history_21",
             privileged_critic=True,
             l1_u=float(params["l1_u"]),
@@ -199,7 +199,7 @@ def _make_eval_env():
         scenario_mix="balanced",
         correlated_jitter=True,
         fractional_delay_dr=True,
-        zero_wrapper_reward=True,
+        hinge_l1_reward=True,
         obs_mode="raw_history_21",
         privileged_critic=True,
     )
@@ -236,9 +236,9 @@ def _reseed_eval_obs(env) -> np.ndarray:
     return env._get_obs(delayed_sensor=sensor_obs)
 
 
-def evaluate_zero_wrapper_21d(model, fast_smoke: bool = False) -> tuple[float, dict[str, float]]:
+def evaluate_direct_21d(model, fast_smoke: bool = False) -> tuple[float, dict[str, float]]:
     """
-    4-Paket Webots-vekili degerlendirme (21-D tek-gecis ham politika, 0 wrapper):
+    4-Paket Webots-vekili degerlendirme (21-D tek-gecis ham politika):
       1. Dinamik ceviklik (sine_agile / figure8)
       2. Kose girisi (P8 eslenigi, pan+tilt ters backlash)
       3. P0_200cm dikey statik basamak klonu (+6.3 deg tilt, compute_static_guard_penalty)
@@ -578,7 +578,7 @@ def _run_phase1_worker(args: argparse.Namespace) -> None:
     out_dir = Path(args.out_dir)
     db_path = out_dir / "phase1_optuna.db"
     lock_path = db_path.with_suffix(".lock")
-    study_name = "zero_wrapper_21d_capsppo"
+    study_name = "direct_21d_capsppo"
 
     storage = make_rdb_storage(db_path)
     sampler = optuna.samplers.TPESampler(
@@ -612,7 +612,7 @@ def _run_phase1_worker(args: argparse.Namespace) -> None:
             n_envs=args.n_envs,
             threads=args.threads_per_worker,
         )
-        c1, met1 = evaluate_zero_wrapper_21d(m1, fast_smoke=args.smoke)
+        c1, met1 = evaluate_direct_21d(m1, fast_smoke=args.smoke)
 
         pruned = False
         if int(args.screen_seeds) >= 2:
@@ -642,7 +642,7 @@ def _run_phase1_worker(args: argparse.Namespace) -> None:
                 n_envs=args.n_envs,
                 threads=args.threads_per_worker,
             )
-            c2, met2 = evaluate_zero_wrapper_21d(m2, fast_smoke=args.smoke)
+            c2, met2 = evaluate_direct_21d(m2, fast_smoke=args.smoke)
             final_cost = float(0.5 * (c1 + c2) + 0.25 * max(c1, c2))
             merged_met = {
                 k: round(0.5 * (float(met1[k]) + float(met2[k])), 4) for k in met1
@@ -846,7 +846,7 @@ def run_webots_elimination(out_dir: Path, port: int) -> Path:
                 hw.last_obs_strength = 0
 
                 fcs = FCSManager(control_mode="RL", patrol_enabled=False)
-                # GERCEK 0-WRAPPER: tum cikis sarmalayicilari kapali, 21-D tek ileri gecis
+                # Tum cikis sarmalayicilari kapali, 21-D tek ileri gecis
                 fcs.rl_controller = RLController(
                     model_path=npz_path,
                     soft_deadband_enabled=False,
@@ -999,7 +999,7 @@ def run_webots_elimination(out_dir: Path, port: int) -> Path:
     atomic_write_json(results_path, final_payload)
 
     report_lines = [
-        "# 21-D Privileged CAPSPPO Gercek 0-Wrapper Gece Raporu",
+        "# 21-D Privileged CAPSPPO Gece Raporu",
         "",
         f"- Olusturulma: `{final_payload['generated_utc']}`",
         f"- Toplam Degerlendirilen Model: `{len(rows)}`",
@@ -1018,7 +1018,7 @@ def run_webots_elimination(out_dir: Path, port: int) -> Path:
     report_lines.extend(
         [
             "",
-            "## Tum Modeller (Webots Gercek 0-Wrapper)",
+            "## Tum Modeller (Webots)",
             "",
             "| Sira | Model | Total Cost | Rob9 | Stat Pen | RMS9 (deg) | Lock9 | Flip9 | P8 Over | P3 Lock | P0 Settle RMS | P0 Settle Flip |",
             "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -1075,7 +1075,7 @@ def run_coordinator(args: argparse.Namespace) -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     db_path = out_dir / "phase1_optuna.db"
-    study_name = "zero_wrapper_21d_capsppo"
+    study_name = "direct_21d_capsppo"
 
     if args.phase in ("all", "phase1"):
         study, _ = init_wal_study(
@@ -1185,7 +1185,7 @@ def run_coordinator(args: argparse.Namespace) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="21-D Privileged CAPSPPO gece egitim ve Webots 0-wrapper eleme hatti.")
+    p = argparse.ArgumentParser(description="21-D Privileged CAPSPPO gece egitim ve Webots eleme hatti.")
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     p.add_argument("--phase", choices=("all", "phase1", "phase2", "webots"), default="all")
     p.add_argument("--trials", type=int, default=80)

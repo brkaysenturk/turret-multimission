@@ -20,11 +20,11 @@ from turret_core.rl_tracker import StaticRLTrackerBase
 
 
 def test_basket_rl_tracker_inference():
-    """1. Model (RLTracker) varsayilan 0-wrapper modunu, 21-D cikis limitlerini ve uzak menzil kilit olcegini dogrular."""
+    """1. Model (RLTracker) varsayilan dogrudan politika modunu, 21-D cikis limitlerini ve uzak menzil kilit olcegini dogrular."""
     tracker = RLTracker()
     tracker.reset()
 
-    assert tracker.zero_wrapper is True
+    assert tracker.direct_policy is True
     assert Path(tracker.rl.model_path) == DEFAULT_CUP_TRACKER_POLICY_PATH
     assert tracker.rl.active_obs_dim == 21
     assert tracker.rl.soft_deadband_enabled is False
@@ -142,7 +142,7 @@ def test_basket_rl_tracker_corrupt_json_fallback_and_inflight_damping(tmp_path):
     bad_json = tmp_path / "corrupt_tracker.json"
     bad_json.write_text("{broken json", encoding="utf-8")
     tr_bad = RLTracker(params_path=str(bad_json))
-    assert tr_bad.zero_wrapper is False
+    assert tr_bad.direct_policy is False
     assert Path(tr_bad.rl.model_path) == DEFAULT_TRACKER_POLICY_PATH
     assert tr_bad.in_flight_damping > 0.0
 
@@ -158,7 +158,7 @@ def test_basket_rl_tracker_corrupt_json_fallback_and_inflight_damping(tmp_path):
             "reversal_damping": 1.0,
         }
     )
-    assert tr_custom.zero_wrapper is False
+    assert tr_custom.direct_policy is False
     assert tr_custom.in_flight_damping == 2.0
     dp1, _, _ = tr_custom.compute(380.0, 240.0, 320.0, 240.0, 640, 480, distance_m=1.8, dt=0.033)
     assert tr_custom._inflight_pan_deg != 0.0
@@ -169,7 +169,7 @@ def test_basket_rl_tracker_corrupt_json_fallback_and_inflight_damping(tmp_path):
 
 
 def test_cup_tracker_policy_npz_artifact_and_symmetry():
-    """cup_tracker_policy.npz yapisi, Z_2 x Z_2 simetrisi ve 0-wrapper davranisi dogrulanir."""
+    """cup_tracker_policy.npz yapisi, Z_2 x Z_2 simetrisi ve dogrudan politika davranisi dogrulanir."""
     assert DEFAULT_CUP_TRACKER_POLICY_PATH.exists()
     with np.load(DEFAULT_CUP_TRACKER_POLICY_PATH, allow_pickle=False) as data:
         assert str(data["arch"].item()) == "equivariant_film_v1"
@@ -194,11 +194,11 @@ def test_cup_tracker_policy_npz_artifact_and_symmetry():
     assert np.isclose(dp_d, -dp_r, atol=1e-5)
     assert np.isclose(dt_d, -dt_r, atol=1e-5)
 
-    # 2. zero_wrapper=True, params verilse bile tum sarmalayicilari ve fine_p/fine_t'yi baypas etmeli
+    # 2. direct_policy=True, params verilse bile tum sarmalayicilari ve fine_p/fine_t'yi baypas etmeli
     tr_zw = StaticRLTrackerBase(
         model_path=str(DEFAULT_CUP_TRACKER_POLICY_PATH),
         params={"in_flight_damping": 2.5, "deadband_pan_deg": 0.5, "taper_pan_deg": 2.0},
-        zero_wrapper=True,
+        direct_policy=True,
     )
     assert tr_zw.in_flight_damping == 0.0
     assert tr_zw.deadband_pan_deg == 0.0

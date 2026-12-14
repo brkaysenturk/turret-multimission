@@ -3,7 +3,7 @@
 DART CHALLENGE: GERCEK DONANIM ANA YONETICISI (MAIN)
 ================================================================================
 STM32F401RE tareti ve Logitech C270 kamerasini otonom tespit edip baglayarak
-dart tahtasina kilitlenen, 21-D 0-wrapper PPO takip + Saf RL balistik
+dart tahtasina kilitlenen, 21-D PPO takip + Saf RL balistik
 cozucu ile otomatik on-konumlandirma (`PRE_AIM -> READY`) ve yetkili
 atesleme (`ARM -> RL FIRE`) gerceklestiren ana uretim betigi.
 ================================================================================
@@ -76,7 +76,7 @@ def main():
     else:
         hud.log_event("[LIDAR] TF-LUNA STANDBY / WAITING", hud.C_AMBER)
 
-    hud.log_event("[RL] 0-WRAPPER PPO TRACKER + PURE RL BALLISTICS ACTIVE", hud.C_CYAN)
+    hud.log_event("[RL] PPO TRACKER + PURE RL BALLISTICS ACTIVE", hud.C_CYAN)
 
     prev_stm_open = comm.is_port_open
     prev_luna_online = comm.is_luna_online

@@ -255,7 +255,7 @@ def test_dart_geometry_wind_reset_and_sb3_parity():
             assert float(np.max(np.abs(sb3_act - np_act))) < 1e-4
 
 
-def test_dart_rl_ballistics_zero_rk4_zero_ilc_ast():
+def test_dart_rl_ballistics_pure_rl_ast():
     """turret_dart/rl_ballistics.py icinde RK4 ve analitik ILC olmadigini AST ile dogrular."""
     src_path = Path(__file__).resolve().parents[2] / "turret_dart" / "rl_ballistics.py"
     tree = ast.parse(src_path.read_text(encoding="utf-8"))

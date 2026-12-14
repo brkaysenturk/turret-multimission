@@ -1,11 +1,11 @@
 """
 ================================================================================
-MODUL: RL KONTROLCU (21-D EQUIVARIANT FiLM CAPSPPO, 0-WRAPPER)
+MODUL: RL KONTROLCU (21-D EQUIVARIANT FiLM CAPSPPO)
 ================================================================================
-Sinif adi RLController'dir. Uretim politikasi `turret_core/models/tracker_policy_v2-1.npz`
+Sinif adi RLController'dir. Uretim politikasi `turret_core/models/fcs_tracker_policy.npz`
 ve `rl_v2-1.zip` uzerinden yuklenir; cikarim SB3/torch surumune bagimli degildir.
 
-TASARIM (21-D Equivariant FiLM CAPSPPO + 0-Wrapper):
+TASARIM (21-D Equivariant FiLM CAPSPPO):
 - Gozlem vektoru: 21 boyutlu ham gecmis [err_t..t-5 (12), dist (1), act_t1..t4 (8)];
   `gear_dir` ve `d_err` EMA sarmalayicisi yoktur.
   (Geriye donuk uyumluluk icin 15-D ve 9-D npz politikalari da otomatik desteklenir.)
@@ -14,7 +14,7 @@ TASARIM (21-D Equivariant FiLM CAPSPPO + 0-Wrapper):
 - Dogustan Eksensel Ayriklik ve Tek-Fonksiyon Simetrisi:
   sifir hatada cikis matematiksel olarak TAM 0.0000'dir, eksenler arasi
   sizinti yoktur ve sag/sol + yukari/asagi kazanclari %100 simetriktir.
-- Varsayilan 0-wrapper cikis: soft_deadband_enabled=False,
+- Varsayilan dogrudan cikis: soft_deadband_enabled=False,
   cmd_accel=0.0, in_flight_damping=0.0, reversal_damping=1.0 (geriye donuk
   uyumluluk ve ozel gorevler icin istege bagli sarmalayici argumanlari korunur).
 ================================================================================

@@ -5,8 +5,8 @@ BASKET CHALLENGE: 1. MODEL WEBOTS 6-MESAFE KARSILASTIRMA DEGERLENDIRICISI
 Bu betik; Webots dijital ikizinde 6 farkli mesafe ve yanal ofset senaryosunda
 (100, 140, 180, 220, 260, 300 cm; her biri 3.5 s) iki takipciyi kafa kafaya
 kiyaslar:
-  1. Eski Sarmalayicili (Wrapped) Taban: `tracker_policy_v2-1.npz` + `cup_tracker_params.json`
-  2. Yeni 0-Wrapper Saf RL: `cup_tracker_policy.npz` (`zero_wrapper=True`)
+  1. Eski Sarmalayicili (Wrapped) Taban: `fcs_tracker_policy.npz` + `cup_tracker_params.json`
+  2. Yeni Saf RL: `cup_tracker_policy.npz` (`direct_policy=True`)
 
 Metrikler (`turret_core/static_tracker_scoring.py`):
   Tail RMS (deg), Tail Lock %, Overshoot (deg), Flip Rate %, Settling (s), Jerk, Cost.
@@ -346,7 +346,7 @@ def print_comparison(results: dict[str, dict[str, Any]]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Basket Policy 1 Webots 6-mesafe karsilastirma")
     parser.add_argument("--port", type=int, default=1355)
-    parser.add_argument("--candidate", type=Path, default=None, help="Ozel 0-wrapper aday .npz yolu")
+    parser.add_argument("--candidate", type=Path, default=None, help="Ozel aday .npz yolu")
     parser.add_argument("--legacy-only", action="store_true", help="Yalnizca eski sarmalayicili tabani olc")
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args()
@@ -357,7 +357,7 @@ def main() -> None:
             "factory": lambda: CupTracker(
                 model_path=str(DEFAULT_TRACKER_POLICY_PATH),
                 params_path=str(LEGACY_PARAMS_PATH),
-                zero_wrapper=False,
+                direct_policy=False,
             ),
         }
     ]
@@ -367,10 +367,10 @@ def main() -> None:
             raise FileNotFoundError(f"Aday model bulunamadi: {cand_path}")
         configs.append(
             {
-                "name": "New 0-Wrapper (cup_policy)",
+                "name": "New Direct Policy (cup_policy)",
                 "factory": lambda p=str(cand_path): CupTracker(
                     model_path=p,
-                    zero_wrapper=True,
+                    direct_policy=True,
                 ),
             }
         )

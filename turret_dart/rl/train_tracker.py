@@ -1,6 +1,6 @@
 """
 ================================================================================
-DART CHALLENGE: 1. MODEL - 21-D 0-WRAPPER TAKIP + RL ATESLEME EGITIMI (CAPSPPO)
+DART CHALLENGE: 1. MODEL - 21-D TAKIP + RL ATESLEME EGITIMI (CAPSPPO)
 ================================================================================
 `DartTrackerEnv` (21-D ham gozlem + 9-D Privileged Critic, statik tahta +
 dairesel donen dilim yorungeleri + 3-D `[pan_cmd, tilt_cmd, fire_raw]` eylemi)
@@ -9,7 +9,7 @@ uzerinde:
      Fire Trigger MLP basligi (`21-64-64-1` Tanh) ve 30-D kritik ilklendirme,
   2. Asama (CAPSPPO RL): `SymmetricTurretFirePolicy` (`hidden_dim=96`,
      `vf_hidden_dim=256`, `actor_obs_dim=21`) uzerinde uzamsal + zamansal
-     puruzsuzluk (`L_S`, `L_T`) ile 0-wrapper ince ayar
+     puruzsuzluk (`L_S`, `L_T`) ile ince ayar
 yaparak `dart_tracker_policy.zip` + `dart_tracker_policy.npz`
 (`arch="equivariant_film_v1"`, `has_fire_head=True`) olarak disa aktarir.
 
@@ -245,14 +245,14 @@ def _make_static_dart_tracker(
     model_path: str | Path,
     params_path: str | Path | None = None,
     params: dict | None = None,
-    zero_wrapper: bool = True,
+    direct_policy: bool = True,
 ) -> StaticRLTrackerBase:
     """Dart optik modeliyle StaticRLTrackerBase ornegi olusturur."""
     return StaticRLTrackerBase(
         model_path=str(model_path),
         params_path=str(params_path) if params_path is not None else None,
         params=params,
-        zero_wrapper=zero_wrapper,
+        direct_policy=direct_policy,
         compute_fx=DART_CONFIG.camera.compute_fx,
         compute_fy=DART_CONFIG.camera.compute_fy,
     )
@@ -274,14 +274,14 @@ def _collect_warmstart_rollouts(
     static_teacher = _make_static_dart_tracker(
         model_path=DEFAULT_TRACKER_POLICY_PATH,
         params=teacher_params,
-        zero_wrapper=False,
+        direct_policy=False,
     )
     spin_params = dict(teacher_params)
     spin_params["in_flight_damping"] = 1.05
     spin_teacher = _make_static_dart_tracker(
         model_path=DEFAULT_TRACKER_POLICY_PATH,
         params=spin_params,
-        zero_wrapper=False,
+        direct_policy=False,
     )
 
     env = DartTrackerEnv(
@@ -681,7 +681,7 @@ def evaluate_policy_offline(
     with tempfile.TemporaryDirectory() as tmp_d:
         tmp_npz = Path(tmp_d) / "cand_dart.npz"
         np.savez_compressed(tmp_npz, **weights)
-        tracker = _make_static_dart_tracker(tmp_npz, zero_wrapper=True)
+        tracker = _make_static_dart_tracker(tmp_npz, direct_policy=True)
         rob_raw, m_raw = _run_offline_static_6dist(tracker, alpha_det=1.0, quant_px=False, delay_frames=3)
         rob_ema3, m_ema3 = _run_offline_static_6dist(tracker, alpha_det=0.80, quant_px=True, delay_frames=3)
         rob_ema4, m_ema4 = _run_offline_static_6dist(tracker, alpha_det=0.78, quant_px=True, delay_frames=4)
@@ -795,7 +795,7 @@ class _BestDartTrackerCallback(BaseCallback):
 def verify_exported_dart_policy(model: CAPSPPO, npz_path: Path) -> dict[str, float]:
     """SB3 <-> NumPy uyumu (pan/tilt + fire), privileged critic izolasyonu ve Klein-4 simetrisini dogrular."""
     np_pol = _NumpyPolicy(npz_path, target_obs_dim=21)
-    tracker = _make_static_dart_tracker(npz_path, zero_wrapper=True)
+    tracker = _make_static_dart_tracker(npz_path, direct_policy=True)
     if not tracker._has_fire_head:
         raise RuntimeError("Disa aktarilan dart_tracker_policy.npz icinde has_fire_head=True yok!")
 
@@ -902,7 +902,7 @@ def _refresh_fire_head_and_critic_bc(
     with tempfile.TemporaryDirectory() as tmp_d:
         tmp_npz = Path(tmp_d) / "frozen_pt.npz"
         np.savez_compressed(tmp_npz, **weights)
-        frozen_tracker = _make_static_dart_tracker(tmp_npz, zero_wrapper=True)
+        frozen_tracker = _make_static_dart_tracker(tmp_npz, direct_policy=True)
 
         eff_lock_tol = float(lock_tol_deg) if lock_tol_deg is not None else (0.55 if lead_aware else 0.88)
         eff_stable_vel = float(stable_vel_dps) if stable_vel_dps is not None else (4.2 if lead_aware else 3.8)
@@ -1041,7 +1041,7 @@ def train_dart_tracker(
     lead_aware: bool = False,
     spin_prob: float | None = None,
 ) -> dict[str, Any]:
-    """21-D 0-wrapper + Fire Trigger Dart takip modelini egitir ve kaydeder."""
+    """21-D + Fire Trigger Dart takip modelini egitir ve kaydeder."""
     models_dir = Path(__file__).resolve().parent / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
     zip_path = models_dir / f"{output_stem}.zip"
@@ -1108,7 +1108,7 @@ def train_dart_tracker(
 
     print("=" * 92)
     print(
-        f"DART POLICY 1 // 21-D 0-WRAPPER + FIRE TRIGGER CAPSPPO (steps={timesteps:,}, seed={seed}, "
+        f"DART POLICY 1 // 21-D + FIRE TRIGGER CAPSPPO (steps={timesteps:,}, seed={seed}, "
         f"caps=({eff_caps_s:.3f},{eff_caps_t:.3f}), hinge={hinge_tol_deg:.3f} deg, lead_aware={lead_aware})"
     )
     print("=" * 92, flush=True)
@@ -1296,7 +1296,7 @@ def train_dart_tracker(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Dart 21-D 0-wrapper + Fire Trigger CAPSPPO egitimi")
+    parser = argparse.ArgumentParser(description="Dart 21-D + Fire Trigger CAPSPPO egitimi")
     parser.add_argument("--timesteps", type=int, default=200_000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-envs", type=int, default=8)

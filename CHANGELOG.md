@@ -7,11 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.0] - 2026-12-15
+
+### Added
+- **Zero-Oracle 27-D Standalone Dart Fire Policy (`turret_dart/rl_fire.py`, `turret_dart/rl/dart_fire_env.py`, `turret_dart/rl/train_fire_policy.py`, `turret_dart/rl/eval_fire_webots.py`, `turret_dart/rl/models/dart_fire_policy.npz`):** Replaced legacy embedded 21-D fire head with a dedicated Klein-4 invariant `27-96-96-2` fire trigger policy (`thr = 0.45`) built strictly from runtime-observable visual/IMU/uncertainty features (`21-D` tracker state + angular speed magnitude + radial position/error + estimated shot spread); live 17-scenario Webots R2025a A/B benchmark improved overall hit rate from `41.2%` (`A1/A2`) to `88.2%` (`B`, `93.8%` precision, `100.0%` static bullseye/ring, `60.0%` rotating hit / `75.0%` precision).
+- **Task-Dedicated 21-D Trackers (`turret_basket/rl/`, `turret_dart/rl/`, `cup_tracker_policy.npz`, `dart_tracker_policy.npz`, `dart_rotating_tracker_policy.npz`):** Promoted mission-specific 21-D `equivariant_film_v1` CAPSPPO policies (`96-96` hidden, `30-D` privileged critic during training) for Basket and Dart alongside FCS `r6_t039_s561` (`-73.6826`, `mean_lock = 81.13%`, `p0_settle_flip = 0.00%`), including ~0.16 s visual-motion auto-switching to `dart_rotating_tracker_policy.npz` for rotating dartboards.
+- **Pure-RL Ballistics (`turret_basket/rl_ballistics.py`, `turret_dart/rl_ballistics.py`, `cup_ballistic_policy.npz`, `dart_ballistic_policy.npz`):** Replaced runtime ballistic solvers and analytical ILC formulas with direct end-to-end NumPy MLP inference (`2-128-128-2` Direct PPO for Basket; `8-128-128-3` Direct PPO with prior 2D FFT impact feedback and pan windage trim for Dart) with NaN/non-finite input safety guards (`tests/platform/test_rl_ballistics_nan_guard.py`).
+- **Unified Auto `PRE_AIM -> READY -> ARMED -> FIRING -> RECOVER` FSM (`turret_core/engagement.py`, `basket_manager.py`, `dart_manager.py`):** Added automatic flywheel-OFF pre-aim slewing to predicted ballistic elevation upon optical lock (`STATE_TRACKING` throughout `PRE_AIM`, `READY`, and `RECOVER`; `STATE_LOCKED` flywheel energization only after operator `[Y]`/`[F]` arming).
+
+### Changed
+- **Release & Documentation Sync (`pyproject.toml`, `CITATION.cff`, `turret_core/weights.py`, `analysis/generate_diagrams.py`, `docs/`, `README.md`, `AGENTS.md`):** Updated all package `__version__` fields and `DEFAULT_RELEASE_TAG` to `v5.0`, updated `generate_diagrams.py` with LF line endings and current 21-D/27-D/Pure-RL labels across all 7 SVGs, added CI-safe `.zip` parity guards in tests, and expanded automated verification to **`165` passing tests**.
+
+### Removed
+- **Legacy Embedded `Fire Head` & Obsolete `v3` Candidates (`turret_core/rl_tracker.py`, `turret_dart/rl_tracker.py`, `turret_dart/rl/models/*.npz`, `turret_fcs/rl/models/rl_v3_*`):** Stripped `has_fire_head` and `fire_w1..b3` weights from `dart_tracker_policy.npz` and `dart_rotating_tracker_policy.npz`, removed embedded fire-head inference from `StaticRLTrackerBase` and `DART_FIRE_POLICY` toggles from Webots/manager paths, and removed obsolete experimental `rl_v3_caps_cand_policy.npz` and `rl_v3_zero_wrap_cand_policy.npz` artifacts.
+
 ## [4.3] - 2026-12-02
 
 ### Added
 - **Cross-Platform Setup & Portability (`setup_env.sh`, `turret_fcs/webots_env.py`, `.github/workflows/ci.yml`, `tests/platform/test_portability.py`):** Added cross-platform Linux/macOS environment installer (`setup_env.sh`), unified Webots/venv `runtime.ini` resolver (`python -B -m turret_fcs.webots_env`), clean-install CI portability assertions, and expanded automated test coverage to `125` tests.
-- **Equivariant FiLM Policy, SysID Profile & Overnight Multi-Seed PPO Runner (`turret_fcs/rl/symmetric_policy.py`, `turret_fcs/rl/sysid_profile.py`, `analysis/turret_fcs/system/python/fit_turret_env_sysid.py`, `analysis/turret_fcs/controllers/rl/run_zero_wrapper_overnight.py`):** Added `equivariant_film_v1` policy architecture with `9/15/21-D` (`raw_history_21`) and `30-D privileged_critic` support, `sysid_profile` / `ode_tau_s` / `fractional_delay_dr` / `correlated_jitter` / `zero_wrapper_reward` plant enhancements, and `100 x 2 x 320k` + `5 x 3 x 450k` automated PPO screening.
+- **Equivariant FiLM Policy, SysID Profile & Overnight Multi-Seed PPO Runner (`turret_fcs/rl/symmetric_policy.py`, `turret_fcs/rl/sysid_profile.py`, `analysis/turret_fcs/system/python/fit_turret_env_sysid.py`, `analysis/turret_fcs/controllers/rl/run_overnight_ppo.py`):** Added `equivariant_film_v1` policy architecture with `9/15/21-D` (`raw_history_21`) and `30-D privileged_critic` support, `sysid_profile` / `ode_tau_s` / `fractional_delay_dr` / `correlated_jitter` / `hinge_l1_reward` plant enhancements, and `100 x 2 x 320k` + `5 x 3 x 450k` automated PPO screening.
 - **Unified Static Tracker Scoring (`analysis/static_tracker_scoring.py`):** Consolidated Stage-1 and Stage-2 `RLTracker` evaluation (`3.5 s` scenario, `1.0 s` tail, `settling_time`, `cmd_jerk`) into a single source of truth shared by `basket_cup` and `dart_tracker`.
 
 ### Changed

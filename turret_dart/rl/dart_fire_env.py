@@ -53,7 +53,7 @@ BOARD_RADIUS_M = float(DART_CONFIG.board.board_radius_m)
 
 
 def _load_frozen_tracker(model_path: Path) -> RLController:
-    """0-wrapper uretim takip politikasini salt cikarim icin dondurulmus yukler."""
+    """Uretim takip politikasini salt cikarim icin dondurulmus yukler."""
     ctrl = RLController(
         model_path=str(model_path),
         auto_load=True,

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import importlib
 
-__version__ = "4.3"
+__version__ = "5.0"
 
 _LAZY_IMPORTS = {
     "find_project_root": ".paths",

@@ -4,8 +4,8 @@ DART CHALLENGE: 1. MODEL WEBOTS 6-MESAFE VE DONEN HEDEF DEGERLENDIRICISI
 ================================================================================
 Bu betik; Webots dijital ikizinde:
   1. 6 farkli statik mesafe ve yanal ofset senaryosunda (100..300 cm, 3.5 s):
-     - Eski Sarmalayicili (Wrapped) Taban: `tracker_policy_v2-1.npz` + `dart_tracker_params.json`
-     - Yeni 0-Wrapper Saf RL: `dart_tracker_policy.npz` (`zero_wrapper=True`)
+     - Eski Sarmalayicili (Wrapped) Taban: `fcs_tracker_policy.npz` + `dart_tracker_params.json`
+     - Yeni Saf RL: `dart_tracker_policy.npz` (`direct_policy=True`)
      kafa kafaya kiyaslar (`turret_core/static_tracker_scoring.py` metrikleri).
   2. Donen dart tahtasi dilimi (carkifelek) senaryolarinda takip RMS, kilit %,
      yon degistirme ve `FIRE = 1` kararli kesisim zamanlama dogrulugunu olcer.
@@ -604,7 +604,7 @@ def print_comparison(results: dict[str, Any]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Dart Policy 1 Webots 6-mesafe ve donen hedef karsilastirma")
     parser.add_argument("--port", type=int, default=1365)
-    parser.add_argument("--candidate", type=Path, default=None, help="Ozel 0-wrapper aday .npz yolu")
+    parser.add_argument("--candidate", type=Path, default=None, help="Ozel aday .npz yolu")
     parser.add_argument("--legacy-only", action="store_true", help="Yalnizca eski sarmalayicili tabani olc")
     parser.add_argument("--no-rotating", action="store_true", help="Donen hedef testini atla")
     parser.add_argument("--json-out", type=Path, default=None)
@@ -616,7 +616,7 @@ def main() -> None:
             "factory": lambda: DartTracker(
                 model_path=str(DEFAULT_TRACKER_POLICY_PATH),
                 params_path=str(LEGACY_PARAMS_PATH),
-                zero_wrapper=False,
+                direct_policy=False,
             ),
         }
     ]
@@ -626,10 +626,10 @@ def main() -> None:
             raise FileNotFoundError(f"Aday model bulunamadi: {cand_path}")
         configs.append(
             {
-                "name": "New 0-Wrapper (dart_policy)",
+                "name": "New Direct Policy (dart_policy)",
                 "factory": lambda p=str(cand_path): DartTracker(
                     model_path=p,
-                    zero_wrapper=True,
+                    direct_policy=True,
                 ),
             }
         )

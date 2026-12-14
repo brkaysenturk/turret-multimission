@@ -1,9 +1,8 @@
 """
 ================================================================================
-BASKET CHALLENGE: 2. MODEL - SAF RL BALISTIK MOTORU (CALISMA ZAMANINDA SIFIR RK4)
+BASKET CHALLENGE: 2. MODEL - SAF RL BALISTIK MOTORU
 ================================================================================
 Yatay menzile ve dikey kot farkina gore:
-  - Calisma zamaninda sifir RK4 ve sifir analitik taban cozucusu ile
   - Bagimsiz NumPy MLP politikasindan (cup_ballistic_policy.npz, direct_ppo)
     dogrudan bardaga yuksek isabetli atis egimini ve volan hizini hesaplar.
   - Webots ozel 3B namlu ucu modeli (webots_ballistic_policy.npz, direct_mlp)
@@ -136,7 +135,7 @@ class LaunchParameters(NamedTuple):
 
 
 class RLBallistics:
-    """2. Model: Calisma zamaninda sifir RK4 kullanan Saf Direct PPO atis hesaplayicisi."""
+    """2. Model: Saf Direct PPO atis hesaplayicisi."""
 
     def __init__(self, models_dir: Optional[Path] = None, model_name: str = "cup_ballistic_policy.npz"):
         if models_dir is None:
@@ -275,7 +274,7 @@ class RLBallistics:
             )
             return LaunchParameters(target_tilt_offset, target_speed_mps)
 
-        # Geriye donuk dogrudan MLP haritalamasi (webots_ballistic_policy.npz, sifir RK4)
+        # Geriye donuk dogrudan MLP haritalamasi (webots_ballistic_policy.npz)
         target_tilt_offset = float(np.clip(17.5 + float(act[0]) * 12.5, self.tilt_min, self.tilt_max))
         target_speed_mps = float(np.clip(7.0 + float(act[1]) * 5.0, self.speed_min, self.speed_max))
         return LaunchParameters(target_tilt_offset, target_speed_mps)

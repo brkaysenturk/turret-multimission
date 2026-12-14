@@ -1,6 +1,6 @@
 """
 ================================================================================
-BASKET CHALLENGE: 1. MODEL - 21-D 0-WRAPPER KUPA TAKIPCISI EGITIMI (CAPSPPO)
+BASKET CHALLENGE: 1. MODEL - 21-D KUPA TAKIPCISI EGITIMI (CAPSPPO)
 ================================================================================
 `CupTrackerEnv` (21-D ham gozlem + 9-D Privileged Critic, statik kupa
 kilitleme odulu) uzerinde:
@@ -8,7 +8,7 @@ kilitleme odulu) uzerinde:
      aktor + kritik baslangic kalibrasyonu,
   2. Asama (CAPSPPO RL): `SymmetricTurretPolicy` (`hidden_dim=96`,
      `vf_hidden_dim=256`, `actor_obs_dim=21`) uzerinde uzamsal + zamansal
-     puruzsuzluk (L_S, L_T) ile 0-wrapper ince ayar
+     puruzsuzluk (L_S, L_T) ile ince ayar
 yaparak `cup_tracker_policy.zip` + `cup_tracker_policy.npz`
 (`arch="equivariant_film_v1"`) olarak disa aktarir.
 
@@ -103,7 +103,7 @@ def _collect_warmstart_rollouts(n_episodes: int = 400, seed: int = 101) -> tuple
     teacher = CupTracker(
         model_path=str(DEFAULT_TRACKER_POLICY_PATH),
         params=teacher_params,
-        zero_wrapper=False,
+        direct_policy=False,
     )
     env = CupTrackerEnv(enable_randomization=True, max_steps=135)
     obs_buf: list[np.ndarray] = []
@@ -324,12 +324,12 @@ def _run_offline_6dist_suite(
 
 
 def evaluate_policy_offline_6dist(policy: SymmetricTurretPolicy) -> tuple[float, dict[str, float]]:
-    """Verilen politikayi Python 6-mesafe 0-wrapper kupa simulatorunde (ham + EMA=0.80) puanlar."""
+    """Verilen politikayi Python 6-mesafe kupa simulatorunde (ham + EMA=0.80) puanlar."""
     weights = extract_equivariant_weights(policy)
     with tempfile.TemporaryDirectory() as tmp_d:
         tmp_npz = Path(tmp_d) / "cand_cup.npz"
         np.savez_compressed(tmp_npz, **weights)
-        tracker = CupTracker(model_path=str(tmp_npz), zero_wrapper=True)
+        tracker = CupTracker(model_path=str(tmp_npz), direct_policy=True)
         rob_raw, m_raw = _run_offline_6dist_suite(tracker, alpha_det=1.0, quant_px=False)
         rob_ema, m_ema = _run_offline_6dist_suite(tracker, alpha_det=0.80, quant_px=True)
 
@@ -348,7 +348,7 @@ def evaluate_policy_offline_6dist(policy: SymmetricTurretPolicy) -> tuple[float,
 
 
 class _BestCupTrackerCallback(BaseCallback):
-    """Egitim boyunca 6-mesafe 0-wrapper cevrimdisi maliyetini izler ve en iyi agirliklari saklar."""
+    """Egitim boyunca 6-mesafe cevrimdisi maliyetini izler ve en iyi agirliklari saklar."""
 
     def __init__(self, eval_freq: int = 16_384, verbose: int = 1):
         super().__init__(verbose=verbose)
@@ -461,7 +461,7 @@ def train_cup_tracker(
     bc_episodes: int = 400,
     output_stem: str = "cup_tracker_policy",
 ) -> dict[str, Any]:
-    """21-D 0-wrapper Equivariant FiLM CAPSPPO kupa takip modelini egitir ve kaydeder."""
+    """21-D Equivariant FiLM CAPSPPO kupa takip modelini egitir ve kaydeder."""
     models_dir = Path(__file__).resolve().parent / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
     zip_path = models_dir / f"{output_stem}.zip"
@@ -511,7 +511,7 @@ def train_cup_tracker(
 
     print("=" * 84)
     print(
-        f"BASKET POLICY 1 // 21-D 0-WRAPPER CAPSPPO (steps={timesteps:,}, seed={seed}, "
+        f"BASKET POLICY 1 // 21-D CAPSPPO (steps={timesteps:,}, seed={seed}, "
         f"caps=({caps_s:.3f},{caps_t:.3f}), hinge={hinge_tol_deg:.3f} deg)"
     )
     print("=" * 84, flush=True)
@@ -570,7 +570,7 @@ def train_cup_tracker(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Basket 21-D 0-wrapper Cup Tracker CAPSPPO egitimi")
+    parser = argparse.ArgumentParser(description="Basket 21-D Cup Tracker CAPSPPO egitimi")
     parser.add_argument("--timesteps", type=int, default=160_000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-envs", type=int, default=8)

@@ -61,8 +61,8 @@ def train(
     sysid_profile_path=None,
     use_sysid=True,
     arch="mlp",
-    zero_wrapper_env=False,
-    zero_wrapper_reward=False,
+    webots_aligned_env=False,
+    hinge_l1_reward=False,
     caps_s=0.0,
     caps_t=0.0,
     n_envs=N_ENVS,
@@ -97,8 +97,8 @@ def train(
     torch.set_num_threads(4)
     print("==================================================", flush=True)
     print(
-        f" TURRET FCS // 15-D PPO (arch={arch}, zw_env={zero_wrapper_env}, "
-        f"zw_rew={zero_wrapper_reward}, caps=({caps_s:.2f},{caps_t:.2f}), n_envs={n_envs}) ",
+        f" TURRET FCS // 15-D PPO (arch={arch}, aligned_env={webots_aligned_env}, "
+        f"hinge_l1={hinge_l1_reward}, caps=({caps_s:.2f},{caps_t:.2f}), n_envs={n_envs}) ",
         flush=True,
     )
     print("==================================================", flush=True)
@@ -120,7 +120,7 @@ def train(
         print("[SYSID] Profil bulunamadi veya devre disi -> CONFIG varsayilanlari kullaniliyor.", flush=True)
 
     env_kwargs = {}
-    if zero_wrapper_env:
+    if webots_aligned_env:
         env_kwargs.update(
             {
                 "ode_tau_s": 0.015,
@@ -129,8 +129,8 @@ def train(
                 "fractional_delay_dr": True,
             }
         )
-    if zero_wrapper_reward:
-        env_kwargs["zero_wrapper_reward"] = True
+    if hinge_l1_reward:
+        env_kwargs["hinge_l1_reward"] = True
 
     def make_env():
         return Monitor(
@@ -287,8 +287,8 @@ if __name__ == "__main__":
     parser.add_argument("--sysid-profile", type=str, default=None, help="Ozel sysid_profile.json yolu.")
     parser.add_argument("--no-sysid", action="store_true", help="SysID profilini yoksay ve CONFIG varsayilanlarini kullan.")
     parser.add_argument("--arch", choices=("mlp", "equivariant"), default="mlp", help="Politika agi mimarisi.")
-    parser.add_argument("--zero-wrapper-env", action="store_true", help="Webots-hizali 2. kademe ODE + dengeli senaryo ortami.")
-    parser.add_argument("--zero-wrapper-reward", action="store_true", help="Hinge olu bolge + L1 seyreltme odulu.")
+    parser.add_argument("--webots-aligned-env", action="store_true", help="Webots-hizali 2. kademe ODE + dengeli senaryo ortami.")
+    parser.add_argument("--hinge-l1-reward", action="store_true", help="Hinge olu bolge + L1 seyreltme odulu.")
     parser.add_argument("--caps-s", type=float, default=0.0, help="CAPS uzamsal puruzsuzluk katsayisi (L_S).")
     parser.add_argument("--caps-t", type=float, default=0.0, help="CAPS zamansal puruzsuzluk katsayisi (L_T).")
     parser.add_argument("--n-envs", type=int, default=N_ENVS, help="Paralel DummyVecEnv sayisi.")
@@ -300,8 +300,8 @@ if __name__ == "__main__":
         sysid_profile_path=args.sysid_profile,
         use_sysid=not bool(args.no_sysid),
         arch=args.arch,
-        zero_wrapper_env=bool(args.zero_wrapper_env),
-        zero_wrapper_reward=bool(args.zero_wrapper_reward),
+        webots_aligned_env=bool(args.webots_aligned_env),
+        hinge_l1_reward=bool(args.hinge_l1_reward),
         caps_s=args.caps_s,
         caps_t=args.caps_t,
         n_envs=args.n_envs,

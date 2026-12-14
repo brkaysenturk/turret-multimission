@@ -292,7 +292,7 @@ def test_webots_optuna_geometry_scoring_and_startup_fixes(monkeypatch: pytest.Mo
 
 
 def test_unified_policy_and_static_tracker_scoring():
-    """Basket ve Dart ayri 0-wrapper politikalari (cup/dart_tracker_policy.npz), FCS ise v2-1 kullanir."""
+    """Basket ve Dart ayri politikalari (cup/dart_tracker_policy.npz), FCS ise v2-1 kullanir."""
     import hashlib
     import numpy as np
     from analysis.static_tracker_scoring import score_static_tracker_arrays
@@ -307,8 +307,8 @@ def test_unified_policy_and_static_tracker_scoring():
 
     basket_tr = BasketTracker()
     dart_tr = DartTracker()
-    assert basket_tr.zero_wrapper is True
-    assert dart_tr.zero_wrapper is True
+    assert basket_tr.direct_policy is True
+    assert dart_tr.direct_policy is True
     assert Path(basket_tr.rl.model_path) == DEFAULT_CUP_TRACKER_POLICY_PATH
     assert Path(dart_tr.rl.model_path) == DEFAULT_DART_TRACKER_POLICY_PATH
     assert DEFAULT_CUP_TRACKER_POLICY_PATH.exists()
@@ -323,8 +323,8 @@ def test_unified_policy_and_static_tracker_scoring():
     dart_legacy = DartTracker(
         params_path=str(ROOT / "turret_dart" / "rl" / "models" / "dart_tracker_params.json")
     )
-    assert basket_legacy.zero_wrapper is False
-    assert dart_legacy.zero_wrapper is False
+    assert basket_legacy.direct_policy is False
+    assert dart_legacy.direct_policy is False
     assert Path(basket_legacy.rl.model_path) == DEFAULT_TRACKER_POLICY_PATH
     assert Path(dart_legacy.rl.model_path) == DEFAULT_TRACKER_POLICY_PATH
 

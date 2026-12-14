@@ -131,7 +131,7 @@ def test_basket_ballistics_rk4_trajectory():
 
 
 def test_basket_ballistics_gym_environment(monkeypatch):
-    """BallisticBasketEnv Gymnasium ortaminda reset, step (sifir RK4 tabani) ve odul sozlesmelerini dogrular."""
+    """BallisticBasketEnv Gymnasium ortaminda reset, step (dogrudan PPO tabani) ve odul sozlesmelerini dogrular."""
     import turret_basket.rl.cup_env as cup_env_mod
 
     def _forbid_baseline(*args, **kwargs):
@@ -275,7 +275,7 @@ def test_basket_rl_ballistics_baseline_only_fallback(tmp_path):
         RLBallistics(models_dir=tmp_path, model_name="legacy_residual.npz")
 
 
-def test_basket_runtime_zero_rk4_ast_guard():
+def test_basket_runtime_pure_rl_ast_guard():
     """turret_basket calisma zamaninin solve_basket_baseline veya solve_rk4_trajectory cagirmadigini AST ile dogrular."""
     repo_root = Path(__file__).resolve().parents[2]
     forbidden_names = {

@@ -2,7 +2,7 @@ r"""
 ================================================================================
 DART CHALLENGE: 2. MODEL PARALEL OPTUNA + COKLU-SEED + WEBOTS ELEME HATTI
 ================================================================================
-Dart Balistik 2. Model (4-atislik Saf Direct PPO, sifir RK4 / sifir ILC) icin
+Dart Balistik 2. Model (4-atislik Saf Direct PPO) icin
 `turret_fcs` kalitesinde uc asamali paralel optimizasyon yurutur:
   1. Asama (Paralel Optuna TPE): 4 isci, SQLite WAL calismasi uzerinden 24 deneme;
      dogrulama kumelerinde (seed=50000, sizintisiz) en yuksek puan + bullseye %

@@ -26,7 +26,7 @@ def test_rl_policy_loading_and_manager_wiring():
     manager = FCSManager("RL")
     assert isinstance(manager.rl_controller, RLController)
 
-    # 2. Varsayilan 21-D Equivariant FiLM (0-wrapper) NumPy politika modeli
+    # 2. Varsayilan 21-D Equivariant FiLM NumPy politika modeli
     rl = RLController()
     assert rl.is_loaded, rl.load_error
     assert rl.policy_format == "numpy"
@@ -298,7 +298,7 @@ def test_rl_asymmetric_braking_eliminates_overshoot():
 
 @pytest.mark.slow
 @pytest.mark.integration
-def test_symmetric_turret_policy_and_zero_wrapper_env(tmp_path: Path):
+def test_symmetric_turret_policy_and_direct_env(tmp_path: Path):
     """Yapisal simetrik politika, CAPSPPO, tek-gecis .npz cikarimi, sifir accel bypass ve Webots-hizali TurretEnv."""
     PPO = pytest.importorskip("stable_baselines3").PPO
     from turret_fcs.rl.symmetric_policy import CAPSPPO, SymmetricTurretPolicy, extract_equivariant_weights
@@ -311,7 +311,7 @@ def test_symmetric_turret_policy_and_zero_wrapper_env(tmp_path: Path):
         scenario_mix="balanced",
         correlated_jitter=True,
         fractional_delay_dr=True,
-        zero_wrapper_reward=True,
+        hinge_l1_reward=True,
     )
     for s in range(15):
         obs, _ = env.reset(seed=s)
@@ -363,7 +363,7 @@ def test_symmetric_turret_policy_and_zero_wrapper_env(tmp_path: Path):
         assert np.allclose(a00, a01 * np.array([1.0, -1.0]), atol=1e-6)
         assert np.allclose(a00, -a11, atol=1e-6)
 
-    # Zero-wrapper RLController: accel <= 0 ve soft_deadband=False ile ham cikis
+    # Direct RLController: accel <= 0 ve soft_deadband=False ile ham cikis
     rl_zw = RLController(
         auto_load=False,
         soft_deadband_enabled=False,
@@ -395,7 +395,7 @@ def test_21d_privileged_critic_zero_leakage_and_rl_controller(tmp_path: Path):
         scenario_mix="balanced",
         correlated_jitter=True,
         fractional_delay_dr=True,
-        zero_wrapper_reward=True,
+        hinge_l1_reward=True,
         obs_mode="raw_history_21",
         privileged_critic=True,
     )
@@ -475,7 +475,7 @@ def test_21d_privileged_critic_zero_leakage_and_rl_controller(tmp_path: Path):
 
 @pytest.mark.integration
 def test_rl_static_target_zero_flip_passive_braking():
-    """RL 0-wrapper controller settles static offset targets with jitter to 0 settled flips (< 0.35 deg error)."""
+    """RL controller settles static offset targets with jitter to 0 settled flips (< 0.35 deg error)."""
     fx = CONFIG.optics.compute_fx(1280)
     fy = CONFIG.optics.compute_fy(720)
     cx, cy = 640.0, 360.0

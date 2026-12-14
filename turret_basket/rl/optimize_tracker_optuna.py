@@ -2,7 +2,7 @@ r"""
 ================================================================================
 BASKET CHALLENGE: 1. MODEL PARALEL OPTUNA + COKLU-SEED + WEBOTS 6-MESAFE ELEMESI
 ================================================================================
-Kupa Takipcisi (21-D 0-wrapper Equivariant FiLM CAPSPPO, `cup_tracker_policy.npz`)
+Kupa Takipcisi (21-D Equivariant FiLM CAPSPPO, `cup_tracker_policy.npz`)
 icin `turret_fcs` kalitesinde uc asamali paralel optimizasyon yurutur:
   1. Asama (Paralel Optuna TPE): 4 isci, SQLite WAL calismasi uzerinden 16 deneme x
      2 tohum x 250,000 adim (hem `use_bc=0` soguk baslangic hem `use_bc=1` BC
@@ -72,7 +72,7 @@ from turret_fcs.rl.symmetric_policy import (  # noqa: E402
 )
 
 DEFAULT_OUT_DIR = Path(tempfile.gettempdir()) / "turret_basket_p1_optuna"
-STUDY_NAME = "basket_p1_zero_wrapper_21d"
+STUDY_NAME = "basket_p1_direct_21d"
 
 SEARCH_BOUNDS: dict[str, tuple[float, float, bool]] = {
     "use_bc": (0.0, 1.0, False),
@@ -491,7 +491,7 @@ def _run_webots_elimination(out_dir: Path, port: int) -> Path:
             "name": "baseline_current",
             "factory": lambda p=DEFAULT_CUP_TRACKER_POLICY_PATH: CupTracker(
                 model_path=str(p),
-                zero_wrapper=True,
+                direct_policy=True,
             ),
         }
     ]
@@ -501,7 +501,7 @@ def _run_webots_elimination(out_dir: Path, port: int) -> Path:
         configs.append(
             {
                 "name": j["model_id"],
-                "factory": lambda p=npz_p: CupTracker(model_path=str(p), zero_wrapper=True),
+                "factory": lambda p=npz_p: CupTracker(model_path=str(p), direct_policy=True),
             }
         )
 

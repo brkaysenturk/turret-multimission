@@ -360,10 +360,10 @@ def architecture() -> None:
     svg.card(
         890, 604, 664, 166,
         "RL Controller - Agile Tracking",
-        "Zero-Wrapper Equivariant FiLM | 21-D CAPSPPO (96-96)",
+        "Equivariant FiLM | 21-D CAPSPPO (96-96)",
         [
             "21-D obs: err(2), d_err(2), dist(1), act(t-1..4), act_lag(2), gear_dir(2)",
-            f"r6_t039_s561 (tracker_policy_v2-1.npz); 0-wrapper DB {C.rl.deadband_pan_deg:.2f}/{C.rl.deadband_tilt_deg:.2f} deg",
+            f"r6_t039_s561 (fcs_tracker_policy.npz); DB {C.rl.deadband_pan_deg:.2f}/{C.rl.deadband_tilt_deg:.2f} deg",
             f"Reversal {C.rl.reversal_damping:.2f}, in-flight {C.rl.in_flight_damping:.2f}, Z_2 x Z_2 Klein-4 symmetric",
         ],
         "#7c3aed", tag="rl_controller.py",
@@ -487,7 +487,7 @@ def flowchart() -> None:
         "Aim point = measured center + velocity * lead_time",
     ], "#0f766e")
     step(954, 86, "8. Controller execution + logging", [
-        "[P+VFF] ([F] toggle) or [RL] 21-D Zero-Wrapper FiLM PPO",
+        "[P+VFF] ([F] toggle) or [RL] 21-D FiLM PPO",
         "Asymmetric braking + accel limit + Kalman VFF",
     ], "#b45309")
     svg.arrow([(590, 566), (590, 620)], "#7c3aed", label="YES", label_at=(620, 596))
@@ -684,14 +684,14 @@ def basket_architecture() -> None:
     )
 
     # Layer 2
-    svg.band(28, 296, 1544, 254, "2. 2-STAGE PURE RL DECISION CORE (NO RUNTIME RK4)", "#0f766e")
+    svg.band(28, 296, 1544, 254, "2. 2-STAGE PURE RL DECISION CORE", "#0f766e")
     svg.card(
         48, 330, 480, 202,
         "Stage 1: Cup Lock-On (RLTracker)",
         "21-D Equivariant FiLM CAPSPPO (96-96) | cup_tracker_policy.npz",
         [
             "Aligns cup rim to optical boresight (err -> 0)",
-            "Zero-wrapper direct d_pan/d_tilt increment output",
+            "Direct d_pan/d_tilt increment output",
             "Z_2 x Z_2 Klein-4 axis symmetry + 30-D asymmetric critic",
             f"Max hardware step {BC.hardware.max_step_deg:.2f} deg (45 deg/s ceiling)",
         ],
@@ -711,13 +711,13 @@ def basket_architecture() -> None:
     )
     svg.card(
         1008, 330, 546, 202,
-        "Stage 2: Pure RL Ballistics (Zero Runtime RK4)",
+        "Stage 2: Pure RL Ballistics",
         "2-128-128-2 Direct PPO MLP | cup_ballistic_policy.npz",
         [
             "Input: [norm_dist, norm_height_offset] + 5.7 cm CAD v10 parallax",
             f"Output 1: Superelevation (+{BC.rl.tilt_offset_min_deg:.1f}..+{BC.rl.tilt_offset_max_deg:.1f} deg)",
             f"Output 2: Dynamic Flywheel Speed ({BC.rl.speed_min_mps:.1f} - {BC.rl.speed_max_mps:.1f} m/s)",
-            "Direct end-to-end NumPy MLP inference (zero RK4 solver)",
+            "Direct end-to-end NumPy MLP inference",
         ],
         "#7c3aed", tag="rl_ballistics.py / cup_env.py",
     )
@@ -814,7 +814,7 @@ def basket_flowchart() -> None:
 
     svg = SVG(1180, 1860)
     svg.text(40, 36, "Turret Basket Challenge - Algorithmic Flowchart", size=21, color=INK, weight="bold")
-    svg.text(40, 58, "Cup detection, 21-D zero-wrapper lock-on, 2-D pure RL ballistics, and auto PRE_AIM launch FSM", size=12, color=NOTE)
+    svg.text(40, 58, "Cup detection, 21-D FiLM PPO lock-on, 2-D pure RL ballistics, and auto PRE_AIM launch FSM", size=12, color=NOTE)
 
     center = 590
     width = 560
@@ -862,7 +862,7 @@ def basket_flowchart() -> None:
     ], "#0f766e")
     step(858, 86, "7. Stage 1: Cup lock-on policy (RLTracker)", [
         "21-D Equivariant FiLM CAPSPPO (96-96) NumPy MLP (cup_tracker_policy.npz)",
-        "Zero-wrapper direct d_pan/d_tilt increments (45 deg/s ceiling)",
+        "Direct d_pan/d_tilt increments (45 deg/s ceiling)",
     ], "#0f766e")
     svg.arrow([(590, 576), (590, 630)], "#7c3aed", label="YES", label_at=(620, 606))
     svg.arrow([(590, 714), (590, 744)], "#0f766e")
@@ -882,7 +882,7 @@ def basket_flowchart() -> None:
         f"Condition: |err_pan| < {BC.cup.lock_tolerance_pan_deg:.2f} deg and |err_tilt| < {BC.cup.lock_tolerance_tilt_deg:.2f} deg",
         "Optical lock -> PRE_AIM slews to ballistic angle (flywheel OFF -> READY)",
     ], "#b45309")
-    step(1218, 86, "10. Stage 2: Pure RL Ballistics (Zero Runtime RK4)", [
+    step(1218, 86, "10. Stage 2: Pure RL Ballistics", [
         "2-128-128-2 Direct PPO MLP (cup_ballistic_policy.npz) + 5.7 cm parallax",
         "Predicts superelevation & flywheel PWM directly for 3D cup rim flight",
     ], "#7c3aed")
@@ -922,7 +922,7 @@ def dart_architecture() -> None:
     svg.text(40, 34, "Turret Dart Challenge - System Architecture", size=21, color=INK, weight="bold")
     svg.text(
         40, 57,
-        "C270 + LiDAR -> Hybrid CV/YOLO + 20-Sector -> 21-D 0-Wrapper PPO + 27-D Fire Policy + 8-D Pure RL Ballistics -> FFT Scoring",
+        "C270 + LiDAR -> Hybrid CV/YOLO + 20-Sector -> 21-D FiLM PPO + 27-D Fire Policy + 8-D Pure RL Ballistics -> FFT Scoring",
         size=12, color=NOTE,
     )
 
@@ -970,7 +970,7 @@ def dart_architecture() -> None:
         "21-D FiLM CAPSPPO (96-96) + 27-96-96-2 Fire MLP",
         [
             "Static & rotating 21-D policies (dart_tracker / rotating_tracker .npz)",
-            "Zero-wrapper Equivariant FiLM; ~0.16 s visual motion auto-switch",
+            "Equivariant FiLM; ~0.16 s visual motion auto-switch",
             "Standalone 27-D Klein-4 Fire Policy (dart_fire_policy.npz, thr=0.45)",
             "20-sector polar targeting (1-6 quick sectors & [T] custom input)",
         ],
@@ -990,12 +990,12 @@ def dart_architecture() -> None:
     )
     svg.card(
         1008, 330, 546, 202,
-        "Stage 2: Pure RL Ballistics (Zero RK4 / Zero ILC)",
+        "Stage 2: Pure RL Ballistics",
         "8-128-128-3 Direct PPO MLP | dart_ballistic_policy.npz",
         [
             f"Outputs: superelevation ({DC.rl.tilt_offset_min_deg:.0f}..+{DC.rl.tilt_offset_max_deg:.0f} deg), speed ({DC.rl.speed_min_mps:.1f}-{DC.rl.speed_max_mps:.1f} m/s), pan_trim",
             "Input: CAD v10 3D range/height + prior 2D FFT miss & last action",
-            "Zero runtime RK4 integration & zero analytical ILC formula",
+            "Direct end-to-end NumPy MLP inference (no analytical ILC)",
             "Multi-shot crosswind & bias adaptation learned end-to-end",
         ],
         "#7c3aed", tag="rl_ballistics.py / dart_env.py",
@@ -1091,7 +1091,7 @@ def dart_flowchart() -> None:
 
     svg = SVG(1180, 1860)
     svg.text(40, 36, "Turret Dart Challenge - Algorithmic Flowchart", size=21, color=INK, weight="bold")
-    svg.text(40, 58, "20-sector targeting, 21-D 0-wrapper PPO, 27-D standalone fire policy, 8-D pure RL ballistics, and FFT scoring", size=12, color=NOTE)
+    svg.text(40, 58, "20-sector targeting, 21-D FiLM PPO, 27-D standalone fire policy, 8-D pure RL ballistics, and FFT scoring", size=12, color=NOTE)
 
     center = 590
     width = 560
@@ -1139,7 +1139,7 @@ def dart_flowchart() -> None:
     ], "#0f766e")
     step(858, 86, "7. Stage 1: Sector centering (RLTracker)", [
         "21-D FiLM PPO (dart_tracker_policy.npz & rotating_tracker)",
-        "Zero-wrapper d_pan/d_tilt; auto-switches rotating tracker on board motion",
+        "Direct d_pan/d_tilt; auto-switches rotating tracker on board motion",
     ], "#0f766e")
     svg.arrow([(590, 576), (590, 630)], "#7c3aed", label="YES", label_at=(620, 606))
     svg.arrow([(590, 714), (590, 744)], "#0f766e")
@@ -1159,7 +1159,7 @@ def dart_flowchart() -> None:
         f"Condition: |err_pan| < {DC.board.lock_tolerance_pan_deg:.2f} deg and |err_tilt| < {DC.board.lock_tolerance_tilt_deg:.2f} deg",
         "Optical lock confirmed -> auto PRE_AIM to ballistic angle (flywheel OFF)",
     ], "#b45309")
-    step(1218, 86, "10. Stage 2: Pure RL Ballistics (Zero RK4 / Zero ILC)", [
+    step(1218, 86, "10. Stage 2: Pure RL Ballistics", [
         f"8-128-128-3 PPO (dart_ballistic_policy.npz) + 5.7 cm parallax ({DC.rl.speed_min_mps:.0f}-{DC.rl.speed_max_mps:.0f} m/s)",
         "Uses prior 2D FFT miss feedback to output tilt, speed & windage pan_trim",
     ], "#7c3aed")

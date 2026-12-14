@@ -128,15 +128,15 @@ class BallisticsConfig:
 
 @dataclass(frozen=True)
 class RLConfig:
-    """RL cikarim ve egitim ortaminin ortak sabitleri (tek kaynak - 21-D Equivariant FiLM CAPSPPO, 0-wrapper)."""
-    soft_deadband_enabled: bool = False  # Tam 0-wrapper: yazilimsal olu bolge kapali (ag kendi durusunu ogrenir)
-    reversal_damping: float = 1.0        # Kapali (tam 0-wrapper)
+    """RL cikarim ve egitim ortaminin ortak sabitleri (tek kaynak - 21-D Equivariant FiLM CAPSPPO)."""
+    soft_deadband_enabled: bool = False  # Yazilimsal olu bolge kapali (ag kendi durusunu ogrenir)
+    reversal_damping: float = 1.0        # Kapali
     reversal_hold_frames: int = 3        # Yon degisim sayac varsayilani (reversal_damping=1.0 iken etkisiz)
-    taper_pan_deg: float = 0.0           # Kapali (tam 0-wrapper)
-    taper_tilt_deg: float = 0.0          # Kapali (tam 0-wrapper)
-    deadband_pan_deg: float = 0.0        # Kapali (tam 0-wrapper)
-    deadband_tilt_deg: float = 0.0       # Kapali (tam 0-wrapper)
-    in_flight_damping: float = 0.0       # Kapali (tam 0-wrapper)
+    taper_pan_deg: float = 0.0           # Kapali
+    taper_tilt_deg: float = 0.0          # Kapali
+    deadband_pan_deg: float = 0.0        # Kapali
+    deadband_tilt_deg: float = 0.0       # Kapali
+    in_flight_damping: float = 0.0       # Kapali
     cmd_accel_pan_deg_s2: float = 0.0    # Kapali (<= 0.0 iken ivme sinirlayici baypas edilir)
     cmd_accel_tilt_deg_s2: float = 0.0   # Kapali (<= 0.0 iken ivme sinirlayici baypas edilir)
     nominal_dt_s: float = 0.03333        # Egitim kare periyodu (adim limiti olcekleme referansi)

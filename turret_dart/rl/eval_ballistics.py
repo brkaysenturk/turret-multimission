@@ -5,7 +5,7 @@ DART CHALLENGE: ESKI RK4+ILC VS SAF RL (500-EPISODE KARSILASTIRMA)
 500 rastgele 4-atislik episode uzerinde (250 ruzgarsiz + 250 bilinmeyen yan
 ruzgarli [-3.0, +3.0] m/s, tam fizik domain randomization ile):
   1. Eski Yontem: Cevrimdisi RK4 ikili arama + 2B analitik ILC
-  2. Yeni Yontem: Calisma zamaninda sifir RK4 ve sifir ILC kullanan
+  2. Yeni Yontem: Dogrudan NumPy MLP cikarimi kullanan
      Saf RL NumPy MLP (dart_ballistic_policy.npz)
 
 kafa kafaya karsilastirilir ve 1. atis bullseye %, 2-4. atis bullseye %,

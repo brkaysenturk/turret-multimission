@@ -1,6 +1,6 @@
 """
 ================================================================================
-DART CHALLENGE: 2. ASAMA - SAF RL BALISTIK CIKARIM MOTORU (ZERO RK4 / ZERO ILC)
+DART CHALLENGE: 2. ASAMA - SAF RL BALISTIK CIKARIM MOTORU
 ================================================================================
 Bu modul calisma zamaninda HICBIR RK4 yorunge integrasyonu ve HICBIR analitik
 ILC formulu calistirmaz. ToF LiDAR menziline, dikey kot farkina ve onceki atis
@@ -109,7 +109,7 @@ def check_dartboard_ccd_3d(
 
 
 class RLBallistics:
-    """2. Asama: Calisma zamaninda sifir RK4 ve sifir analitik ILC kullanan 8-D Saf RL balistik motoru."""
+    """2. Asama: 8-D Saf RL balistik motoru."""
 
     def __init__(
         self,

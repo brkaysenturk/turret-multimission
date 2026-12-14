@@ -3,7 +3,7 @@
 DART CHALLENGE: 1. MODEL - BULLSEYE KILITLENME VE TAKIP MOTORU (RL TRACKER)
 ================================================================================
 `turret_core.rl_tracker.StaticRLTrackerBase` sinifini dart tahtasi icin
-egitilen statik 21-D 0-wrapper PPO politikasina (`dart_tracker_policy.npz`),
+egitilen statik 21-D PPO politikasina (`dart_tracker_policy.npz`),
 tahta merkezine gore gorsel hedef hareketi (~0.16 s histerezis, sifir oracle)
 algilandiginda otomatik devreye giren donen hedef 21-D PPO politikasina
 (`dart_rotating_tracker_policy.npz`) ve bagimsiz sifir-oracle 27-D atesleme
@@ -74,31 +74,31 @@ class RLTracker(StaticRLTrackerBase):
         model_path=None,
         params_path=None,
         params=None,
-        zero_wrapper=None,
+        direct_policy=None,
         rotating_model_path=None,
         fire_policy_path: Optional[str | Path] = None,
         load_fire_policy: bool = True,
     ):
-        if zero_wrapper is None:
-            zero_wrapper = params is None and params_path is None
+        if direct_policy is None:
+            direct_policy = params is None and params_path is None
         resolved_model = model_path
         if resolved_model is None:
             resolved_model = (
                 str(DEFAULT_DART_TRACKER_POLICY_PATH)
-                if zero_wrapper
+                if direct_policy
                 else str(DEFAULT_TRACKER_POLICY_PATH)
             )
         super().__init__(
             model_path=resolved_model,
             params_path=params_path,
             params=params,
-            zero_wrapper=bool(zero_wrapper),
+            direct_policy=bool(direct_policy),
             compute_fx=CONFIG.camera.compute_fx,
             compute_fy=CONFIG.camera.compute_fy,
         )
 
         self._rotating_tracker: Optional[RLTracker] = None
-        if self.zero_wrapper:
+        if self.direct_policy:
             rot_path: Optional[Path] = None
             if rotating_model_path is not None:
                 cand_rot = Path(rotating_model_path)
@@ -110,12 +110,12 @@ class RLTracker(StaticRLTrackerBase):
             if rot_path is not None:
                 self._rotating_tracker = RLTracker(
                     model_path=str(rot_path),
-                    zero_wrapper=True,
+                    direct_policy=True,
                     load_fire_policy=False,
                 )
 
         self._standalone_fire: Optional[StandaloneFirePolicy] = None
-        if load_fire_policy and (self.zero_wrapper or fire_policy_path is not None):
+        if load_fire_policy and (self.direct_policy or fire_policy_path is not None):
             resolved_fire = (
                 Path(fire_policy_path) if fire_policy_path is not None else DEFAULT_DART_FIRE_POLICY_PATH
             )

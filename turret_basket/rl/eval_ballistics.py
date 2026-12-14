@@ -6,7 +6,7 @@ Bu betik; 500 rastgele (domain_randomization=True) ve 500 deterministik
 (domain_randomization=False) atista:
   1. Eski Karesel RK4 + Reziduel PPO (migrasyon oncesi olculen referans)
   2. Cevrimdisi Saf RK4 Taban Cozucusu (solve_basket_baseline)
-  3. Yeni Saf Direct PPO (cup_ballistic_policy.npz, calisma zamaninda sifir RK4)
+  3. Yeni Saf Direct PPO (cup_ballistic_policy.npz)
 modellerini ayni hedefler ve metriklerle (Basket %, Yatay Sapma cm,
 Dudak/Masa Carpismasi %, Giris Hizi |vy| m/s, Cikarim Gecikmesi ms) karsilastirir.
 

@@ -3,7 +3,7 @@
 BASKET CHALLENGE: GERCEK DONANIM ANA YONETICISI (MAIN)
 ================================================================================
 turret_fcs mimarisi standartlarinda, gercek STM32F401RE tareti ve Logitech C270
-kamerasini baglayarak kulplu kupaya kilitlenen, 21-D 0-wrapper PPO takip +
+kamerasini baglayarak kulplu kupaya kilitlenen, 21-D PPO takip +
 Saf RL balistik cozucu ile otomatik on-konumlandirma (`PRE_AIM -> READY`) ve
 yetkili atesleme (`ARM -> FIRING`) gerceklestiren ana uretim betigi.
 ================================================================================
@@ -31,7 +31,7 @@ from turret_basket.telemetry import BasketTelemetryLogger
 def main():
     models_dir = Path(__file__).resolve().parent / "rl" / "models"
 
-    # 1. Donanim ve Yapay Zeka Alt Bilesenleri (0-wrapper Policy 1 + Direct PPO Policy 2)
+    # 1. Donanim ve Yapay Zeka Alt Bilesenleri (Policy 1 + Direct PPO Policy 2)
     comm = FCSCommunicator(port=CONFIG.hardware.manual_port, baudrate=CONFIG.hardware.baudrate)
     cam = CameraThread(src=CONFIG.camera.device_id, width=CONFIG.camera.width, height=CONFIG.camera.height)
     detector = CupDetector()
@@ -81,7 +81,7 @@ def main():
     else:
         hud.log_event("[LIDAR] TF-LUNA STANDBY / WAITING", hud.C_AMBER)
 
-    hud.log_event("[RL] 0-WRAPPER PPO TRACKER + DIRECT PPO BALLISTICS ACTIVE", hud.C_CYAN)
+    hud.log_event("[RL] PPO TRACKER + DIRECT PPO BALLISTICS ACTIVE", hud.C_CYAN)
 
     prev_stm_open = comm.is_port_open
     prev_luna_online = comm.is_luna_online

@@ -59,7 +59,7 @@ class TurretEnv(gym.Env):
         scenario_mix="legacy",
         correlated_jitter=False,
         fractional_delay_dr=False,
-        zero_wrapper_reward=False,
+        hinge_l1_reward=False,
         obs_mode="legacy_15",
         privileged_critic=False,
         l1_u=0.012,
@@ -78,7 +78,7 @@ class TurretEnv(gym.Env):
         self.scenario_mix = str(scenario_mix)
         self.correlated_jitter = bool(correlated_jitter)
         self.fractional_delay_dr = bool(fractional_delay_dr)
-        self.zero_wrapper_reward = bool(zero_wrapper_reward)
+        self.hinge_l1_reward = bool(hinge_l1_reward)
         self.obs_mode = str(obs_mode)
         if self.obs_mode not in ("legacy_15", "raw_history_21"):
             raise ValueError(f"Desteklenmeyen obs_mode: {self.obs_mode}")
@@ -580,7 +580,7 @@ class TurretEnv(gym.Env):
             ]
             probs = (
                 [0.20, 0.16, 0.09, 0.08, 0.22, 0.14, 0.06, 0.05]
-                if self.zero_wrapper_reward
+                if self.hinge_l1_reward
                 else [0.20, 0.15, 0.05, 0.10, 0.22, 0.15, 0.08, 0.05]
             )
             self.trajectory_type = str(self.np_random.choice(scenarios, p=probs))
@@ -601,7 +601,7 @@ class TurretEnv(gym.Env):
             self.cmd_pan_deg = pre_dir * (0.5 * pan_bl_active)
             self.servo_lag_pan_deg = self.cmd_pan_deg
             self.gear_dir_pan = pre_dir
-            if self.zero_wrapper_reward:
+            if self.hinge_l1_reward:
                 pre_dir_t = float(self.np_random.choice([-1.0, 1.0]))
                 tilt_bl_active = self._ep_backlash_tilt_deg if self.sysid_loaded else self.backlash_deg
                 self.cmd_tilt_deg = pre_dir_t * (0.5 * tilt_bl_active)
@@ -619,14 +619,14 @@ class TurretEnv(gym.Env):
             self.cmd_pan_deg = pre_dir * (0.5 * pan_bl_active)
             self.servo_lag_pan_deg = self.cmd_pan_deg
             self.gear_dir_pan = pre_dir
-            if self.zero_wrapper_reward:
+            if self.hinge_l1_reward:
                 pre_dir_t = float(self.np_random.choice([-1.0, 1.0]))
                 tilt_bl_active = self._ep_backlash_tilt_deg if self.sysid_loaded else self.backlash_deg
                 self.cmd_tilt_deg = pre_dir_t * (0.5 * tilt_bl_active)
                 self.servo_lag_tilt_deg = self.cmd_tilt_deg
                 self.gear_dir_tilt = pre_dir_t
             self.target_vel_3d = np.zeros(3, dtype=np.float32)
-        elif self.trajectory_type == "static" and self.zero_wrapper_reward:
+        elif self.trajectory_type == "static" and self.hinge_l1_reward:
             start_z = float(self.np_random.uniform(1.4, 2.8))
             if float(self.np_random.random()) < 0.5:
                 start_x = float(self.np_random.uniform(-0.08, 0.08))
@@ -711,7 +711,7 @@ class TurretEnv(gym.Env):
         self._prev_target_az_el = (az0, el0)
         self._target_ang_vel_dps = (0.0, 0.0)
 
-        if self.zero_wrapper_reward:
+        if self.hinge_l1_reward:
             ex_eff = max(0.0, abs(float(self.true_err_norm[0])) - self._hinge_tol_x)
             ey_eff = max(0.0, abs(float(self.true_err_norm[1])) - self._hinge_tol_y)
             self.prev_e_sq = ex_eff * ex_eff + ey_eff * ey_eff
@@ -912,7 +912,7 @@ class TurretEnv(gym.Env):
         du_norm_sq = float((action[0] - prev_act[0])**2 + (action[1] - prev_act[1])**2)
         self.last_action = action.copy()
 
-        if self.zero_wrapper_reward:
+        if self.hinge_l1_reward:
             ex_eff = max(0.0, abs(err_x_norm) - self._hinge_tol_x)
             ey_eff = max(0.0, abs(err_y_norm) - self._hinge_tol_y)
             e_eff_sq = ex_eff * ex_eff + ey_eff * ey_eff

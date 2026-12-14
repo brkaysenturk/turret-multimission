@@ -2,7 +2,7 @@ r"""
 ================================================================================
 BASKET CHALLENGE: 2. MODEL PARALEL OPTUNA + COKLU-SEED + WEBOTS ELEMESI
 ================================================================================
-Kupa Balistik 2. Model (Saf Direct PPO, calisma zamaninda sifir RK4) icin
+Kupa Balistik 2. Model (Saf Direct PPO) icin
 uc asamali paralel optimizasyon yurutur:
   1. Asama (Paralel Optuna TPE): 4 isci, SQLite WAL calismasi uzerinden 24 deneme;
      sizintisiz dogrulama kumesinde (seed=20000: 400 DR + 200 Det atis) en yuksek

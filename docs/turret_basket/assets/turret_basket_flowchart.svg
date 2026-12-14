@@ -10,7 +10,7 @@
 </defs>
 <rect width="1180" height="1860" fill="#FFFFFF"/>
 <text x="40" y="36" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="21" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">Turret Basket Challenge - Algorithmic Flowchart</text>
-<text x="40" y="58" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="12" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Cup detection, 21-D zero-wrapper lock-on, 2-D pure RL ballistics, and auto PRE_AIM launch FSM</text>
+<text x="40" y="58" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="12" fill="#64748B" font-weight="normal" text-anchor="start" opacity="1.0">Cup detection, 21-D FiLM PPO lock-on, 2-D pure RL ballistics, and auto PRE_AIM launch FSM</text>
 <rect x="370" y="84" width="440" height="52" rx="26" ry="26" fill="#ECFDF5" stroke="#15803D" stroke-width="1.6" opacity="1.0"/>
 <text x="590" y="116" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="13" fill="#065F46" font-weight="bold" text-anchor="middle" opacity="1.0">START: Initialize system and 2-stage RL models</text>
 <rect x="310" y="166" width="560" height="86" rx="10" ry="10" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="1.3" opacity="1.0"/>
@@ -59,7 +59,7 @@
 <rect x="310" y="858" width="5" height="86" rx="2.5" ry="2.5" fill="#0F766E" stroke="none" stroke-width="0" opacity="1.0"/>
 <text x="326" y="884" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">7. Stage 1: Cup lock-on policy (RLTracker)</text>
 <text x="326" y="909" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 21-D Equivariant FiLM CAPSPPO (96-96) NumPy MLP (cup_tracker_policy.npz)</text>
-<text x="326" y="926" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Zero-wrapper direct d_pan/d_tilt increments (45 deg/s ceiling)</text>
+<text x="326" y="926" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Direct d_pan/d_tilt increments (45 deg/s ceiling)</text>
 <path d="M 590 576 L 590 630" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-5B21B6)"/>
 <rect x="596.0" y="596" width="48" height="20" rx="5" ry="5" fill="#FFFFFF" stroke="#5B21B6" stroke-width="1.1" opacity="1.0"/>
 <text x="620" y="609.6" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="9.5" fill="#5B21B6" font-weight="bold" text-anchor="middle" opacity="1.0">YES</text>
@@ -87,7 +87,7 @@
 <text x="326" y="1172" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Optical lock -&gt; PRE_AIM slews to ballistic angle (flywheel OFF -&gt; READY)</text>
 <rect x="310" y="1218" width="560" height="86" rx="10" ry="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3" opacity="1.0"/>
 <rect x="310" y="1218" width="5" height="86" rx="2.5" ry="2.5" fill="#5B21B6" stroke="none" stroke-width="0" opacity="1.0"/>
-<text x="326" y="1244" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">10. Stage 2: Pure RL Ballistics (Zero Runtime RK4)</text>
+<text x="326" y="1244" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="14" fill="#0F172A" font-weight="bold" text-anchor="start" opacity="1.0">10. Stage 2: Pure RL Ballistics</text>
 <text x="326" y="1269" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- 2-128-128-2 Direct PPO MLP (cup_ballistic_policy.npz) + 5.7 cm parallax</text>
 <text x="326" y="1286" font-family="Arial, Helvetica, Segoe UI, sans-serif" font-size="11" fill="#334155" font-weight="normal" text-anchor="start" opacity="1.0">- Predicts superelevation &amp; flywheel PWM directly for 3D cup rim flight</text>
 <polygon points="590,1334.0 740.0,1386 590,1438.0 440.0,1386" fill="#FFFBEB" stroke="#B45309" stroke-width="1.6"/>

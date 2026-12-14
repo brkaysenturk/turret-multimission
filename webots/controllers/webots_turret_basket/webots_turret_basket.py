@@ -1,8 +1,8 @@
 """
 ================================================================================
-BASKET CHALLENGE: WEBOTS TARET KONTROLCUSU (SAF RL 0-WRAPPER + PRE_AIM -> READY)
+BASKET CHALLENGE: WEBOTS TARET KONTROLCUSU (SAF RL + PRE_AIM -> READY)
 ================================================================================
-1. Asama: Model 1 (CupTracker - 21-D 0-wrapper PPO) ile kupayi optik eksenin
+1. Asama: Model 1 (CupTracker - 21-D PPO) ile kupayi optik eksenin
           tam ortasina kilitler.
 2. Otomatik PRE_AIM -> READY: Kilit ve LiDAR dogrulandiginda volan kapali
           (`STATE_TRACKING`) olarak otomatik balistik super-elevasyona cikar.
@@ -151,7 +151,7 @@ def main():
     engagement = BasketEngagement()
     hud = BasketHUD()
     hud.log_event("[SYS] BASKET CHALLENGE DIGITAL TWIN READY", (0, 255, 128))
-    hud.log_event("[RL] 0-WRAPPER PPO TRACKER + DIRECT PPO BALLISTICS", (0, 215, 255))
+    hud.log_event("[RL] PPO TRACKER + DIRECT PPO BALLISTICS", (0, 215, 255))
 
     ideal_actuator = os.environ.get("WEBOTS_IDEAL_ACTUATOR", "0").strip() == "1"
     obs_delay_s = float(os.environ.get("WEBOTS_OBS_DELAY_S", str(3 * dt)))
@@ -380,7 +380,7 @@ def main():
         if (is_locked or engagement.is_active) and locked_dist_m is not None:
             dist_m = locked_dist_m
 
-        # 2. ASAMA: Uretim Saf RLBallistics (Direct PPO, sifir RK4)
+        # 2. ASAMA: Uretim Saf RLBallistics (Direct PPO)
         if not engagement.is_active:
             d_flight, delta_z_m = compute_basket_3d_geometry(
                 dist_m,

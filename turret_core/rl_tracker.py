@@ -49,7 +49,7 @@ class StaticRLTrackerBase:
         params_path: Optional[str] = None,
         params: Optional[dict] = None,
         *,
-        zero_wrapper: bool = False,
+        direct_policy: bool = False,
         compute_fx: Optional[Callable[[int], float]] = None,
         compute_fy: Optional[Callable[[int], float]] = None,
     ):
@@ -60,11 +60,11 @@ class StaticRLTrackerBase:
         else:
             resolved_model = str(DEFAULT_TRACKER_POLICY_PATH)
 
-        self.zero_wrapper = bool(zero_wrapper)
+        self.direct_policy = bool(direct_policy)
         self._compute_fx = compute_fx
         self._compute_fy = compute_fy
 
-        if self.zero_wrapper:
+        if self.direct_policy:
             self.deadband_pan_deg = 0.0
             self.deadband_tilt_deg = 0.0
             self.taper_pan_deg = 0.0
@@ -178,7 +178,7 @@ class StaticRLTrackerBase:
         err_pan = math.degrees(math.atan((float(cx) - float(center_x)) / max(1.0, fx)))
         err_tilt = math.degrees(math.atan(-(float(cy) - float(center_y)) / max(1.0, fy)))
 
-        if self.zero_wrapper:
+        if self.direct_policy:
             err_pan_eff = err_pan
             err_tilt_eff = err_tilt
         else:
@@ -197,7 +197,7 @@ class StaticRLTrackerBase:
             else:
                 err_tilt_eff = err_tilt
 
-        dt_rl = (1.0 / 30.0) if self.zero_wrapper else dt_s
+        dt_rl = (1.0 / 30.0) if self.direct_policy else dt_s
         d_pan, d_tilt = self.rl.predict_angles(
             bx=float(cx),
             by=float(cy),
@@ -234,7 +234,7 @@ class StaticRLTrackerBase:
         else:
             self._last_obs_21 = None
 
-        if not self.zero_wrapper:
+        if not self.direct_policy:
             dt_scale = dt_s / (1.0 / 30.0)
             if self.rl._reversal_timer[0] == 0 and abs(err_pan_eff) > self.deadband_pan_deg and d_pan * err_pan_eff >= 0.0:
                 fine_p = 0.16 * (abs(err_pan_eff) - self.deadband_pan_deg) * dt_scale
@@ -246,7 +246,7 @@ class StaticRLTrackerBase:
                     d_tilt = math.copysign(min(fine_t, 0.20 * dt_scale), err_tilt_eff)
 
         self.rl.record_applied(d_pan, d_tilt, dt_rl)
-        if not self.zero_wrapper:
+        if not self.direct_policy:
             self._inflight_pan_deg += float(d_pan)
             self._inflight_tilt_deg += float(d_tilt)
 

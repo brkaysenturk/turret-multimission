@@ -21,7 +21,7 @@ from turret_fcs.rl.turret_env import TurretEnv
 
 
 class CupTrackerEnv(TurretEnv):
-    """Statik kupaya 0-wrapper olarak sifir asim ve sifir titresimle kilitlenen 21-D ortam."""
+    """Statik kupaya sifir asim ve sifir titresimle kilitlenen 21-D ortam."""
 
     def __init__(
         self,
@@ -59,7 +59,7 @@ class CupTrackerEnv(TurretEnv):
             scenario_mix="balanced",
             correlated_jitter=True,
             fractional_delay_dr=True,
-            zero_wrapper_reward=True,
+            hinge_l1_reward=True,
             obs_mode="raw_history_21",
             privileged_critic=True,
             l1_u=l1_u,

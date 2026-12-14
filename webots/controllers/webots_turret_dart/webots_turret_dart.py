@@ -1,8 +1,8 @@
 """
 ================================================================================
-DART CHALLENGE: WEBOTS TARET KONTROLCUSU (SAF RL 0-WRAPPER + PRE_AIM -> RL FIRE)
+DART CHALLENGE: WEBOTS TARET KONTROLCUSU (SAF RL + PRE_AIM -> RL FIRE)
 ================================================================================
-1. Asama: Model 1 (DartTracker - 21-D 0-wrapper + 27-D Standalone Fire Policy) ile dart tahtasi
+1. Asama: Model 1 (DartTracker - 21-D + 27-D Standalone Fire Policy) ile dart tahtasi
           veya donen hedef dilimine kilitlenir.
 2. Otomatik PRE_AIM -> READY: Kilit ve LiDAR dogrulandiginda volan kapali
           (`STATE_TRACKING`) olarak otomatik balistik aciya gecer ve bekler.
@@ -174,7 +174,7 @@ def main():
     engagement = DartEngagement()
     hud = DartHUD()
     hud.log_event("[SYS] DARTBOARD DIGITAL TWIN READY", (0, 255, 128))
-    hud.log_event("[RL] 0-WRAPPER PPO TRACKER + PURE RL BALLISTICS", (0, 215, 255))
+    hud.log_event("[RL] PPO TRACKER + PURE RL BALLISTICS", (0, 215, 255))
     if getattr(tracker, "has_standalone_fire", False):
         fire_msg = f"[RL] 27-D STANDALONE FIRE POLICY ACTIVE (thr={tracker.standalone_fire_threshold:.2f})"
         hud.log_event(fire_msg, (0, 255, 128))

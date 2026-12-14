@@ -69,7 +69,7 @@ def evaluate_fire_policies_in_webots(
     from turret_fcs.config import CONFIG as FCS_CONFIG  # noqa: E402
 
     standalone = StandaloneFirePolicy(fire_policy_path)
-    tracker = DartTracker(zero_wrapper=True, load_fire_policy=False)
+    tracker = DartTracker(direct_policy=True, load_fire_policy=False)
 
     tmp_world_dir = Path(tempfile.gettempdir()) / "turret_webots_extern_worlds"
     world_copy = rt.create_extern_world(

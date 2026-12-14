@@ -1,6 +1,6 @@
 {
     "model_name": "rl_v2-1.zip",
-    "version": "4.0-zero-wrapper-21d",
+    "version": "4.0-21d",
     "source_model_id": "r6_t039_s561",
     "training_timesteps": 1200000,
     "algorithm": "CAPSPPO + Asymmetric Privileged Critic (30-D train -> 21-D single-pass Equivariant FiLM actor)",
@@ -39,10 +39,10 @@
         "fractional_delay_dr": true,
         "correlated_jitter": true,
         "domain_randomization": true,
-        "zero_wrapper_reward": true
+        "hinge_l1_reward": true
     },
     "benchmarks": {
-        "webots_10_scenarios_zero_wrapper": {
+        "webots_10_scenarios": {
             "total_cost": -73.6826,
             "robust_cost_9": -73.6826,
             "static_pen": 0.0,
@@ -57,9 +57,9 @@
             "p0_settle_flip_pct": 0.0
         }
     },
-    "benchmark_note": "21-D Equivariant FiLM CAPSPPO actor (trained with 30-D Asymmetric Privileged Critic, 1.2M steps, r6_t039_s561) evaluated across all 10 Webots FCS scenarios with true 0-wrapper (single forward pass, zero deadband/taper/accel/damping).",
+    "benchmark_note": "21-D Equivariant FiLM CAPSPPO actor (trained with 30-D Asymmetric Privileged Critic, 1.2M steps, r6_t039_s561) evaluated across all 10 Webots FCS scenarios (single forward pass, no deadband/taper/accel/damping).",
     "regenerated_date": "2026-12-03",
-    "policy_artifact": "turret_core/models/tracker_policy_v2-1.npz",
+    "policy_artifact": "turret_core/models/fcs_tracker_policy.npz",
     "policy_sha256_prefix": "f4e285a64a28e82f",
     "symmetric": true
 }
