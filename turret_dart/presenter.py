@@ -26,15 +26,35 @@ class DartPresenter:
         status: DartStatus,
         fps: float = 30.0,
         show_wind: bool = False,
+        moving_mode: bool = False,
     ) -> np.ndarray:
         """Kare uzerine dengeli sivil robotik tasarim dilinde HUD cizer."""
         out = frame.copy()
         h, w = out.shape[:2]
         cx, cy = w // 2, h // 2
 
+        eng_phase = getattr(status, "eng_phase", "IDLE")
+        is_ready = bool(getattr(status, "is_ready", False))
+        is_armed = bool(getattr(status, "is_armed", False))
+
         if status.is_estop:
             status_text = "EMERGENCY STOP"
             status_color = self.hud.C_RED
+        elif eng_phase == "FIRING":
+            status_text = "FIRING DART"
+            status_color = self.hud.C_AMBER
+        elif eng_phase == "RECOVER":
+            status_text = "RECOVERING"
+            status_color = self.hud.C_CYAN
+        elif eng_phase == "ARMED" or is_armed:
+            status_text = "ARMED"
+            status_color = self.hud.C_AMBER
+        elif eng_phase == "READY" or is_ready:
+            status_text = "READY (FLYWHEEL OFF)"
+            status_color = self.hud.C_GREEN
+        elif eng_phase == "PRE_AIM":
+            status_text = "PRE-AIMING"
+            status_color = self.hud.C_CYAN
         elif status.firing:
             status_text = "FIRING DART"
             status_color = self.hud.C_AMBER
@@ -57,7 +77,7 @@ class DartPresenter:
                 bx = (x1 + x2) // 2
                 by = int(round(y1 + (y2 - y1) * CONFIG.board.aim_center_ratio))
 
-            box_color = self.hud.C_GREEN if status.is_locked else self.hud.C_AMBER
+            box_color = self.hud.C_GREEN if (status.is_locked or is_ready) else self.hud.C_AMBER
             self.hud.draw_corner_box(
                 out,
                 x1,
@@ -73,7 +93,7 @@ class DartPresenter:
             # Secilen hedef dilim isaretcisi (cyan arti)
             cv2.line(out, (bx - 7, by), (bx + 7, by), self.hud.C_CYAN, 1, cv2.LINE_AA)
             cv2.line(out, (bx, by - 7), (bx, by + 7), self.hud.C_CYAN, 1, cv2.LINE_AA)
-            if not status.is_locked and not status.firing:
+            if not status.is_locked and not is_ready and not status.firing:
                 cv2.line(out, (cx, cy), (bx, by), (90, 100, 110), 1, cv2.LINE_AA)
                 cv2.circle(out, (bx, by), 4, box_color, -1)
 
@@ -81,15 +101,17 @@ class DartPresenter:
         reticle_color = (
             self.hud.C_RED
             if status.is_estop
-            else (self.hud.C_GREEN if status.is_locked else (self.hud.C_AMBER if status.board_detected else (0, 255, 0)))
+            else (self.hud.C_GREEN if (status.is_locked or is_ready) else (self.hud.C_AMBER if status.board_detected else (0, 255, 0)))
         )
         self.hud.draw_reticle(out, cx, cy, reticle_color)
         if status.board_detected and not status.is_estop:
-            self.hud.draw_lock_bar(out, cx, cy, status.lock_ratio, status.is_locked)
+            self.hud.draw_lock_bar(out, cx, cy, status.lock_ratio, status.is_locked or is_ready)
 
-        # Kilitli/atis aninda dis panelleri gizle
-        if not (status.is_locked or status.firing):
-            self.hud.draw_mode_banner(out, is_locked=status.is_locked, firing=status.firing)
+        show_combat = (status.is_locked or is_ready or status.firing) and not status.is_estop
+
+        # Kilitli/on-konumlu/atis aninda dis panelleri gizle
+        if not (status.is_locked or is_ready or status.firing):
+            self.hud.draw_mode_banner(out, is_locked=status.is_locked, firing=status.firing, is_ready=is_ready)
 
             self.hud.draw_telemetry(
                 out,
@@ -115,9 +137,15 @@ class DartPresenter:
             cv2.putText(out, fps_text, (w - fps_w - 18, 26), self.hud.font, 0.50, fps_color, 2, cv2.LINE_AA)
 
             self.hud.draw_scoreboard(out)
-            self.hud.draw_event_log(out, max_lines=4, is_locked=status.is_locked, firing=status.firing)
+            self.hud.draw_event_log(
+                out,
+                max_lines=4,
+                is_locked=status.is_locked,
+                firing=status.firing,
+                is_ready=is_ready,
+            )
 
-        if (status.is_locked or status.firing) and not status.is_estop:
+        if show_combat:
             self.hud.draw_combat_panel(
                 out,
                 cx=cx,
@@ -130,6 +158,10 @@ class DartPresenter:
                 wind_mps=status.wind_mps,
                 pan_trim_deg=status.pan_trim_deg,
                 show_wind=show_wind,
+                eng_phase=eng_phase,
+                is_ready=is_ready,
+                is_armed=is_armed,
+                moving_mode=moving_mode,
             )
 
         if getattr(self.hud, "target_input_active", False):
@@ -141,5 +173,6 @@ class DartPresenter:
             firing=status.firing,
             is_estop=status.is_estop,
             show_wind=show_wind,
+            is_ready=is_ready,
         )
         return out

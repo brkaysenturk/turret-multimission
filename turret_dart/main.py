@@ -3,17 +3,15 @@
 DART CHALLENGE: GERCEK DONANIM ANA YONETICISI (MAIN)
 ================================================================================
 STM32F401RE tareti ve Logitech C270 kamerasini otonom tespit edip baglayarak
-dart tahtasinin merkezine (bullseye) kilitlenen, 15-D PPO takip + direkt
-karesel RK4 balistik cozucu + 2B online ILC ile atis yapan ve puan okuyan
-ana uretim betigi.
+dart tahtasina kilitlenen, 21-D 0-wrapper PPO takip + Saf RL balistik
+cozucu ile otomatik on-konumlandirma (`PRE_AIM -> READY`) ve yetkili
+atesleme (`ARM -> RL FIRE`) gerceklestiren ana uretim betigi.
 ================================================================================
 """
 
 import time
-from pathlib import Path
 import cv2
 
-from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
 from turret_dart.config import CONFIG
 from turret_dart.protocol import STATE_ESTOP, STATE_TRACKING
 from turret_dart.dart_comm import FCSCommunicator
@@ -30,15 +28,10 @@ from turret_dart.telemetry import DartTelemetryLogger
 
 
 def main():
-    models_dir = Path(__file__).resolve().parent / "rl" / "models"
-
     comm = FCSCommunicator(port=CONFIG.hardware.manual_port, baudrate=CONFIG.hardware.baudrate)
     cam = CameraThread(src=CONFIG.camera.device_id, width=CONFIG.camera.width, height=CONFIG.camera.height)
     detector = DartDetector()
-    tracker = RLTracker(
-        model_path=str(DEFAULT_TRACKER_POLICY_PATH),
-        params_path=str(models_dir / "dart_tracker_params.json"),
-    )
+    tracker = RLTracker()
     ballistics = RLBallistics()
     engagement = DartEngagement()
 
@@ -83,7 +76,7 @@ def main():
     else:
         hud.log_event("[LIDAR] TF-LUNA STANDBY / WAITING", hud.C_AMBER)
 
-    hud.log_event("[RL] PPO TRACKER + RK4 & 2D ONLINE ILC ACTIVE", hud.C_CYAN)
+    hud.log_event("[RL] 0-WRAPPER PPO TRACKER + PURE RL BALLISTICS ACTIVE", hud.C_CYAN)
 
     prev_stm_open = comm.is_port_open
     prev_luna_online = comm.is_luna_online
@@ -127,6 +120,7 @@ def main():
                     frame=frame,
                     status=status,
                     fps=fps,
+                    moving_mode=manager.moving_target_mode,
                 )
                 cv2.imshow(WINDOW_NAME, rendered)
             key = cv2.waitKey(1 if (grabbed and frame is not None) else 20) & 0xFF

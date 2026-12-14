@@ -126,15 +126,17 @@ class BallisticsConfig:
 
 @dataclass(frozen=True)
 class RLConfig:
-    """2. Model: Dart Tahtasi Balistik Aci ve Volan Hizi Ajan Sabitleri."""
-    obs_dim: int = 2        # [norm_distance, norm_height_offset]
-    act_dim: int = 2        # [tilt_offset_deg, flywheel_speed_mps]
+    """2. Model: Dart Tahtasi Balistik Aci, Volan Hizi ve Pan Trim Ajan Sabitleri."""
+    obs_dim: int = 8        # [norm_dist, norm_delta_z, norm_shot_idx, prev_err_x, prev_err_z, prev_act_tilt, prev_act_speed, prev_act_pan]
+    act_dim: int = 3        # [tilt_offset_deg, flywheel_speed_mps, pan_trim_deg]
 
-    # Atis Karar Limitleri: [1.0m .. 3.1m] mesafe ve [-0.45m .. +0.45m] kot farki
+    # Atis Karar Limitleri: [1.05m .. 3.00m] mesafe ve [-0.42m .. +0.42m] kot farki
     tilt_offset_min_deg: float = -20.0   # Min atis acisi (donanim -25 deg alt siniriyla uyumlu)
     tilt_offset_max_deg: float = 28.0    # Max atis acisi
     speed_min_mps: float = 4.0           # Min dart hizi
     speed_max_mps: float = 12.0          # Max dart hizi
+    pan_trim_min_deg: float = -12.0      # Min pan trim (sol)
+    pan_trim_max_deg: float = 12.0       # Max pan trim (sag)
 
     bullseye_reward: float = 100.0
     speed_penalty_weight: float = 0.02

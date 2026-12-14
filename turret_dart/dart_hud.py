@@ -115,9 +115,15 @@ class DartHUD(BaseHUD):
             pad=1,
         )
 
-    def draw_mode_banner(self, frame: np.ndarray, is_locked: bool = False, firing: bool = False):
+    def draw_mode_banner(
+        self,
+        frame: np.ndarray,
+        is_locked: bool = False,
+        firing: bool = False,
+        is_ready: bool = False,
+    ):
         """Ust orta kontrol modu baslik banneri: [RL CONTROLLER]."""
-        if is_locked or firing:
+        if is_locked or is_ready or firing:
             return
         draw_mode_banner_box(frame, "[RL CONTROLLER]", self.C_GREEN, (70, 80, 90), font=self.font)
 
@@ -164,25 +170,61 @@ class DartHUD(BaseHUD):
         wind_mps: float = 0.0,
         pan_trim_deg: float = 0.0,
         show_wind: bool = False,
+        eng_phase: str = "IDLE",
+        is_ready: bool = False,
+        is_armed: bool = False,
+        moving_mode: bool = False,
     ):
         """Hedefe kitlendikten sonra acilan merkez Atis Izni ve Balistik Parametreleri paneli."""
         h, w, _ = frame.shape
-        panel_color = self.C_GREEN if not firing else self.C_AMBER
+        phase_up = str(eng_phase or "IDLE").upper()
+        if phase_up == "IDLE" and is_ready:
+            phase_up = "READY"
+        elif phase_up == "IDLE" and is_armed:
+            phase_up = "ARMED"
+        elif phase_up == "IDLE" and firing:
+            phase_up = "FIRING"
+
+        panel_color = (
+            self.C_CYAN
+            if phase_up in ("PRE_AIM", "RECOVER")
+            else (self.C_AMBER if (phase_up in ("ARMED", "FIRING") or firing) else self.C_GREEN)
+        )
 
         dist_cm = int(round(dist_m * 100.0)) if dist_m > 0.05 else 0
         dist_str = f"{dist_cm} cm" if dist_cm > 0 else "-- cm"
         speed_str = f"{speed_mps:.1f} m/s"
         tilt_str = f"{tilt_offset_deg:+.1f} deg ELEVATION"
 
-        if firing:
+        if phase_up == "PRE_AIM":
+            lines = [
+                (f"PRE-AIMING -> {target_label} (FLYWHEEL OFF)", 0.44, self.C_CYAN, 1),
+                (f"DIST: {dist_str}   |   SPEED: {speed_str}", 0.38, self.C_WHITE, 1),
+                (f"PITCH: {tilt_str}", 0.36, self.C_CYAN, 1),
+                ("[N] CANCEL", 0.36, self.C_AMBER, 1),
+            ]
+        elif phase_up == "ARMED":
+            arm_sub = "TRACKING INTERSECTION -> RL FIRE" if moving_mode else "SPINNING UP"
+            lines = [
+                (f"ARMED -> {target_label}: {arm_sub}", 0.43, self.C_AMBER, 1),
+                (f"SPEED: {speed_str}   |   DIST: {dist_str}", 0.38, self.C_WHITE, 1),
+                (f"PITCH: {tilt_str}", 0.36, self.C_CYAN, 1),
+                ("[N] CANCEL", 0.36, self.C_AMBER, 1),
+            ]
+        elif phase_up == "FIRING":
             lines = [
                 (f"FIRING DART -> {target_label}...", 0.46, self.C_AMBER, 1),
                 (f"SPEED: {speed_str}   |   DIST: {dist_str}", 0.38, self.C_WHITE, 1),
                 (f"PITCH: {tilt_str}", 0.36, self.C_CYAN, 1),
             ]
+        elif phase_up == "RECOVER":
+            lines = [
+                ("RECOVERING TO LOCK POSE... (FLYWHEEL OFF)", 0.43, self.C_CYAN, 1),
+                (f"DIST: {dist_str}   |   SPEED: {speed_str}", 0.38, self.C_WHITE, 1),
+            ]
         else:
             lines = [
-                (f"TARGET [{target_label}] ALIGNED - READY TO THROW", 0.44, self.C_GREEN, 1),
+                (f"READY [{target_label}] - [Y] FIRE / [N] CANCEL (FLYWHEEL OFF)", 0.40, self.C_GREEN, 1),
                 (f"DIST: {dist_str}   |   SPEED: {speed_str}", 0.38, self.C_WHITE, 1),
                 (f"PITCH: {tilt_str}", 0.36, self.C_CYAN, 1),
             ]
@@ -192,8 +234,8 @@ class DartHUD(BaseHUD):
                     wind_str += f" (TRIM {pan_trim_deg:+.1f} deg)"
                 lines.append((wind_str, 0.35, self.C_AMBER if abs(wind_mps) > 1e-3 else self.C_GRAY, 1))
             elif abs(pan_trim_deg) >= 0.1:
-                lines.append((f"ILC PAN TRIM: {pan_trim_deg:+.1f} deg", 0.35, self.C_CYAN, 1))
-            lines.append(("[Y] FIRE DART   |   [N] CANCEL", 0.36, self.C_AMBER, 1))
+                lines.append((f"RL PAN TRIM: {pan_trim_deg:+.1f} deg", 0.35, self.C_CYAN, 1))
+            lines.append(("[Y] FIRE   |   [N] CANCEL", 0.36, self.C_AMBER, 1))
 
         max_w = 0
         for text, scale, _, thick in lines:
@@ -317,9 +359,16 @@ class DartHUD(BaseHUD):
         cv2.putText(frame, challenge_line, (26, py1 + 92), self.font, 0.43, chal_color, 1, cv2.LINE_AA)
         cv2.putText(frame, trim_line, (26, py1 + 112), self.font, 0.40, (180, 190, 200), 1, cv2.LINE_AA)
 
-    def draw_event_log(self, frame: np.ndarray, max_lines: int = 4, is_locked: bool = False, firing: bool = False):
+    def draw_event_log(
+        self,
+        frame: np.ndarray,
+        max_lines: int = 4,
+        is_locked: bool = False,
+        firing: bool = False,
+        is_ready: bool = False,
+    ):
         """Sol alt kosede EVENT LOG kutusu."""
-        if is_locked or firing or not self.event_logs:
+        if is_locked or is_ready or firing or not self.event_logs:
             return
         draw_event_log_panel(frame, self.event_logs, max_lines=max_lines, font=self.font)
 
@@ -359,6 +408,7 @@ class DartHUD(BaseHUD):
         firing: bool = False,
         is_estop: bool = False,
         show_wind: bool = False,
+        is_ready: bool = False,
     ):
         """Alt operator kontrol lejandi."""
         if firing:
@@ -367,7 +417,7 @@ class DartHUD(BaseHUD):
         if is_estop:
             footer_text = "[SPACE] RESUME SYSTEM  |  [Q / ESC] QUIT"
             footer_color = self.C_RED
-        elif is_locked:
+        elif is_locked or is_ready:
             footer_text = (
                 "[Y] Fire | [N] Cancel | [1-6/T] Target | [W/X/Z] Wind | [SPACE] Stop | [Q] Quit"
                 if show_wind
@@ -408,6 +458,10 @@ class DartHUD(BaseHUD):
         lidar_valid: bool = False,
         lidar_strength: int = 0,
         show_wind: bool = False,
+        eng_phase: str = "IDLE",
+        is_ready: bool = False,
+        is_armed: bool = False,
+        moving_mode: bool = False,
     ) -> np.ndarray:
         """Kare uzerine DartPresenter uzerinden HUD cizer."""
         from turret_dart.dart_manager import DartStatus
@@ -436,5 +490,10 @@ class DartHUD(BaseHUD):
             tilt_trim_deg=tilt_trim_deg,
             lidar_valid=lidar_valid,
             lidar_strength=lidar_strength,
+            eng_phase=eng_phase,
+            is_ready=is_ready,
+            is_armed=is_armed,
         )
-        return DartPresenter(self).render(frame=frame, status=status, fps=fps, show_wind=show_wind)
+        return DartPresenter(self).render(
+            frame=frame, status=status, fps=fps, show_wind=show_wind, moving_mode=moving_mode
+        )

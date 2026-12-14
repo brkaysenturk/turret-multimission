@@ -99,6 +99,24 @@ PRESET_TARGETS: Dict[int, DartTargetSpec] = {
 }
 
 
+def target_spec_radius_m(spec: Optional[DartTargetSpec]) -> float:
+    """Secili dart hedef diliminin fiziksel kabul yaricapini (metre) dondurur."""
+    if spec is None or not getattr(spec, "label", None):
+        return float(R_INNER_BULL_M)
+    lbl = str(spec.label).strip().upper()
+    if lbl in ("BULL", "BULLSEYE", "DBULL"):
+        return float(R_INNER_BULL_M)
+    if lbl in ("OBULL", "OUTERBULL", "SBULL"):
+        return float(R_OUTER_BULL_M)
+    if lbl.startswith("T"):
+        return 0.022
+    if lbl.startswith("D"):
+        return 0.024
+    if lbl.startswith("S"):
+        return 0.035
+    return float(R_INNER_BULL_M)
+
+
 def target_offset_to_pixel(
     bbox: Tuple[int, int, int, int],
     board_center_px: Tuple[int, int],

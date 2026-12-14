@@ -71,7 +71,8 @@ def process_key_event(
         return False
 
     if key_code in (ord("n"), ord("N")):
-        manager.abort_throw(log_cb=hud.log_event)
+        t_now = time.monotonic() if now is None else float(now)
+        manager.abort_throw(log_cb=hud.log_event, now=t_now)
         return False
 
     if key_code in (ord("r"), ord("R")):
@@ -82,7 +83,8 @@ def process_key_event(
     if ord("1") <= key_code <= ord("6"):
         preset = PRESET_TARGETS.get(key_code - ord("0"))
         if preset is not None:
-            manager.set_target_spec(preset.label, log_cb=hud.log_event)
+            t_now = time.monotonic() if now is None else float(now)
+            manager.set_target_spec(preset.label, log_cb=hud.log_event, now=t_now)
         return False
 
     # T: Ozel hedef puan/dilim girisi (orn. T17, D12, 60, 32, S18)
@@ -90,7 +92,8 @@ def process_key_event(
         if input_fn is not None:
             try:
                 raw = input_fn("[TARGET] Hedef puan/dilim girin (orn. BULL, T20, D16, 57, 32): ")
-                manager.set_target_spec(raw, log_cb=hud.log_event)
+                t_now = time.monotonic() if now is None else float(now)
+                manager.set_target_spec(raw, log_cb=hud.log_event, now=t_now)
             except (EOFError, KeyboardInterrupt):
                 pass
         else:
@@ -101,24 +104,38 @@ def process_key_event(
 
     # W / X / Z: Ruzgar bozucusu telemetri/ayar (yalnizca simulasyonda allow_wind_keys=True iken)
     if allow_wind_keys and key_code in (ord("w"), ord("W")):
-        manager.wind_mps = float(np.clip(round(manager.wind_mps + 0.5, 2), -3.0, 3.0))
-        if hasattr(manager.ballistics, "reset_wind_feedback"):
-            manager.ballistics.reset_wind_feedback()
-        hud.log_event(f"[WIND] CROSSWIND: {manager.wind_mps:+.1f} m/s", (0, 191, 255))
+        t_now = time.monotonic() if now is None else float(now)
+        new_wind = float(np.clip(round(manager.wind_mps + 0.5, 2), -3.0, 3.0))
+        if hasattr(manager, "set_wind"):
+            manager.set_wind(new_wind, now=t_now, log_cb=hud.log_event)
+        else:
+            manager.wind_mps = new_wind
+            if hasattr(manager.ballistics, "reset_wind_feedback"):
+                manager.ballistics.reset_wind_feedback()
+            hud.log_event(f"[WIND] CROSSWIND: {manager.wind_mps:+.1f} m/s", (0, 191, 255))
         return False
 
     if allow_wind_keys and key_code in (ord("x"), ord("X")):
-        manager.wind_mps = float(np.clip(round(manager.wind_mps - 0.5, 2), -3.0, 3.0))
-        if hasattr(manager.ballistics, "reset_wind_feedback"):
-            manager.ballistics.reset_wind_feedback()
-        hud.log_event(f"[WIND] CROSSWIND: {manager.wind_mps:+.1f} m/s", (0, 191, 255))
+        t_now = time.monotonic() if now is None else float(now)
+        new_wind = float(np.clip(round(manager.wind_mps - 0.5, 2), -3.0, 3.0))
+        if hasattr(manager, "set_wind"):
+            manager.set_wind(new_wind, now=t_now, log_cb=hud.log_event)
+        else:
+            manager.wind_mps = new_wind
+            if hasattr(manager.ballistics, "reset_wind_feedback"):
+                manager.ballistics.reset_wind_feedback()
+            hud.log_event(f"[WIND] CROSSWIND: {manager.wind_mps:+.1f} m/s", (0, 191, 255))
         return False
 
     if allow_wind_keys and key_code in (ord("z"), ord("Z")):
-        manager.wind_mps = 0.0
-        if hasattr(manager.ballistics, "reset_wind_feedback"):
-            manager.ballistics.reset_wind_feedback()
-        hud.log_event("[WIND] CROSSWIND: 0.0 m/s (CALM)", (180, 180, 180))
+        t_now = time.monotonic() if now is None else float(now)
+        if hasattr(manager, "set_wind"):
+            manager.set_wind(0.0, now=t_now, log_cb=hud.log_event)
+        else:
+            manager.wind_mps = 0.0
+            if hasattr(manager.ballistics, "reset_wind_feedback"):
+                manager.ballistics.reset_wind_feedback()
+            hud.log_event("[WIND] CROSSWIND: 0.0 m/s (CALM)", (180, 180, 180))
         return False
 
     return False
