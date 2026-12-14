@@ -1,15 +1,16 @@
 """
 ================================================================================
-BASKET CHALLENGE: 2. MODEL - FIZIK + REZIDUEL PPO BALISTIK ORTAMI (CUP ENV)
+BASKET CHALLENGE: 2. MODEL - SAF DIRECT PPO BALISTIK ORTAMI (CUP ENV)
 ================================================================================
 Bu ortam; taret bardaga kilitlendikten sonra (1. Model sayesinde), kupanin
 yatay mesafesine ve dikey kot farkina gore:
-  1. Karesel hava direncli (1.2 g sunger dart) RK4 taban cozucusu
-     (solve_basket_baseline) ile fiziksel referans (base_tilt, base_speed) uretir.
-  2. Gercek PPO RL ajani bu fizik tabaninin uzerine sinirli reziduel duzeltme
-     (delta_tilt: +/- 2.0 deg, delta_speed: +/- 0.30 m/s) ogrenir.
-  3. Gercek 2B agiz duzlemi gecisi (x_at_rim in [dist - r_in, dist + r_in])
-     ile bardagin on ve arka yarisini tam fiziksel hassasiyetle denetler.
+  1. BallisticBasketEnv.step() icinde hicbir RK4 taban cozucusu
+     (solve_basket_baseline) cagirmadan ajanin [-1.0, 1.0] eylemini dogrudan
+     mutlak [tilt_offset_deg, speed_mps] firlatma komutuna donusturur.
+  2. Gercek 2B agiz duzlemi gecisi (x_at_rim in [dist - r_in, dist + r_in])
+     ile bardagin on ve arka yarisini karesel hava direncli RK4 ile denetler.
+  3. solve_rk4_trajectory ve solve_basket_baseline yalnizca cevrimdisi
+     warm-start egitimi, fizik dogrulamasi ve karsilastirma betikleri icindir.
 ================================================================================
 """
 
@@ -20,9 +21,6 @@ import gymnasium as gym
 from gymnasium import spaces
 
 from turret_basket.config import CONFIG
-
-RESIDUAL_TILT_SPAN_DEG: float = 2.0
-RESIDUAL_SPEED_SPAN_MPS: float = 0.30
 
 
 def solve_rk4_trajectory(
@@ -160,6 +158,8 @@ def simulate_cup_shot(
             frac = (rim_rel_y - prev_y) / (y - prev_y)
             x_at_rim = prev_x + frac * (x - prev_x)
             vy_at_rim = vy
+            if abs(x_at_rim - dist_m) <= cup_inner_r:
+                break
 
         if x >= (dist_m - 0.35) and y <= table_rel_y:
             hit_table = True
@@ -266,15 +266,24 @@ def solve_basket_baseline(
 
 class BallisticBasketEnv(gym.Env):
     """
-    2. Model: Karesel RK4 Fizik Tabani + Reziduel PPO RL Ortami.
+    2. Model: Saf Dogrudan (Direct) PPO RL Balistik Ortami.
     Tek adimlik karar ve balistik atis (Contextual Bandit / Episodic RL).
+    step() icinde solve_basket_baseline cagrilmaz; eylem dogrudan mutlak
+    [tilt_offset_deg, speed_mps] komutuna haritalanir.
     """
 
     metadata = {"render_modes": ["human"], "render_fps": 30}
 
-    def __init__(self, domain_randomization: bool = True):
+    def __init__(
+        self,
+        domain_randomization: bool = True,
+        dist_range: Tuple[float, float] = (1.15, 2.85),
+        height_offset_range: Tuple[float, float] = (-0.45, 0.45),
+    ):
         super().__init__()
         self.domain_randomization = domain_randomization
+        self.dist_range = (float(dist_range[0]), float(dist_range[1]))
+        self.height_offset_range = (float(height_offset_range[0]), float(height_offset_range[1]))
 
         # Gozlem Uzayi: 2 Boyut [-1.0, 1.0] -> [norm_distance, norm_height_offset]
         self.observation_space = spaces.Box(
@@ -284,7 +293,7 @@ class BallisticBasketEnv(gym.Env):
             dtype=np.float32,
         )
 
-        # Reziduel Eylem Uzayi: 2 Boyut [-1.0, 1.0] -> [delta_tilt_norm, delta_speed_norm]
+        # Dogrudan Eylem Uzayi: 2 Boyut [-1.0, 1.0] -> [norm_tilt_deg, norm_speed_mps]
         self.action_space = spaces.Box(
             low=-1.0,
             high=1.0,
@@ -296,15 +305,27 @@ class BallisticBasketEnv(gym.Env):
         self.cup_height_offset_m = 0.0
         self.cup_mouth_radius_m = CONFIG.cup.mouth_diameter_m / 2.0
 
-    def reset(self, seed=None, options=None) -> Tuple[np.ndarray, Dict[str, Any]]:
+    def reset(
+        self,
+        seed=None,
+        options: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[np.ndarray, Dict[str, Any]]:
         super().reset(seed=seed)
 
         if self.domain_randomization:
-            self.cup_distance_m = float(self.np_random.uniform(1.15, 2.85))
-            self.cup_height_offset_m = float(self.np_random.uniform(-0.45, 0.45))
+            self.cup_distance_m = float(self.np_random.uniform(*self.dist_range))
+            self.cup_height_offset_m = float(self.np_random.uniform(*self.height_offset_range))
         else:
             self.cup_distance_m = 2.0
             self.cup_height_offset_m = 0.0
+
+        if options is not None:
+            if "distance_m" in options:
+                self.cup_distance_m = float(options["distance_m"])
+            if "delta_z_m" in options:
+                self.cup_height_offset_m = float(options["delta_z_m"]) + 0.2222
+            elif "height_offset_m" in options:
+                self.cup_height_offset_m = float(options["height_offset_m"])
 
         obs = self._get_obs()
         return obs, {"distance_m": self.cup_distance_m}
@@ -321,29 +342,28 @@ class BallisticBasketEnv(gym.Env):
         cur_table_y = -0.3287 + self.cup_height_offset_m
         cur_rim_y = -0.2222 + self.cup_height_offset_m
 
-        # 1. Karesel RK4 fizik tabanindan nominal (tilt, speed) coz
-        base_tilt_deg, base_speed_mps = solve_basket_baseline(
-            dist_m=self.cup_distance_m,
-            delta_z_m=cur_rim_y,
-        )
+        # Dogrudan mutlak [tilt_offset_deg, speed_mps] eslemesi (calisma zamaninda sifir RK4)
+        tilt_min = float(CONFIG.rl.tilt_offset_min_deg)
+        tilt_max = float(CONFIG.rl.tilt_offset_max_deg)
+        speed_min = float(CONFIG.rl.speed_min_mps)
+        speed_max = float(CONFIG.rl.speed_max_mps)
 
-        # 2. PPO reziduel duzeltmesini sinirli aralikta ekle
         tilt_offset_deg = float(
             np.clip(
-                base_tilt_deg + float(act[0]) * RESIDUAL_TILT_SPAN_DEG,
-                CONFIG.rl.tilt_offset_min_deg,
-                CONFIG.rl.tilt_offset_max_deg,
+                tilt_min + 0.5 * (float(act[0]) + 1.0) * (tilt_max - tilt_min),
+                tilt_min,
+                tilt_max,
             )
         )
         launch_speed = float(
             np.clip(
-                base_speed_mps + float(act[1]) * RESIDUAL_SPEED_SPAN_MPS,
-                CONFIG.rl.speed_min_mps,
-                CONFIG.rl.speed_max_mps,
+                speed_min + 0.5 * (float(act[1]) + 1.0) * (speed_max - speed_min),
+                speed_min,
+                speed_max,
             )
         )
 
-        # 3. Gercekci kapali alan donanim domain randomization (%2 surukleme + 0.035 m/s volan)
+        # Gercekci kapali alan donanim domain randomization (%2 surukleme + 0.035 m/s volan)
         v0 = launch_speed
         k_drag = float(CONFIG.ballistics.drag_k)
         if self.domain_randomization:
@@ -360,28 +380,26 @@ class BallisticBasketEnv(gym.Env):
             dt=0.002,
         )
 
-        # Simetrik unimodal odul + reziduel regularizasyonu
-        residual_pen = float(2.0 * (act[0] ** 2 + act[1] ** 2))
         speed_penalty = float(CONFIG.rl.speed_penalty_weight * (launch_speed ** 2))
         proximity = 60.0 * math.exp(-0.5 * (horiz_miss_m / 0.040) ** 2) - 40.0 * horiz_miss_m
 
-        if hit_table or hit_front_lip:
-            reward = proximity - 20.0 - residual_pen
-        elif is_basket:
+        if is_basket:
             center_bonus = 30.0 * math.exp(-0.5 * (horiz_miss_m / 0.015) ** 2)
             steep_bonus = min(15.0, abs(vy_rim) * 5.0)
-            reward = CONFIG.rl.basket_reward + center_bonus + steep_bonus - speed_penalty - residual_pen
+            reward = CONFIG.rl.basket_reward + center_bonus + steep_bonus - speed_penalty
+        elif hit_table or hit_front_lip:
+            reward = proximity - 20.0
         else:
-            reward = proximity - 15.0 - speed_penalty - residual_pen
+            reward = proximity - 15.0 - speed_penalty
 
         info = {
             "basket": is_basket,
             "miss_dist_m": horiz_miss_m,
             "tilt_deg": tilt_offset_deg,
             "speed_mps": launch_speed,
-            "base_tilt_deg": base_tilt_deg,
-            "base_speed_mps": base_speed_mps,
             "distance_m": self.cup_distance_m,
+            "delta_z_m": cur_rim_y,
+            "vy_rim": float(vy_rim),
             "descending": bool(vy_rim < -0.30),
             "hit_table": hit_table,
             "hit_front_lip": hit_front_lip,

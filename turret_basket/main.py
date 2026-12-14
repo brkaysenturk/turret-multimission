@@ -3,12 +3,9 @@
 BASKET CHALLENGE: GERCEK DONANIM ANA YONETICISI (MAIN)
 ================================================================================
 turret_fcs mimarisi standartlarinda, gercek STM32F401RE tareti ve Logitech C270
-kamerasini baglayarak kulplu kupaya kilitlenen ve 2-asamali yapay zeka ile basket
-atan ana uretim betigi:
-
-- BasketManager: Hedef tespiti, LiDAR menzil kapilama, RL takip ve balistik cikarim.
-- BasketEngagement: 2-asamali firlatma durum makinesi (Spin-up -> Firing -> Recovery).
-- BasketPresenter: Sivil robotik hiyerarsik bas-ustu gosterge sunucusu.
+kamerasini baglayarak kulplu kupaya kilitlenen, 21-D 0-wrapper PPO takip +
+Saf RL balistik cozucu ile otomatik on-konumlandirma (`PRE_AIM -> READY`) ve
+yetkili atesleme (`ARM -> FIRING`) gerceklestiren ana uretim betigi.
 ================================================================================
 """
 
@@ -29,20 +26,16 @@ from turret_basket.basket_hud import BasketHUD
 from turret_basket.presenter import BasketPresenter
 from turret_basket.keymap import process_key_event
 from turret_basket.telemetry import BasketTelemetryLogger
-from turret_core.models import DEFAULT_TRACKER_POLICY_PATH
 
 
 def main():
     models_dir = Path(__file__).resolve().parent / "rl" / "models"
 
-    # 1. Donanim ve Yapay Zeka Alt Bilesenleri
+    # 1. Donanim ve Yapay Zeka Alt Bilesenleri (0-wrapper Policy 1 + Direct PPO Policy 2)
     comm = FCSCommunicator(port=CONFIG.hardware.manual_port, baudrate=CONFIG.hardware.baudrate)
     cam = CameraThread(src=CONFIG.camera.device_id, width=CONFIG.camera.width, height=CONFIG.camera.height)
     detector = CupDetector()
-    tracker = RLTracker(
-        model_path=str(DEFAULT_TRACKER_POLICY_PATH),
-        params_path=str(models_dir / "cup_tracker_params.json")
-    )
+    tracker = RLTracker()
     ballistics = RLBallistics(models_dir)
     engagement = BasketEngagement()
 
@@ -88,7 +81,7 @@ def main():
     else:
         hud.log_event("[LIDAR] TF-LUNA STANDBY / WAITING", hud.C_AMBER)
 
-    hud.log_event("[RL] RESIDUAL RL CONTROLLER ACTIVE", hud.C_CYAN)
+    hud.log_event("[RL] 0-WRAPPER PPO TRACKER + DIRECT PPO BALLISTICS ACTIVE", hud.C_CYAN)
 
     prev_stm_open = comm.is_port_open
     prev_luna_online = comm.is_luna_online
@@ -118,7 +111,6 @@ def main():
 
             grabbed, frame = cam.read(wait_for_new=True)
             if grabbed and frame is not None:
-                # 1. Tum Karar ve Kontrol Dongusunu Yonet
                 status = manager.step(
                     frame=frame,
                     dt=dt,
@@ -128,7 +120,6 @@ def main():
                 )
                 telemetry.log_frame(status=status, dt=dt, fps=fps)
 
-                # 2. Bas-Ustu Gostergesini (HUD) Ciz
                 rendered = presenter.render(
                     frame=frame,
                     status=status,
@@ -137,7 +128,6 @@ def main():
                 cv2.imshow(WINDOW_NAME, rendered)
             key = cv2.waitKey(1 if (grabbed and frame is not None) else 20) & 0xFF
 
-            # 3. Operator Klavye Girdilerini Isle (kamera kopukken bile E-STOP ve cikis aktif kalir)
             if process_key_event(key_code=key, manager=manager, hud=hud, now=t_mono):
                 break
 

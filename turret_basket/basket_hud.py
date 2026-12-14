@@ -103,9 +103,15 @@ class BasketHUD(BaseHUD):
             pad=1,
         )
 
-    def draw_mode_banner(self, frame: np.ndarray, is_locked: bool = False, firing: bool = False):
+    def draw_mode_banner(
+        self,
+        frame: np.ndarray,
+        is_locked: bool = False,
+        firing: bool = False,
+        is_ready: bool = False,
+    ):
         """Ust orta kontrol modu baslik banneri: [RL CONTROLLER]."""
-        if is_locked or firing:
+        if is_locked or is_ready or firing:
             return
         draw_mode_banner_box(frame, "[RL CONTROLLER]", self.C_GREEN, (70, 80, 90), font=self.font)
 
@@ -118,28 +124,62 @@ class BasketHUD(BaseHUD):
         speed_mps: float,
         tilt_offset_deg: float,
         firing: bool = False,
+        eng_phase: str = "IDLE",
+        is_ready: bool = False,
+        is_armed: bool = False,
     ):
         """Hedefe kitlendikten sonra acilan sivil Atis Izni ve Balistik Parametreleri paneli (Kompakt)."""
         h, w, _ = frame.shape
-        panel_color = self.C_GREEN if not firing else self.C_AMBER
+        phase_up = str(eng_phase or "IDLE").upper()
+        if phase_up == "IDLE" and is_ready:
+            phase_up = "READY"
+        elif phase_up == "IDLE" and is_armed:
+            phase_up = "ARMED"
+        elif phase_up == "IDLE" and firing:
+            phase_up = "FIRING"
+
+        panel_color = (
+            self.C_CYAN
+            if phase_up in ("PRE_AIM", "RECOVER")
+            else (self.C_AMBER if (phase_up in ("ARMED", "FIRING") or firing) else self.C_GREEN)
+        )
 
         dist_cm = int(round(dist_m * 100.0)) if dist_m > 0.05 else 0
         dist_str = f"{dist_cm} cm" if dist_cm > 0 else "-- cm"
         speed_str = f"{speed_mps:.1f} m/s"
         tilt_str = f"+{tilt_offset_deg:.1f} deg ELEVATION"
 
-        if firing:
+        if phase_up == "PRE_AIM":
             lines = [
-                ("THROW IN PROGRESS...", 0.46, self.C_AMBER, 1),
+                ("PRE-AIMING TO BALLISTIC ANGLE... (FLYWHEEL OFF)", 0.42, self.C_CYAN, 1),
+                (f"DIST: {dist_str}   |   SPEED: {speed_str}", 0.38, self.C_WHITE, 1),
+                (f"PITCH: {tilt_str}", 0.38, self.C_CYAN, 1),
+                ("[N] CANCEL", 0.36, self.C_AMBER, 1),
+            ]
+        elif phase_up == "ARMED":
+            lines = [
+                ("ARMED - SPINNING UP", 0.46, self.C_AMBER, 1),
+                (f"SPEED: {speed_str}   |   DIST: {dist_str}", 0.38, self.C_WHITE, 1),
+                (f"PITCH: {tilt_str}", 0.38, self.C_CYAN, 1),
+                ("[N] CANCEL", 0.36, self.C_AMBER, 1),
+            ]
+        elif phase_up == "FIRING":
+            lines = [
+                ("FIRING...", 0.46, self.C_AMBER, 1),
                 (f"SPEED: {speed_str}   |   DIST: {dist_str}", 0.38, self.C_WHITE, 1),
                 (f"PITCH: {tilt_str}", 0.38, self.C_CYAN, 1),
             ]
+        elif phase_up == "RECOVER":
+            lines = [
+                ("RECOVERING... (FLYWHEEL OFF)", 0.44, self.C_CYAN, 1),
+                (f"DIST: {dist_str}   |   SPEED: {speed_str}", 0.38, self.C_WHITE, 1),
+            ]
         else:
             lines = [
-                ("CUP ALIGNED - READY TO THROW", 0.46, self.C_GREEN, 1),
+                ("READY TO FIRE - [Y] FIRE / [N] CANCEL (FLYWHEEL OFF)", 0.41, self.C_GREEN, 1),
                 (f"DIST: {dist_str}   |   SPEED: {speed_str}", 0.38, self.C_WHITE, 1),
                 (f"PITCH: {tilt_str}", 0.38, self.C_CYAN, 1),
-                ("[Y] THROW DART   |   [N] CANCEL", 0.36, self.C_AMBER, 1),
+                ("[Y] FIRE   |   [N] CANCEL", 0.36, self.C_AMBER, 1),
             ]
 
         max_w = 0
@@ -250,13 +290,27 @@ class BasketHUD(BaseHUD):
         cv2.putText(frame, telemetry_line, (26, py1 + 50), self.font, sub_scale, text_color, 1, cv2.LINE_AA)
         cv2.putText(frame, angle_err_text, (26, py1 + 72), self.font, sub_scale, angle_color, 1, cv2.LINE_AA)
 
-    def draw_event_log(self, frame: np.ndarray, max_lines: int = 4, is_locked: bool = False, firing: bool = False):
+    def draw_event_log(
+        self,
+        frame: np.ndarray,
+        max_lines: int = 4,
+        is_locked: bool = False,
+        firing: bool = False,
+        is_ready: bool = False,
+    ):
         """Sol alt kosede terminaldeki sistem ve operator mesajlarini gosteren EVENT LOG kutusu."""
-        if is_locked or firing or not self.event_logs:
+        if is_locked or is_ready or firing or not self.event_logs:
             return
         draw_event_log_panel(frame, self.event_logs, max_lines=max_lines, font=self.font)
 
-    def draw_footer(self, frame: np.ndarray, is_locked: bool = False, firing: bool = False, is_estop: bool = False):
+    def draw_footer(
+        self,
+        frame: np.ndarray,
+        is_locked: bool = False,
+        firing: bool = False,
+        is_estop: bool = False,
+        is_ready: bool = False,
+    ):
         """Alt operator kontrol lejandi (Kompakt ve silik)."""
         if firing:
             return
@@ -264,11 +318,11 @@ class BasketHUD(BaseHUD):
         if is_estop:
             footer_text = "[SPACE] RESUME SYSTEM  |  [Q / ESC] QUIT"
             footer_color = self.C_RED
-        elif is_locked:
-            footer_text = "[Y] Throw Dart  |  [N] Cancel  |  [SPACE] Safety Stop  |  [Q] Quit"
+        elif is_locked or is_ready:
+            footer_text = "[Y] Fire  |  [N] Cancel  |  [SPACE] Safety Stop  |  [Q] Quit"
             footer_color = (150, 160, 170)
         else:
-            footer_text = "[Y] Throw Dart  |  [SPACE] Safety Stop  |  [Q / ESC] Quit"
+            footer_text = "[Y] Fire  |  [SPACE] Safety Stop  |  [Q / ESC] Quit"
             footer_color = (160, 170, 180)
 
         draw_centered_footer(frame, footer_text, footer_color, scale=0.42, font=self.font)
@@ -292,6 +346,9 @@ class BasketHUD(BaseHUD):
         center_px: Optional[Tuple[int, int]] = None,
         lidar_valid: bool = False,
         lidar_strength: int = 0,
+        eng_phase: str = "IDLE",
+        is_ready: bool = False,
+        is_armed: bool = False,
     ) -> np.ndarray:
         """Kare uzerine BasketPresenter uzerinden kompakt sivil robotik tasarim dilinde HUD cizer."""
         from turret_basket.basket_manager import BasketStatus
@@ -313,5 +370,8 @@ class BasketHUD(BaseHUD):
             center_px=center_px,
             lidar_valid=lidar_valid,
             lidar_strength=lidar_strength,
+            eng_phase=eng_phase,
+            is_ready=is_ready,
+            is_armed=is_armed,
         )
         return BasketPresenter(self).render(frame=frame, status=status, fps=fps)

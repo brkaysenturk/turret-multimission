@@ -52,7 +52,8 @@ def process_key_event(
 
     # 4. Atisi Iptal Et (N)
     if key_code in (ord("n"), ord("N")):
-        manager.abort_throw(log_cb=hud.log_event)
+        t_now = time.monotonic() if now is None else float(now)
+        manager.abort_throw(log_cb=hud.log_event, now=t_now)
         return False
 
     # 5. Manuel Takipci ve Filtre Sifirlama (R)
